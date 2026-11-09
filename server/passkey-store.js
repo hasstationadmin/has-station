@@ -4,11 +4,12 @@ import Database from 'better-sqlite3';
 import QRCode from 'qrcode';
 import { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } from '@simplewebauthn/server';
 import { generateSecret, keyUri, matchingStep } from './totp.js';
+import { sendLoginCode } from './email-otp-mail.js';
 
 export const reject = (message, status = 400, code = 'PASSKEY_ERROR') => { throw Object.assign(new Error(message), { status, code }); };
 const hash = value => crypto.createHash('sha256').update(String(value)).digest('hex');
 const random = () => crypto.randomBytes(32).toString('base64url');
-export function createPasskeyStore({ filename, origin, now = Date.now }) {
+export function createPasskeyStore({ filename, origin, now = Date.now, sendMail = sendLoginCode }) {
   const rpID = new URL(origin).hostname;
   const db = new Database(filename);
   if (filename !== ':memory:') fs.chmodSync(filename, 0o600);
@@ -24,6 +25,9 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
     CREATE TABLE IF NOT EXISTS passkey_audit(id INTEGER PRIMARY KEY,uid TEXT NOT NULL,action TEXT NOT NULL,actor TEXT NOT NULL,at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS passkey_totp(uid TEXT PRIMARY KEY,secret TEXT NOT NULL,created INTEGER NOT NULL,confirmed INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS passkey_totp_replay(uid TEXT NOT NULL,step INTEGER NOT NULL,expires INTEGER NOT NULL,PRIMARY KEY(uid,step));
+    CREATE TABLE IF NOT EXISTS passkey_email_otp(id TEXT PRIMARY KEY,uid TEXT NOT NULL,code_hash TEXT NOT NULL,created INTEGER NOT NULL,expires INTEGER NOT NULL,used INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS passkey_email_sends(uid TEXT PRIMARY KEY,last_sent INTEGER NOT NULL,window_start INTEGER NOT NULL,window_count INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS passkey_email_attempts(uid TEXT PRIMARY KEY,failures INTEGER NOT NULL,started INTEGER NOT NULL);
   `);
   const audit = (uid, action, actor = uid) => db.prepare('INSERT INTO passkey_audit(uid,action,actor,at) VALUES(?,?,?,?)').run(uid, action, actor, now());
   const epoch = uid => db.prepare('SELECT epoch FROM passkey_accounts WHERE uid=?').get(uid)?.epoch || 0;
@@ -86,7 +90,56 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
     expiresAt: (user, token) => session(user, token)?.expires || 0,
     status(user, token) {
       const row = session(user, token);
-      return { enrolled: credentials(user.uid).length > 0, authenticator: Boolean(db.prepare('SELECT 1 FROM passkey_totp WHERE uid=? AND confirmed=1').get(user.uid)), verified: row?.kind === 'full', recovery: row?.kind === 'recovery', needsReauthentication: !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300, emailVerified: true };
+      return { enrolled: credentials(user.uid).length > 0, authenticator: Boolean(db.prepare('SELECT 1 FROM passkey_totp WHERE uid=? AND confirmed=1').get(user.uid)), email: /@/.test(String(user.email || '')), verified: row?.kind === 'full', recovery: row?.kind === 'recovery', needsReauthentication: !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300, emailVerified: true };
+    },
+    async sendEmailOtp(user) {
+      fresh(user);
+      const address = String(user.email || '').trim();
+      if (!/@/.test(address)) reject('No email is on file for this account.', 403, 'EMAIL_OTP_UNAVAILABLE');
+      const sentRow = db.prepare('SELECT * FROM passkey_email_sends WHERE uid=?').get(user.uid);
+      if (sentRow && now() - sentRow.last_sent < 60000) reject('Wait a minute before requesting another email code.', 429, 'EMAIL_OTP_COOLDOWN');
+      const windowStart = sentRow && now() - sentRow.window_start < 3600000 ? sentRow.window_start : now();
+      const count = sentRow && windowStart === sentRow.window_start ? sentRow.window_count : 0;
+      if (count >= 5) reject('Too many email codes were sent. Try again in an hour.', 429, 'EMAIL_OTP_RATE');
+      const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+      const id = random();
+      const recordSend = db.transaction(() => {
+        db.prepare('UPDATE passkey_email_otp SET used=1 WHERE uid=? AND used=0').run(user.uid);
+        db.prepare('INSERT INTO passkey_email_otp VALUES(?,?,?,?,?,0)').run(id, user.uid, hash(user.uid + ':' + code), now(), now() + 600000);
+        db.prepare('INSERT INTO passkey_email_sends VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET last_sent=excluded.last_sent,window_start=excluded.window_start,window_count=excluded.window_count').run(user.uid, now(), windowStart, count + 1);
+      });
+      recordSend();
+      try { await sendMail({ to: address, code }); }
+      catch (error) {
+        db.prepare('DELETE FROM passkey_email_otp WHERE id=?').run(id);
+        db.prepare('INSERT INTO passkey_email_sends VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET last_sent=excluded.last_sent,window_start=excluded.window_start,window_count=excluded.window_count').run(user.uid, sentRow?.last_sent || 0, windowStart, count);
+        const failure = error.status ? error : Object.assign(new Error('Unable to send the email code. Try again later.'), { status: 503, code: 'EMAIL_OTP_SEND' });
+        throw failure;
+      }
+      audit(user.uid, 'email_otp_sent');
+      const [name, domain] = address.split('@');
+      return { sent: true, hint: (name.slice(0, 1) || '*') + '***@' + domain };
+    },
+    verifyEmailOtp(user, code) {
+      fresh(user);
+      const attempt = db.prepare('SELECT * FROM passkey_email_attempts WHERE uid=?').get(user.uid);
+      if (attempt && attempt.started + 300000 > now() && attempt.failures >= 5) reject('Too many attempts. Wait five minutes before trying again.', 429, 'EMAIL_OTP_LOCK');
+      const normalized = String(code || '').replace(/\s+/g, '');
+      const miss = message => {
+        db.prepare('INSERT INTO passkey_email_attempts VALUES(?,1,?) ON CONFLICT(uid) DO UPDATE SET failures=CASE WHEN started+300000<=excluded.started THEN 1 ELSE failures+1 END,started=CASE WHEN started+300000<=excluded.started THEN excluded.started ELSE started END').run(user.uid, now());
+        reject(message, 401, message.includes('expired') ? 'EMAIL_OTP_EXPIRED' : 'EMAIL_OTP_WRONG');
+      };
+      if (!/^\d{6}$/.test(normalized)) miss('Enter the 6-digit email code.');
+      const row = db.prepare('SELECT * FROM passkey_email_otp WHERE uid=? AND code_hash=? ORDER BY created DESC').get(user.uid, hash(user.uid + ':' + normalized));
+      if (!row || row.used) miss('That code is wrong.');
+      if (row.expires <= now()) miss('That code has expired. Request a new one.');
+      return db.transaction(() => {
+        const used = db.prepare('UPDATE passkey_email_otp SET used=1 WHERE id=? AND used=0').run(row.id);
+        if (!used.changes) miss('That code is wrong.');
+        db.prepare('DELETE FROM passkey_email_attempts WHERE uid=?').run(user.uid);
+        audit(user.uid, 'email_otp_verified');
+        return { token: issue(user) };
+      })();
     },
     async beginTotp(user) {
       fresh(user); allowed(user);

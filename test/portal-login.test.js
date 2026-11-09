@@ -63,8 +63,8 @@ test('a password identity without a verified second step chooses passkey or Micr
   assert.deepEqual(f.destinations, []);
   const chooser = f.document.getElementById('factor-chooser');
   assert.equal(chooser.hidden, false);
-  assert.deepEqual([...chooser.querySelectorAll('button')].map(button => button.textContent), ['Passkey / Face ID / Windows Hello', 'Microsoft Authenticator 6-digit code']);
-  assert.equal(f.document.getElementById('email-otp'), null);
+  assert.equal(chooser.querySelector('h3').textContent, 'Choose a way to verify');
+  assert.deepEqual([...f.document.querySelectorAll('#factor-methods button')].map(button => button.textContent), ['Passkey / Face ID / Windows Hello', 'Microsoft Authenticator 6-digit code']);
   assert.equal(f.document.querySelector('[data-factor="email"]'), null);
   assert.equal(f.document.getElementById('passkey-panel').hidden, true);
   f.document.getElementById('choose-passkey').onclick();

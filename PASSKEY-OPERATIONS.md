@@ -2,7 +2,7 @@
 
 HAS Station uses verified Firebase email/password as the first step. WebAuthn verification and second-step sessions are managed locally in `/var/lib/has-station/passkeys.db`. Firebase Custom Authentication is not required.
 
-After email and password, each account chooses one second step: a passkey (Face ID, Windows Hello, or a security key) or a Microsoft Authenticator 6-digit code. Email one-time codes are not used. A new passkey is followed by eight one-time recovery codes. Under the account menu, **Passkeys & recovery** opens security management: add a spare phone or security key, remove a lost credential, or replace recovery codes. Removing the last passkey is blocked. Removing a credential revokes other second-step sessions.
+After email and password, the sign-in list offers only the methods that account can use: a passkey (Face ID, Windows Hello, or a security key) when one is enrolled, a Microsoft Authenticator 6-digit code when that app is enrolled, and an emailed 6-digit code when the account has an email address. A new passkey is followed by eight one-time recovery codes. Under the account menu, **Passkeys & recovery** opens security management: add a spare phone or security key, remove a lost credential, or replace recovery codes. Removing the last passkey is blocked. Removing a credential revokes other second-step sessions.
 
 On shared computers, store the passkey on your personal phone or security key. Do not register it in a shared Windows user profile. The site requests device user verification; the operating system chooses Face ID, fingerprint, Windows Hello or device PIN. It never sends biometrics to the server.
 

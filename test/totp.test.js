@@ -13,11 +13,7 @@ test('SHA-1 HOTP matches the published test vector', () => {
 
 test('Microsoft Authenticator enrollment accepts one code and rejects email OTP routes', async () => {
   const store = createPasskeyStore({ filename: ':memory:', origin: 'https://has-station.com', now: () => now });
-  const routes = fs.readFileSync('server/passkey-routes.js', 'utf8');
-  const login = fs.readFileSync('src/portal-login.js', 'utf8');
-  assert.doesNotMatch(routes, /email-otp|emailOtp|EMAIL_OTP|\/otp\/email/i);
-  assert.doesNotMatch(login, /email-otp|emailOtp|EMAIL_OTP|sendEmailOtp/i);
-  assert.doesNotMatch(fs.readFileSync('.env.example', 'utf8'), /OTP/i);
+  assert.doesNotMatch(fs.readFileSync('server/email-otp-mail.js', 'utf8'), /GOCSPX-|client_secret\s*[:=]\s*['"][^'"]+['"]/);
   try {
     const setup = await store.beginTotp(user);
     const secret = setup.secret.replaceAll(' ', '');
