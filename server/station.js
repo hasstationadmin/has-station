@@ -8,8 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import Database from 'better-sqlite3';
-import { createMfaStore } from './mfa-store.js';
-import { mfaRoutes, sessionToken } from './mfa-routes.js';
+import { createAuthenticator } from './authentication.js';
 import { createRolePermissions } from './role-permissions.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -33,7 +32,6 @@ delete process.env.HAS_REPORT_DB_PATH;
 const employees = require('./has/server/employeeDatabase').openEmployeeDatabase(pbbDb, { seed: [] });
 const accountStatus = require('./has/server/employeeAccountStatus');
 const rolePermissions = createRolePermissions({ db: employees.db, policy: require('./has/public/employee-permissions'), positions: require('./has/public/employee-positions'), isAdmin: user => require('./has/server/employees').ADMIN_EMAILS.has(String(user.email || '').toLowerCase()) });
-const mfa = createMfaStore({ filename: path.join(data, 'authentication.db'), encryptionKey: process.env.MFA_ENCRYPTION_KEY });
 async function verifyIdentity(req) {
   const match = /^Bearer ([^\s]+)$/.exec(req.get('Authorization') || '');
   if (!match) throw new Error('Sign in required');
@@ -49,16 +47,7 @@ async function verifyIdentity(req) {
   if (accountStatus.blocked(employees.db, cached.user)) throw new Error('Account disabled');
   return cached.user;
 }
-async function authenticate(req) {
-  const user = await verifyIdentity(req);
-  if (!mfa.validSession(user, sessionToken(req))) throw new Error('Authenticator verification required');
-  if (req.res && !req.mfaExpiryTimer) {
-    req.mfaExpiryTimer = setTimeout(() => req.res.end(), Math.max(1, mfa.expiresAt(sessionToken(req)) - Date.now()));
-    req.mfaExpiryTimer.unref();
-    req.res.once('close', () => clearTimeout(req.mfaExpiryTimer));
-  }
-  return user;
-}
+const authenticate = createAuthenticator(verifyIdentity);
 require('./has/server/pbbAuth').authenticate = authenticate;
 const app = express();
 app.set('trust proxy', 'loopback');
@@ -81,20 +70,19 @@ app.get('/api/ready', (req, res) => {
   try {
     employees.db.prepare('SELECT 1 FROM pbb_employees').get();
     pbbDb.prepare('SELECT 1 FROM has_pbb_records LIMIT 1').get();
-    mfa.db.prepare('SELECT 1 FROM mfa_enrollments LIMIT 1').get();
-    res.json({ status: 'ready', mfa: 'totp', authentication: 'has-station' });
+    res.json({ status: 'ready', authentication: 'email-password' });
   } catch { res.status(503).json({ status: 'unavailable' }); }
 });
 app.get('/__/firebase/init.json', (req, res) => res.set('Cache-Control', 'no-store').json(publicConfig));
-app.get('/__/firebase/init.js', (req, res) => res.type('application/javascript').set('Cache-Control', 'no-store').send(`window.MU_API_BASE=location.origin;window.HAS_ROLE_PERMISSIONS=${JSON.stringify(rolePermissions.snapshot().overrides)};firebase.initializeApp(${JSON.stringify(publicConfig)});(()=>{const auth=firebase.auth(),original=auth.signOut.bind(auth);auth.signOut=async()=>{try{if(auth.currentUser)await fetch('/auth-api/logout',{method:'POST',headers:{Authorization:'Bearer '+await auth.currentUser.getIdToken(),'Content-Type':'application/json'},body:'{}'});}catch{}finally{await original();}};})();`));
-app.use('/auth-api', mfaRoutes({ verifyIdentity, store: mfa, origin }));
+app.get('/__/firebase/init.js', (req, res) => res.type('application/javascript').set('Cache-Control', 'no-store').send(`window.MU_API_BASE=location.origin;window.HAS_ROLE_PERMISSIONS=${JSON.stringify(rolePermissions.snapshot().overrides)};firebase.initializeApp(${JSON.stringify(publicConfig)});`));
 app.use(async (req, res, next) => {
   if (!/^\/[a-z-]+-api(?:\/|$)/.test(req.path)) return next();
   res.set('Cache-Control', 'private, no-store');
   if (req.method !== 'GET' && req.get('Origin') && req.get('Origin') !== origin) return res.status(403).json({ error: 'Cross-site request rejected.' });
-  try { await authenticate(req); next(); }
-  catch { res.status(401).json({ error: 'Sign in and verify Microsoft Authenticator to continue.', code: 'MFA_REQUIRED' }); }
+  try { req.loginUser = await authenticate(req); next(); }
+  catch (error) { res.status(error.status || 401).json({ error: error.status === 403 ? error.message : 'Please sign in to continue.', code: error.code || 'SIGN_IN_REQUIRED' }); }
 });
+app.get('/auth-api/status', (req, res) => res.json({ authenticated: true, emailVerified: req.loginUser.emailVerified }));
 // Staff Schedule and Briefing are excluded; the requests list retains its existing route.
 app.use((req, res, next) => {
   if (/^\/(?:has\/)?(?:briefing|schedule|read-sign)(?:[./-]|$)/i.test(req.path) && !req.path.endsWith('.js') && !req.path.endsWith('.css') || /^\/(?:briefing(?:-[a-z]+)?|read-sign)-api(?:\/|$)/.test(req.path)) return res.status(404).json({ error: 'This module is not available on HAS-STATION.' });
@@ -136,10 +124,10 @@ app.use((error, req, res, next) => {
   console.error('Request failed', { code: error.code || 'INTERNAL' });
   if (!res.headersSent) res.status(500).json({ error: 'Service temporarily unavailable.' });
 });
-const server = app.listen(Number(process.env.PORT || 3000), process.env.HOST || '127.0.0.1', () => console.log('HAS-STATION ready; Microsoft Authenticator TOTP is required'));
+const server = app.listen(Number(process.env.PORT || 3000), process.env.HOST || '127.0.0.1', () => console.log('HAS-STATION ready; email and password sign-in is required'));
 function shutdown() {
   for (const service of closers) service?.close?.();
-  server.close(() => { mfa.close(); employees.close(); pbbDb.close(); process.exit(0); });
+  server.close(() => { employees.close(); pbbDb.close(); process.exit(0); });
   setTimeout(() => process.exit(1), 10000).unref();
 }
 process.on('SIGTERM', shutdown);
