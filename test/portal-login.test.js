@@ -57,10 +57,17 @@ test('existing Firebase sessions also enter through the server identity check', 
   assert.deepEqual(f.destinations, ['/has-report']);
 });
 
-test('a password identity without a verified second step is prompted for a passkey', async () => {
-  const f = await loginFixture({ ok: true, body: { enrolled: true, verified: false } });
+test('a password identity without a verified second step chooses passkey or Microsoft Authenticator', async () => {
+  const f = await loginFixture({ ok: true, body: { enrolled: true, authenticator: true, verified: false } });
   await f.document.getElementById('has-login-form').onsubmit({ preventDefault() {} });
   assert.deepEqual(f.destinations, []);
+  const chooser = f.document.getElementById('factor-chooser');
+  assert.equal(chooser.hidden, false);
+  assert.deepEqual([...chooser.querySelectorAll('button')].map(button => button.textContent), ['Passkey / Face ID / Windows Hello', 'Microsoft Authenticator 6-digit code']);
+  assert.equal(f.document.getElementById('email-otp'), null);
+  assert.equal(f.document.querySelector('[data-factor="email"]'), null);
+  assert.equal(f.document.getElementById('passkey-panel').hidden, true);
+  f.document.getElementById('choose-passkey').onclick();
   assert.equal(f.document.getElementById('passkey-panel').hidden, false);
   assert.equal(f.document.getElementById('passkey-action').textContent, 'Continue with passkey');
   assert.equal(f.document.getElementById('use-recovery').hidden, false);
@@ -76,6 +83,7 @@ test('first enrollment requires saving recovery codes before the login UI contin
     return { ok: true, json: async () => body };
   });
   await f.document.getElementById('has-login-form').onsubmit({ preventDefault() {} });
+  f.document.getElementById('choose-passkey').onclick();
   assert.equal(f.document.getElementById('passkey-action').textContent, 'Create a passkey');
   await f.document.getElementById('passkey-action').onclick();
   assert.deepEqual(f.destinations, []);

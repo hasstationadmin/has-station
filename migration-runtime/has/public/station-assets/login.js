@@ -123,7 +123,7 @@ var l = () => c().__FIREBASE_DEFAULTS__, u = () => {
 		console.info(`Unable to get __FIREBASE_DEFAULTS__ due to: ${e}`);
 		return;
 	}
-}, p = (e) => f()?.emulatorHosts?.[e], ee = () => f()?.config, te = (e) => f()?.[`_${e}`], ne = class {
+}, ee = (e) => f()?.emulatorHosts?.[e], te = () => f()?.config, ne = (e) => f()?.[`_${e}`], re = class {
 	constructor() {
 		this.reject = () => {}, this.resolve = () => {}, this.promise = new Promise((e, t) => {
 			this.resolve = e, this.reject = t;
@@ -135,34 +135,34 @@ var l = () => c().__FIREBASE_DEFAULTS__, u = () => {
 		};
 	}
 };
-function m() {
+function p() {
 	return typeof navigator < "u" && typeof navigator.userAgent == "string" ? navigator.userAgent : "";
 }
-function re() {
-	return typeof window < "u" && !!(window.cordova || window.phonegap || window.PhoneGap) && /ios|iphone|ipod|ipad|android|blackberry|iemobile/i.test(m());
-}
 function ie() {
-	return typeof navigator < "u" && navigator.userAgent === "Cloudflare-Workers";
+	return typeof window < "u" && !!(window.cordova || window.phonegap || window.PhoneGap) && /ios|iphone|ipod|ipad|android|blackberry|iemobile/i.test(p());
 }
 function ae() {
+	return typeof navigator < "u" && navigator.userAgent === "Cloudflare-Workers";
+}
+function oe() {
 	let e = typeof chrome == "object" ? chrome.runtime : typeof browser == "object" ? browser.runtime : void 0;
 	return typeof e == "object" && e.id !== void 0;
 }
-function oe() {
+function se() {
 	return typeof navigator == "object" && navigator.product === "ReactNative";
 }
-function se() {
-	let e = m();
+function ce() {
+	let e = p();
 	return e.indexOf("MSIE ") >= 0 || e.indexOf("Trident/") >= 0;
 }
-function ce() {
+function le() {
 	try {
 		return typeof indexedDB == "object";
 	} catch {
 		return !1;
 	}
 }
-function le() {
+function ue() {
 	return new Promise((e, t) => {
 		try {
 			let n = !0, r = "validate-browser-context-for-indexeddb-analytics-module", i = self.indexedDB.open(r);
@@ -178,17 +178,17 @@ function le() {
 		}
 	});
 }
-var ue = "FirebaseError", h = class e extends Error {
+var de = "FirebaseError", m = class e extends Error {
 	constructor(t, n, r) {
-		super(n), this.code = t, this.customData = r, this.name = ue, Object.setPrototypeOf(this, e.prototype), Error.captureStackTrace && Error.captureStackTrace(this, de.prototype.create);
+		super(n), this.code = t, this.customData = r, this.name = de, Object.setPrototypeOf(this, e.prototype), Error.captureStackTrace && Error.captureStackTrace(this, h.prototype.create);
 	}
-}, de = class {
+}, h = class {
 	constructor(e, t, n) {
 		this.service = e, this.serviceName = t, this.errors = n;
 	}
 	create(e, ...t) {
 		let n = t[0] || {}, r = `${this.service}/${e}`, i = this.errors[e], a = i ? fe(i, n) : "Error";
-		return new h(r, `${this.serviceName}: ${a} (${r}).`, n);
+		return new m(r, `${this.serviceName}: ${a} (${r}).`, n);
 	}
 };
 function fe(e, t) {
@@ -233,14 +233,14 @@ function g(e, t) {
 function me(e) {
 	return typeof e == "object" && !!e;
 }
-function he(e) {
+function _(e) {
 	let t = [];
 	for (let [n, r] of Object.entries(e)) Array.isArray(r) ? r.forEach((e) => {
 		t.push(encodeURIComponent(n) + "=" + encodeURIComponent(e));
 	}) : t.push(encodeURIComponent(n) + "=" + encodeURIComponent(r));
 	return t.length ? "&" + t.join("&") : "";
 }
-function ge(e) {
+function he(e) {
 	let t = {};
 	return e.replace(/^\?/, "").split("&").forEach((e) => {
 		if (e) {
@@ -249,17 +249,17 @@ function ge(e) {
 		}
 	}), t;
 }
-function _e(e) {
+function ge(e) {
 	let t = e.indexOf("?");
 	if (!t) return "";
 	let n = e.indexOf("#", t);
 	return e.substring(t, n > 0 ? n : void 0);
 }
-function ve(e, t) {
-	let n = new ye(e, t);
+function _e(e, t) {
+	let n = new ve(e, t);
 	return n.subscribe.bind(n);
 }
-var ye = class {
+var ve = class {
 	constructor(e, t) {
 		this.observers = [], this.unsubscribes = [], this.observerCount = 0, this.task = Promise.resolve(), this.finalized = !1, this.onNoObservers = t, this.task.then(() => {
 			e(this);
@@ -285,7 +285,7 @@ var ye = class {
 	subscribe(e, t, n) {
 		let r;
 		if (e === void 0 && t === void 0 && n === void 0) throw Error("Missing Observer.");
-		r = be(e, [
+		r = ye(e, [
 			"next",
 			"error",
 			"complete"
@@ -293,7 +293,7 @@ var ye = class {
 			next: e,
 			error: t,
 			complete: n
-		}, r.next === void 0 && (r.next = xe), r.error === void 0 && (r.error = xe), r.complete === void 0 && (r.complete = xe);
+		}, r.next === void 0 && (r.next = be), r.error === void 0 && (r.error = be), r.complete === void 0 && (r.complete = be);
 		let i = this.unsubscribeOne.bind(this, this.observers.length);
 		return this.finalized && this.task.then(() => {
 			try {
@@ -322,27 +322,27 @@ var ye = class {
 		}));
 	}
 };
-function be(e, t) {
+function ye(e, t) {
 	if (typeof e != "object" || !e) return !1;
 	for (let n of t) if (n in e && typeof e[n] == "function") return !0;
 	return !1;
 }
-function xe() {}
-function _(e) {
+function be() {}
+function v(e) {
 	return e && e._delegate ? e._delegate : e;
 }
-function Se(e) {
+function xe(e) {
 	try {
 		return (e.startsWith("http://") || e.startsWith("https://") ? new URL(e).hostname : e).endsWith(".cloudworkstations.dev");
 	} catch {
 		return !1;
 	}
 }
-async function Ce(e) {
+async function Se(e) {
 	return (await fetch(e, { credentials: "include" })).ok;
 }
 // node_modules/@firebase/component/dist/esm/index.esm.js
-var v = class {
+var y = class {
 	constructor(e, t, n) {
 		this.name = e, this.instanceFactory = t, this.type = n, this.multipleInstances = !1, this.serviceProps = {}, this.instantiationMode = "LAZY", this.onInstanceCreated = null;
 	}
@@ -358,14 +358,14 @@ var v = class {
 	setInstanceCreatedCallback(e) {
 		return this.onInstanceCreated = e, this;
 	}
-}, y = "[DEFAULT]", we = class {
+}, b = "[DEFAULT]", Ce = class {
 	constructor(e, t) {
 		this.name = e, this.container = t, this.component = null, this.instances = /* @__PURE__ */ new Map(), this.instancesDeferred = /* @__PURE__ */ new Map(), this.instancesOptions = /* @__PURE__ */ new Map(), this.onInitCallbacks = /* @__PURE__ */ new Map();
 	}
 	get(e) {
 		let t = this.normalizeInstanceIdentifier(e);
 		if (!this.instancesDeferred.has(t)) {
-			let e = new ne();
+			let e = new re();
 			if (this.instancesDeferred.set(t, e), this.isInitialized(t) || this.shouldAutoInitialize()) try {
 				let n = this.getOrInitializeService({ instanceIdentifier: t });
 				n && e.resolve(n);
@@ -391,8 +391,8 @@ var v = class {
 		if (e.name !== this.name) throw Error(`Mismatching Component ${e.name} for Provider ${this.name}.`);
 		if (this.component) throw Error(`Component for ${this.name} has already been provided`);
 		if (this.component = e, this.shouldAutoInitialize()) {
-			if (Ee(e)) try {
-				this.getOrInitializeService({ instanceIdentifier: y });
+			if (Te(e)) try {
+				this.getOrInitializeService({ instanceIdentifier: b });
 			} catch {}
 			for (let [e, t] of this.instancesDeferred.entries()) {
 				let n = this.normalizeInstanceIdentifier(e);
@@ -403,7 +403,7 @@ var v = class {
 			}
 		}
 	}
-	clearInstance(e = y) {
+	clearInstance(e = b) {
 		this.instancesDeferred.delete(e), this.instancesOptions.delete(e), this.instances.delete(e);
 	}
 	async delete() {
@@ -413,10 +413,10 @@ var v = class {
 	isComponentSet() {
 		return this.component != null;
 	}
-	isInitialized(e = y) {
+	isInitialized(e = b) {
 		return this.instances.has(e);
 	}
-	getOptions(e = y) {
+	getOptions(e = b) {
 		return this.instancesOptions.get(e) || {};
 	}
 	initialize(e = {}) {
@@ -447,27 +447,27 @@ var v = class {
 	getOrInitializeService({ instanceIdentifier: e, options: t = {} }) {
 		let n = this.instances.get(e);
 		if (!n && this.component && (n = this.component.instanceFactory(this.container, {
-			instanceIdentifier: Te(e),
+			instanceIdentifier: we(e),
 			options: t
 		}), this.instances.set(e, n), this.instancesOptions.set(e, t), this.invokeOnInitCallbacks(n, e), this.component.onInstanceCreated)) try {
 			this.component.onInstanceCreated(this.container, e, n);
 		} catch {}
 		return n || null;
 	}
-	normalizeInstanceIdentifier(e = y) {
-		return this.component ? this.component.multipleInstances ? e : y : e;
+	normalizeInstanceIdentifier(e = b) {
+		return this.component ? this.component.multipleInstances ? e : b : e;
 	}
 	shouldAutoInitialize() {
 		return !!this.component && this.component.instantiationMode !== "EXPLICIT";
 	}
 };
-function Te(e) {
-	return e === y ? void 0 : e;
+function we(e) {
+	return e === b ? void 0 : e;
 }
-function Ee(e) {
+function Te(e) {
 	return e.instantiationMode === "EAGER";
 }
-var De = class {
+var Ee = class {
 	constructor(e) {
 		this.name = e, this.providers = /* @__PURE__ */ new Map();
 	}
@@ -481,47 +481,47 @@ var De = class {
 	}
 	getProvider(e) {
 		if (this.providers.has(e)) return this.providers.get(e);
-		let t = new we(e, this);
+		let t = new Ce(e, this);
 		return this.providers.set(e, t), t;
 	}
 	getProviders() {
 		return Array.from(this.providers.values());
 	}
-}, Oe = [], b;
+}, De = [], x;
 (function(e) {
 	e[e.DEBUG = 0] = "DEBUG", e[e.VERBOSE = 1] = "VERBOSE", e[e.INFO = 2] = "INFO", e[e.WARN = 3] = "WARN", e[e.ERROR = 4] = "ERROR", e[e.SILENT = 5] = "SILENT";
-})(b ||= {});
-var ke = {
-	debug: b.DEBUG,
-	verbose: b.VERBOSE,
-	info: b.INFO,
-	warn: b.WARN,
-	error: b.ERROR,
-	silent: b.SILENT
-}, Ae = b.INFO, je = {
-	[b.DEBUG]: "log",
-	[b.VERBOSE]: "log",
-	[b.INFO]: "info",
-	[b.WARN]: "warn",
-	[b.ERROR]: "error"
-}, Me = (e, t, ...n) => {
+})(x ||= {});
+var Oe = {
+	debug: x.DEBUG,
+	verbose: x.VERBOSE,
+	info: x.INFO,
+	warn: x.WARN,
+	error: x.ERROR,
+	silent: x.SILENT
+}, ke = x.INFO, Ae = {
+	[x.DEBUG]: "log",
+	[x.VERBOSE]: "log",
+	[x.INFO]: "info",
+	[x.WARN]: "warn",
+	[x.ERROR]: "error"
+}, je = (e, t, ...n) => {
 	if (t < e.logLevel) return;
-	let r = (/* @__PURE__ */ new Date()).toISOString(), i = je[t];
+	let r = (/* @__PURE__ */ new Date()).toISOString(), i = Ae[t];
 	if (i) console[i](`[${r}]  ${e.name}:`, ...n);
 	else throw Error(`Attempted to log a message with an invalid logType (value: ${t})`);
-}, Ne = class {
+}, Me = class {
 	constructor(e) {
-		this.name = e, this._logLevel = Ae, this._logHandler = Me, this._userLogHandler = null, Oe.push(this);
+		this.name = e, this._logLevel = ke, this._logHandler = je, this._userLogHandler = null, De.push(this);
 	}
 	get logLevel() {
 		return this._logLevel;
 	}
 	set logLevel(e) {
-		if (!(e in b)) throw TypeError(`Invalid value "${e}" assigned to \`logLevel\``);
+		if (!(e in x)) throw TypeError(`Invalid value "${e}" assigned to \`logLevel\``);
 		this._logLevel = e;
 	}
 	setLogLevel(e) {
-		this._logLevel = typeof e == "string" ? ke[e] : e;
+		this._logLevel = typeof e == "string" ? Oe[e] : e;
 	}
 	get logHandler() {
 		return this._logHandler;
@@ -537,23 +537,23 @@ var ke = {
 		this._userLogHandler = e;
 	}
 	debug(...e) {
-		this._userLogHandler && this._userLogHandler(this, b.DEBUG, ...e), this._logHandler(this, b.DEBUG, ...e);
+		this._userLogHandler && this._userLogHandler(this, x.DEBUG, ...e), this._logHandler(this, x.DEBUG, ...e);
 	}
 	log(...e) {
-		this._userLogHandler && this._userLogHandler(this, b.VERBOSE, ...e), this._logHandler(this, b.VERBOSE, ...e);
+		this._userLogHandler && this._userLogHandler(this, x.VERBOSE, ...e), this._logHandler(this, x.VERBOSE, ...e);
 	}
 	info(...e) {
-		this._userLogHandler && this._userLogHandler(this, b.INFO, ...e), this._logHandler(this, b.INFO, ...e);
+		this._userLogHandler && this._userLogHandler(this, x.INFO, ...e), this._logHandler(this, x.INFO, ...e);
 	}
 	warn(...e) {
-		this._userLogHandler && this._userLogHandler(this, b.WARN, ...e), this._logHandler(this, b.WARN, ...e);
+		this._userLogHandler && this._userLogHandler(this, x.WARN, ...e), this._logHandler(this, x.WARN, ...e);
 	}
 	error(...e) {
-		this._userLogHandler && this._userLogHandler(this, b.ERROR, ...e), this._logHandler(this, b.ERROR, ...e);
+		this._userLogHandler && this._userLogHandler(this, x.ERROR, ...e), this._logHandler(this, x.ERROR, ...e);
 	}
-}, Pe = (e, t) => t.some((t) => e instanceof t), Fe, Ie;
-function Le() {
-	return Fe ||= [
+}, Ne = (e, t) => t.some((t) => e instanceof t), Pe, Fe;
+function Ie() {
+	return Pe ||= [
 		IDBDatabase,
 		IDBObjectStore,
 		IDBIndex,
@@ -561,31 +561,31 @@ function Le() {
 		IDBTransaction
 	];
 }
-function Re() {
-	return Ie ||= [
+function Le() {
+	return Fe ||= [
 		IDBCursor.prototype.advance,
 		IDBCursor.prototype.continue,
 		IDBCursor.prototype.continuePrimaryKey
 	];
 }
-var ze = /* @__PURE__ */ new WeakMap(), Be = /* @__PURE__ */ new WeakMap(), Ve = /* @__PURE__ */ new WeakMap(), He = /* @__PURE__ */ new WeakMap(), Ue = /* @__PURE__ */ new WeakMap();
-function We(e) {
+var Re = /* @__PURE__ */ new WeakMap(), ze = /* @__PURE__ */ new WeakMap(), Be = /* @__PURE__ */ new WeakMap(), Ve = /* @__PURE__ */ new WeakMap(), He = /* @__PURE__ */ new WeakMap();
+function Ue(e) {
 	let t = new Promise((t, n) => {
 		let r = () => {
 			e.removeEventListener("success", i), e.removeEventListener("error", a);
 		}, i = () => {
-			t(x(e.result)), r();
+			t(S(e.result)), r();
 		}, a = () => {
 			n(e.error), r();
 		};
 		e.addEventListener("success", i), e.addEventListener("error", a);
 	});
 	return t.then((t) => {
-		t instanceof IDBCursor && ze.set(t, e);
-	}).catch(() => {}), Ue.set(t, e), t;
+		t instanceof IDBCursor && Re.set(t, e);
+	}).catch(() => {}), He.set(t, e), t;
 }
-function Ge(e) {
-	if (Be.has(e)) return;
+function We(e) {
+	if (ze.has(e)) return;
 	let t = new Promise((t, n) => {
 		let r = () => {
 			e.removeEventListener("complete", i), e.removeEventListener("error", a), e.removeEventListener("abort", a);
@@ -596,16 +596,16 @@ function Ge(e) {
 		};
 		e.addEventListener("complete", i), e.addEventListener("error", a), e.addEventListener("abort", a);
 	});
-	Be.set(e, t);
+	ze.set(e, t);
 }
-var Ke = {
+var Ge = {
 	get(e, t, n) {
 		if (e instanceof IDBTransaction) {
-			if (t === "done") return Be.get(e);
-			if (t === "objectStoreNames") return e.objectStoreNames || Ve.get(e);
+			if (t === "done") return ze.get(e);
+			if (t === "objectStoreNames") return e.objectStoreNames || Be.get(e);
 			if (t === "store") return n.objectStoreNames[1] ? void 0 : n.objectStore(n.objectStoreNames[0]);
 		}
-		return x(e[t]);
+		return S(e[t]);
 	},
 	set(e, t, n) {
 		return e[t] = n, !0;
@@ -614,74 +614,74 @@ var Ke = {
 		return e instanceof IDBTransaction && (t === "done" || t === "store") || t in e;
 	}
 };
-function qe(e) {
-	Ke = e(Ke);
+function Ke(e) {
+	Ge = e(Ge);
 }
-function Je(e) {
+function qe(e) {
 	return e === IDBDatabase.prototype.transaction && !("objectStoreNames" in IDBTransaction.prototype) ? function(t, ...n) {
-		let r = e.call(Xe(this), t, ...n);
-		return Ve.set(r, t.sort ? t.sort() : [t]), x(r);
-	} : Re().includes(e) ? function(...t) {
-		return e.apply(Xe(this), t), x(ze.get(this));
+		let r = e.call(Ye(this), t, ...n);
+		return Be.set(r, t.sort ? t.sort() : [t]), S(r);
+	} : Le().includes(e) ? function(...t) {
+		return e.apply(Ye(this), t), S(Re.get(this));
 	} : function(...t) {
-		return x(e.apply(Xe(this), t));
+		return S(e.apply(Ye(this), t));
 	};
 }
-function Ye(e) {
-	return typeof e == "function" ? Je(e) : (e instanceof IDBTransaction && Ge(e), Pe(e, Le()) ? new Proxy(e, Ke) : e);
+function Je(e) {
+	return typeof e == "function" ? qe(e) : (e instanceof IDBTransaction && We(e), Ne(e, Ie()) ? new Proxy(e, Ge) : e);
 }
-function x(e) {
-	if (e instanceof IDBRequest) return We(e);
-	if (He.has(e)) return He.get(e);
-	let t = Ye(e);
-	return t !== e && (He.set(e, t), Ue.set(t, e)), t;
+function S(e) {
+	if (e instanceof IDBRequest) return Ue(e);
+	if (Ve.has(e)) return Ve.get(e);
+	let t = Je(e);
+	return t !== e && (Ve.set(e, t), He.set(t, e)), t;
 }
-var Xe = (e) => Ue.get(e);
+var Ye = (e) => He.get(e);
 // node_modules/idb/build/index.js
-function Ze(e, t, { blocked: n, upgrade: r, blocking: i, terminated: a } = {}) {
-	let o = indexedDB.open(e, t), s = x(o);
+function Xe(e, t, { blocked: n, upgrade: r, blocking: i, terminated: a } = {}) {
+	let o = indexedDB.open(e, t), s = S(o);
 	return r && o.addEventListener("upgradeneeded", (e) => {
-		r(x(o.result), e.oldVersion, e.newVersion, x(o.transaction), e);
+		r(S(o.result), e.oldVersion, e.newVersion, S(o.transaction), e);
 	}), n && o.addEventListener("blocked", (e) => n(e.oldVersion, e.newVersion, e)), s.then((e) => {
 		a && e.addEventListener("close", () => a()), i && e.addEventListener("versionchange", (e) => i(e.oldVersion, e.newVersion, e));
 	}).catch(() => {}), s;
 }
-var Qe = [
+var Ze = [
 	"get",
 	"getKey",
 	"getAll",
 	"getAllKeys",
 	"count"
-], $e = [
+], Qe = [
 	"put",
 	"add",
 	"delete",
 	"clear"
-], et = /* @__PURE__ */ new Map();
-function tt(e, t) {
+], $e = /* @__PURE__ */ new Map();
+function et(e, t) {
 	if (!(e instanceof IDBDatabase && !(t in e) && typeof t == "string")) return;
-	if (et.get(t)) return et.get(t);
-	let n = t.replace(/FromIndex$/, ""), r = t !== n, i = $e.includes(n);
-	if (!(n in (r ? IDBIndex : IDBObjectStore).prototype) || !(i || Qe.includes(n))) return;
+	if ($e.get(t)) return $e.get(t);
+	let n = t.replace(/FromIndex$/, ""), r = t !== n, i = Qe.includes(n);
+	if (!(n in (r ? IDBIndex : IDBObjectStore).prototype) || !(i || Ze.includes(n))) return;
 	let a = async function(e, ...t) {
 		let a = this.transaction(e, i ? "readwrite" : "readonly"), o = a.store;
 		return r && (o = o.index(t.shift())), (await Promise.all([o[n](...t), i && a.done]))[0];
 	};
-	return et.set(t, a), a;
+	return $e.set(t, a), a;
 }
-qe((e) => ({
+Ke((e) => ({
 	...e,
-	get: (t, n, r) => tt(t, n) || e.get(t, n, r),
-	has: (t, n) => !!tt(t, n) || e.has(t, n)
+	get: (t, n, r) => et(t, n) || e.get(t, n, r),
+	has: (t, n) => !!et(t, n) || e.has(t, n)
 }));
 // node_modules/@firebase/app/dist/esm/index.esm.js
-var nt = class {
+var tt = class {
 	constructor(e) {
 		this.container = e;
 	}
 	getPlatformInfoString() {
 		return this.container.getProviders().map((e) => {
-			if (rt(e)) {
+			if (nt(e)) {
 				let t = e.getImmediate();
 				return `${t.library}/${t.version}`;
 			}
@@ -689,63 +689,63 @@ var nt = class {
 		}).filter((e) => e).join(" ");
 	}
 };
-function rt(e) {
+function nt(e) {
 	return e.getComponent()?.type === "VERSION";
 }
-var it = "@firebase/app", at = "0.16.5", S = new Ne("@firebase/app"), ot = "@firebase/app-compat", st = "@firebase/analytics-compat", ct = "@firebase/analytics", lt = "@firebase/app-check-compat", ut = "@firebase/app-check", dt = "@firebase/auth", ft = "@firebase/auth-compat", pt = "@firebase/crashlytics", mt = "@firebase/database", ht = "@firebase/data-connect", gt = "@firebase/database-compat", _t = "@firebase/functions", vt = "@firebase/functions-compat", yt = "@firebase/installations", bt = "@firebase/installations-compat", xt = "@firebase/messaging", St = "@firebase/messaging-compat", Ct = "@firebase/performance", wt = "@firebase/performance-compat", Tt = "@firebase/remote-config", Et = "@firebase/remote-config-compat", Dt = "@firebase/storage", Ot = "@firebase/storage-compat", kt = "@firebase/firestore", At = "@firebase/ai", jt = "@firebase/firestore-compat", Mt = "firebase", Nt = "13.2.0", Pt = "[DEFAULT]", Ft = {
-	[it]: "fire-core",
-	[ot]: "fire-core-compat",
-	[ct]: "fire-analytics",
-	[st]: "fire-analytics-compat",
-	[ut]: "fire-app-check",
-	[lt]: "fire-app-check-compat",
-	[dt]: "fire-auth",
-	[ft]: "fire-auth-compat",
-	[pt]: "fire-cls",
-	[mt]: "fire-rtdb",
-	[ht]: "fire-data-connect",
-	[gt]: "fire-rtdb-compat",
-	[_t]: "fire-fn",
-	[vt]: "fire-fn-compat",
-	[yt]: "fire-iid",
-	[bt]: "fire-iid-compat",
-	[xt]: "fire-fcm",
-	[St]: "fire-fcm-compat",
-	[Ct]: "fire-perf",
-	[wt]: "fire-perf-compat",
-	[Tt]: "fire-rc",
-	[Et]: "fire-rc-compat",
-	[Dt]: "fire-gcs",
-	[Ot]: "fire-gcs-compat",
-	[kt]: "fire-fst",
-	[jt]: "fire-fst-compat",
-	[At]: "fire-vertex",
+var rt = "@firebase/app", it = "0.16.5", C = new Me("@firebase/app"), at = "@firebase/app-compat", ot = "@firebase/analytics-compat", st = "@firebase/analytics", ct = "@firebase/app-check-compat", lt = "@firebase/app-check", ut = "@firebase/auth", dt = "@firebase/auth-compat", ft = "@firebase/crashlytics", pt = "@firebase/database", mt = "@firebase/data-connect", ht = "@firebase/database-compat", gt = "@firebase/functions", _t = "@firebase/functions-compat", vt = "@firebase/installations", yt = "@firebase/installations-compat", bt = "@firebase/messaging", xt = "@firebase/messaging-compat", St = "@firebase/performance", Ct = "@firebase/performance-compat", wt = "@firebase/remote-config", Tt = "@firebase/remote-config-compat", Et = "@firebase/storage", Dt = "@firebase/storage-compat", Ot = "@firebase/firestore", kt = "@firebase/ai", At = "@firebase/firestore-compat", jt = "firebase", Mt = "13.2.0", Nt = "[DEFAULT]", Pt = {
+	[rt]: "fire-core",
+	[at]: "fire-core-compat",
+	[st]: "fire-analytics",
+	[ot]: "fire-analytics-compat",
+	[lt]: "fire-app-check",
+	[ct]: "fire-app-check-compat",
+	[ut]: "fire-auth",
+	[dt]: "fire-auth-compat",
+	[ft]: "fire-cls",
+	[pt]: "fire-rtdb",
+	[mt]: "fire-data-connect",
+	[ht]: "fire-rtdb-compat",
+	[gt]: "fire-fn",
+	[_t]: "fire-fn-compat",
+	[vt]: "fire-iid",
+	[yt]: "fire-iid-compat",
+	[bt]: "fire-fcm",
+	[xt]: "fire-fcm-compat",
+	[St]: "fire-perf",
+	[Ct]: "fire-perf-compat",
+	[wt]: "fire-rc",
+	[Tt]: "fire-rc-compat",
+	[Et]: "fire-gcs",
+	[Dt]: "fire-gcs-compat",
+	[Ot]: "fire-fst",
+	[At]: "fire-fst-compat",
+	[kt]: "fire-vertex",
 	"fire-js": "fire-js",
-	[Mt]: "fire-js-all"
-}, It = /* @__PURE__ */ new Map(), Lt = /* @__PURE__ */ new Map(), Rt = /* @__PURE__ */ new Map();
-function zt(e, t) {
+	[jt]: "fire-js-all"
+}, Ft = /* @__PURE__ */ new Map(), It = /* @__PURE__ */ new Map(), Lt = /* @__PURE__ */ new Map();
+function Rt(e, t) {
 	try {
 		e.container.addComponent(t);
 	} catch (n) {
-		S.debug(`Component ${t.name} failed to register with FirebaseApp ${e.name}`, n);
+		C.debug(`Component ${t.name} failed to register with FirebaseApp ${e.name}`, n);
 	}
 }
-function Bt(e) {
+function zt(e) {
 	let t = e.name;
-	if (Rt.has(t)) return S.debug(`There were multiple attempts to register component ${t}.`), !1;
-	Rt.set(t, e);
-	for (let t of It.values()) zt(t, e);
-	for (let t of Lt.values()) zt(t, e);
+	if (Lt.has(t)) return C.debug(`There were multiple attempts to register component ${t}.`), !1;
+	Lt.set(t, e);
+	for (let t of Ft.values()) Rt(t, e);
+	for (let t of It.values()) Rt(t, e);
 	return !0;
 }
-function Vt(e, t) {
+function Bt(e, t) {
 	let n = e.container.getProvider("heartbeat").getImmediate({ optional: !0 });
 	return n && n.triggerHeartbeat(), e.container.getProvider(t);
 }
-function C(e) {
+function w(e) {
 	return e != null && e.settings !== void 0;
 }
-var w = new de("app", "Firebase", {
+var T = new h("app", "Firebase", {
 	"no-app": "No Firebase App '{$appName}' has been created - call initializeApp() first",
 	"bad-app-name": "Illegal App name: '{$appName}'",
 	"duplicate-app": "Firebase App named '{$appName}' already exists with different {$mismatchedParam}. Existing: '{$oldValue}'. New: '{$newValue}'.",
@@ -760,9 +760,9 @@ var w = new de("app", "Firebase", {
 	"idb-delete": "Error thrown when deleting from IndexedDB. Original error: {$originalErrorMessage}.",
 	"finalization-registry-not-supported": "FirebaseServerApp deleteOnDeref field defined but the JS runtime does not support FinalizationRegistry.",
 	"invalid-server-app-environment": "FirebaseServerApp is not for use in browser environments."
-}), Ht = class {
+}), Vt = class {
 	constructor(e, t, n) {
-		this._isDeleted = !1, this._options = { ...e }, this._config = { ...t }, this._name = t.name, this._automaticDataCollectionEnabled = t.automaticDataCollectionEnabled, this._container = n, this.container.addComponent(new v("app", () => this, "PUBLIC"));
+		this._isDeleted = !1, this._options = { ...e }, this._config = { ...t }, this._name = t.name, this._automaticDataCollectionEnabled = t.automaticDataCollectionEnabled, this._container = n, this.container.addComponent(new y("app", () => this, "PUBLIC"));
 	}
 	get automaticDataCollectionEnabled() {
 		return this.checkDestroyed(), this._automaticDataCollectionEnabled;
@@ -789,136 +789,136 @@ var w = new de("app", "Firebase", {
 		this._isDeleted = e;
 	}
 	checkDestroyed() {
-		if (this.isDeleted) throw w.create("app-deleted", { appName: this._name });
+		if (this.isDeleted) throw T.create("app-deleted", { appName: this._name });
 	}
-}, Ut = Nt;
-function Wt(e, t = {}) {
+}, E = Mt;
+function Ht(e, t = {}) {
 	let n = e;
 	typeof t != "object" && (t = { name: t });
 	let r = {
-		name: Pt,
+		name: Nt,
 		automaticDataCollectionEnabled: !0,
 		...t
 	}, i = r.name;
-	if (typeof i != "string" || !i) throw w.create("bad-app-name", { appName: String(i) });
-	if (n ||= ee(), !n) throw w.create("no-options");
-	let a = It.get(i);
+	if (typeof i != "string" || !i) throw T.create("bad-app-name", { appName: String(i) });
+	if (n ||= te(), !n) throw T.create("no-options");
+	let a = Ft.get(i);
 	if (a) {
-		if (!g(n, a.options)) throw w.create("duplicate-app", {
+		if (!g(n, a.options)) throw T.create("duplicate-app", {
 			appName: i,
 			mismatchedParam: "options",
 			oldValue: JSON.stringify(a.options),
 			newValue: JSON.stringify(n)
 		});
 		if (g(r, a.config)) return a;
-		throw w.create("duplicate-app", {
+		throw T.create("duplicate-app", {
 			appName: i,
 			mismatchedParam: "config",
 			oldValue: JSON.stringify(a.config),
 			newValue: JSON.stringify(r)
 		});
 	}
-	let o = new De(i);
-	for (let e of Rt.values()) o.addComponent(e);
-	let s = new Ht(n, r, o);
-	return It.set(i, s), s;
+	let o = new Ee(i);
+	for (let e of Lt.values()) o.addComponent(e);
+	let s = new Vt(n, r, o);
+	return Ft.set(i, s), s;
 }
-function Gt(e = Pt) {
-	let t = It.get(e);
-	if (!t && e === "[DEFAULT]" && ee()) return Wt();
-	if (!t) throw w.create("no-app", { appName: e });
+function Ut(e = Nt) {
+	let t = Ft.get(e);
+	if (!t && e === "[DEFAULT]" && te()) return Ht();
+	if (!t) throw T.create("no-app", { appName: e });
 	return t;
 }
-function T(e, t, n) {
-	let r = Ft[e] ?? e;
+function D(e, t, n) {
+	let r = Pt[e] ?? e;
 	n && (r += `-${n}`);
 	let i = r.match(/\s|\//), a = t.match(/\s|\//);
 	if (i || a) {
 		let e = [`Unable to register library "${r}" with version "${t}":`];
-		i && e.push(`library name "${r}" contains illegal characters (whitespace or "/")`), i && a && e.push("and"), a && e.push(`version name "${t}" contains illegal characters (whitespace or "/")`), S.warn(e.join(" "));
-	} else Bt(new v(`${r}-version`, () => ({
+		i && e.push(`library name "${r}" contains illegal characters (whitespace or "/")`), i && a && e.push("and"), a && e.push(`version name "${t}" contains illegal characters (whitespace or "/")`), C.warn(e.join(" "));
+	} else zt(new y(`${r}-version`, () => ({
 		library: r,
 		version: t
 	}), "VERSION"));
 }
-var Kt = "firebase-heartbeat-database", qt = 1, E = "firebase-heartbeat-store", Jt = null;
-function Yt() {
-	return Jt ||= Ze(Kt, qt, { upgrade: (e, t) => {
+var Wt = "firebase-heartbeat-database", Gt = 1, O = "firebase-heartbeat-store", Kt = null;
+function qt() {
+	return Kt ||= Xe(Wt, Gt, { upgrade: (e, t) => {
 		if (t === 0) try {
-			e.createObjectStore(E);
+			e.createObjectStore(O);
 		} catch (e) {
 			console.warn(e);
 		}
 	} }).catch((e) => {
-		throw w.create("idb-open", { originalErrorMessage: e.message });
-	}), Jt;
+		throw T.create("idb-open", { originalErrorMessage: e.message });
+	}), Kt;
 }
-async function Xt(e) {
+async function Jt(e) {
 	try {
-		let t = (await Yt()).transaction(E), n = await t.objectStore(E).get(Qt(e));
+		let t = (await qt()).transaction(O), n = await t.objectStore(O).get(Xt(e));
 		return await t.done, n;
 	} catch (e) {
-		if (e instanceof h) S.warn(e.message);
+		if (e instanceof m) C.warn(e.message);
 		else {
-			let t = w.create("idb-get", { originalErrorMessage: e?.message });
-			S.warn(t.message);
+			let t = T.create("idb-get", { originalErrorMessage: e?.message });
+			C.warn(t.message);
 		}
 	}
 }
-async function Zt(e, t) {
+async function Yt(e, t) {
 	try {
-		let n = (await Yt()).transaction(E, "readwrite");
-		await n.objectStore(E).put(t, Qt(e)), await n.done;
+		let n = (await qt()).transaction(O, "readwrite");
+		await n.objectStore(O).put(t, Xt(e)), await n.done;
 	} catch (e) {
-		if (e instanceof h) S.warn(e.message);
+		if (e instanceof m) C.warn(e.message);
 		else {
-			let t = w.create("idb-set", { originalErrorMessage: e?.message });
-			S.warn(t.message);
+			let t = T.create("idb-set", { originalErrorMessage: e?.message });
+			C.warn(t.message);
 		}
 	}
 }
-function Qt(e) {
+function Xt(e) {
 	return `${e.name}!${e.options.appId}`;
 }
-var $t = 1024, en = 30, tn = class {
+var Zt = 1024, Qt = 30, $t = class {
 	constructor(e) {
 		this.container = e, this._heartbeatsCache = null;
 		let t = this.container.getProvider("app").getImmediate();
-		this._storage = new an(t), this._heartbeatsCachePromise = this._storage.read().then((e) => (this._heartbeatsCache = e, e));
+		this._storage = new nn(t), this._heartbeatsCachePromise = this._storage.read().then((e) => (this._heartbeatsCache = e, e));
 	}
 	async triggerHeartbeat() {
 		try {
-			let e = this.container.getProvider("platform-logger").getImmediate().getPlatformInfoString(), t = nn();
+			let e = this.container.getProvider("platform-logger").getImmediate().getPlatformInfoString(), t = en();
 			if (this._heartbeatsCache?.heartbeats == null && (this._heartbeatsCache = await this._heartbeatsCachePromise, this._heartbeatsCache?.heartbeats == null) || this._heartbeatsCache.lastSentHeartbeatDate === t || this._heartbeatsCache.heartbeats.some((e) => e.date === t)) return;
 			if (this._heartbeatsCache.heartbeats.push({
 				date: t,
 				agent: e
-			}), this._heartbeatsCache.heartbeats.length > en) {
-				let e = sn(this._heartbeatsCache.heartbeats);
+			}), this._heartbeatsCache.heartbeats.length > Qt) {
+				let e = an(this._heartbeatsCache.heartbeats);
 				this._heartbeatsCache.heartbeats.splice(e, 1);
 			}
 			return this._storage.overwrite(this._heartbeatsCache);
 		} catch (e) {
-			S.warn(e);
+			C.warn(e);
 		}
 	}
 	async getHeartbeatsHeader() {
 		try {
 			if (this._heartbeatsCache === null && await this._heartbeatsCachePromise, this._heartbeatsCache?.heartbeats == null || this._heartbeatsCache.heartbeats.length === 0) return "";
-			let e = nn(), { heartbeatsToSend: t, unsentEntries: n } = rn(this._heartbeatsCache.heartbeats), r = o(JSON.stringify({
+			let e = en(), { heartbeatsToSend: t, unsentEntries: n } = tn(this._heartbeatsCache.heartbeats), r = o(JSON.stringify({
 				version: 2,
 				heartbeats: t
 			}));
 			return this._heartbeatsCache.lastSentHeartbeatDate = e, n.length > 0 ? (this._heartbeatsCache.heartbeats = n, await this._storage.overwrite(this._heartbeatsCache)) : (this._heartbeatsCache.heartbeats = [], this._storage.overwrite(this._heartbeatsCache)), r;
 		} catch (e) {
-			return S.warn(e), "";
+			return C.warn(e), "";
 		}
 	}
 };
-function nn() {
+function en() {
 	return (/* @__PURE__ */ new Date()).toISOString().substring(0, 10);
 }
-function rn(e, t = $t) {
+function tn(e, t = Zt) {
 	let n = [], r = e.slice();
 	for (let i of e) {
 		let e = n.find((e) => e.agent === i.agent);
@@ -926,11 +926,11 @@ function rn(e, t = $t) {
 			if (n.push({
 				agent: i.agent,
 				dates: [i.date]
-			}), on(n) > t) {
+			}), rn(n) > t) {
 				n.pop();
 				break;
 			}
-		} else if (e.dates.push(i.date), on(n) > t) {
+		} else if (e.dates.push(i.date), rn(n) > t) {
 			e.dates.pop();
 			break;
 		}
@@ -941,16 +941,16 @@ function rn(e, t = $t) {
 		unsentEntries: r
 	};
 }
-var an = class {
+var nn = class {
 	constructor(e) {
 		this.app = e, this._canUseIndexedDBPromise = this.runIndexedDBEnvironmentCheck();
 	}
 	async runIndexedDBEnvironmentCheck() {
-		return ce() ? le().then(() => !0).catch(() => !1) : !1;
+		return le() ? ue().then(() => !0).catch(() => !1) : !1;
 	}
 	async read() {
 		if (await this._canUseIndexedDBPromise) {
-			let e = await Xt(this.app);
+			let e = await Jt(this.app);
 			return e?.heartbeats ? e : { heartbeats: [] };
 		}
 		return { heartbeats: [] };
@@ -958,7 +958,7 @@ var an = class {
 	async overwrite(e) {
 		if (await this._canUseIndexedDBPromise) {
 			let t = await this.read();
-			return Zt(this.app, {
+			return Yt(this.app, {
 				lastSentHeartbeatDate: e.lastSentHeartbeatDate ?? t.lastSentHeartbeatDate,
 				heartbeats: e.heartbeats
 			});
@@ -967,104 +967,104 @@ var an = class {
 	async add(e) {
 		if (await this._canUseIndexedDBPromise) {
 			let t = await this.read();
-			return Zt(this.app, {
+			return Yt(this.app, {
 				lastSentHeartbeatDate: e.lastSentHeartbeatDate ?? t.lastSentHeartbeatDate,
 				heartbeats: [...t.heartbeats, ...e.heartbeats]
 			});
 		}
 	}
 };
-function on(e) {
+function rn(e) {
 	return o(JSON.stringify({
 		version: 2,
 		heartbeats: e
 	})).length;
 }
-function sn(e) {
+function an(e) {
 	if (e.length === 0) return -1;
 	let t = 0, n = e[0].date;
 	for (let r = 1; r < e.length; r++) e[r].date < n && (n = e[r].date, t = r);
 	return t;
 }
-function cn(e) {
-	Bt(new v("platform-logger", (e) => new nt(e), "PRIVATE")), Bt(new v("heartbeat", (e) => new tn(e), "PRIVATE")), T(it, at, e), T(it, at, "esm2020"), T("fire-js", "");
+function on(e) {
+	zt(new y("platform-logger", (e) => new tt(e), "PRIVATE")), zt(new y("heartbeat", (e) => new $t(e), "PRIVATE")), D(rt, it, e), D(rt, it, "esm2020"), D("fire-js", "");
 }
 // node_modules/firebase/app/dist/esm/index.esm.js
-cn(""), T("firebase", "13.2.0", "app");
+on(""), D("firebase", "13.2.0", "app");
 // node_modules/@firebase/auth/dist/esm/index-Bz2J43nW.js
-function ln() {
+function sn() {
 	return { "dependent-sdk-initialized-before-auth": "Another Firebase SDK was initialized and is trying to use Auth before Auth is initialized. Please be sure to call `initializeAuth` or `getAuth` before starting any other Firebase SDK." };
 }
-var un = ln, dn = new de("auth", "Firebase", ln()), fn = new Ne("@firebase/auth");
-function pn(e, ...t) {
-	fn.logLevel <= b.WARN && fn.warn(`Auth (${Ut}): ${e}`, ...t);
+var cn = sn, ln = new h("auth", "Firebase", sn()), un = new Me("@firebase/auth");
+function dn(e, ...t) {
+	un.logLevel <= x.WARN && un.warn(`Auth (${E}): ${e}`, ...t);
 }
-function mn(e, ...t) {
-	fn.logLevel <= b.ERROR && fn.error(`Auth (${Ut}): ${e}`, ...t);
+function fn(e, ...t) {
+	un.logLevel <= x.ERROR && un.error(`Auth (${E}): ${e}`, ...t);
 }
-function D(e, ...t) {
-	throw gn(e, ...t);
+function k(e, ...t) {
+	throw mn(e, ...t);
 }
-function O(e, ...t) {
-	return gn(e, ...t);
+function A(e, ...t) {
+	return mn(e, ...t);
 }
-function hn(e, t, n) {
-	return new de("auth", "Firebase", {
-		...un(),
+function pn(e, t, n) {
+	return new h("auth", "Firebase", {
+		...cn(),
 		[t]: n
 	}).create(t, { appName: e.name });
 }
-function k(e) {
-	return hn(e, "operation-not-supported-in-this-environment", "Operations that alter the current user are not supported in conjunction with FirebaseServerApp");
+function j(e) {
+	return pn(e, "operation-not-supported-in-this-environment", "Operations that alter the current user are not supported in conjunction with FirebaseServerApp");
 }
-function gn(e, ...t) {
+function mn(e, ...t) {
 	if (typeof e != "string") {
 		let n = t[0], r = [...t.slice(1)];
 		return r[0] && (r[0].appName = e.name), e._errorFactory.create(n, ...r);
 	}
-	return dn.create(e, ...t);
+	return ln.create(e, ...t);
 }
-function A(e, t, ...n) {
-	if (!e) throw gn(t, ...n);
+function M(e, t, ...n) {
+	if (!e) throw mn(t, ...n);
 }
-function j(e) {
+function N(e) {
 	let t = "INTERNAL ASSERTION FAILED: " + e;
-	throw mn(t), Error(t);
+	throw fn(t), Error(t);
 }
-function M(e, t) {
-	e || j(t);
+function P(e, t) {
+	e || N(t);
 }
-function _n() {
+function hn() {
 	return typeof self < "u" && self.location?.href || "";
 }
-function vn() {
-	return yn() === "http:" || yn() === "https:";
+function gn() {
+	return _n() === "http:" || _n() === "https:";
 }
-function yn() {
+function _n() {
 	return typeof self < "u" && self.location?.protocol || null;
 }
-function bn() {
-	return typeof navigator < "u" && navigator && "onLine" in navigator && typeof navigator.onLine == "boolean" && (vn() || ae() || "connection" in navigator) ? navigator.onLine : !0;
+function vn() {
+	return typeof navigator < "u" && navigator && "onLine" in navigator && typeof navigator.onLine == "boolean" && (gn() || oe() || "connection" in navigator) ? navigator.onLine : !0;
 }
-function xn() {
+function yn() {
 	if (typeof navigator > "u") return null;
 	let e = navigator;
 	return e.languages && e.languages[0] || e.language || null;
 }
-var Sn = class {
+var bn = class {
 	constructor(e, t) {
-		this.shortDelay = e, this.longDelay = t, M(t > e, "Short delay should be less than long delay!"), this.isMobile = re() || oe();
+		this.shortDelay = e, this.longDelay = t, P(t > e, "Short delay should be less than long delay!"), this.isMobile = ie() || se();
 	}
 	get() {
-		return bn() ? this.isMobile ? this.longDelay : this.shortDelay : Math.min(5e3, this.shortDelay);
+		return vn() ? this.isMobile ? this.longDelay : this.shortDelay : Math.min(5e3, this.shortDelay);
 	}
 };
-function Cn(e, t) {
-	M(e.emulator, "Emulator should always be set here");
+function xn(e, t) {
+	P(e.emulator, "Emulator should always be set here");
 	let { url: n } = e.emulator;
 	return t ? `${n}${t.startsWith("/") ? t.slice(1) : t}` : n;
 }
-var wn = class {
+var Sn = class {
 	static initialize(e, t, n) {
 		this.fetchImpl = e, t && (this.headersImpl = t), n && (this.responseImpl = n);
 	}
@@ -1073,23 +1073,23 @@ var wn = class {
 		if (typeof self < "u" && "fetch" in self) return self.fetch;
 		if (typeof globalThis < "u" && globalThis.fetch) return globalThis.fetch;
 		if (typeof fetch < "u") return fetch;
-		j("Could not find fetch implementation, make sure you call FetchProvider.initialize() with an appropriate polyfill");
+		N("Could not find fetch implementation, make sure you call FetchProvider.initialize() with an appropriate polyfill");
 	}
 	static headers() {
 		if (this.headersImpl) return this.headersImpl;
 		if (typeof self < "u" && "Headers" in self) return self.Headers;
 		if (typeof globalThis < "u" && globalThis.Headers) return globalThis.Headers;
 		if (typeof Headers < "u") return Headers;
-		j("Could not find Headers implementation, make sure you call FetchProvider.initialize() with an appropriate polyfill");
+		N("Could not find Headers implementation, make sure you call FetchProvider.initialize() with an appropriate polyfill");
 	}
 	static response() {
 		if (this.responseImpl) return this.responseImpl;
 		if (typeof self < "u" && "Response" in self) return self.Response;
 		if (typeof globalThis < "u" && globalThis.Response) return globalThis.Response;
 		if (typeof Response < "u") return Response;
-		j("Could not find Response implementation, make sure you call FetchProvider.initialize() with an appropriate polyfill");
+		N("Could not find Response implementation, make sure you call FetchProvider.initialize() with an appropriate polyfill");
 	}
-}, Tn = {
+}, Cn = {
 	CREDENTIAL_MISMATCH: "custom-token-mismatch",
 	MISSING_CUSTOM_TOKEN: "internal-error",
 	INVALID_IDENTIFIER: "invalid-email",
@@ -1138,25 +1138,25 @@ var wn = class {
 	MISSING_RECAPTCHA_VERSION: "missing-recaptcha-version",
 	INVALID_RECAPTCHA_VERSION: "invalid-recaptcha-version",
 	INVALID_REQ_TYPE: "invalid-req-type"
-}, En = [
+}, wn = [
 	"/v1/accounts:signInWithCustomToken",
 	"/v1/accounts:signInWithEmailLink",
 	"/v1/accounts:signInWithIdp",
 	"/v1/accounts:signInWithPassword",
 	"/v1/accounts:signInWithPhoneNumber",
 	"/v1/token"
-], Dn = new Sn(3e4, 6e4);
-function N(e, t) {
+], Tn = new bn(3e4, 6e4);
+function F(e, t) {
 	return e.tenantId && !t.tenantId ? {
 		...t,
 		tenantId: e.tenantId
 	} : t;
 }
-async function P(e, t, n, r, i = {}) {
-	return On(e, i, async () => {
+async function I(e, t, n, r, i = {}) {
+	return En(e, i, async () => {
 		let i = {}, a = {};
 		r && (t === "GET" ? a = r : i = { body: JSON.stringify(r) });
-		let o = he({
+		let o = _({
 			...a,
 			key: e.config.apiKey
 		}).slice(1), s = await e._getAdditionalHeaders();
@@ -1166,44 +1166,44 @@ async function P(e, t, n, r, i = {}) {
 			headers: s,
 			...i
 		};
-		return ie() || (c.referrerPolicy = "strict-origin-when-cross-origin"), e.emulatorConfig && Se(e.emulatorConfig.host) && (c.credentials = "include"), wn.fetch()(await An(e, e.config.apiHost, n, o), c);
+		return ae() || (c.referrerPolicy = "strict-origin-when-cross-origin"), e.emulatorConfig && xe(e.emulatorConfig.host) && (c.credentials = "include"), Sn.fetch()(await On(e, e.config.apiHost, n, o), c);
 	});
 }
-async function On(e, t, n) {
+async function En(e, t, n) {
 	e._canInitEmulator = !1;
 	let r = {
-		...Tn,
+		...Cn,
 		...t
 	};
 	try {
-		let t = new Mn(e), i = await Promise.race([n(), t.promise]);
+		let t = new An(e), i = await Promise.race([n(), t.promise]);
 		t.clearNetworkTimeout();
 		let a = await i.json();
-		if ("needConfirmation" in a) throw Nn(e, "account-exists-with-different-credential", a);
+		if ("needConfirmation" in a) throw jn(e, "account-exists-with-different-credential", a);
 		if (i.ok && !("errorMessage" in a)) return a;
 		{
 			let [t, n] = (i.ok ? a.errorMessage : a.error.message).split(" : ");
-			if (t === "FEDERATED_USER_ID_ALREADY_LINKED") throw Nn(e, "credential-already-in-use", a);
-			if (t === "EMAIL_EXISTS") throw Nn(e, "email-already-in-use", a);
-			if (t === "USER_DISABLED") throw Nn(e, "user-disabled", a);
+			if (t === "FEDERATED_USER_ID_ALREADY_LINKED") throw jn(e, "credential-already-in-use", a);
+			if (t === "EMAIL_EXISTS") throw jn(e, "email-already-in-use", a);
+			if (t === "USER_DISABLED") throw jn(e, "user-disabled", a);
 			let o = r[t] || t.toLowerCase().replace(/[_\s]+/g, "-");
-			if (n) throw hn(e, o, n);
-			D(e, o);
+			if (n) throw pn(e, o, n);
+			k(e, o);
 		}
 	} catch (t) {
-		if (t instanceof h) throw t;
-		D(e, "network-request-failed", { message: String(t) });
+		if (t instanceof m) throw t;
+		k(e, "network-request-failed", { message: String(t) });
 	}
 }
-async function kn(e, t, n, r, i = {}) {
-	let a = await P(e, t, n, r, i);
-	return "mfaPendingCredential" in a && D(e, "multi-factor-auth-required", { _serverResponse: a }), a;
+async function Dn(e, t, n, r, i = {}) {
+	let a = await I(e, t, n, r, i);
+	return "mfaPendingCredential" in a && k(e, "multi-factor-auth-required", { _serverResponse: a }), a;
 }
-async function An(e, t, n, r) {
-	let i = `${t}${n}?${r}`, a = e, o = a.config.emulator ? Cn(e.config, i) : `${e.config.apiScheme}://${i}`;
-	return En.includes(n) && (await a._persistenceManagerAvailable, a._getPersistenceType() === "COOKIE") ? a._getPersistence()._getFinalTarget(o).toString() : o;
+async function On(e, t, n, r) {
+	let i = `${t}${n}?${r}`, a = e, o = a.config.emulator ? xn(e.config, i) : `${e.config.apiScheme}://${i}`;
+	return wn.includes(n) && (await a._persistenceManagerAvailable, a._getPersistenceType() === "COOKIE") ? a._getPersistence()._getFinalTarget(o).toString() : o;
 }
-function jn(e) {
+function kn(e) {
 	switch (e) {
 		case "ENFORCE": return "ENFORCE";
 		case "AUDIT": return "AUDIT";
@@ -1211,33 +1211,33 @@ function jn(e) {
 		default: return "ENFORCEMENT_STATE_UNSPECIFIED";
 	}
 }
-var Mn = class {
+var An = class {
 	clearNetworkTimeout() {
 		clearTimeout(this.timer);
 	}
 	constructor(e) {
 		this.auth = e, this.timer = null, this.promise = new Promise((e, t) => {
-			this.timer = setTimeout(() => t(O(this.auth, "network-request-failed")), Dn.get());
+			this.timer = setTimeout(() => t(A(this.auth, "network-request-failed")), Tn.get());
 		});
 	}
 };
-function Nn(e, t, n) {
+function jn(e, t, n) {
 	let r = { appName: e.name };
 	n.email && (r.email = n.email), n.phoneNumber && (r.phoneNumber = n.phoneNumber);
-	let i = O(e, t, r);
+	let i = A(e, t, r);
 	return i.customData._tokenResponse = n, i;
 }
-function Pn(e) {
+function Mn(e) {
 	return e !== void 0 && e.enterprise !== void 0;
 }
-var Fn = class {
+var Nn = class {
 	constructor(e) {
 		if (this.siteKey = "", this.recaptchaEnforcementState = [], e.recaptchaKey === void 0) throw Error("recaptchaKey undefined");
 		this.siteKey = e.recaptchaKey.split("/")[3], this.recaptchaEnforcementState = e.recaptchaEnforcementState;
 	}
 	getProviderEnforcementState(e) {
 		if (!this.recaptchaEnforcementState || this.recaptchaEnforcementState.length === 0) return null;
-		for (let t of this.recaptchaEnforcementState) if (t.provider && t.provider === e) return jn(t.enforcementState);
+		for (let t of this.recaptchaEnforcementState) if (t.provider && t.provider === e) return kn(t.enforcementState);
 		return null;
 	}
 	isProviderEnabled(e) {
@@ -1247,64 +1247,64 @@ var Fn = class {
 		return this.isProviderEnabled("EMAIL_PASSWORD_PROVIDER") || this.isProviderEnabled("PHONE_PROVIDER");
 	}
 };
+async function Pn(e, t) {
+	return I(e, "GET", "/v2/recaptchaConfig", F(e, t));
+}
+async function Fn(e, t) {
+	return I(e, "POST", "/v1/accounts:delete", t);
+}
 async function In(e, t) {
-	return P(e, "GET", "/v2/recaptchaConfig", N(e, t));
+	return I(e, "POST", "/v1/accounts:lookup", t);
 }
-async function Ln(e, t) {
-	return P(e, "POST", "/v1/accounts:delete", t);
-}
-async function Rn(e, t) {
-	return P(e, "POST", "/v1/accounts:lookup", t);
-}
-function zn(e) {
+function Ln(e) {
 	if (e) try {
 		let t = new Date(Number(e));
 		if (!isNaN(t.getTime())) return t.toUTCString();
 	} catch {}
 }
-async function Bn(e, t = !1) {
-	let n = _(e), r = await n.getIdToken(t), i = Hn(r);
-	A(i && i.exp && i.auth_time && i.iat, n.auth, "internal-error");
+async function Rn(e, t = !1) {
+	let n = v(e), r = await n.getIdToken(t), i = Bn(r);
+	M(i && i.exp && i.auth_time && i.iat, n.auth, "internal-error");
 	let a = typeof i.firebase == "object" ? i.firebase : void 0, o = a?.sign_in_provider;
 	return {
 		claims: i,
 		token: r,
-		authTime: zn(Vn(i.auth_time)),
-		issuedAtTime: zn(Vn(i.iat)),
-		expirationTime: zn(Vn(i.exp)),
+		authTime: Ln(zn(i.auth_time)),
+		issuedAtTime: Ln(zn(i.iat)),
+		expirationTime: Ln(zn(i.exp)),
 		signInProvider: o || null,
 		signInSecondFactor: a?.sign_in_second_factor || null
 	};
 }
-function Vn(e) {
+function zn(e) {
 	return Number(e) * 1e3;
 }
-function Hn(e) {
+function Bn(e) {
 	let [t, n, r] = e.split(".");
-	if (t === void 0 || n === void 0 || r === void 0) return mn("JWT malformed, contained fewer than 3 sections"), null;
+	if (t === void 0 || n === void 0 || r === void 0) return fn("JWT malformed, contained fewer than 3 sections"), null;
 	try {
 		let e = s(n);
-		return e ? JSON.parse(e) : (mn("Failed to decode base64 JWT payload"), null);
+		return e ? JSON.parse(e) : (fn("Failed to decode base64 JWT payload"), null);
 	} catch (e) {
-		return mn("Caught error parsing JWT payload as JSON", e?.toString()), null;
+		return fn("Caught error parsing JWT payload as JSON", e?.toString()), null;
 	}
 }
-function Un(e) {
-	let t = Hn(e);
-	return A(t, "internal-error"), A(t.exp !== void 0, "internal-error"), A(t.iat !== void 0, "internal-error"), Number(t.exp) - Number(t.iat);
+function Vn(e) {
+	let t = Bn(e);
+	return M(t, "internal-error"), M(t.exp !== void 0, "internal-error"), M(t.iat !== void 0, "internal-error"), Number(t.exp) - Number(t.iat);
 }
-async function Wn(e, t, n = !1) {
+async function Hn(e, t, n = !1) {
 	if (n) return t;
 	try {
 		return await t;
 	} catch (t) {
-		throw Gn(t) && e.auth.currentUser === e && await e.auth.signOut(), t;
+		throw Un(t) && e.auth.currentUser === e && await e.auth.signOut(), t;
 	}
 }
-function Gn(e) {
-	return e instanceof h ? e.code === "auth/user-disabled" || e.code === "auth/user-token-expired" : !1;
+function Un(e) {
+	return e instanceof m ? e.code === "auth/user-disabled" || e.code === "auth/user-token-expired" : !1;
 }
-var Kn = class {
+var Wn = class {
 	constructor(e) {
 		this.user = e, this.isRunning = !1, this.timerId = null, this.errorBackoff = 3e4;
 	}
@@ -1341,12 +1341,12 @@ var Kn = class {
 		}
 		this.schedule();
 	}
-}, qn = class {
+}, Gn = class {
 	constructor(e, t) {
 		this.createdAt = e, this.lastLoginAt = t, this._initializeTime();
 	}
 	_initializeTime() {
-		this.lastSignInTime = zn(this.lastLoginAt), this.creationTime = zn(this.createdAt);
+		this.lastSignInTime = Ln(this.lastLoginAt), this.creationTime = Ln(this.createdAt);
 	}
 	_copy(e) {
 		this.createdAt = e.createdAt, this.lastLoginAt = e.lastLoginAt, this._initializeTime();
@@ -1358,12 +1358,12 @@ var Kn = class {
 		};
 	}
 };
-async function Jn(e) {
-	let t = e.auth, n = await Wn(e, Rn(t, { idToken: await e.getIdToken() }));
-	A(n?.users.length, t, "internal-error");
+async function Kn(e) {
+	let t = e.auth, n = await Hn(e, In(t, { idToken: await e.getIdToken() }));
+	M(n?.users.length, t, "internal-error");
 	let r = n.users[0];
 	e._notifyReloadListener(r);
-	let i = r.providerUserInfo?.length ? Zn(r.providerUserInfo) : [], a = Xn(e.providerData, i), o = e.isAnonymous, s = !(e.email && r.passwordHash) && !a?.length, c = o ? s : !1, l = {
+	let i = r.providerUserInfo?.length ? Yn(r.providerUserInfo) : [], a = Jn(e.providerData, i), o = e.isAnonymous, s = !(e.email && r.passwordHash) && !a?.length, c = o ? s : !1, l = {
 		uid: r.localId,
 		displayName: r.displayName || null,
 		photoURL: r.photoUrl || null,
@@ -1372,19 +1372,19 @@ async function Jn(e) {
 		phoneNumber: r.phoneNumber || null,
 		tenantId: r.tenantId || null,
 		providerData: a,
-		metadata: new qn(r.createdAt, r.lastLoginAt),
+		metadata: new Gn(r.createdAt, r.lastLoginAt),
 		isAnonymous: c
 	};
 	Object.assign(e, l);
 }
-async function Yn(e) {
-	let t = _(e);
-	await Jn(t), await t.auth._persistUserIfCurrent(t), t.auth._notifyListenersIfCurrent(t);
+async function qn(e) {
+	let t = v(e);
+	await Kn(t), await t.auth._persistUserIfCurrent(t), t.auth._notifyListenersIfCurrent(t);
 }
-function Xn(e, t) {
+function Jn(e, t) {
 	return [...e.filter((e) => !t.some((t) => t.providerId === e.providerId)), ...t];
 }
-function Zn(e) {
+function Yn(e) {
 	return e.map(({ providerId: e, ...t }) => ({
 		providerId: e,
 		uid: t.rawId || "",
@@ -1394,19 +1394,19 @@ function Zn(e) {
 		photoURL: t.photoUrl || null
 	}));
 }
-async function Qn(e, t) {
-	let n = await On(e, {}, async () => {
-		let n = he({
+async function Xn(e, t) {
+	let n = await En(e, {}, async () => {
+		let n = _({
 			grant_type: "refresh_token",
 			refresh_token: t
-		}).slice(1), { tokenApiHost: r, apiKey: i } = e.config, a = await An(e, r, "/v1/token", `key=${i}`), o = await e._getAdditionalHeaders();
+		}).slice(1), { tokenApiHost: r, apiKey: i } = e.config, a = await On(e, r, "/v1/token", `key=${i}`), o = await e._getAdditionalHeaders();
 		o["Content-Type"] = "application/x-www-form-urlencoded";
 		let s = {
 			method: "POST",
 			headers: o,
 			body: n
 		};
-		return e.emulatorConfig && Se(e.emulatorConfig.host) && (s.credentials = "include"), wn.fetch()(a, s);
+		return e.emulatorConfig && xe(e.emulatorConfig.host) && (s.credentials = "include"), Sn.fetch()(a, s);
 	});
 	return {
 		accessToken: n.access_token,
@@ -1414,10 +1414,10 @@ async function Qn(e, t) {
 		refreshToken: n.refresh_token
 	};
 }
-async function $n(e, t) {
-	return P(e, "POST", "/v2/accounts:revokeToken", N(e, t));
+async function Zn(e, t) {
+	return I(e, "POST", "/v2/accounts:revokeToken", F(e, t));
 }
-var er = class e {
+var Qn = class e {
 	constructor() {
 		this.refreshToken = null, this.accessToken = null, this.expirationTime = null;
 	}
@@ -1425,23 +1425,23 @@ var er = class e {
 		return !this.expirationTime || Date.now() > this.expirationTime - 3e5;
 	}
 	updateFromServerResponse(e) {
-		A(e.idToken, "internal-error"), A(e.idToken !== void 0, "internal-error"), A(e.refreshToken !== void 0, "internal-error");
-		let t = "expiresIn" in e && e.expiresIn !== void 0 ? Number(e.expiresIn) : Un(e.idToken);
+		M(e.idToken, "internal-error"), M(e.idToken !== void 0, "internal-error"), M(e.refreshToken !== void 0, "internal-error");
+		let t = "expiresIn" in e && e.expiresIn !== void 0 ? Number(e.expiresIn) : Vn(e.idToken);
 		this.updateTokensAndExpiration(e.idToken, e.refreshToken, t);
 	}
 	updateFromIdToken(e) {
-		A(e.length !== 0, "internal-error");
-		let t = Un(e);
+		M(e.length !== 0, "internal-error");
+		let t = Vn(e);
 		this.updateTokensAndExpiration(e, null, t);
 	}
 	async getToken(e, t = !1) {
-		return !t && this.accessToken && !this.isExpired ? this.accessToken : (A(this.refreshToken, e, "user-token-expired"), this.refreshToken ? (await this.refresh(e, this.refreshToken), this.accessToken) : null);
+		return !t && this.accessToken && !this.isExpired ? this.accessToken : (M(this.refreshToken, e, "user-token-expired"), this.refreshToken ? (await this.refresh(e, this.refreshToken), this.accessToken) : null);
 	}
 	clearRefreshToken() {
 		this.refreshToken = null;
 	}
 	async refresh(e, t) {
-		let { accessToken: n, refreshToken: r, expiresIn: i } = await Qn(e, t);
+		let { accessToken: n, refreshToken: r, expiresIn: i } = await Xn(e, t);
 		this.updateTokensAndExpiration(n, r, Number(i));
 	}
 	updateTokensAndExpiration(e, t, n) {
@@ -1449,7 +1449,7 @@ var er = class e {
 	}
 	static fromJSON(t, n) {
 		let { refreshToken: r, accessToken: i, expirationTime: a } = n, o = new e();
-		return r && (A(typeof r == "string", "internal-error", { appName: t }), o.refreshToken = r), i && (A(typeof i == "string", "internal-error", { appName: t }), o.accessToken = i), a && (A(typeof a == "number", "internal-error", { appName: t }), o.expirationTime = a), o;
+		return r && (M(typeof r == "string", "internal-error", { appName: t }), o.refreshToken = r), i && (M(typeof i == "string", "internal-error", { appName: t }), o.accessToken = i), a && (M(typeof a == "number", "internal-error", { appName: t }), o.expirationTime = a), o;
 	}
 	toJSON() {
 		return {
@@ -1465,28 +1465,28 @@ var er = class e {
 		return Object.assign(new e(), this.toJSON());
 	}
 	_performRefresh() {
-		return j("not implemented");
+		return N("not implemented");
 	}
 };
-function F(e, t) {
-	A(typeof e == "string" || e === void 0, "internal-error", { appName: t });
+function L(e, t) {
+	M(typeof e == "string" || e === void 0, "internal-error", { appName: t });
 }
-var I = class e {
+var R = class e {
 	constructor({ uid: e, auth: t, stsTokenManager: n, ...r }) {
-		this.providerId = "firebase", this.proactiveRefresh = new Kn(this), this.reloadUserInfo = null, this.reloadListener = null, this.uid = e, this.auth = t, this.stsTokenManager = n, this.accessToken = n.accessToken, this.displayName = r.displayName || null, this.email = r.email || null, this.emailVerified = r.emailVerified || !1, this.phoneNumber = r.phoneNumber || null, this.photoURL = r.photoURL || null, this.isAnonymous = r.isAnonymous || !1, this.tenantId = r.tenantId || null, this.providerData = r.providerData ? [...r.providerData] : [], this.metadata = new qn(r.createdAt || void 0, r.lastLoginAt || void 0);
+		this.providerId = "firebase", this.proactiveRefresh = new Wn(this), this.reloadUserInfo = null, this.reloadListener = null, this.uid = e, this.auth = t, this.stsTokenManager = n, this.accessToken = n.accessToken, this.displayName = r.displayName || null, this.email = r.email || null, this.emailVerified = r.emailVerified || !1, this.phoneNumber = r.phoneNumber || null, this.photoURL = r.photoURL || null, this.isAnonymous = r.isAnonymous || !1, this.tenantId = r.tenantId || null, this.providerData = r.providerData ? [...r.providerData] : [], this.metadata = new Gn(r.createdAt || void 0, r.lastLoginAt || void 0);
 	}
 	async getIdToken(e) {
-		let t = await Wn(this, this.stsTokenManager.getToken(this.auth, e));
-		return A(t, this.auth, "internal-error"), this.accessToken !== t && (this.accessToken = t, await this.auth._persistUserIfCurrent(this), this.auth._notifyListenersIfCurrent(this)), t;
+		let t = await Hn(this, this.stsTokenManager.getToken(this.auth, e));
+		return M(t, this.auth, "internal-error"), this.accessToken !== t && (this.accessToken = t, await this.auth._persistUserIfCurrent(this), this.auth._notifyListenersIfCurrent(this)), t;
 	}
 	getIdTokenResult(e) {
-		return Bn(this, e);
+		return Rn(this, e);
 	}
 	reload() {
-		return Yn(this);
+		return qn(this);
 	}
 	_assign(e) {
-		this !== e && (A(this.uid === e.uid, this.auth, "internal-error"), this.displayName = e.displayName, this.photoURL = e.photoURL, this.email = e.email, this.emailVerified = e.emailVerified, this.phoneNumber = e.phoneNumber, this.isAnonymous = e.isAnonymous, this.tenantId = e.tenantId, this.providerData = e.providerData.map((e) => ({ ...e })), this.metadata._copy(e.metadata), this.stsTokenManager._assign(e.stsTokenManager));
+		this !== e && (M(this.uid === e.uid, this.auth, "internal-error"), this.displayName = e.displayName, this.photoURL = e.photoURL, this.email = e.email, this.emailVerified = e.emailVerified, this.phoneNumber = e.phoneNumber, this.isAnonymous = e.isAnonymous, this.tenantId = e.tenantId, this.providerData = e.providerData.map((e) => ({ ...e })), this.metadata._copy(e.metadata), this.stsTokenManager._assign(e.stsTokenManager));
 	}
 	_clone(t) {
 		let n = new e({
@@ -1497,7 +1497,7 @@ var I = class e {
 		return n.metadata._copy(this.metadata), n;
 	}
 	_onReload(e) {
-		A(!this.reloadListener, this.auth, "internal-error"), this.reloadListener = e, this.reloadUserInfo &&= (this._notifyReloadListener(this.reloadUserInfo), null);
+		M(!this.reloadListener, this.auth, "internal-error"), this.reloadListener = e, this.reloadUserInfo &&= (this._notifyReloadListener(this.reloadUserInfo), null);
 	}
 	_notifyReloadListener(e) {
 		this.reloadListener ? this.reloadListener(e) : this.reloadUserInfo = e;
@@ -1510,12 +1510,12 @@ var I = class e {
 	}
 	async _updateTokensIfNecessary(e, t = !1) {
 		let n = !1;
-		e.idToken && e.idToken !== this.stsTokenManager.accessToken && (this.stsTokenManager.updateFromServerResponse(e), n = !0), t && await Jn(this), await this.auth._persistUserIfCurrent(this), n && this.auth._notifyListenersIfCurrent(this);
+		e.idToken && e.idToken !== this.stsTokenManager.accessToken && (this.stsTokenManager.updateFromServerResponse(e), n = !0), t && await Kn(this), await this.auth._persistUserIfCurrent(this), n && this.auth._notifyListenersIfCurrent(this);
 	}
 	async delete() {
-		if (C(this.auth.app)) return Promise.reject(k(this.auth));
+		if (w(this.auth.app)) return Promise.reject(j(this.auth));
 		let e = await this.getIdToken();
-		return await Wn(this, Ln(this.auth, { idToken: e })), this.stsTokenManager.clearRefreshToken(), this.auth.signOut();
+		return await Hn(this, Fn(this.auth, { idToken: e })), this.stsTokenManager.clearRefreshToken(), this.auth.signOut();
 	}
 	toJSON() {
 		return {
@@ -1539,28 +1539,28 @@ var I = class e {
 		return this.stsTokenManager.refreshToken || "";
 	}
 	static _fromJSON(t, n) {
-		let r = n.displayName ?? void 0, i = n.email ?? void 0, a = n.phoneNumber ?? void 0, o = n.photoURL ?? void 0, s = n.tenantId ?? void 0, c = n._redirectEventId ?? void 0, l = n.createdAt ?? void 0, u = n.lastLoginAt ?? void 0, { uid: d, emailVerified: f, isAnonymous: p, providerData: ee, stsTokenManager: te } = n;
-		A(d && te, t, "internal-error");
-		let ne = er.fromJSON(this.name, te);
-		A(typeof d == "string", t, "internal-error"), F(r, t.name), F(i, t.name), A(typeof f == "boolean", t, "internal-error"), A(typeof p == "boolean", t, "internal-error"), F(a, t.name), F(o, t.name), F(s, t.name), F(c, t.name), F(l, t.name), F(u, t.name);
-		let m = new e({
+		let r = n.displayName ?? void 0, i = n.email ?? void 0, a = n.phoneNumber ?? void 0, o = n.photoURL ?? void 0, s = n.tenantId ?? void 0, c = n._redirectEventId ?? void 0, l = n.createdAt ?? void 0, u = n.lastLoginAt ?? void 0, { uid: d, emailVerified: f, isAnonymous: ee, providerData: te, stsTokenManager: ne } = n;
+		M(d && ne, t, "internal-error");
+		let re = Qn.fromJSON(this.name, ne);
+		M(typeof d == "string", t, "internal-error"), L(r, t.name), L(i, t.name), M(typeof f == "boolean", t, "internal-error"), M(typeof ee == "boolean", t, "internal-error"), L(a, t.name), L(o, t.name), L(s, t.name), L(c, t.name), L(l, t.name), L(u, t.name);
+		let p = new e({
 			uid: d,
 			auth: t,
 			email: i,
 			emailVerified: f,
 			displayName: r,
-			isAnonymous: p,
+			isAnonymous: ee,
 			photoURL: o,
 			phoneNumber: a,
 			tenantId: s,
-			stsTokenManager: ne,
+			stsTokenManager: re,
 			createdAt: l,
 			lastLoginAt: u
 		});
-		return ee && Array.isArray(ee) && (m.providerData = ee.map((e) => ({ ...e }))), c && (m._redirectEventId = c), m;
+		return te && Array.isArray(te) && (p.providerData = te.map((e) => ({ ...e }))), c && (p._redirectEventId = c), p;
 	}
 	static async _fromIdTokenResponse(t, n, r = !1) {
-		let i = new er();
+		let i = new Qn();
 		i.updateFromServerResponse(n);
 		let a = new e({
 			uid: n.localId,
@@ -1568,12 +1568,12 @@ var I = class e {
 			stsTokenManager: i,
 			isAnonymous: r
 		});
-		return await Jn(a), a;
+		return await Kn(a), a;
 	}
 	static async _fromGetAccountInfoResponse(t, n, r) {
 		let i = n.users[0];
-		A(i.localId !== void 0, "internal-error");
-		let a = i.providerUserInfo === void 0 ? [] : Zn(i.providerUserInfo), o = !(i.email && i.passwordHash) && !a?.length, s = new er();
+		M(i.localId !== void 0, "internal-error");
+		let a = i.providerUserInfo === void 0 ? [] : Yn(i.providerUserInfo), o = !(i.email && i.passwordHash) && !a?.length, s = new Qn();
 		s.updateFromIdToken(r);
 		let c = new e({
 			uid: i.localId,
@@ -1589,18 +1589,18 @@ var I = class e {
 			phoneNumber: i.phoneNumber || null,
 			tenantId: i.tenantId || null,
 			providerData: a,
-			metadata: new qn(i.createdAt, i.lastLoginAt),
+			metadata: new Gn(i.createdAt, i.lastLoginAt),
 			isAnonymous: !(i.email && i.passwordHash) && !a?.length
 		};
 		return Object.assign(c, l), c;
 	}
-}, tr = /* @__PURE__ */ new Map();
-function L(e) {
-	M(e instanceof Function, "Expected a class definition");
-	let t = tr.get(e);
-	return t ? (M(t instanceof e, "Instance stored in cache mismatched with class"), t) : (t = new e(), tr.set(e, t), t);
+}, $n = /* @__PURE__ */ new Map();
+function z(e) {
+	P(e instanceof Function, "Expected a class definition");
+	let t = $n.get(e);
+	return t ? (P(t instanceof e, "Instance stored in cache mismatched with class"), t) : (t = new e(), $n.set(e, t), t);
 }
-var nr = class {
+var er = class {
 	constructor() {
 		this.type = "NONE", this.storage = {};
 	}
@@ -1620,16 +1620,16 @@ var nr = class {
 	_addListener(e, t) {}
 	_removeListener(e, t) {}
 };
-nr.type = "NONE";
-var rr = nr;
-function ir(e, t, n) {
+er.type = "NONE";
+var tr = er;
+function nr(e, t, n) {
 	return `firebase:${e}:${t}:${n}`;
 }
-var ar = class e {
+var rr = class e {
 	constructor(e, t, n) {
 		this.persistence = e, this.auth = t, this.userKey = n;
 		let { config: r, name: i } = this.auth;
-		this.fullUserKey = ir(this.userKey, r.apiKey, i), this.fullPersistenceKey = ir("persistence", r.apiKey, i), this.boundEventHandler = t._onStorageEvent.bind(t);
+		this.fullUserKey = nr(this.userKey, r.apiKey, i), this.fullPersistenceKey = nr("persistence", r.apiKey, i), this.boundEventHandler = t._onStorageEvent.bind(t);
 		try {
 			this.persistence._addListener(this.fullUserKey, this.boundEventHandler);
 		} catch {}
@@ -1641,10 +1641,10 @@ var ar = class e {
 		let e = await this.persistence._get(this.fullUserKey);
 		if (!e) return null;
 		if (typeof e == "string") {
-			let t = await Rn(this.auth, { idToken: e }).catch(() => void 0);
-			return t ? I._fromGetAccountInfoResponse(this.auth, t, e) : null;
+			let t = await In(this.auth, { idToken: e }).catch(() => void 0);
+			return t ? R._fromGetAccountInfoResponse(this.auth, t, e) : null;
 		}
-		return I._fromJSON(this.auth, e);
+		return R._fromJSON(this.auth, e);
 	}
 	removeCurrentUser() {
 		return this.persistence._remove(this.fullUserKey);
@@ -1663,23 +1663,23 @@ var ar = class e {
 		} catch {}
 	}
 	static async create(t, n, r = "authUser") {
-		if (!n.length) return new e(L(rr), t, r);
+		if (!n.length) return new e(z(tr), t, r);
 		let i = (await Promise.all(n.map(async (e) => {
 			try {
 				if (await e._isAvailable()) return e;
 			} catch {
 				return;
 			}
-		}))).filter((e) => e), a = i[0] || L(rr), o = ir(r, t.config.apiKey, t.name), s = null;
+		}))).filter((e) => e), a = i[0] || z(tr), o = nr(r, t.config.apiKey, t.name), s = null;
 		for (let e of n) try {
 			let n = await e._get(o);
 			if (n) {
 				let r;
 				if (typeof n == "string") {
-					let e = await Rn(t, { idToken: n }).catch(() => void 0);
+					let e = await In(t, { idToken: n }).catch(() => void 0);
 					if (!e) break;
-					r = await I._fromGetAccountInfoResponse(t, e, n);
-				} else r = I._fromJSON(t, n);
+					r = await R._fromGetAccountInfoResponse(t, e, n);
+				} else r = R._fromJSON(t, n);
 				e !== a && (s = r), a = e;
 				break;
 			}
@@ -1692,74 +1692,74 @@ var ar = class e {
 		}))), new e(a, t, r);
 	}
 };
-function or(e) {
+function ir(e) {
 	let t = e.toLowerCase();
 	if (t.includes("opera/") || t.includes("opr/") || t.includes("opios/")) return "Opera";
-	if (ur(t)) return "IEMobile";
+	if (cr(t)) return "IEMobile";
 	if (t.includes("msie") || t.includes("trident/")) return "IE";
 	if (t.includes("edge/")) return "Edge";
-	if (sr(t)) return "Firefox";
+	if (ar(t)) return "Firefox";
 	if (t.includes("silk/")) return "Silk";
-	if (fr(t)) return "Blackberry";
-	if (pr(t)) return "Webos";
-	if (cr(t)) return "Safari";
-	if ((t.includes("chrome/") || lr(t)) && !t.includes("edge/")) return "Chrome";
-	if (dr(t)) return "Android";
+	if (ur(t)) return "Blackberry";
+	if (dr(t)) return "Webos";
+	if (or(t)) return "Safari";
+	if ((t.includes("chrome/") || sr(t)) && !t.includes("edge/")) return "Chrome";
+	if (lr(t)) return "Android";
 	{
 		let t = e.match(/([a-zA-Z\d\.]+)\/[a-zA-Z\d\.]*$/);
 		if (t?.length === 2) return t[1];
 	}
 	return "Other";
 }
-function sr(e = m()) {
+function ar(e = p()) {
 	return /firefox\//i.test(e);
 }
-function cr(e = m()) {
+function or(e = p()) {
 	let t = e.toLowerCase();
 	return t.includes("safari/") && !t.includes("chrome/") && !t.includes("crios/") && !t.includes("android");
 }
-function lr(e = m()) {
+function sr(e = p()) {
 	return /crios\//i.test(e);
 }
-function ur(e = m()) {
+function cr(e = p()) {
 	return /iemobile/i.test(e);
 }
-function dr(e = m()) {
+function lr(e = p()) {
 	return /android/i.test(e);
 }
-function fr(e = m()) {
+function ur(e = p()) {
 	return /blackberry/i.test(e);
 }
-function pr(e = m()) {
+function dr(e = p()) {
 	return /webos/i.test(e);
 }
-function mr(e = m()) {
+function fr(e = p()) {
 	return /iphone|ipad|ipod/i.test(e) || /macintosh/i.test(e) && /mobile/i.test(e);
 }
-function hr(e = m()) {
-	return mr(e) && !!window.navigator?.standalone;
+function pr(e = p()) {
+	return fr(e) && !!window.navigator?.standalone;
 }
-function gr() {
-	return se() && document.documentMode === 10;
+function mr() {
+	return ce() && document.documentMode === 10;
 }
-function _r(e = m()) {
-	return mr(e) || dr(e) || pr(e) || fr(e) || /windows phone/i.test(e) || ur(e);
+function hr(e = p()) {
+	return fr(e) || lr(e) || dr(e) || ur(e) || /windows phone/i.test(e) || cr(e);
 }
-function vr(e, t = []) {
+function gr(e, t = []) {
 	let n;
 	switch (e) {
 		case "Browser":
-			n = or(m());
+			n = ir(p());
 			break;
 		case "Worker":
-			n = `${or(m())}-${e}`;
+			n = `${ir(p())}-${e}`;
 			break;
 		default: n = e;
 	}
 	let r = t.length ? t.join(",") : "FirebaseCore-web";
-	return `${n}/JsCore/${Ut}/${r}`;
+	return `${n}/JsCore/${E}/${r}`;
 }
-var yr = class {
+var _r = class {
 	constructor(e) {
 		this.auth = e, this.queue = [];
 	}
@@ -1791,13 +1791,13 @@ var yr = class {
 		}
 	}
 };
-async function br(e, t = {}) {
-	return P(e, "GET", "/v2/passwordPolicy", N(e, t));
+async function vr(e, t = {}) {
+	return I(e, "GET", "/v2/passwordPolicy", F(e, t));
 }
-var xr = 6, Sr = class {
+var yr = 6, br = class {
 	constructor(e) {
 		let t = e.customStrengthOptions;
-		this.customStrengthOptions = {}, this.customStrengthOptions.minPasswordLength = t.minPasswordLength ?? xr, t.maxPasswordLength && (this.customStrengthOptions.maxPasswordLength = t.maxPasswordLength), t.containsLowercaseCharacter !== void 0 && (this.customStrengthOptions.containsLowercaseLetter = t.containsLowercaseCharacter), t.containsUppercaseCharacter !== void 0 && (this.customStrengthOptions.containsUppercaseLetter = t.containsUppercaseCharacter), t.containsNumericCharacter !== void 0 && (this.customStrengthOptions.containsNumericCharacter = t.containsNumericCharacter), t.containsNonAlphanumericCharacter !== void 0 && (this.customStrengthOptions.containsNonAlphanumericCharacter = t.containsNonAlphanumericCharacter), this.enforcementState = e.enforcementState, this.enforcementState === "ENFORCEMENT_STATE_UNSPECIFIED" && (this.enforcementState = "OFF"), this.allowedNonAlphanumericCharacters = e.allowedNonAlphanumericCharacters?.join("") ?? "", this.forceUpgradeOnSignin = e.forceUpgradeOnSignin ?? !1, this.schemaVersion = e.schemaVersion;
+		this.customStrengthOptions = {}, this.customStrengthOptions.minPasswordLength = t.minPasswordLength ?? yr, t.maxPasswordLength && (this.customStrengthOptions.maxPasswordLength = t.maxPasswordLength), t.containsLowercaseCharacter !== void 0 && (this.customStrengthOptions.containsLowercaseLetter = t.containsLowercaseCharacter), t.containsUppercaseCharacter !== void 0 && (this.customStrengthOptions.containsUppercaseLetter = t.containsUppercaseCharacter), t.containsNumericCharacter !== void 0 && (this.customStrengthOptions.containsNumericCharacter = t.containsNumericCharacter), t.containsNonAlphanumericCharacter !== void 0 && (this.customStrengthOptions.containsNonAlphanumericCharacter = t.containsNonAlphanumericCharacter), this.enforcementState = e.enforcementState, this.enforcementState === "ENFORCEMENT_STATE_UNSPECIFIED" && (this.enforcementState = "OFF"), this.allowedNonAlphanumericCharacters = e.allowedNonAlphanumericCharacters?.join("") ?? "", this.forceUpgradeOnSignin = e.forceUpgradeOnSignin ?? !1, this.schemaVersion = e.schemaVersion;
 	}
 	validatePassword(e) {
 		let t = {
@@ -1818,17 +1818,17 @@ var xr = 6, Sr = class {
 	updatePasswordCharacterOptionsStatuses(e, t, n, r, i) {
 		this.customStrengthOptions.containsLowercaseLetter && (e.containsLowercaseLetter ||= t), this.customStrengthOptions.containsUppercaseLetter && (e.containsUppercaseLetter ||= n), this.customStrengthOptions.containsNumericCharacter && (e.containsNumericCharacter ||= r), this.customStrengthOptions.containsNonAlphanumericCharacter && (e.containsNonAlphanumericCharacter ||= i);
 	}
-}, Cr = class {
+}, xr = class {
 	constructor(e, t, n, r) {
-		this.app = e, this.heartbeatServiceProvider = t, this.appCheckServiceProvider = n, this.config = r, this.currentUser = null, this.emulatorConfig = null, this.operations = Promise.resolve(), this.authStateSubscription = new wr(this), this.idTokenSubscription = new wr(this), this.beforeStateQueue = new yr(this), this.redirectUser = null, this.isProactiveRefreshEnabled = !1, this.EXPECTED_PASSWORD_POLICY_SCHEMA_VERSION = 1, this._canInitEmulator = !0, this._isInitialized = !1, this._deleted = !1, this._initializationPromise = null, this._popupRedirectResolver = null, this._errorFactory = dn, this._agentRecaptchaConfig = null, this._tenantRecaptchaConfigs = {}, this._projectPasswordPolicy = null, this._tenantPasswordPolicies = {}, this._resolvePersistenceManagerAvailable = void 0, this.lastNotifiedUid = void 0, this.languageCode = null, this.tenantId = null, this.settings = { appVerificationDisabledForTesting: !1 }, this.frameworks = [], this.name = e.name, this.clientVersion = r.sdkClientVersion, this._persistenceManagerAvailable = new Promise((e) => this._resolvePersistenceManagerAvailable = e);
+		this.app = e, this.heartbeatServiceProvider = t, this.appCheckServiceProvider = n, this.config = r, this.currentUser = null, this.emulatorConfig = null, this.operations = Promise.resolve(), this.authStateSubscription = new Sr(this), this.idTokenSubscription = new Sr(this), this.beforeStateQueue = new _r(this), this.redirectUser = null, this.isProactiveRefreshEnabled = !1, this.EXPECTED_PASSWORD_POLICY_SCHEMA_VERSION = 1, this._canInitEmulator = !0, this._isInitialized = !1, this._deleted = !1, this._initializationPromise = null, this._popupRedirectResolver = null, this._errorFactory = ln, this._agentRecaptchaConfig = null, this._tenantRecaptchaConfigs = {}, this._projectPasswordPolicy = null, this._tenantPasswordPolicies = {}, this._resolvePersistenceManagerAvailable = void 0, this.lastNotifiedUid = void 0, this.languageCode = null, this.tenantId = null, this.settings = { appVerificationDisabledForTesting: !1 }, this.frameworks = [], this.name = e.name, this.clientVersion = r.sdkClientVersion, this._persistenceManagerAvailable = new Promise((e) => this._resolvePersistenceManagerAvailable = e);
 	}
 	_initializeWithPersistence(e, t) {
-		return t && (this._popupRedirectResolver = L(t)), this._initializationPromise = this.queue(async () => {
+		return t && (this._popupRedirectResolver = z(t)), this._initializationPromise = this.queue(async () => {
 			if (!this._deleted) {
 				try {
-					this.persistenceManager = await ar.create(this, e);
+					this.persistenceManager = await rr.create(this, e);
 				} catch (e) {
-					pn(`Failed to initialize persistence: ${e}`), this.persistenceManager = await ar.create(this, []);
+					dn(`Failed to initialize persistence: ${e}`), this.persistenceManager = await rr.create(this, []);
 				} finally {
 					this._resolvePersistenceManagerAvailable?.();
 				}
@@ -1839,7 +1839,7 @@ var xr = 6, Sr = class {
 					try {
 						await this.initializeCurrentUser(t);
 					} catch (e) {
-						pn(`Failed to initialize current user: ${e}`), await this.directlySetCurrentUser(null).catch(() => {});
+						dn(`Failed to initialize current user: ${e}`), await this.directlySetCurrentUser(null).catch(() => {});
 					}
 					this.lastNotifiedUid = this.currentUser?.uid || null, this._deleted || (this._isInitialized = !0);
 				}
@@ -1853,14 +1853,14 @@ var xr = 6, Sr = class {
 	}
 	async initializeCurrentUserFromIdToken(e) {
 		try {
-			let t = await Rn(this, { idToken: e }), n = await I._fromGetAccountInfoResponse(this, t, e);
+			let t = await In(this, { idToken: e }), n = await R._fromGetAccountInfoResponse(this, t, e);
 			await this.directlySetCurrentUser(n);
 		} catch (e) {
 			console.warn("FirebaseServerApp could not login user with provided authIdToken: ", e), await this.directlySetCurrentUser(null);
 		}
 	}
 	async initializeCurrentUser(e) {
-		if (C(this.app)) {
+		if (w(this.app)) {
 			let e = this.app.settings.authIdToken;
 			return e ? new Promise((t) => {
 				setTimeout(() => this.initializeCurrentUserFromIdToken(e).then(t, t));
@@ -1881,7 +1881,7 @@ var xr = 6, Sr = class {
 			}
 			return n ? this.reloadAndSetCurrentUserOrClear(n) : this.directlySetCurrentUser(null);
 		}
-		return A(this._popupRedirectResolver, this, "argument-error"), await this.getOrInitRedirectPersistenceManager(), this.redirectUser && this.redirectUser._redirectEventId === n._redirectEventId ? this.directlySetCurrentUser(n) : this.reloadAndSetCurrentUserOrClear(n);
+		return M(this._popupRedirectResolver, this, "argument-error"), await this.getOrInitRedirectPersistenceManager(), this.redirectUser && this.redirectUser._redirectEventId === n._redirectEventId ? this.directlySetCurrentUser(n) : this.reloadAndSetCurrentUserOrClear(n);
 	}
 	async tryRedirectSignIn(e) {
 		let t = null;
@@ -1894,34 +1894,34 @@ var xr = 6, Sr = class {
 	}
 	async reloadAndSetCurrentUserOrClear(e) {
 		try {
-			await Jn(e);
+			await Kn(e);
 		} catch (e) {
-			if (Gn(e)) return this.directlySetCurrentUser(null);
+			if (Un(e)) return this.directlySetCurrentUser(null);
 		}
 		return this.directlySetCurrentUser(e);
 	}
 	useDeviceLanguage() {
-		this.languageCode = xn();
+		this.languageCode = yn();
 	}
 	async _delete() {
 		this._deleted = !0;
 	}
 	async updateCurrentUser(e) {
-		if (C(this.app)) return Promise.reject(k(this));
-		let t = e ? _(e) : null;
-		return t && A(t.auth.config.apiKey === this.config.apiKey, this, "invalid-user-token"), this._updateCurrentUser(t && t._clone(this));
+		if (w(this.app)) return Promise.reject(j(this));
+		let t = e ? v(e) : null;
+		return t && M(t.auth.config.apiKey === this.config.apiKey, this, "invalid-user-token"), this._updateCurrentUser(t && t._clone(this));
 	}
 	async _updateCurrentUser(e, t = !1) {
-		if (!this._deleted) return e && A(this.tenantId === e.tenantId, this, "tenant-id-mismatch"), t || await this.beforeStateQueue.runMiddleware(e), this.queue(async () => {
+		if (!this._deleted) return e && M(this.tenantId === e.tenantId, this, "tenant-id-mismatch"), t || await this.beforeStateQueue.runMiddleware(e), this.queue(async () => {
 			await this.directlySetCurrentUser(e), this.notifyAuthListeners();
 		});
 	}
 	async signOut() {
-		return C(this.app) ? Promise.reject(k(this)) : (await this.beforeStateQueue.runMiddleware(null), (this.redirectPersistenceManager || this._popupRedirectResolver) && await this._setRedirectUser(null), this._updateCurrentUser(null, !0));
+		return w(this.app) ? Promise.reject(j(this)) : (await this.beforeStateQueue.runMiddleware(null), (this.redirectPersistenceManager || this._popupRedirectResolver) && await this._setRedirectUser(null), this._updateCurrentUser(null, !0));
 	}
 	setPersistence(e) {
-		return C(this.app) ? Promise.reject(k(this)) : this.queue(async () => {
-			await this.assertedPersistence.setPersistence(L(e));
+		return w(this.app) ? Promise.reject(j(this)) : this.queue(async () => {
+			await this.assertedPersistence.setPersistence(z(e));
 		});
 	}
 	_getRecaptchaConfig() {
@@ -1936,7 +1936,7 @@ var xr = 6, Sr = class {
 		return this.tenantId === null ? this._projectPasswordPolicy : this._tenantPasswordPolicies[this.tenantId];
 	}
 	async _updatePasswordPolicy() {
-		let e = new Sr(await br(this));
+		let e = new br(await vr(this));
 		this.tenantId === null ? this._projectPasswordPolicy = e : this._tenantPasswordPolicies[this.tenantId] = e;
 	}
 	_getPersistenceType() {
@@ -1946,7 +1946,7 @@ var xr = 6, Sr = class {
 		return this.assertedPersistence.persistence;
 	}
 	_updateErrorMap(e) {
-		this._errorFactory = new de("auth", "Firebase", e());
+		this._errorFactory = new h("auth", "Firebase", e());
 	}
 	onAuthStateChanged(e, t, n) {
 		return this.registerStateListener(this.authStateSubscription, e, t, n);
@@ -1975,7 +1975,7 @@ var xr = 6, Sr = class {
 				token: e,
 				idToken: await this.currentUser.getIdToken()
 			};
-			this.tenantId != null && (t.tenantId = this.tenantId), await $n(this, t);
+			this.tenantId != null && (t.tenantId = this.tenantId), await Zn(this, t);
 		}
 	}
 	toJSON() {
@@ -1992,8 +1992,8 @@ var xr = 6, Sr = class {
 	}
 	async getOrInitRedirectPersistenceManager(e) {
 		if (!this.redirectPersistenceManager) {
-			let t = e && L(e) || this._popupRedirectResolver;
-			A(t, this, "argument-error"), this.redirectPersistenceManager = await ar.create(this, [L(t._redirectPersistence)], "redirectUser"), this.redirectUser = await this.redirectPersistenceManager.getCurrentUser();
+			let t = e && z(e) || this._popupRedirectResolver;
+			M(t, this, "argument-error"), this.redirectPersistenceManager = await rr.create(this, [z(t._redirectPersistence)], "redirectUser"), this.redirectUser = await this.redirectPersistenceManager.getCurrentUser();
 		}
 		return this.redirectPersistenceManager;
 	}
@@ -2027,7 +2027,7 @@ var xr = 6, Sr = class {
 	registerStateListener(e, t, n, r) {
 		if (this._deleted) return () => {};
 		let i = typeof t == "function" ? t : t.next.bind(t), a = !1, o = this._isInitialized ? Promise.resolve() : this._initializationPromise;
-		if (A(o, this, "internal-error"), o.then(() => {
+		if (M(o, this, "internal-error"), o.then(() => {
 			a || i(this.currentUser);
 		}).catch((e) => {
 			if (!a) {
@@ -2052,7 +2052,7 @@ var xr = 6, Sr = class {
 		if (this.currentUser && this.currentUser !== e && this._currentUser._stopProactiveRefresh(), e && this.isProactiveRefreshEnabled && e._startProactiveRefresh(), this.currentUser = e, this.persistenceManager) try {
 			e ? await this.persistenceManager.setCurrentUser(e) : await this.persistenceManager.removeCurrentUser();
 		} catch (e) {
-			let t = e?.message || String(e), n = hn(this, "internal-error", `An internal AuthError has occurred: ${t}`);
+			let t = e?.message || String(e), n = pn(this, "internal-error", `An internal AuthError has occurred: ${t}`);
 			throw n.customData = { originalError: e }, n;
 		}
 	}
@@ -2060,10 +2060,10 @@ var xr = 6, Sr = class {
 		return this.operations = this.operations.then(e, e), this.operations;
 	}
 	get assertedPersistence() {
-		return A(this.persistenceManager, this, "internal-error"), this.persistenceManager;
+		return M(this.persistenceManager, this, "internal-error"), this.persistenceManager;
 	}
 	_logFramework(e) {
-		e && !this.frameworks.includes(e) && (this.frameworks.push(e), this.frameworks.sort(), this.clientVersion = vr(this.config.clientPlatform, this._getFrameworks()));
+		e && !this.frameworks.includes(e) && (this.frameworks.push(e), this.frameworks.sort(), this.clientVersion = gr(this.config.clientPlatform, this._getFrameworks()));
 	}
 	_getFrameworks() {
 		return this.frameworks;
@@ -2077,22 +2077,22 @@ var xr = 6, Sr = class {
 		return n && (e["X-Firebase-AppCheck"] = n), e;
 	}
 	async _getAppCheckToken() {
-		if (C(this.app) && this.app.settings.appCheckToken) return this.app.settings.appCheckToken;
+		if (w(this.app) && this.app.settings.appCheckToken) return this.app.settings.appCheckToken;
 		let e = await this.appCheckServiceProvider.getImmediate({ optional: !0 })?.getToken();
-		return e?.error && pn(`Error while retrieving App Check token: ${e.error}`), e?.token;
+		return e?.error && dn(`Error while retrieving App Check token: ${e.error}`), e?.token;
 	}
 };
-function R(e) {
-	return _(e);
+function B(e) {
+	return v(e);
 }
-var wr = class {
+var Sr = class {
 	constructor(e) {
-		this.auth = e, this.observer = null, this.addObserver = ve((e) => this.observer = e);
+		this.auth = e, this.observer = null, this.addObserver = _e((e) => this.observer = e);
 	}
 	get next() {
-		return A(this.observer, this.auth, "internal-error"), this.observer.next.bind(this.observer);
+		return M(this.observer, this.auth, "internal-error"), this.observer.next.bind(this.observer);
 	}
-}, Tr = {
+}, Cr = {
 	async loadJS() {
 		throw Error("Unable to load external scripts");
 	},
@@ -2100,24 +2100,24 @@ var wr = class {
 	recaptchaEnterpriseScript: "",
 	gapiScript: ""
 };
-function Er(e) {
-	Tr = e;
+function wr(e) {
+	Cr = e;
 }
-function Dr(e) {
-	return Tr.loadJS(e);
+function Tr(e) {
+	return Cr.loadJS(e);
 }
-function Or() {
-	return Tr.recaptchaEnterpriseScript;
+function Er() {
+	return Cr.recaptchaEnterpriseScript;
 }
-function kr() {
-	return Tr.gapiScript;
+function Dr() {
+	return Cr.gapiScript;
 }
-function Ar(e) {
+function Or(e) {
 	return `__${e}${Math.floor(Math.random() * 1e6)}`;
 }
-var jr = class {
+var kr = class {
 	constructor() {
-		this.enterprise = new Mr();
+		this.enterprise = new Ar();
 	}
 	ready(e) {
 		e();
@@ -2128,7 +2128,7 @@ var jr = class {
 	render(e, t) {
 		return "";
 	}
-}, Mr = class {
+}, Ar = class {
 	ready(e) {
 		e();
 	}
@@ -2138,9 +2138,9 @@ var jr = class {
 	render(e, t) {
 		return "";
 	}
-}, Nr = "recaptcha-enterprise", Pr = "NO_RECAPTCHA", Fr = "onFirebaseAuthREInstanceReady", Ir = class e {
+}, jr = "recaptcha-enterprise", Mr = "NO_RECAPTCHA", Nr = "onFirebaseAuthREInstanceReady", Pr = class e {
 	constructor(e) {
-		this.type = Nr, this.auth = R(e);
+		this.type = jr, this.auth = B(e);
 	}
 	async verify(t = "verify", n = !1) {
 		async function r(e) {
@@ -2149,13 +2149,13 @@ var jr = class {
 				if (e.tenantId != null && e._tenantRecaptchaConfigs[e.tenantId] !== void 0) return e._tenantRecaptchaConfigs[e.tenantId].siteKey;
 			}
 			return new Promise(async (t, n) => {
-				In(e, {
+				Pn(e, {
 					clientType: "CLIENT_TYPE_WEB",
 					version: "RECAPTCHA_ENTERPRISE"
 				}).then((r) => {
 					if (r.recaptchaKey === void 0) n(/* @__PURE__ */ Error("recaptcha Enterprise site key undefined"));
 					else {
-						let n = new Fn(r);
+						let n = new Nn(r);
 						return e.tenantId == null ? e._agentRecaptchaConfig = n : e._tenantRecaptchaConfigs[e.tenantId] = n, t(n.siteKey);
 					}
 				}).catch((e) => {
@@ -2165,26 +2165,26 @@ var jr = class {
 		}
 		function i(e, n, r) {
 			let i = window.grecaptcha;
-			Pn(i) ? i.enterprise.ready(() => {
+			Mn(i) ? i.enterprise.ready(() => {
 				i.enterprise.execute(e, { action: t }).then((e) => {
 					n(e);
 				}).catch(() => {
-					n(Pr);
+					n(Mr);
 				});
 			}) : r(Error("No reCAPTCHA enterprise script loaded."));
 		}
-		return this.auth.settings.appVerificationDisabledForTesting ? new jr().execute("siteKey", { action: "verify" }) : new Promise((t, a) => {
+		return this.auth.settings.appVerificationDisabledForTesting ? new kr().execute("siteKey", { action: "verify" }) : new Promise((t, a) => {
 			r(this.auth).then(async (r) => {
-				if (!n && Pn(window.grecaptcha) && e.scriptInjectionDeferred) await e.scriptInjectionDeferred.promise, i(r, t, a);
+				if (!n && Mn(window.grecaptcha) && e.scriptInjectionDeferred) await e.scriptInjectionDeferred.promise, i(r, t, a);
 				else {
 					if (typeof window > "u") {
 						a(/* @__PURE__ */ Error("RecaptchaVerifier is only supported in browser"));
 						return;
 					}
-					let n = Or();
-					n.length !== 0 && (n += r + `&onload=${Fr}`), e.scriptInjectionDeferred = new ne(), window[Fr] = () => {
+					let n = Er();
+					n.length !== 0 && (n += r + `&onload=${Nr}`), e.scriptInjectionDeferred = new re(), window[Nr] = () => {
 						e.scriptInjectionDeferred?.resolve();
-					}, Dr(n).then(() => e.scriptInjectionDeferred?.promise).then(() => {
+					}, Tr(n).then(() => e.scriptInjectionDeferred?.promise).then(() => {
 						i(r, t, a);
 					}).catch((e) => {
 						a(e);
@@ -2196,10 +2196,10 @@ var jr = class {
 		});
 	}
 };
-Ir.scriptInjectionDeferred = null;
-async function Lr(e, t, n, r = !1, i = !1) {
-	let a = new Ir(e), o;
-	if (i) o = Pr;
+Pr.scriptInjectionDeferred = null;
+async function Fr(e, t, n, r = !1, i = !1) {
+	let a = new Pr(e), o;
+	if (i) o = Mr;
 	else try {
 		o = await a.verify(n);
 	} catch {
@@ -2229,39 +2229,39 @@ async function Lr(e, t, n, r = !1, i = !1) {
 	}
 	return r ? Object.assign(s, { captchaResp: o }) : Object.assign(s, { captchaResponse: o }), Object.assign(s, { clientType: "CLIENT_TYPE_WEB" }), Object.assign(s, { recaptchaVersion: "RECAPTCHA_ENTERPRISE" }), s;
 }
-async function Rr(e, t, n, r, i) {
-	return i === "EMAIL_PASSWORD_PROVIDER" ? e._getRecaptchaConfig()?.isProviderEnabled("EMAIL_PASSWORD_PROVIDER") ? r(e, await Lr(e, t, n, n === "getOobCode")) : r(e, t).catch(async (i) => i.code === "auth/missing-recaptcha-token" ? (console.log(`${n} is protected by reCAPTCHA Enterprise for this project. Automatically triggering the reCAPTCHA flow and restarting the flow.`), r(e, await Lr(e, t, n, n === "getOobCode"))) : Promise.reject(i)) : i === "PHONE_PROVIDER" ? e._getRecaptchaConfig()?.isProviderEnabled("PHONE_PROVIDER") ? r(e, await Lr(e, t, n)).catch(async (i) => e._getRecaptchaConfig()?.getProviderEnforcementState("PHONE_PROVIDER") === "AUDIT" && (i.code === "auth/missing-recaptcha-token" || i.code === "auth/invalid-app-credential") ? (console.log(`Failed to verify with reCAPTCHA Enterprise. Automatically triggering the reCAPTCHA v2 flow to complete the ${n} flow.`), r(e, await Lr(e, t, n, !1, !0))) : Promise.reject(i)) : r(e, await Lr(e, t, n, !1, !0)) : Promise.reject(i + " provider is not supported.");
+async function Ir(e, t, n, r, i) {
+	return i === "EMAIL_PASSWORD_PROVIDER" ? e._getRecaptchaConfig()?.isProviderEnabled("EMAIL_PASSWORD_PROVIDER") ? r(e, await Fr(e, t, n, n === "getOobCode")) : r(e, t).catch(async (i) => i.code === "auth/missing-recaptcha-token" ? (console.log(`${n} is protected by reCAPTCHA Enterprise for this project. Automatically triggering the reCAPTCHA flow and restarting the flow.`), r(e, await Fr(e, t, n, n === "getOobCode"))) : Promise.reject(i)) : i === "PHONE_PROVIDER" ? e._getRecaptchaConfig()?.isProviderEnabled("PHONE_PROVIDER") ? r(e, await Fr(e, t, n)).catch(async (i) => e._getRecaptchaConfig()?.getProviderEnforcementState("PHONE_PROVIDER") === "AUDIT" && (i.code === "auth/missing-recaptcha-token" || i.code === "auth/invalid-app-credential") ? (console.log(`Failed to verify with reCAPTCHA Enterprise. Automatically triggering the reCAPTCHA v2 flow to complete the ${n} flow.`), r(e, await Fr(e, t, n, !1, !0))) : Promise.reject(i)) : r(e, await Fr(e, t, n, !1, !0)) : Promise.reject(i + " provider is not supported.");
 }
-function zr(e, t) {
-	let n = Vt(e, "auth");
+function Lr(e, t) {
+	let n = Bt(e, "auth");
 	if (n.isInitialized()) {
 		let e = n.getImmediate();
 		if (g(n.getOptions(), t ?? {})) return e;
-		D(e, "already-initialized");
+		k(e, "already-initialized");
 	}
 	return n.initialize({ options: t });
 }
-function Br(e, t) {
-	let n = t?.persistence || [], r = (Array.isArray(n) ? n : [n]).map(L);
+function Rr(e, t) {
+	let n = t?.persistence || [], r = (Array.isArray(n) ? n : [n]).map(z);
 	t?.errorMap && e._updateErrorMap(t.errorMap), e._initializeWithPersistence(r, t?.popupRedirectResolver);
 }
-function Vr(e, t, n) {
-	let r = R(e);
-	A(/^https?:\/\//.test(t), r, "invalid-emulator-scheme");
-	let i = !!n?.disableWarnings, a = Hr(t), { host: o, port: s } = Ur(t), c = s === null ? "" : `:${s}`, l = { url: `${a}//${o}${c}/` }, u = Object.freeze({
+function zr(e, t, n) {
+	let r = B(e);
+	M(/^https?:\/\//.test(t), r, "invalid-emulator-scheme");
+	let i = !!n?.disableWarnings, a = Br(t), { host: o, port: s } = Vr(t), c = s === null ? "" : `:${s}`, l = { url: `${a}//${o}${c}/` }, u = Object.freeze({
 		host: o,
 		port: s,
 		protocol: a.replace(":", ""),
 		options: Object.freeze({ disableWarnings: i })
 	});
-	r._canInitEmulator ? (r.config.emulator = l, r.emulatorConfig = u, r.settings.appVerificationDisabledForTesting = !0, Se(o) ? Ce(`${a}//${o}${c}`) : i || Gr()) : (A(r.config.emulator && r.emulatorConfig, r, "emulator-config-failed"), A(g(l, r.config.emulator) && g(u, r.emulatorConfig), r, "emulator-config-failed"));
+	r._canInitEmulator ? (r.config.emulator = l, r.emulatorConfig = u, r.settings.appVerificationDisabledForTesting = !0, xe(o) ? Se(`${a}//${o}${c}`) : i || Ur()) : (M(r.config.emulator && r.emulatorConfig, r, "emulator-config-failed"), M(g(l, r.config.emulator) && g(u, r.emulatorConfig), r, "emulator-config-failed"));
 }
-function Hr(e) {
+function Br(e) {
 	let t = e.indexOf(":");
 	return t < 0 ? "" : e.substr(0, t + 1);
 }
-function Ur(e) {
-	let t = Hr(e), n = /(\/\/)?([^?#/]+)/.exec(e.substr(t.length));
+function Vr(e) {
+	let t = Br(e), n = /(\/\/)?([^?#/]+)/.exec(e.substr(t.length));
 	if (!n) return {
 		host: "",
 		port: null
@@ -2271,68 +2271,68 @@ function Ur(e) {
 		let e = i[1];
 		return {
 			host: e,
-			port: Wr(r.substr(e.length + 1))
+			port: Hr(r.substr(e.length + 1))
 		};
 	}
 	{
 		let [e, t] = r.split(":");
 		return {
 			host: e,
-			port: Wr(t)
+			port: Hr(t)
 		};
 	}
 }
-function Wr(e) {
+function Hr(e) {
 	if (!e) return null;
 	let t = Number(e);
 	return isNaN(t) ? null : t;
 }
-function Gr() {
+function Ur() {
 	function e() {
 		let e = document.createElement("p"), t = e.style;
 		e.innerText = "Running in emulator mode. Do not use with production credentials.", t.position = "fixed", t.width = "100%", t.backgroundColor = "#ffffff", t.border = ".1em solid #000000", t.color = "#b50000", t.bottom = "0px", t.left = "0px", t.margin = "0px", t.zIndex = "10000", t.textAlign = "center", e.classList.add("firebase-emulator-warning"), document.body.appendChild(e);
 	}
 	typeof console < "u" && typeof console.info == "function" && console.info("WARNING: You are using the Auth Emulator, which is intended for local testing only.  Do not use with production credentials."), typeof window < "u" && typeof document < "u" && (document.readyState === "loading" ? window.addEventListener("DOMContentLoaded", e) : e());
 }
-var Kr = class {
+var Wr = class {
 	constructor(e, t) {
 		this.providerId = e, this.signInMethod = t;
 	}
 	toJSON() {
-		return j("not implemented");
+		return N("not implemented");
 	}
 	_getIdTokenResponse(e) {
-		return j("not implemented");
+		return N("not implemented");
 	}
 	_linkToIdToken(e, t) {
-		return j("not implemented");
+		return N("not implemented");
 	}
 	_getReauthenticationResolver(e) {
-		return j("not implemented");
+		return N("not implemented");
 	}
 };
+async function Gr(e, t) {
+	return I(e, "POST", "/v1/accounts:signUp", t);
+}
+async function Kr(e, t) {
+	return Dn(e, "POST", "/v1/accounts:signInWithPassword", F(e, t));
+}
 async function qr(e, t) {
-	return P(e, "POST", "/v1/accounts:signUp", t);
+	return I(e, "POST", "/v1/accounts:sendOobCode", F(e, t));
 }
 async function Jr(e, t) {
-	return kn(e, "POST", "/v1/accounts:signInWithPassword", N(e, t));
+	return qr(e, t);
 }
 async function Yr(e, t) {
-	return P(e, "POST", "/v1/accounts:sendOobCode", N(e, t));
+	return qr(e, t);
 }
 async function Xr(e, t) {
-	return Yr(e, t);
+	return Dn(e, "POST", "/v1/accounts:signInWithEmailLink", F(e, t));
 }
 async function Zr(e, t) {
-	return Yr(e, t);
+	return Dn(e, "POST", "/v1/accounts:signInWithEmailLink", F(e, t));
 }
-async function Qr(e, t) {
-	return kn(e, "POST", "/v1/accounts:signInWithEmailLink", N(e, t));
-}
-async function $r(e, t) {
-	return kn(e, "POST", "/v1/accounts:signInWithEmailLink", N(e, t));
-}
-var ei = class e extends Kr {
+var Qr = class e extends Wr {
 	constructor(e, t, n, r = null) {
 		super("password", n), this._email = e, this._password = t, this._tenantId = r;
 	}
@@ -2360,50 +2360,50 @@ var ei = class e extends Kr {
 	}
 	async _getIdTokenResponse(e) {
 		switch (this.signInMethod) {
-			case "password": return Rr(e, {
+			case "password": return Ir(e, {
 				returnSecureToken: !0,
 				email: this._email,
 				password: this._password,
 				clientType: "CLIENT_TYPE_WEB"
-			}, "signInWithPassword", Jr, "EMAIL_PASSWORD_PROVIDER");
-			case "emailLink": return Qr(e, {
+			}, "signInWithPassword", Kr, "EMAIL_PASSWORD_PROVIDER");
+			case "emailLink": return Xr(e, {
 				email: this._email,
 				oobCode: this._password
 			});
-			default: D(e, "internal-error");
+			default: k(e, "internal-error");
 		}
 	}
 	async _linkToIdToken(e, t) {
 		switch (this.signInMethod) {
-			case "password": return Rr(e, {
+			case "password": return Ir(e, {
 				idToken: t,
 				returnSecureToken: !0,
 				email: this._email,
 				password: this._password,
 				clientType: "CLIENT_TYPE_WEB"
-			}, "signUpPassword", qr, "EMAIL_PASSWORD_PROVIDER");
-			case "emailLink": return $r(e, {
+			}, "signUpPassword", Gr, "EMAIL_PASSWORD_PROVIDER");
+			case "emailLink": return Zr(e, {
 				idToken: t,
 				email: this._email,
 				oobCode: this._password
 			});
-			default: D(e, "internal-error");
+			default: k(e, "internal-error");
 		}
 	}
 	_getReauthenticationResolver(e) {
 		return this._getIdTokenResponse(e);
 	}
 };
-async function z(e, t) {
-	return kn(e, "POST", "/v1/accounts:signInWithIdp", N(e, t));
+async function V(e, t) {
+	return Dn(e, "POST", "/v1/accounts:signInWithIdp", F(e, t));
 }
-var ti = "http://localhost", ni = class e extends Kr {
+var $r = "http://localhost", ei = class e extends Wr {
 	constructor() {
 		super(...arguments), this.pendingToken = null;
 	}
 	static _fromParams(t) {
 		let n = new e(t.providerId, t.signInMethod);
-		return t.idToken || t.accessToken ? (t.idToken && (n.idToken = t.idToken), t.accessToken && (n.accessToken = t.accessToken), t.nonce && !t.pendingToken && (n.nonce = t.nonce), t.pendingToken && (n.pendingToken = t.pendingToken)) : t.oauthToken && t.oauthTokenSecret ? (n.accessToken = t.oauthToken, n.secret = t.oauthTokenSecret) : D("argument-error"), n;
+		return t.idToken || t.accessToken ? (t.idToken && (n.idToken = t.idToken), t.accessToken && (n.accessToken = t.accessToken), t.nonce && !t.pendingToken && (n.nonce = t.nonce), t.pendingToken && (n.pendingToken = t.pendingToken)) : t.oauthToken && t.oauthTokenSecret ? (n.accessToken = t.oauthToken, n.secret = t.oauthTokenSecret) : k("argument-error"), n;
 	}
 	toJSON() {
 		return {
@@ -2423,30 +2423,30 @@ var ti = "http://localhost", ni = class e extends Kr {
 		return a.idToken = i.idToken || void 0, a.accessToken = i.accessToken || void 0, a.secret = i.secret, a.nonce = i.nonce, a.pendingToken = i.pendingToken || null, a;
 	}
 	_getIdTokenResponse(e) {
-		return z(e, this.buildRequest());
+		return V(e, this.buildRequest());
 	}
 	_linkToIdToken(e, t) {
 		let n = this.buildRequest();
-		return n.idToken = t, z(e, n);
+		return n.idToken = t, V(e, n);
 	}
 	_getReauthenticationResolver(e) {
 		let t = this.buildRequest();
-		return t.autoCreate = !1, z(e, t);
+		return t.autoCreate = !1, V(e, t);
 	}
 	buildRequest() {
 		let e = {
-			requestUri: ti,
+			requestUri: $r,
 			returnSecureToken: !0
 		};
 		if (this.pendingToken) e.pendingToken = this.pendingToken;
 		else {
 			let t = {};
-			this.idToken && (t.id_token = this.idToken), this.accessToken && (t.access_token = this.accessToken), this.secret && (t.oauth_token_secret = this.secret), t.providerId = this.providerId, this.nonce && !this.pendingToken && (t.nonce = this.nonce), e.postBody = he(t);
+			this.idToken && (t.id_token = this.idToken), this.accessToken && (t.access_token = this.accessToken), this.secret && (t.oauth_token_secret = this.secret), t.providerId = this.providerId, this.nonce && !this.pendingToken && (t.nonce = this.nonce), e.postBody = _(t);
 		}
 		return e;
 	}
 };
-function ri(e) {
+function ti(e) {
 	switch (e) {
 		case "recoverEmail": return "RECOVER_EMAIL";
 		case "resetPassword": return "PASSWORD_RESET";
@@ -2457,37 +2457,37 @@ function ri(e) {
 		default: return null;
 	}
 }
-function ii(e) {
-	let t = ge(_e(e)).link, n = t ? ge(_e(t)).deep_link_id : null, r = ge(_e(e)).deep_link_id;
-	return (r ? ge(_e(r)).link : null) || r || n || t || e;
+function ni(e) {
+	let t = he(ge(e)).link, n = t ? he(ge(t)).deep_link_id : null, r = he(ge(e)).deep_link_id;
+	return (r ? he(ge(r)).link : null) || r || n || t || e;
 }
-var ai = class e {
+var ri = class e {
 	constructor(e) {
-		let t = ge(_e(e)), n = t.apiKey ?? null, r = t.oobCode ?? null, i = ri(t.mode ?? null);
-		A(n && r && i, "argument-error"), this.apiKey = n, this.operation = i, this.code = r, this.continueUrl = t.continueUrl ?? null, this.languageCode = t.lang ?? null, this.tenantId = t.tenantId ?? null;
+		let t = he(ge(e)), n = t.apiKey ?? null, r = t.oobCode ?? null, i = ti(t.mode ?? null);
+		M(n && r && i, "argument-error"), this.apiKey = n, this.operation = i, this.code = r, this.continueUrl = t.continueUrl ?? null, this.languageCode = t.lang ?? null, this.tenantId = t.tenantId ?? null;
 	}
 	static parseLink(t) {
-		let n = ii(t);
+		let n = ni(t);
 		try {
 			return new e(n);
 		} catch {
 			return null;
 		}
 	}
-}, oi = class e {
+}, ii = class e {
 	constructor() {
 		this.providerId = e.PROVIDER_ID;
 	}
 	static credential(e, t) {
-		return ei._fromEmailAndPassword(e, t);
+		return Qr._fromEmailAndPassword(e, t);
 	}
 	static credentialWithLink(e, t) {
-		let n = ai.parseLink(t);
-		return A(n, "argument-error"), ei._fromEmailAndCode(e, n.code, n.tenantId);
+		let n = ri.parseLink(t);
+		return M(n, "argument-error"), Qr._fromEmailAndCode(e, n.code, n.tenantId);
 	}
 };
-oi.PROVIDER_ID = "password", oi.EMAIL_PASSWORD_SIGN_IN_METHOD = "password", oi.EMAIL_LINK_SIGN_IN_METHOD = "emailLink";
-var si = class {
+ii.PROVIDER_ID = "password", ii.EMAIL_PASSWORD_SIGN_IN_METHOD = "password", ii.EMAIL_LINK_SIGN_IN_METHOD = "emailLink";
+var ai = class {
 	constructor(e) {
 		this.providerId = e, this.defaultLanguageCode = null, this.customParameters = {};
 	}
@@ -2500,7 +2500,7 @@ var si = class {
 	getCustomParameters() {
 		return this.customParameters;
 	}
-}, B = class extends si {
+}, oi = class extends ai {
 	constructor() {
 		super(...arguments), this.scopes = [];
 	}
@@ -2510,12 +2510,12 @@ var si = class {
 	getScopes() {
 		return [...this.scopes];
 	}
-}, ci = class e extends B {
+}, si = class e extends oi {
 	constructor() {
 		super("facebook.com");
 	}
 	static credential(t) {
-		return ni._fromParams({
+		return ei._fromParams({
 			providerId: e.PROVIDER_ID,
 			signInMethod: e.FACEBOOK_SIGN_IN_METHOD,
 			accessToken: t
@@ -2536,13 +2536,13 @@ var si = class {
 		}
 	}
 };
-ci.FACEBOOK_SIGN_IN_METHOD = "facebook.com", ci.PROVIDER_ID = "facebook.com";
-var li = class e extends B {
+si.FACEBOOK_SIGN_IN_METHOD = "facebook.com", si.PROVIDER_ID = "facebook.com";
+var ci = class e extends oi {
 	constructor() {
 		super("google.com"), this.addScope("profile");
 	}
 	static credential(t, n) {
-		return ni._fromParams({
+		return ei._fromParams({
 			providerId: e.PROVIDER_ID,
 			signInMethod: e.GOOGLE_SIGN_IN_METHOD,
 			idToken: t,
@@ -2566,13 +2566,13 @@ var li = class e extends B {
 		}
 	}
 };
-li.GOOGLE_SIGN_IN_METHOD = "google.com", li.PROVIDER_ID = "google.com";
-var ui = class e extends B {
+ci.GOOGLE_SIGN_IN_METHOD = "google.com", ci.PROVIDER_ID = "google.com";
+var li = class e extends oi {
 	constructor() {
 		super("github.com");
 	}
 	static credential(t) {
-		return ni._fromParams({
+		return ei._fromParams({
 			providerId: e.PROVIDER_ID,
 			signInMethod: e.GITHUB_SIGN_IN_METHOD,
 			accessToken: t
@@ -2593,13 +2593,13 @@ var ui = class e extends B {
 		}
 	}
 };
-ui.GITHUB_SIGN_IN_METHOD = "github.com", ui.PROVIDER_ID = "github.com";
-var di = class e extends B {
+li.GITHUB_SIGN_IN_METHOD = "github.com", li.PROVIDER_ID = "github.com";
+var ui = class e extends oi {
 	constructor() {
 		super("twitter.com");
 	}
 	static credential(t, n) {
-		return ni._fromParams({
+		return ei._fromParams({
 			providerId: e.PROVIDER_ID,
 			signInMethod: e.TWITTER_SIGN_IN_METHOD,
 			oauthToken: t,
@@ -2623,13 +2623,13 @@ var di = class e extends B {
 		}
 	}
 };
-di.TWITTER_SIGN_IN_METHOD = "twitter.com", di.PROVIDER_ID = "twitter.com";
-var fi = class e {
+ui.TWITTER_SIGN_IN_METHOD = "twitter.com", ui.PROVIDER_ID = "twitter.com";
+var di = class e {
 	constructor(e) {
 		this.user = e.user, this.providerId = e.providerId, this._tokenResponse = e._tokenResponse, this.operationType = e.operationType;
 	}
 	static async _fromIdTokenResponse(t, n, r, i = !1) {
-		let a = await I._fromIdTokenResponse(t, r, i), o = pi(r);
+		let a = await R._fromIdTokenResponse(t, r, i), o = fi(r);
 		return new e({
 			user: a,
 			providerId: o,
@@ -2639,7 +2639,7 @@ var fi = class e {
 	}
 	static async _forOperation(t, n, r) {
 		await t._updateTokensIfNecessary(r, !0);
-		let i = pi(r);
+		let i = fi(r);
 		return new e({
 			user: t,
 			providerId: i,
@@ -2648,10 +2648,10 @@ var fi = class e {
 		});
 	}
 };
-function pi(e) {
+function fi(e) {
 	return e.providerId ? e.providerId : "phoneNumber" in e ? "phone" : null;
 }
-var mi = class e extends h {
+var pi = class e extends m {
 	constructor(t, n, r, i) {
 		super(n.code, n.message), this.operationType = r, this.user = i, Object.setPrototypeOf(this, e.prototype), this.customData = {
 			appName: t.name,
@@ -2664,89 +2664,89 @@ var mi = class e extends h {
 		return new e(t, n, r, i);
 	}
 };
-function hi(e, t, n, r) {
+function mi(e, t, n, r) {
 	return (t === "reauthenticate" ? n._getReauthenticationResolver(e) : n._getIdTokenResponse(e)).catch((n) => {
-		throw n.code === "auth/multi-factor-auth-required" ? mi._fromErrorAndOperation(e, n, t, r) : n;
+		throw n.code === "auth/multi-factor-auth-required" ? pi._fromErrorAndOperation(e, n, t, r) : n;
 	});
 }
-async function gi(e, t, n = !1) {
-	let r = await Wn(e, t._linkToIdToken(e.auth, await e.getIdToken()), n);
-	return fi._forOperation(e, "link", r);
+async function hi(e, t, n = !1) {
+	let r = await Hn(e, t._linkToIdToken(e.auth, await e.getIdToken()), n);
+	return di._forOperation(e, "link", r);
 }
-async function _i(e, t, n = !1) {
+async function gi(e, t, n = !1) {
 	let { auth: r } = e;
-	if (C(r.app)) return Promise.reject(k(r));
+	if (w(r.app)) return Promise.reject(j(r));
 	let i = "reauthenticate";
 	try {
-		let a = await Wn(e, hi(r, i, t, e), n);
-		A(a.idToken, r, "internal-error");
-		let o = Hn(a.idToken);
-		A(o, r, "internal-error");
+		let a = await Hn(e, mi(r, i, t, e), n);
+		M(a.idToken, r, "internal-error");
+		let o = Bn(a.idToken);
+		M(o, r, "internal-error");
 		let { sub: s } = o;
-		return A(e.uid === s, r, "user-mismatch"), fi._forOperation(e, i, a);
+		return M(e.uid === s, r, "user-mismatch"), di._forOperation(e, i, a);
 	} catch (e) {
-		throw e?.code === "auth/user-not-found" && D(r, "user-mismatch"), e;
+		throw e?.code === "auth/user-not-found" && k(r, "user-mismatch"), e;
 	}
 }
-async function vi(e, t, n = !1) {
-	if (C(e.app)) return Promise.reject(k(e));
-	let r = "signIn", i = await hi(e, r, t), a = await fi._fromIdTokenResponse(e, r, i);
+async function _i(e, t, n = !1) {
+	if (w(e.app)) return Promise.reject(j(e));
+	let r = "signIn", i = await mi(e, r, t), a = await di._fromIdTokenResponse(e, r, i);
 	return n || await e._updateCurrentUser(a.user), a;
 }
-async function yi(e, t) {
-	return vi(R(e), t);
+async function vi(e, t) {
+	return _i(B(e), t);
 }
-function bi(e, t, n) {
-	A(n.url?.length > 0, e, "invalid-continue-uri"), A(n.dynamicLinkDomain === void 0 || n.dynamicLinkDomain.length > 0, e, "invalid-dynamic-link-domain"), A(n.linkDomain === void 0 || n.linkDomain.length > 0, e, "invalid-hosting-link-domain"), t.continueUrl = n.url, t.dynamicLinkDomain = n.dynamicLinkDomain, t.linkDomain = n.linkDomain, t.canHandleCodeInApp = n.handleCodeInApp, n.iOS && (A(n.iOS.bundleId.length > 0, e, "missing-ios-bundle-id"), t.iOSBundleId = n.iOS.bundleId), n.android && (A(n.android.packageName.length > 0, e, "missing-android-pkg-name"), t.androidInstallApp = n.android.installApp, t.androidMinimumVersionCode = n.android.minimumVersion, t.androidPackageName = n.android.packageName);
+function yi(e, t, n) {
+	M(n.url?.length > 0, e, "invalid-continue-uri"), M(n.dynamicLinkDomain === void 0 || n.dynamicLinkDomain.length > 0, e, "invalid-dynamic-link-domain"), M(n.linkDomain === void 0 || n.linkDomain.length > 0, e, "invalid-hosting-link-domain"), t.continueUrl = n.url, t.dynamicLinkDomain = n.dynamicLinkDomain, t.linkDomain = n.linkDomain, t.canHandleCodeInApp = n.handleCodeInApp, n.iOS && (M(n.iOS.bundleId.length > 0, e, "missing-ios-bundle-id"), t.iOSBundleId = n.iOS.bundleId), n.android && (M(n.android.packageName.length > 0, e, "missing-android-pkg-name"), t.androidInstallApp = n.android.installApp, t.androidMinimumVersionCode = n.android.minimumVersion, t.androidPackageName = n.android.packageName);
 }
-async function xi(e) {
-	let t = R(e);
+async function bi(e) {
+	let t = B(e);
 	t._getPasswordPolicyInternal() && await t._updatePasswordPolicy();
 }
-async function Si(e, t, n) {
-	let r = R(e), i = {
+async function xi(e, t, n) {
+	let r = B(e), i = {
 		requestType: "PASSWORD_RESET",
 		email: t,
 		clientType: "CLIENT_TYPE_WEB"
 	};
-	n && bi(r, i, n), await Rr(r, i, "getOobCode", Zr, "EMAIL_PASSWORD_PROVIDER");
+	n && yi(r, i, n), await Ir(r, i, "getOobCode", Yr, "EMAIL_PASSWORD_PROVIDER");
 }
-function Ci(e, t, n) {
-	return C(e.app) ? Promise.reject(k(e)) : yi(_(e), oi.credential(t, n)).catch(async (t) => {
-		throw t.code === "auth/password-does-not-meet-requirements" && xi(e), t;
+function Si(e, t, n) {
+	return w(e.app) ? Promise.reject(j(e)) : vi(v(e), ii.credential(t, n)).catch(async (t) => {
+		throw t.code === "auth/password-does-not-meet-requirements" && bi(e), t;
 	});
 }
-async function wi(e, t) {
-	let n = _(e), r = {
+async function Ci(e, t) {
+	let n = v(e), r = {
 		requestType: "VERIFY_EMAIL",
 		idToken: await e.getIdToken()
 	};
-	t && bi(n.auth, r, t);
-	let { email: i } = await Xr(n.auth, r);
+	t && yi(n.auth, r, t);
+	let { email: i } = await Jr(n.auth, r);
 	i !== e.email && await e.reload();
 }
-function Ti(e, t) {
-	return _(e).setPersistence(t);
+function wi(e, t) {
+	return v(e).setPersistence(t);
 }
-function Ei(e, t, n, r) {
-	return _(e).onIdTokenChanged(t, n, r);
+function Ti(e, t, n, r) {
+	return v(e).onIdTokenChanged(t, n, r);
 }
-function Di(e, t, n) {
-	return _(e).beforeAuthStateChanged(t, n);
+function Ei(e, t, n) {
+	return v(e).beforeAuthStateChanged(t, n);
 }
-function Oi(e, t, n, r) {
-	return _(e).onAuthStateChanged(t, n, r);
+function Di(e, t, n, r) {
+	return v(e).onAuthStateChanged(t, n, r);
 }
-function ki(e) {
-	return _(e).signOut();
+function Oi(e) {
+	return v(e).signOut();
 }
-var Ai = "__sak", ji = class {
+var ki = "__sak", Ai = class {
 	constructor(e, t) {
 		this.storageRetriever = e, this.type = t;
 	}
 	_isAvailable() {
 		try {
-			return this.storage ? (this.storage.setItem(Ai, "1"), this.storage.removeItem(Ai), Promise.resolve(!0)) : Promise.resolve(!1);
+			return this.storage ? (this.storage.setItem(ki, "1"), this.storage.removeItem(ki), Promise.resolve(!0)) : Promise.resolve(!1);
 		} catch {
 			return Promise.resolve(!1);
 		}
@@ -2764,9 +2764,9 @@ var Ai = "__sak", ji = class {
 	get storage() {
 		return this.storageRetriever();
 	}
-}, Mi = 1e3, Ni = 10, Pi = class extends ji {
+}, ji = 1e3, Mi = 10, Ni = class extends Ai {
 	constructor() {
-		super(() => window.localStorage, "LOCAL"), this.boundEventHandler = (e, t) => this.onStorageEvent(e, t), this.listeners = {}, this.localCache = {}, this.pollTimer = null, this.fallbackToPolling = _r(), this._shouldAllowMigration = !0;
+		super(() => window.localStorage, "LOCAL"), this.boundEventHandler = (e, t) => this.onStorageEvent(e, t), this.listeners = {}, this.localCache = {}, this.pollTimer = null, this.fallbackToPolling = hr(), this._shouldAllowMigration = !0;
 	}
 	forAllChangedKeys(e) {
 		for (let t of Object.keys(this.listeners)) {
@@ -2787,7 +2787,7 @@ var Ai = "__sak", ji = class {
 			let e = this.storage.getItem(n);
 			(t || this.localCache[n] !== e) && this.notifyListeners(n, e);
 		}, i = this.storage.getItem(n);
-		gr() && i !== e.newValue && e.newValue !== e.oldValue ? setTimeout(r, Ni) : r();
+		mr() && i !== e.newValue && e.newValue !== e.oldValue ? setTimeout(r, Mi) : r();
 	}
 	notifyListeners(e, t) {
 		this.localCache[e] = t;
@@ -2803,7 +2803,7 @@ var Ai = "__sak", ji = class {
 					newValue: n
 				}), !0);
 			});
-		}, Mi);
+		}, ji);
 	}
 	stopPolling() {
 		this.pollTimer &&= (clearInterval(this.pollTimer), null);
@@ -2831,17 +2831,17 @@ var Ai = "__sak", ji = class {
 		await super._remove(e), delete this.localCache[e];
 	}
 };
-Pi.type = "LOCAL";
-var Fi = Pi, Ii = class extends ji {
+Ni.type = "LOCAL";
+var Pi = Ni, Fi = class extends Ai {
 	constructor() {
 		super(() => window.sessionStorage, "SESSION");
 	}
 	_addListener(e, t) {}
 	_removeListener(e, t) {}
 };
-Ii.type = "SESSION";
-var Li = Ii;
-function Ri(e) {
+Fi.type = "SESSION";
+var Ii = Fi;
+function Li(e) {
 	return Promise.all(e.map(async (e) => {
 		try {
 			return {
@@ -2856,7 +2856,7 @@ function Ri(e) {
 		}
 	}));
 }
-var zi = class e {
+var Ri = class e {
 	constructor(e) {
 		this.eventTarget = e, this.handlersMap = {}, this.boundEventHandler = this.handleEvent.bind(this);
 	}
@@ -2877,7 +2877,7 @@ var zi = class e {
 			eventId: n,
 			eventType: r
 		});
-		let o = await Ri(Array.from(a).map(async (e) => e(t.origin, i)));
+		let o = await Li(Array.from(a).map(async (e) => e(t.origin, i)));
 		t.ports[0].postMessage({
 			status: "done",
 			eventId: n,
@@ -2892,13 +2892,13 @@ var zi = class e {
 		this.handlersMap[e] && t && this.handlersMap[e].delete(t), t && this.handlersMap[e].size !== 0 || delete this.handlersMap[e], Object.keys(this.handlersMap).length === 0 && this.eventTarget.removeEventListener("message", this.boundEventHandler);
 	}
 };
-zi.receivers = [];
-function Bi(e = "", t = 10) {
+Ri.receivers = [];
+function zi(e = "", t = 10) {
 	let n = "";
 	for (let e = 0; e < t; e++) n += Math.floor(Math.random() * 10);
 	return e + n;
 }
-var Vi = class {
+var Bi = class {
 	constructor(e) {
 		this.target = e, this.handlers = /* @__PURE__ */ new Set();
 	}
@@ -2910,7 +2910,7 @@ var Vi = class {
 		if (!r) throw Error("connection_unavailable");
 		let i, a;
 		return new Promise((o, s) => {
-			let c = Bi("", 20);
+			let c = zi("", 20);
 			r.port1.start();
 			let l = setTimeout(() => {
 				s(/* @__PURE__ */ Error("unsupported_event"));
@@ -2941,16 +2941,16 @@ var Vi = class {
 		});
 	}
 };
-function V() {
+function H() {
 	return window;
 }
-function Hi(e) {
-	V().location.href = e;
+function Vi(e) {
+	H().location.href = e;
 }
-function Ui() {
-	return V().WorkerGlobalScope !== void 0 && typeof V().importScripts == "function";
+function Hi() {
+	return H().WorkerGlobalScope !== void 0 && typeof H().importScripts == "function";
 }
-async function Wi() {
+async function Ui() {
 	if (!navigator?.serviceWorker) return null;
 	try {
 		return (await navigator.serviceWorker.ready).active;
@@ -2958,13 +2958,13 @@ async function Wi() {
 		return null;
 	}
 }
-function Gi() {
+function Wi() {
 	return navigator?.serviceWorker?.controller || null;
 }
-function Ki() {
-	return Ui() ? self : null;
+function Gi() {
+	return Hi() ? self : null;
 }
-var qi = "firebaseLocalStorageDb", Ji = 1, Yi = "firebaseLocalStorage", Xi = "fbase_key", H = class {
+var Ki = "firebaseLocalStorageDb", qi = 1, Ji = "firebaseLocalStorage", Yi = "fbase_key", Xi = class {
 	constructor(e) {
 		this.request = e;
 	}
@@ -2979,41 +2979,41 @@ var qi = "firebaseLocalStorageDb", Ji = 1, Yi = "firebaseLocalStorage", Xi = "fb
 	}
 };
 function Zi(e, t) {
-	return e.transaction([Yi], t ? "readwrite" : "readonly").objectStore(Yi);
+	return e.transaction([Ji], t ? "readwrite" : "readonly").objectStore(Ji);
 }
 function Qi() {
-	return new H(indexedDB.deleteDatabase(qi)).toPromise();
+	return new Xi(indexedDB.deleteDatabase(Ki)).toPromise();
 }
 function $i() {
-	let e = indexedDB.open(qi, Ji);
+	let e = indexedDB.open(Ki, qi);
 	return new Promise((t, n) => {
 		e.addEventListener("error", () => {
 			n(e.error);
 		}), e.addEventListener("upgradeneeded", () => {
 			let t = e.result;
 			try {
-				t.createObjectStore(Yi, { keyPath: Xi });
+				t.createObjectStore(Ji, { keyPath: Yi });
 			} catch (e) {
 				n(e);
 			}
 		}), e.addEventListener("success", async () => {
 			let n = e.result;
-			n.objectStoreNames.contains(Yi) ? t(n) : (n.close(), await Qi(), t(await $i()));
+			n.objectStoreNames.contains(Ji) ? t(n) : (n.close(), await Qi(), t(await $i()));
 		});
 	});
 }
 async function ea(e, t, n) {
-	return new H(Zi(e, !0).put({
-		[Xi]: t,
+	return new Xi(Zi(e, !0).put({
+		[Yi]: t,
 		value: n
 	})).toPromise();
 }
 async function ta(e, t) {
-	let n = await new H(Zi(e, !1).get(t)).toPromise();
+	let n = await new Xi(Zi(e, !1).get(t)).toPromise();
 	return n === void 0 ? null : n.value;
 }
 function na(e, t) {
-	return new H(Zi(e, !0).delete(t)).toPromise();
+	return new Xi(Zi(e, !0).delete(t)).toPromise();
 }
 var ra = 800, ia = 3, aa = class {
 	registerLifecycleListeners() {
@@ -3050,26 +3050,26 @@ var ra = 800, ia = 3, aa = class {
 		}
 	}
 	async initializeServiceWorkerMessaging() {
-		return Ui() ? this.initializeReceiver() : this.initializeSender();
+		return Hi() ? this.initializeReceiver() : this.initializeSender();
 	}
 	async initializeReceiver() {
-		this.receiver = zi._getInstance(Ki()), this.receiver._subscribe("keyChanged", async (e, t) => ({ keyProcessed: (await this._poll()).includes(t.key) })), this.receiver._subscribe("ping", async (e, t) => ["keyChanged"]);
+		this.receiver = Ri._getInstance(Gi()), this.receiver._subscribe("keyChanged", async (e, t) => ({ keyProcessed: (await this._poll()).includes(t.key) })), this.receiver._subscribe("ping", async (e, t) => ["keyChanged"]);
 	}
 	async initializeSender() {
-		if (this.activeServiceWorker = await Wi(), !this.activeServiceWorker) return;
-		this.sender = new Vi(this.activeServiceWorker);
+		if (this.activeServiceWorker = await Ui(), !this.activeServiceWorker) return;
+		this.sender = new Bi(this.activeServiceWorker);
 		let e = await this.sender._send("ping", {}, 800);
 		e && e[0]?.fulfilled && e[0]?.value.includes("keyChanged") && (this.serviceWorkerReceiverAvailable = !0);
 	}
 	async notifyServiceWorker(e) {
-		if (this.sender && this.activeServiceWorker && Gi() === this.activeServiceWorker) try {
+		if (this.sender && this.activeServiceWorker && Wi() === this.activeServiceWorker) try {
 			await this.sender._send("keyChanged", { key: e }, this.serviceWorkerReceiverAvailable ? 800 : 50);
 		} catch {}
 	}
 	async _isAvailable() {
 		try {
 			return indexedDB ? (await this._withRetries(async (e) => {
-				await ea(e, Ai, "1"), await na(e, Ai);
+				await ea(e, ki, "1"), await na(e, ki);
 			}), !0) : !1;
 		} catch {}
 		return !1;
@@ -3095,14 +3095,14 @@ var ra = 800, ia = 3, aa = class {
 	async _poll() {
 		if (this.isClosing) return [];
 		try {
-			let e = await this._withRetries((e) => new H(Zi(e, !1).getAll()).toPromise());
+			let e = await this._withRetries((e) => new Xi(Zi(e, !1).getAll()).toPromise());
 			if (this.isClosing || !e || this.pendingWrites !== 0) return [];
 			let t = [], n = /* @__PURE__ */ new Set();
 			if (e.length !== 0) for (let { fbase_key: r, value: i } of e) n.add(r), JSON.stringify(this.localCache[r]) !== JSON.stringify(i) && (this.notifyListeners(r, i), t.push(r));
 			for (let e of Object.keys(this.localCache)) this.localCache[e] && !n.has(e) && (this.notifyListeners(e, null), t.push(e));
 			return t;
 		} catch (e) {
-			return this.isClosing || pn(`Firebase Auth cross-tab polling failed with error: ${e}`), [];
+			return this.isClosing || dn(`Firebase Auth cross-tab polling failed with error: ${e}`), [];
 		}
 	}
 	notifyListeners(e, t) {
@@ -3125,22 +3125,22 @@ var ra = 800, ia = 3, aa = class {
 };
 aa.type = "LOCAL";
 var oa = aa;
-Ar("rcb"), new Sn(3e4, 6e4);
+Or("rcb"), new bn(3e4, 6e4);
 function sa(e, t) {
-	return t ? L(t) : (A(e._popupRedirectResolver, e, "argument-error"), e._popupRedirectResolver);
+	return t ? z(t) : (M(e._popupRedirectResolver, e, "argument-error"), e._popupRedirectResolver);
 }
-var ca = class extends Kr {
+var ca = class extends Wr {
 	constructor(e) {
 		super("custom", "custom"), this.params = e;
 	}
 	_getIdTokenResponse(e) {
-		return z(e, this._buildIdpRequest());
+		return V(e, this._buildIdpRequest());
 	}
 	_linkToIdToken(e, t) {
-		return z(e, this._buildIdpRequest(t));
+		return V(e, this._buildIdpRequest(t));
 	}
 	_getReauthenticationResolver(e) {
-		return z(e, this._buildIdpRequest());
+		return V(e, this._buildIdpRequest());
 	}
 	_buildIdpRequest(e) {
 		let t = {
@@ -3156,15 +3156,15 @@ var ca = class extends Kr {
 	}
 };
 function la(e) {
-	return vi(e.auth, new ca(e), e.bypassAuthState);
+	return _i(e.auth, new ca(e), e.bypassAuthState);
 }
 function ua(e) {
 	let { auth: t, user: n } = e;
-	return A(n, t, "internal-error"), _i(n, new ca(e), e.bypassAuthState);
+	return M(n, t, "internal-error"), gi(n, new ca(e), e.bypassAuthState);
 }
 async function da(e) {
 	let { auth: t, user: n } = e;
-	return A(n, t, "internal-error"), gi(n, new ca(e), e.bypassAuthState);
+	return M(n, t, "internal-error"), hi(n, new ca(e), e.bypassAuthState);
 }
 var fa = class {
 	constructor(e, t, n, r, i = !1) {
@@ -3217,40 +3217,40 @@ var fa = class {
 			case "linkViaRedirect": return da;
 			case "reauthViaPopup":
 			case "reauthViaRedirect": return ua;
-			default: D(this.auth, "internal-error");
+			default: k(this.auth, "internal-error");
 		}
 	}
 	resolve(e) {
-		M(this.pendingPromise, "Pending promise was never set"), this.pendingPromise.resolve(e), this.unregisterAndCleanUp();
+		P(this.pendingPromise, "Pending promise was never set"), this.pendingPromise.resolve(e), this.unregisterAndCleanUp();
 	}
 	reject(e) {
-		M(this.pendingPromise, "Pending promise was never set"), this.pendingPromise.reject(e), this.unregisterAndCleanUp();
+		P(this.pendingPromise, "Pending promise was never set"), this.pendingPromise.reject(e), this.unregisterAndCleanUp();
 	}
 	unregisterAndCleanUp() {
 		this.eventManager && this.eventManager.unregisterConsumer(this), this.pendingPromise = null, this.cleanUp();
 	}
-}, pa = new Sn(2e3, 1e4), ma = class e extends fa {
+}, pa = new bn(2e3, 1e4), ma = class e extends fa {
 	constructor(t, n, r, i, a) {
 		super(t, n, i, a), this.provider = r, this.authWindow = null, this.pollId = null, e.currentPopupAction && e.currentPopupAction.cancel(), e.currentPopupAction = this;
 	}
 	async executeNotNull() {
 		let e = await this.execute();
-		return A(e, this.auth, "internal-error"), e;
+		return M(e, this.auth, "internal-error"), e;
 	}
 	async onExecution() {
-		M(this.filter.length === 1, "Popup operations only handle one event");
-		let e = Bi();
+		P(this.filter.length === 1, "Popup operations only handle one event");
+		let e = zi();
 		this.authWindow = await this.resolver._openPopup(this.auth, this.provider, this.filter[0], e), this.authWindow.associatedEvent = e, this.resolver._originValidation(this.auth).catch((e) => {
 			this.reject(e);
 		}), this.resolver._isIframeWebStorageSupported(this.auth, (e) => {
-			e || this.reject(O(this.auth, "web-storage-unsupported"));
+			e || this.reject(A(this.auth, "web-storage-unsupported"));
 		}), this.pollUserCancellation();
 	}
 	get eventId() {
 		return this.authWindow?.associatedEvent || null;
 	}
 	cancel() {
-		this.reject(O(this.auth, "cancelled-popup-request"));
+		this.reject(A(this.auth, "cancelled-popup-request"));
 	}
 	cleanUp() {
 		this.authWindow && this.authWindow.close(), this.pollId && window.clearTimeout(this.pollId), this.authWindow = null, this.pollId = null, e.currentPopupAction = null;
@@ -3258,7 +3258,7 @@ var fa = class {
 	pollUserCancellation() {
 		let e = () => {
 			this.pollId = this.authWindow?.window?.closed ? window.setTimeout(() => {
-				this.pollId = null, this.reject(O(this.auth, "popup-closed-by-user"));
+				this.pollId = null, this.reject(A(this.auth, "popup-closed-by-user"));
 			}, 8e3) : window.setTimeout(e, pa.get());
 		};
 		e();
@@ -3309,14 +3309,14 @@ function ya(e, t) {
 	ga.set(e._key(), t);
 }
 function ba(e) {
-	return L(e._redirectPersistence);
+	return z(e._redirectPersistence);
 }
 function xa(e) {
-	return ir(ha, e.config.apiKey, e.name);
+	return nr(ha, e.config.apiKey, e.name);
 }
 async function Sa(e, t, n = !1) {
-	if (C(e.app)) return Promise.reject(k(e));
-	let r = R(e), i = await new _a(r, sa(r, t), n).execute();
+	if (w(e.app)) return Promise.reject(j(e));
+	let r = B(e), i = await new _a(r, sa(r, t), n).execute();
 	return i && !n && (delete i.user._redirectEventId, await r._persistUserIfCurrent(i.user), await r._setRedirectUser(null, t)), i;
 }
 var Ca = 6e5, wa = class {
@@ -3339,7 +3339,7 @@ var Ca = 6e5, wa = class {
 	sendToConsumer(e, t) {
 		if (e.error && !Ea(e)) {
 			let n = e.error.code?.split("auth/")[1] || "internal-error";
-			t.onError(O(this.auth, n));
+			t.onError(A(this.auth, n));
 		} else t.onAuthEvent(e);
 	}
 	isEventForConsumer(e, t) {
@@ -3374,7 +3374,7 @@ function Da(e) {
 	}
 }
 async function Oa(e, t = {}) {
-	return P(e, "GET", "/v1/projects", t);
+	return I(e, "GET", "/v1/projects", t);
 }
 var ka = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/, Aa = /^https?/;
 async function ja(e) {
@@ -3383,10 +3383,10 @@ async function ja(e) {
 	for (let e of t) try {
 		if (Ma(e)) return;
 	} catch {}
-	D(e, "unauthorized-domain");
+	k(e, "unauthorized-domain");
 }
 function Ma(e) {
-	let t = _n(), { protocol: n, hostname: r } = new URL(t);
+	let t = hn(), { protocol: n, hostname: r } = new URL(t);
 	if (e.startsWith("chrome-extension://")) {
 		let i = new URL(e);
 		return i.hostname === "" && r === "" ? n === "chrome-extension:" && e.replace("chrome-extension://", "") === t.replace("chrome-extension://", "") : n === "chrome-extension:" && i.hostname === r;
@@ -3396,9 +3396,9 @@ function Ma(e) {
 	let i = e.replace(/\./g, "\\.");
 	return RegExp("^(.+\\." + i + "|" + i + ")$", "i").test(r);
 }
-var Na = new Sn(3e4, 6e4);
+var Na = new bn(3e4, 6e4);
 function Pa() {
-	let e = V().___jsl;
+	let e = H().___jsl;
 	if (e?.H) {
 		for (let t of Object.keys(e.H)) if (e.H[t].r = e.H[t].r || [], e.H[t].L = e.H[t].L || [], e.H[t].r = [...e.H[t].L], e.CP) for (let t = 0; t < e.CP.length; t++) e.CP[t] = null;
 	}
@@ -3411,18 +3411,18 @@ function Fa(e) {
 					t(gapi.iframes.getContext());
 				},
 				ontimeout: () => {
-					Pa(), n(O(e, "network-request-failed"));
+					Pa(), n(A(e, "network-request-failed"));
 				},
 				timeout: Na.get()
 			});
 		}
-		if (V().gapi?.iframes?.Iframe) t(gapi.iframes.getContext());
-		else if (V().gapi?.load) r();
+		if (H().gapi?.iframes?.Iframe) t(gapi.iframes.getContext());
+		else if (H().gapi?.load) r();
 		else {
-			let t = Ar("iframefcb");
-			return V()[t] = () => {
-				gapi.load ? r() : n(O(e, "network-request-failed"));
-			}, Dr(`${kr()}?onload=${t}`).catch((e) => n(e));
+			let t = Or("iframefcb");
+			return H()[t] = () => {
+				gapi.load ? r() : n(A(e, "network-request-failed"));
+			}, Tr(`${Dr()}?onload=${t}`).catch((e) => n(e));
 		}
 	}).catch((e) => {
 		throw Ia = null, e;
@@ -3432,7 +3432,7 @@ var Ia = null;
 function La(e) {
 	return Ia ||= Fa(e), Ia;
 }
-var Ra = new Sn(5e3, 15e3), za = "__/auth/iframe", Ba = "emulator/auth/iframe", Va = {
+var Ra = new bn(5e3, 15e3), za = "__/auth/iframe", Ba = "emulator/auth/iframe", Va = {
 	style: {
 		position: "absolute",
 		top: "-100px",
@@ -3448,19 +3448,19 @@ var Ra = new Sn(5e3, 15e3), za = "__/auth/iframe", Ba = "emulator/auth/iframe", 
 ]);
 function Ua(e) {
 	let t = e.config;
-	A(t.authDomain, e, "auth-domain-config-required");
-	let n = t.emulator ? Cn(t, Ba) : `https://${e.config.authDomain}/${za}`, r = {
+	M(t.authDomain, e, "auth-domain-config-required");
+	let n = t.emulator ? xn(t, Ba) : `https://${e.config.authDomain}/${za}`, r = {
 		apiKey: t.apiKey,
 		appName: e.name,
-		v: Ut
+		v: E
 	}, i = Ha.get(e.config.apiHost);
 	i && (r.eid = i);
 	let a = e._getFrameworks();
-	return a.length && (r.fw = a.join(",")), `${n}?${he(r).slice(1)}`;
+	return a.length && (r.fw = a.join(",")), `${n}?${_(r).slice(1)}`;
 }
 async function Wa(e) {
-	let t = await La(e), n = V().gapi;
-	return A(n, e, "internal-error"), t.open({
+	let t = await La(e), n = H().gapi;
+	return M(n, e, "internal-error"), t.open({
 		where: document.body,
 		url: Ua(e),
 		messageHandlersFilter: n.iframes.CROSS_ORIGIN_IFRAMES_FILTER,
@@ -3468,11 +3468,11 @@ async function Wa(e) {
 		dontclear: !0
 	}, (t) => new Promise(async (n, r) => {
 		await t.restyle({ setHideOnLeave: !1 });
-		let i = O(e, "network-request-failed"), a = V().setTimeout(() => {
+		let i = A(e, "network-request-failed"), a = H().setTimeout(() => {
 			r(i);
 		}, Ra.get());
 		function o() {
-			V().clearTimeout(a), n(t);
+			H().clearTimeout(a), n(t);
 		}
 		t.ping(o).then(o, () => {
 			r(i);
@@ -3501,12 +3501,12 @@ function Za(e, t, n, r = Ka, i = qa) {
 		height: i.toString(),
 		top: a,
 		left: o
-	}, l = m().toLowerCase();
-	n && (s = lr(l) ? Ja : n), sr(l) && (t ||= Ya, c.scrollbars = "yes");
+	}, l = p().toLowerCase();
+	n && (s = sr(l) ? Ja : n), ar(l) && (t ||= Ya, c.scrollbars = "yes");
 	let u = Object.entries(c).reduce((e, [t, n]) => `${e}${t}=${n},`, "");
-	if (hr(l) && s !== "_self") return Qa(t || "", s), new Xa(null);
+	if (pr(l) && s !== "_self") return Qa(t || "", s), new Xa(null);
 	let d = window.open(t || "", s, u);
-	A(d, e, "popup-blocked");
+	M(d, e, "popup-blocked");
 	try {
 		d.focus();
 	} catch {}
@@ -3520,20 +3520,20 @@ function Qa(e, t) {
 }
 var $a = "__/auth/handler", eo = "emulator/auth/handler", to = "fac";
 async function no(e, t, n, r, i, a) {
-	A(e.config.authDomain, e, "auth-domain-config-required"), A(e.config.apiKey, e, "invalid-api-key");
+	M(e.config.authDomain, e, "auth-domain-config-required"), M(e.config.apiKey, e, "invalid-api-key");
 	let o = {
 		apiKey: e.config.apiKey,
 		appName: e.name,
 		authType: n,
 		redirectUrl: r,
-		v: Ut,
+		v: E,
 		eventId: i
 	};
-	if (t instanceof si) {
+	if (t instanceof ai) {
 		t.setDefaultLanguage(e.languageCode), o.providerId = t.providerId || "", pe(t.getCustomParameters()) || (o.customParameters = JSON.stringify(t.getCustomParameters()));
 		for (let [e, t] of Object.entries(a || {})) o[e] = t;
 	}
-	if (t instanceof B) {
+	if (t instanceof oi) {
 		let e = t.getScopes().filter((e) => e !== "");
 		e.length > 0 && (o.scopes = e.join(","));
 	}
@@ -3541,26 +3541,26 @@ async function no(e, t, n, r, i, a) {
 	let s = o;
 	for (let e of Object.keys(s)) s[e] === void 0 && delete s[e];
 	let c = await e._getAppCheckToken(), l = c ? `#${to}=${encodeURIComponent(c)}` : "";
-	return `${ro(e)}?${he(s).slice(1)}${l}`;
+	return `${ro(e)}?${_(s).slice(1)}${l}`;
 }
 function ro({ config: e }) {
-	return e.emulator ? Cn(e, eo) : `https://${e.authDomain}/${$a}`;
+	return e.emulator ? xn(e, eo) : `https://${e.authDomain}/${$a}`;
 }
 var io = "webStorageSupport", ao = class {
 	constructor() {
-		this.eventManagers = {}, this.iframes = {}, this.originValidationPromises = {}, this._redirectPersistence = Li, this._completeRedirectFn = Sa, this._overrideRedirectResult = ya;
+		this.eventManagers = {}, this.iframes = {}, this.originValidationPromises = {}, this._redirectPersistence = Ii, this._completeRedirectFn = Sa, this._overrideRedirectResult = ya;
 	}
 	async _openPopup(e, t, n, r) {
-		return M(this.eventManagers[e._key()]?.manager, "_initialize() not called before _openPopup()"), Za(e, await no(e, t, n, _n(), r), Bi());
+		return P(this.eventManagers[e._key()]?.manager, "_initialize() not called before _openPopup()"), Za(e, await no(e, t, n, hn(), r), zi());
 	}
 	async _openRedirect(e, t, n, r) {
-		return await this._originValidation(e), Hi(await no(e, t, n, _n(), r)), new Promise(() => {});
+		return await this._originValidation(e), Vi(await no(e, t, n, hn(), r)), new Promise(() => {});
 	}
 	_initialize(e) {
 		let t = e._key();
 		if (this.eventManagers[t]) {
 			let { manager: e, promise: n } = this.eventManagers[t];
-			return e ? Promise.resolve(e) : (M(n, "If manager is not set, promise should be"), n);
+			return e ? Promise.resolve(e) : (P(n, "If manager is not set, promise should be"), n);
 		}
 		let n = this.initAndGetManager(e);
 		return this.eventManagers[t] = { promise: n }, n.catch(() => {
@@ -3569,12 +3569,12 @@ var io = "webStorageSupport", ao = class {
 	}
 	async initAndGetManager(e) {
 		let t = await Wa(e), n = new wa(e);
-		return t.register("authEvent", (t) => (A(t?.authEvent, e, "invalid-auth-event"), { status: n.onEvent(t.authEvent) ? "ACK" : "ERROR" }), gapi.iframes.CROSS_ORIGIN_IFRAMES_FILTER), this.eventManagers[e._key()] = { manager: n }, this.iframes[e._key()] = t, n;
+		return t.register("authEvent", (t) => (M(t?.authEvent, e, "invalid-auth-event"), { status: n.onEvent(t.authEvent) ? "ACK" : "ERROR" }), gapi.iframes.CROSS_ORIGIN_IFRAMES_FILTER), this.eventManagers[e._key()] = { manager: n }, this.iframes[e._key()] = t, n;
 	}
 	_isIframeWebStorageSupported(e, t) {
 		this.iframes[e._key()].send(io, { type: io }, (n) => {
 			let r = n?.[0]?.[io];
-			r !== void 0 && t(!!r), D(e, "internal-error");
+			r !== void 0 && t(!!r), k(e, "internal-error");
 		}, gapi.iframes.CROSS_ORIGIN_IFRAMES_FILTER);
 	}
 	_originValidation(e) {
@@ -3582,7 +3582,7 @@ var io = "webStorageSupport", ao = class {
 		return this.originValidationPromises[t] || (this.originValidationPromises[t] = ja(e)), this.originValidationPromises[t];
 	}
 	get _shouldInitProactively() {
-		return _r() || cr() || mr();
+		return hr() || or() || fr();
 	}
 }, oo = "@firebase/auth", so = "1.13.9", co = class {
 	constructor(e) {
@@ -3607,7 +3607,7 @@ var io = "webStorageSupport", ao = class {
 		t && (this.internalListeners.delete(e), t(), this.updateProactiveRefresh());
 	}
 	assertAuthConfigured() {
-		A(this.auth._initializationPromise, "dependent-sdk-initialized-before-auth");
+		M(this.auth._initializationPromise, "dependent-sdk-initialized-before-auth");
 	}
 	updateProactiveRefresh() {
 		this.internalListeners.size > 0 ? this.auth._startProactiveRefresh() : this.auth._stopProactiveRefresh();
@@ -3624,24 +3624,24 @@ function lo(e) {
 	}
 }
 function uo(e) {
-	Bt(new v("auth", (t, { options: n }) => {
+	zt(new y("auth", (t, { options: n }) => {
 		let r = t.getProvider("app").getImmediate(), i = t.getProvider("heartbeat"), a = t.getProvider("app-check-internal"), { apiKey: o, authDomain: s } = r.options;
-		A(o && !o.includes(":"), "invalid-api-key", { appName: r.name });
-		let c = new Cr(r, i, a, {
+		M(o && !o.includes(":"), "invalid-api-key", { appName: r.name });
+		let c = new xr(r, i, a, {
 			apiKey: o,
 			authDomain: s,
 			clientPlatform: e,
 			apiHost: "identitytoolkit.googleapis.com",
 			tokenApiHost: "securetoken.googleapis.com",
 			apiScheme: "https",
-			sdkClientVersion: vr(e)
+			sdkClientVersion: gr(e)
 		});
-		return Br(c, n), c;
+		return Rr(c, n), c;
 	}, "PUBLIC").setInstantiationMode("EXPLICIT").setInstanceCreatedCallback((e, t, n) => {
 		e.getProvider("auth-internal").initialize();
-	})), Bt(new v("auth-internal", (e) => ((e) => new co(e))(R(e.getProvider("auth").getImmediate())), "PRIVATE").setInstantiationMode("EXPLICIT")), T(oo, so, lo(e)), T(oo, so, "esm2020");
+	})), zt(new y("auth-internal", (e) => ((e) => new co(e))(B(e.getProvider("auth").getImmediate())), "PRIVATE").setInstantiationMode("EXPLICIT")), D(oo, so, lo(e)), D(oo, so, "esm2020");
 }
-var fo = te("authIdTokenMaxAge") || 300, po = null, mo = (e) => async (t) => {
+var fo = ne("authIdTokenMaxAge") || 300, po = null, mo = (e) => async (t) => {
 	let n = t && await t.getIdTokenResult(), r = n && ((/* @__PURE__ */ new Date()).getTime() - Date.parse(n.issuedAtTime)) / 1e3;
 	if (r && r > fo) return;
 	let i = n?.token;
@@ -3650,36 +3650,36 @@ var fo = te("authIdTokenMaxAge") || 300, po = null, mo = (e) => async (t) => {
 		headers: i ? { Authorization: `Bearer ${i}` } : {}
 	}));
 };
-function ho(e = Gt()) {
-	let t = Vt(e, "auth");
+function ho(e = Ut()) {
+	let t = Bt(e, "auth");
 	if (t.isInitialized()) return t.getImmediate();
-	let n = zr(e, {
+	let n = Lr(e, {
 		popupRedirectResolver: ao,
 		persistence: [
 			oa,
-			Fi,
-			Li
+			Pi,
+			Ii
 		]
-	}), r = te("authTokenSyncURL");
+	}), r = ne("authTokenSyncURL");
 	if (r && typeof isSecureContext == "boolean" && isSecureContext) {
 		let e = new URL(r, location.origin);
 		if (location.origin === e.origin) {
 			let t = mo(e.toString());
-			Di(n, t, () => t(n.currentUser)), Ei(n, (e) => t(e));
+			Ei(n, t, () => t(n.currentUser)), Ti(n, (e) => t(e));
 		}
 	}
-	let i = p("auth");
-	return i && Vr(n, `http://${i}`), n;
+	let i = ee("auth");
+	return i && zr(n, `http://${i}`), n;
 }
 function go() {
 	return document.getElementsByTagName("head")?.[0] ?? document;
 }
-Er({
+wr({
 	loadJS(e) {
 		return new Promise((t, n) => {
 			let r = document.createElement("script");
 			r.setAttribute("src", e), r.onload = t, r.onerror = (e) => {
-				let t = O("internal-error");
+				let t = A("internal-error");
 				t.customData = e, n(t);
 			}, r.type = "text/javascript", r.charset = "UTF-8", go().appendChild(r);
 		});
@@ -3867,9 +3867,9 @@ async function Eo(e) {
 	} catch (e) {
 		Do("getPublicKey()", e);
 	}
-	let p;
+	let ee;
 	if (typeof c.getAuthenticatorData == "function") try {
-		p = U(c.getAuthenticatorData());
+		ee = U(c.getAuthenticatorData());
 	} catch (e) {
 		Do("getAuthenticatorData()", e);
 	}
@@ -3882,7 +3882,7 @@ async function Eo(e) {
 			transports: u,
 			publicKeyAlgorithm: d,
 			publicKey: f,
-			authenticatorData: p
+			authenticatorData: ee
 		},
 		type: l,
 		clientExtensionResults: a.getClientExtensionResults(),
@@ -3978,72 +3978,88 @@ async function jo(e) {
 }
 // src/portal-login.js
 var Mo = document.getElementById("has-login-form"), No = document.getElementById("has-login-email"), Po = document.getElementById("has-login-password"), Fo = document.getElementById("has-signin"), Io = document.getElementById("has-login-status"), Lo = document.getElementById("toggle-password");
-Mo.insertAdjacentHTML("afterend", "\n<section id=\"passkey-panel\" hidden aria-labelledby=\"passkey-title\">\n  <h3 id=\"passkey-title\">Verify your passkey</h3><p id=\"passkey-description\"></p>\n  <p class=\"passkey-note\">On a shared computer, use your personal phone or security key. Avoid saving a passkey in a shared Windows account.</p>\n  <label id=\"passkey-name-label\" hidden>Name this passkey<input id=\"passkey-name\" maxlength=\"80\" placeholder=\"My phone or security key\" autocomplete=\"off\"></label>\n  <button id=\"passkey-action\" type=\"button\">Continue with passkey</button>\n  <button id=\"use-recovery\" class=\"login-link\" type=\"button\">Use a recovery code</button>\n  <form id=\"recovery-form\" hidden><label>Recovery code<input id=\"recovery-code\" autocomplete=\"off\" spellcheck=\"false\" required maxlength=\"39\" placeholder=\"xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx\"></label><button type=\"submit\">Recover and add a new passkey</button></form>\n  <p id=\"recovery-help\">Lost all passkeys and recovery codes? Contact your account administrator for identity verification and a security reset.</p>\n</section>\n<section id=\"recovery-codes-panel\" hidden><h3>Save your recovery codes</h3><p>Each code works once, after your email and password. Keep them somewhere safe, separate from your passkey device. These codes are shown only now.</p><pre id=\"recovery-codes\"></pre><button id=\"download-codes\" type=\"button\">Download codes</button><label class=\"save-codes\"><input id=\"codes-saved\" type=\"checkbox\">I have saved my recovery codes</label><button id=\"codes-continue\" type=\"button\" disabled>Continue</button></section>\n<section id=\"security-panel\" hidden><h3>Passkeys &amp; recovery</h3><p>Add a spare phone or security key so you can still sign in if a device is lost.</p><ul id=\"passkey-list\"></ul><p id=\"recovery-count\"></p><label>Name a new passkey<input id=\"backup-name\" maxlength=\"80\" placeholder=\"Spare phone or security key\" autocomplete=\"off\"></label><button id=\"add-passkey\" type=\"button\">Add a backup passkey</button><button id=\"rotate-codes\" class=\"login-link\" type=\"button\">Replace recovery codes</button><button id=\"security-continue\" type=\"button\">Continue to HAS-STATION</button></section>\n<div id=\"login-tools\"><button id=\"verify-email\" class=\"login-link\" type=\"button\" hidden>Send verification email</button><button id=\"reset-password\" class=\"login-link\" type=\"button\">Forgot password?</button><button id=\"switch-account\" class=\"login-link\" type=\"button\" hidden>Sign in with another account</button></div>");
+Mo.insertAdjacentHTML("afterend", "\n<section id=\"factor-chooser\" hidden aria-labelledby=\"factor-title\">\n  <h3 id=\"factor-title\">Verify this sign-in</h3>\n  <p>Choose how to verify this sign-in.</p>\n  <button id=\"choose-passkey\" type=\"button\">Passkey / Face ID / Windows Hello</button>\n  <button id=\"choose-authenticator\" type=\"button\">Microsoft Authenticator 6-digit code</button>\n</section>\n<section id=\"authenticator-panel\" hidden aria-labelledby=\"authenticator-title\">\n  <h3 id=\"authenticator-title\">Microsoft Authenticator</h3>\n  <p id=\"authenticator-description\"></p>\n  <img id=\"authenticator-qr\" alt=\"\" width=\"220\" height=\"220\" hidden>\n  <p id=\"authenticator-secret\" hidden></p>\n  <form id=\"authenticator-form\"><label>6-digit code<input id=\"authenticator-code\" inputmode=\"numeric\" autocomplete=\"one-time-code\" pattern=\"[0-9 ]{6,8}\" maxlength=\"8\" required></label><button type=\"submit\">Verify code</button></form>\n  <button id=\"authenticator-back\" class=\"login-link\" type=\"button\">Choose another method</button>\n</section>\n<section id=\"passkey-panel\" hidden aria-labelledby=\"passkey-title\">\n  <h3 id=\"passkey-title\">Verify your passkey</h3><p id=\"passkey-description\"></p>\n  <p class=\"passkey-note\">On a shared computer, use your personal phone or security key. Avoid saving a passkey in a shared Windows account.</p>\n  <label id=\"passkey-name-label\" hidden>Name this passkey<input id=\"passkey-name\" maxlength=\"80\" placeholder=\"My phone or security key\" autocomplete=\"off\"></label>\n  <button id=\"passkey-action\" type=\"button\">Continue with passkey</button>\n  <button id=\"use-recovery\" class=\"login-link\" type=\"button\">Use a recovery code</button>\n  <form id=\"recovery-form\" hidden><label>Recovery code<input id=\"recovery-code\" autocomplete=\"off\" spellcheck=\"false\" required maxlength=\"39\" placeholder=\"xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx\"></label><button type=\"submit\">Recover and add a new passkey</button></form>\n  <p id=\"recovery-help\">Lost all passkeys and recovery codes? Contact your account administrator for identity verification and a security reset.</p>\n  <button id=\"factor-back\" class=\"login-link\" type=\"button\">Choose another method</button>\n</section>\n<section id=\"recovery-codes-panel\" hidden><h3>Save your recovery codes</h3><p>Each code works once, after your email and password. Keep them somewhere safe, separate from your passkey device. These codes are shown only now.</p><pre id=\"recovery-codes\"></pre><button id=\"download-codes\" type=\"button\">Download codes</button><label class=\"save-codes\"><input id=\"codes-saved\" type=\"checkbox\">I have saved my recovery codes</label><button id=\"codes-continue\" type=\"button\" disabled>Continue</button></section>\n<section id=\"security-panel\" hidden><h3>Passkeys &amp; recovery</h3><p>Add a spare phone or security key so you can still sign in if a device is lost.</p><ul id=\"passkey-list\"></ul><p id=\"recovery-count\"></p><label>Name a new passkey<input id=\"backup-name\" maxlength=\"80\" placeholder=\"Spare phone or security key\" autocomplete=\"off\"></label><button id=\"add-passkey\" type=\"button\">Add a backup passkey</button><button id=\"rotate-codes\" class=\"login-link\" type=\"button\">Replace recovery codes</button><button id=\"security-continue\" type=\"button\">Continue to HAS-STATION</button></section>\n<div id=\"login-tools\"><button id=\"verify-email\" class=\"login-link\" type=\"button\" hidden>Send verification email</button><button id=\"reset-password\" class=\"login-link\" type=\"button\">Forgot password?</button><button id=\"switch-account\" class=\"login-link\" type=\"button\" hidden>Sign in with another account</button></div>");
 var G = (e) => document.getElementById(e);
 G("login-tools").after(Io);
-var K, q, Ro = !1, J = !1, Y = !1, zo = [], Bo = new URLSearchParams(location.search).get("security") === "passkeys";
+var K, q, Ro = !1, J = !1, Y = !1, zo = [], Bo = {
+	enrolled: !1,
+	authenticator: !1
+}, Vo = new URLSearchParams(location.search).get("security") === "passkeys";
 function X(e, t = !1) {
 	Io.textContent = e, Io.classList.toggle("has-login-error", t);
 }
 function Z(e) {
 	for (let t of [
 		"has-login-form",
+		"factor-chooser",
+		"authenticator-panel",
 		"passkey-panel",
 		"recovery-codes-panel",
 		"security-panel"
 	]) G(t).hidden = t !== e;
 	G("switch-account").hidden = e === "has-login-form";
 }
-function Vo(e) {
-	Y = !e.enrolled || e.recovery, Z("passkey-panel"), G("passkey-title").textContent = Y ? "Create your passkey" : "Verify your passkey", G("passkey-description").textContent = e.recovery ? "Your recovery code was accepted. Create a replacement passkey to complete sign-in." : Y ? "After email and password, use Face ID, fingerprint, Windows Hello or a security key to protect your account." : "Confirm using your passkey with Face ID, fingerprint, Windows Hello or a security key.", G("passkey-action").textContent = Y ? "Create a passkey" : "Continue with passkey", G("passkey-name-label").hidden = !Y, G("use-recovery").hidden = Y, G("recovery-form").hidden = !0, X(""), vo() || (G("passkey-action").disabled = !0, X("This browser cannot use passkeys. Use an updated browser, or use a recovery code to enroll on a supported device.", !0));
-}
 function Ho(e) {
-	zo = e, G("recovery-codes").textContent = e.join("\n"), G("codes-saved").checked = !1, G("codes-continue").disabled = !0, Z("recovery-codes-panel"), X("Save these codes before continuing.");
+	Y = !e.enrolled || e.recovery, Z("passkey-panel"), G("passkey-title").textContent = Y ? "Create your passkey" : "Verify your passkey", G("passkey-description").textContent = e.recovery ? "Your recovery code was accepted. Create a replacement passkey to complete sign-in." : Y ? "After email and password, use Face ID, fingerprint, Windows Hello or a security key to protect your account." : "Confirm using your passkey with Face ID, fingerprint, Windows Hello or a security key.", G("passkey-action").textContent = Y ? "Create a passkey" : "Continue with passkey", G("passkey-name-label").hidden = !Y, G("use-recovery").hidden = Y, G("factor-back").hidden = !!e.recovery, G("recovery-form").hidden = !0, X(""), vo() || (G("passkey-action").disabled = !0, X("This browser cannot use passkeys. Use an updated browser, or use a recovery code to enroll on a supported device.", !0));
 }
 function Uo(e) {
+	Bo = e, Z("factor-chooser"), X("");
+}
+async function Wo() {
+	if (Z("authenticator-panel"), G("authenticator-code").value = "", Bo.authenticator) {
+		G("authenticator-title").textContent = "Microsoft Authenticator", G("authenticator-description").textContent = "Enter the 6-digit code currently shown in Microsoft Authenticator.", G("authenticator-qr").hidden = !0, G("authenticator-secret").hidden = !0, G("authenticator-form").dataset.mode = "verify", X("");
+		return;
+	}
+	let e = await $("/totp/enroll", {});
+	G("authenticator-title").textContent = "Set up Microsoft Authenticator", G("authenticator-description").textContent = "Add an account in Microsoft Authenticator and scan this QR code, then enter the 6-digit code.", G("authenticator-qr").hidden = !e.qr, e.qr && (G("authenticator-qr").src = e.qr, G("authenticator-qr").alt = "Microsoft Authenticator setup QR code"), G("authenticator-secret").hidden = !1, G("authenticator-secret").textContent = "Or enter this key manually: " + e.secret, G("authenticator-form").dataset.mode = "confirm", X("");
+}
+function Go(e) {
+	zo = e, G("recovery-codes").textContent = e.join("\n"), G("codes-saved").checked = !1, G("codes-continue").disabled = !0, Z("recovery-codes-panel"), X("Save these codes before continuing.");
+}
+function Ko(e) {
 	if (e.code === "REAUTH_REQUIRED" || e.code === "PASSKEY_REQUIRED") return Z("has-login-form"), X("Enter your email and password again, then verify your passkey.", !0);
 	X(e.name === "NotAllowedError" || e.code === "ERROR_CEREMONY_ABORTED" || e.code === "ERROR_PASSTHROUGH_SEE_CAUSE" && e.cause?.name === "NotAllowedError" ? "Passkey verification was cancelled or timed out. Try again or use your recovery code." : e.message || "Unable to verify. Please try again.", !0);
 }
 async function Q(e) {
 	if (J) return;
 	J = !0;
-	let t = [...document.querySelectorAll("#passkey-panel button,#security-panel button,#recovery-codes-panel button")], n = t.map((e) => e.disabled);
+	let t = [...document.querySelectorAll("#factor-chooser button,#authenticator-panel button,#passkey-panel button,#security-panel button,#recovery-codes-panel button")], n = t.map((e) => e.disabled);
 	t.forEach((e) => e.disabled = !0);
 	try {
 		await e();
 	} catch (e) {
-		Uo(e);
+		Ko(e);
 	} finally {
 		J = !1, t.forEach((e, t) => e.disabled = n[t]), G("codes-continue").disabled = !G("codes-saved").checked;
 	}
 }
-async function Wo() {
+async function qo() {
 	let e = await $("/credentials");
 	Z("security-panel"), G("passkey-list").replaceChildren(...e.credentials.map((t) => {
 		let n = document.createElement("li"), r = document.createElement("span"), i = document.createElement("button");
 		return r.textContent = t.name, i.type = "button", i.textContent = "Remove", i.className = "login-link", i.disabled = e.credentials.length <= 1, i.onclick = () => {
 			window.confirm("Remove this passkey? Other signed-in devices will need to verify again.") && Q(async () => {
-				await $("/credentials/remove", { id: t.id }), await Wo(), X("Passkey removed.");
+				await $("/credentials/remove", { id: t.id }), await qo(), X("Passkey removed.");
 			});
 		}, n.append(r, i), n;
 	})), G("recovery-count").textContent = e.recoveryCodesRemaining + " recovery codes remaining.";
 }
-async function Go() {
-	zo = [], G("recovery-codes").textContent = "", Bo ? (await Wo(), X("")) : Jo();
+async function Jo() {
+	zo = [], G("recovery-codes").textContent = "", Vo ? (await qo(), X("")) : Zo();
 }
-async function Ko(e) {
+async function Yo(e) {
 	let t = await $("/register/options", {}), n = await Eo({ optionsJSON: t.options }), r = await $("/register/verify", {
 		requestId: t.requestId,
 		response: n,
 		name: e
 	});
-	r.recoveryCodes ? Ho(r.recoveryCodes) : Bo ? (await Wo(), X("Passkey added.")) : Jo();
+	r.recoveryCodes ? Go(r.recoveryCodes) : Vo ? (await qo(), X("Passkey added.")) : Zo();
 }
-function qo() {
+function Xo() {
 	let e = new URLSearchParams(location.search).get("next") || "/home";
 	return /^\/(?:home|profile|admin|hr|qa|QA|has-(?:pbb(?:-[a-z-]+)?|form|report(?:-dashboard)?|checklist)|attendance-request|approval-workflow)(?:\.html)?(?:\?[^#]*)?$/.test(e) ? e : "/home";
 }
-function Jo() {
+function Zo() {
 	for (let e of ["localStorage", "sessionStorage"]) try {
 		window[e].setItem("mufc_login_origin", "has");
 		for (let t of [
@@ -4052,7 +4068,7 @@ function Jo() {
 			"mufc_auth_last_activity_at"
 		]) window[e].setItem(t, String(Date.now()));
 	} catch {}
-	location.replace(qo());
+	location.replace(Xo());
 }
 async function $(e, t) {
 	let n = await fetch("/auth-api" + e, {
@@ -4066,32 +4082,37 @@ async function $(e, t) {
 	if (!n.ok) throw Object.assign(Error(r.error || "Authentication failed. Please try again."), { code: r.code });
 	return r;
 }
-async function Yo(e) {
+async function Qo(e) {
 	q = e;
 	try {
 		let e = await $("/status");
-		if (G("verify-email").hidden = !0, e.verified && !Bo) return Jo();
+		if (G("verify-email").hidden = !0, e.verified && !Vo) return Zo();
 		if (e.needsReauthentication) {
 			Z("has-login-form"), X("Enter your email and password again to continue.");
 			return;
 		}
-		e.verified ? (await Wo(), X("")) : Vo(e);
+		e.verified ? (await qo(), X("")) : e.recovery ? Ho(e) : Uo(e);
 	} catch (e) {
 		throw G("verify-email").hidden = e.code !== "EMAIL_VERIFICATION_REQUIRED", e;
 	}
 }
-G("passkey-action").onclick = () => Q(async () => {
-	if (X(Y ? "Follow your device instructions to create a passkey…" : "Confirm on your device…"), Y) return Ko(G("passkey-name").value.trim());
+G("choose-passkey").onclick = () => Ho(Bo), G("choose-authenticator").onclick = () => Q(Wo), G("authenticator-back").onclick = () => Uo(Bo), G("factor-back").onclick = () => Uo(Bo), G("authenticator-form").onsubmit = (e) => {
+	e.preventDefault(), Q(async () => {
+		let e = G("authenticator-code").value.trim();
+		await $(G("authenticator-form").dataset.mode === "confirm" ? "/totp/confirm" : "/totp/verify", { code: e }), G("authenticator-code").value = "", await Jo();
+	});
+}, G("passkey-action").onclick = () => Q(async () => {
+	if (X(Y ? "Follow your device instructions to create a passkey…" : "Confirm on your device…"), Y) return Yo(G("passkey-name").value.trim());
 	let e = await $("/authenticate/options", {}), t = await jo({ optionsJSON: e.options });
 	await $("/authenticate/verify", {
 		requestId: e.requestId,
 		response: t
-	}), await Go();
+	}), await Jo();
 }), G("use-recovery").onclick = () => {
 	G("recovery-form").hidden = !G("recovery-form").hidden;
 }, G("recovery-form").onsubmit = (e) => {
 	e.preventDefault(), Q(async () => {
-		await $("/recovery", { code: G("recovery-code").value.trim() }), G("recovery-code").value = "", Vo({
+		await $("/recovery", { code: G("recovery-code").value.trim() }), G("recovery-code").value = "", Ho({
 			enrolled: !0,
 			recovery: !0
 		});
@@ -4099,14 +4120,14 @@ G("passkey-action").onclick = () => Q(async () => {
 }, G("codes-saved").onchange = () => {
 	G("codes-continue").disabled = !G("codes-saved").checked;
 }, G("codes-continue").onclick = () => {
-	G("codes-saved").checked && Q(Go);
+	G("codes-saved").checked && Q(Jo);
 }, G("download-codes").onclick = () => {
 	let e = new Blob(["HAS-STATION recovery codes\nAccount: " + q.email + "\nEach code works once after email/password sign-in.\n\n" + zo.join("\n")], { type: "text/plain" }), t = URL.createObjectURL(e), n = document.createElement("a");
 	n.href = t, n.download = "HAS-STATION-recovery-codes.txt", n.click(), setTimeout(() => URL.revokeObjectURL(t), 1e3);
-}, G("add-passkey").onclick = () => Q(() => Ko(G("backup-name").value.trim())), G("rotate-codes").onclick = () => {
-	window.confirm("Replace all previous recovery codes? Save the new codes before leaving this page.") && Q(async () => Ho((await $("/recovery/rotate", {})).recoveryCodes));
-}, G("security-continue").onclick = Jo, G("switch-account").onclick = () => Q(async () => {
-	await $("/logout", {}), await ki(K), q = null, Z("has-login-form"), zo = [], G("recovery-codes").textContent = "", X("");
+}, G("add-passkey").onclick = () => Q(() => Yo(G("backup-name").value.trim())), G("rotate-codes").onclick = () => {
+	window.confirm("Replace all previous recovery codes? Save the new codes before leaving this page.") && Q(async () => Go((await $("/recovery/rotate", {})).recoveryCodes));
+}, G("security-continue").onclick = Zo, G("switch-account").onclick = () => Q(async () => {
+	await $("/logout", {}), await Oi(K), q = null, Z("has-login-form"), zo = [], G("recovery-codes").textContent = "", X("");
 }), Lo.onclick = () => {
 	let e = Po.type === "password";
 	Po.type = e ? "text" : "password", Lo.textContent = e ? "Hide" : "Show", Lo.setAttribute("aria-pressed", String(e)), Lo.setAttribute("aria-label", e ? "Hide password" : "Show password");
@@ -4114,7 +4135,7 @@ G("passkey-action").onclick = () => Q(async () => {
 	if (e.preventDefault(), !J && K) {
 		J = Ro = !0, Fo.disabled = !0, X("Checking sign-in…");
 		try {
-			await Yo((await Ci(K, No.value.trim(), Po.value)).user);
+			await Qo((await Si(K, No.value.trim(), Po.value)).user);
 		} catch (e) {
 			X(e.code === "auth/too-many-requests" ? "Too many attempts. Please wait and try again." : e.code?.startsWith("auth/") ? "Unable to sign in. Check your email and password." : e.message, !0);
 		} finally {
@@ -4123,14 +4144,14 @@ G("passkey-action").onclick = () => Q(async () => {
 	}
 }, G("verify-email").onclick = async () => {
 	try {
-		await wi(q), X("Verification email sent. Check your inbox, then sign in again.");
+		await Ci(q), X("Verification email sent. Check your inbox, then sign in again.");
 	} catch {
 		X("Unable to send verification email. Please try again later.", !0);
 	}
 }, G("reset-password").onclick = async () => {
 	if (!No.value.trim() || !No.reportValidity()) No.focus();
 	else try {
-		await Si(K, No.value.trim()), X("If this account exists, a password reset email has been sent.");
+		await xi(K, No.value.trim()), X("If this account exists, a password reset email has been sent.");
 	} catch {
 		X("Unable to send password reset email. Please try again later.", !0);
 	}
@@ -4138,8 +4159,8 @@ G("passkey-action").onclick = () => Q(async () => {
 try {
 	let e = await fetch("/__/firebase/init.json");
 	if (!e.ok) throw Error("Configuration unavailable");
-	K = ho(Wt(await e.json())), await Ti(K, Li), Fo.disabled = !1, X(""), Oi(K, (e) => {
-		e && !Ro ? Yo(e).catch((e) => X(e.message, !0)) : e || (q = null, Z("has-login-form"), G("verify-email").hidden = !0, Fo.disabled = !1);
+	K = ho(Ht(await e.json())), await wi(K, Ii), Fo.disabled = !1, X(""), Di(K, (e) => {
+		e && !Ro ? Qo(e).catch((e) => X(e.message, !0)) : e || (q = null, Z("has-login-form"), G("verify-email").hidden = !0, Fo.disabled = !1);
 	});
 } catch {
 	X("Unable to connect. Please reload and try again.", !0);

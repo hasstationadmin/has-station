@@ -11,6 +11,20 @@ const toggle = document.getElementById('toggle-password');
 import { startRegistration, startAuthentication, browserSupportsWebAuthn } from '@simplewebauthn/browser';
 
 form.insertAdjacentHTML('afterend', `
+<section id="factor-chooser" hidden aria-labelledby="factor-title">
+  <h3 id="factor-title">Verify this sign-in</h3>
+  <p>Choose how to verify this sign-in.</p>
+  <button id="choose-passkey" type="button">Passkey / Face ID / Windows Hello</button>
+  <button id="choose-authenticator" type="button">Microsoft Authenticator 6-digit code</button>
+</section>
+<section id="authenticator-panel" hidden aria-labelledby="authenticator-title">
+  <h3 id="authenticator-title">Microsoft Authenticator</h3>
+  <p id="authenticator-description"></p>
+  <img id="authenticator-qr" alt="" width="220" height="220" hidden>
+  <p id="authenticator-secret" hidden></p>
+  <form id="authenticator-form"><label>6-digit code<input id="authenticator-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,8}" maxlength="8" required></label><button type="submit">Verify code</button></form>
+  <button id="authenticator-back" class="login-link" type="button">Choose another method</button>
+</section>
 <section id="passkey-panel" hidden aria-labelledby="passkey-title">
   <h3 id="passkey-title">Verify your passkey</h3><p id="passkey-description"></p>
   <p class="passkey-note">On a shared computer, use your personal phone or security key. Avoid saving a passkey in a shared Windows account.</p>
@@ -19,17 +33,18 @@ form.insertAdjacentHTML('afterend', `
   <button id="use-recovery" class="login-link" type="button">Use a recovery code</button>
   <form id="recovery-form" hidden><label>Recovery code<input id="recovery-code" autocomplete="off" spellcheck="false" required maxlength="39" placeholder="xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx"></label><button type="submit">Recover and add a new passkey</button></form>
   <p id="recovery-help">Lost all passkeys and recovery codes? Contact your account administrator for identity verification and a security reset.</p>
+  <button id="factor-back" class="login-link" type="button">Choose another method</button>
 </section>
 <section id="recovery-codes-panel" hidden><h3>Save your recovery codes</h3><p>Each code works once, after your email and password. Keep them somewhere safe, separate from your passkey device. These codes are shown only now.</p><pre id="recovery-codes"></pre><button id="download-codes" type="button">Download codes</button><label class="save-codes"><input id="codes-saved" type="checkbox">I have saved my recovery codes</label><button id="codes-continue" type="button" disabled>Continue</button></section>
 <section id="security-panel" hidden><h3>Passkeys &amp; recovery</h3><p>Add a spare phone or security key so you can still sign in if a device is lost.</p><ul id="passkey-list"></ul><p id="recovery-count"></p><label>Name a new passkey<input id="backup-name" maxlength="80" placeholder="Spare phone or security key" autocomplete="off"></label><button id="add-passkey" type="button">Add a backup passkey</button><button id="rotate-codes" class="login-link" type="button">Replace recovery codes</button><button id="security-continue" type="button">Continue to HAS-STATION</button></section>
 <div id="login-tools"><button id="verify-email" class="login-link" type="button" hidden>Send verification email</button><button id="reset-password" class="login-link" type="button">Forgot password?</button><button id="switch-account" class="login-link" type="button" hidden>Sign in with another account</button></div>`);
 const $ = id => document.getElementById(id);
 $('login-tools').after(status);
-let auth, user, authenticating = false, busy = false, enrolling = false, recoveryCodes = [];
+let auth, user, authenticating = false, busy = false, enrolling = false, recoveryCodes = [], factorState = { enrolled: false, authenticator: false };
 const managing = new URLSearchParams(location.search).get('security') === 'passkeys';
 function message(text, error = false) { status.textContent = text; status.classList.toggle('has-login-error', error); }
 function show(panel) {
-  for (const id of ['has-login-form', 'passkey-panel', 'recovery-codes-panel', 'security-panel']) $(id).hidden = id !== panel;
+  for (const id of ['has-login-form', 'factor-chooser', 'authenticator-panel', 'passkey-panel', 'recovery-codes-panel', 'security-panel']) $(id).hidden = id !== panel;
   $('switch-account').hidden = panel === 'has-login-form';
 }
 function promptPasskey(state) {
@@ -40,12 +55,40 @@ function promptPasskey(state) {
   $('passkey-action').textContent = enrolling ? 'Create a passkey' : 'Continue with passkey';
   $('passkey-name-label').hidden = !enrolling;
   $('use-recovery').hidden = enrolling;
+  $('factor-back').hidden = Boolean(state.recovery);
   $('recovery-form').hidden = true;
   message('');
   if (!browserSupportsWebAuthn()) {
     $('passkey-action').disabled = true;
     message('This browser cannot use passkeys. Use an updated browser, or use a recovery code to enroll on a supported device.', true);
   }
+}
+function showChooser(state) {
+  factorState = state;
+  show('factor-chooser');
+  message('');
+}
+async function openAuthenticator() {
+  show('authenticator-panel');
+  $('authenticator-code').value = '';
+  if (factorState.authenticator) {
+    $('authenticator-title').textContent = 'Microsoft Authenticator';
+    $('authenticator-description').textContent = 'Enter the 6-digit code currently shown in Microsoft Authenticator.';
+    $('authenticator-qr').hidden = true;
+    $('authenticator-secret').hidden = true;
+    $('authenticator-form').dataset.mode = 'verify';
+    message('');
+    return;
+  }
+  const setup = await api('/totp/enroll', {});
+  $('authenticator-title').textContent = 'Set up Microsoft Authenticator';
+  $('authenticator-description').textContent = 'Add an account in Microsoft Authenticator and scan this QR code, then enter the 6-digit code.';
+  $('authenticator-qr').hidden = !setup.qr;
+  if (setup.qr) { $('authenticator-qr').src = setup.qr; $('authenticator-qr').alt = 'Microsoft Authenticator setup QR code'; }
+  $('authenticator-secret').hidden = false;
+  $('authenticator-secret').textContent = 'Or enter this key manually: ' + setup.secret;
+  $('authenticator-form').dataset.mode = 'confirm';
+  message('');
 }
 function showCodes(codes) {
   recoveryCodes = codes;
@@ -64,7 +107,7 @@ function friendlyError(error) {
 async function action(fn) {
   if (busy) return;
   busy = true;
-  const buttons = [...document.querySelectorAll('#passkey-panel button,#security-panel button,#recovery-codes-panel button')];
+  const buttons = [...document.querySelectorAll('#factor-chooser button,#authenticator-panel button,#passkey-panel button,#security-panel button,#recovery-codes-panel button')];
   const states = buttons.map(button => button.disabled); buttons.forEach(button => button.disabled = true);
   try { await fn(); } catch (error) { friendlyError(error); }
   finally { busy = false; buttons.forEach((button, index) => button.disabled = states[index]); $('codes-continue').disabled = !$('codes-saved').checked; }
@@ -114,12 +157,23 @@ async function completeSignIn(current) {
     if (state.verified && !managing) return enter();
     if (state.needsReauthentication) { show('has-login-form'); message('Enter your email and password again to continue.'); return; }
     if (state.verified) { await security(); message(''); }
-    else promptPasskey(state);
+    else if (state.recovery) promptPasskey(state);
+    else showChooser(state);
   } catch (error) {
     $('verify-email').hidden = error.code !== 'EMAIL_VERIFICATION_REQUIRED';
     throw error;
   }
 }
+$('choose-passkey').onclick = () => promptPasskey(factorState);
+$('choose-authenticator').onclick = () => action(openAuthenticator);
+$('authenticator-back').onclick = () => showChooser(factorState);
+$('factor-back').onclick = () => showChooser(factorState);
+$('authenticator-form').onsubmit = event => { event.preventDefault(); action(async () => {
+  const code = $('authenticator-code').value.trim();
+  await api($('authenticator-form').dataset.mode === 'confirm' ? '/totp/confirm' : '/totp/verify', { code });
+  $('authenticator-code').value = '';
+  await finish();
+}); };
 $('passkey-action').onclick = () => action(async () => {
   message(enrolling ? 'Follow your device instructions to create a passkey…' : 'Confirm on your device…');
   if (enrolling) return register($('passkey-name').value.trim());
