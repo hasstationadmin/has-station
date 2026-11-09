@@ -35,7 +35,7 @@
     const station = pair.station || scope?.station || '';
     const account = pair.account || scope?.account || '';
     const leg = (name, label) => `<div class="home-flight-leg-row" data-leg="${name}"><span class="home-flight-leg" data-kind="${name}">${label}</span><input name="flightNo" value="${esc(pair[name]?.flightNo || '')}" required maxlength="7" aria-label="${label} flight number" placeholder="${name === 'inbound' ? 'MU583' : 'MU586'}"><div class="home-flight-days" role="group" aria-label="${label} days">${days(name, pair[name]?.days)}</div></div>`;
-    return `<section class="home-flight-pair" data-pair-id="${esc(pair.id || crypto.randomUUID())}" data-station="${esc(station)}" data-account="${esc(account)}"><button type="button" data-remove-pair>Remove</button>${leg('inbound', 'Arrival')}${leg('outbound', 'Departure')}<label class="home-flight-spotter"><input type="checkbox" name="opsArrivalSpotter" ${pair.opsArrivalSpotter ? 'checked' : ''}> LAX/OPS doing arrival spotter</label></section>`;
+    return `<section class="home-flight-pair" data-pair-id="${esc(pair.id || crypto.randomUUID())}" data-station="${esc(station)}" data-account="${esc(account)}"><button type="button" data-remove-pair>Remove</button>${leg('inbound', 'Arrival')}${leg('outbound', 'Departure')}</section>`;
   }
   function bind() {
     panel.querySelectorAll('[data-remove-pair]').forEach(button => button.onclick = () => { button.closest('[data-pair-id]').remove(); dirty = true; summary(); });
@@ -100,7 +100,7 @@
     if (!scope) return;
     const pairs = [...panel.querySelectorAll('[data-pair-id]')].map(section => ({
       id: section.dataset.pairId, station: scope.station, account: scope.account,
-      opsArrivalSpotter: section.querySelector('[name="opsArrivalSpotter"]').checked,
+      opsArrivalSpotter: Boolean((data.pairs || []).find(pair => pair.id === section.dataset.pairId)?.opsArrivalSpotter),
       ...Object.fromEntries(['inbound', 'outbound'].map(leg => {
         const field = section.querySelector('[data-leg="' + leg + '"]');
         return [leg, { flightNo: field.querySelector('[name="flightNo"]').value, days: [...field.querySelectorAll('input:checked')].map(input => Number(input.value)) }];
