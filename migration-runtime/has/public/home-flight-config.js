@@ -55,7 +55,17 @@
     try {
       const response = await fetch((window.MU_API_BASE || location.origin).replace(/\/$/, '') + '/has-pbb-api/dashboard/config' + query, { cache: 'no-store', headers: { Authorization: 'Bearer ' + await user.getIdToken(), ...(window.workspaceHeaders?.() || {}) } });
       if (run !== generation) return;
-      if (response.status === 401 || response.status === 403) { panel.hidden = true; return; }
+      if (response.status === 401 || response.status === 403) {
+        panel.hidden = false;
+        data = undefined;
+        $('home-flight-pairs').replaceChildren();
+        $('home-flight-account').textContent = scope.station + ' / ' + scope.account;
+        setEditable(false);
+        $('home-flight-status').textContent = response.status === 401
+          ? 'Your sign-in needs verification. Sign in again, then reload this schedule.'
+          : 'Your account does not have permission to view Flight Configuration. Contact your administrator.';
+        return;
+      }
       const body = await response.json();
       if (!response.ok) throw Error(body.error || 'Flight configuration is unavailable.');
       data = body;

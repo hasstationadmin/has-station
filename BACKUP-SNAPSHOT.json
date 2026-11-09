@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261109T045534817945Z",
+  "capturedAtUTC": "20261109T045634182521Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -293,7 +293,7 @@
     "migration-runtime/has/public/has-word-reports.js": "b93ecc14ade3a27120ea659a1154d1b10b8070dfe0b7d87884c189969bd6882c",
     "migration-runtime/has/public/home-auth.js": "12af18a694098c37e8b6c3acf571ca1b79307c0d0283d4e5eb96a0ca9ff582df",
     "migration-runtime/has/public/home-emergency.js": "e9a85c39cc121e25a8d7b42985fe5413bffdc173cc680dbec4a247e2cac1c6e9",
-    "migration-runtime/has/public/home-flight-config.js": "74c7696e667ba39bcd332f5b7514c02148d0d4d2ec0f2cc545717030846cfe1b",
+    "migration-runtime/has/public/home-flight-config.js": "a3ca8bb20208883bf0841f9a24cf42c2662333a534d20935c1421d444ba94774",
     "migration-runtime/has/public/home.css": "b6d470d7c62754a93e25e57eda74e62fded9ac38dc13ceb999bceecf8bb777ac",
     "migration-runtime/has/public/home.html": "769bef877dd74835f5a8cc27dda770f582b7d877ff80350764a66c61b0f7022b",
     "migration-runtime/has/public/home.js": "d43949f86eb0dc212f58cd80a69155184a0a7e74aa7f0083208e23d7da30f855",
