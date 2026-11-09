@@ -14,7 +14,8 @@
     if (!uid) return null;
     try {
       const saved = JSON.parse(sessionStorage.getItem('workspace-account:' + uid) || 'null');
-      return saved?.station && saved?.account ? { station: String(saved.station).toUpperCase(), account: String(saved.account).toUpperCase() } : null;
+      const scope = saved?.station && saved?.account ? saved : window.workspaceProfile?.profile;
+      return scope?.station && scope?.account ? { station: String(scope.station).toUpperCase(), account: String(scope.account).toUpperCase() } : null;
     } catch { return null; }
   }
   function summary() {
@@ -122,6 +123,7 @@
     if (!window.firebase?.apps?.length || !firebase.auth) return setTimeout(boot, 200);
     firebase.auth().onAuthStateChanged(() => load());
     window.addEventListener('workspace-account-ready', () => load());
+    window.addEventListener('workspace-profile', () => load());
   }
   boot();
 })();
