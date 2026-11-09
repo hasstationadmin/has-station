@@ -22,7 +22,7 @@
     ['/schedule', 'Schedule', 'schedule', 'data-schedule-nav hidden'],
     ['/has-report', 'Report', 'report', 'data-report-access hidden'],
     ['/has-form', 'Request', 'request', ''],
-    ['/has-checklist', 'Checklist', 'checklist', 'data-checklist-access hidden'],
+    ['https://has-station.com/has-pbb.html', 'PBB', 'bridge', 'data-pbb-nav'],
     ['/read-sign', 'Read & Sign', 'sign', ''],
   ];
   sidebar.id = 'workspace-sidebar'; sidebar.classList.add('home-sidebar');

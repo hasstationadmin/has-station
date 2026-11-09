@@ -25,9 +25,9 @@ let login = fs.readFileSync(path.join(pub, 'has-login.html'), 'utf8');
 login = login.replace(/<title>[^<]*<\/title>/, '<title>HAS-Station Sign in</title>');
 login = login.replace(/<meta\b[^>]*(?:property="og:(?:title|site_name|image|url|type)"|name="twitter:title")[^>]*>/g, '');
 login = login.replace('</head>', '<meta property="og:title" content="HAS-Station Sign in"><meta property="og:site_name" content="HAS-Station"><meta property="og:type" content="website"><meta property="og:url" content="https://has-station.com/has-login.html"><meta property="og:image" content="https://has-station.com/assets/station-icons/has-station-transparent-v2-512.png"><meta name="twitter:title" content="HAS-Station Sign in"></head>');
-login = login.replace(/<link[^>]*href="\/station-assets\/login\.css"[^>]*>/g, '').replace(/<script[^>]*src="\/station-assets\/login\.js"[^>]*><\/script>/g, '');
+login = login.replace(/<link[^>]*href="\/station-assets\/login\.css(?:\?[^" ]*)?"[^>]*>/g, '').replace(/<script[^>]*src="\/station-assets\/login\.js(?:\?[^" ]*)?"[^>]*><\/script>/g, '');
 login = login.replace(/<script[^>]*src="(?:https:\/\/www\.gstatic\.com\/firebasejs\/[^" ]+|\/__\/firebase\/init\.js|\/has-login\.js[^" ]*)"[^>]*><\/script>/g, '');
-login = login.replace('</head>', '<link rel="stylesheet" href="/station-assets/login.css"><script type="module" src="/station-assets/login.js"></script></head>');
+login = login.replace('</head>', '<link rel="stylesheet" href="/station-assets/login.css?v=20261108-passkeys"><script type="module" src="/station-assets/login.js?v=20261108-passkeys"></script></head>');
 fs.writeFileSync(path.join(pub, 'has-login.html'), login);
 fs.writeFileSync(path.join(pub, 'has-network.js'), 'window.MU_API_BASE=location.origin;\n');
 fs.writeFileSync(path.join(pub, 'station-runtime.js'), `(() => {
