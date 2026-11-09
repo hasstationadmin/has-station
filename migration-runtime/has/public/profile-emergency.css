@@ -9,10 +9,3 @@
 .profile-page .profile-dashboard{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr)}.profile-page .profile-dashboard>.profile-side-panels{grid-column:auto;margin-top:0}.profile-page .profile-dashboard>.profile-activity-panels{display:grid;grid-column:auto;grid-template-columns:minmax(0,1fr);margin-top:0;align-content:start}
 @media(max-width:1350px){.profile-page .profile-dashboard{grid-template-columns:repeat(2,minmax(0,1fr))}.profile-page .profile-dashboard>.profile-activity-panels{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){.profile-page .profile-dashboard{grid-template-columns:minmax(0,1fr)}.profile-page .profile-dashboard>.profile-activity-panels{grid-column:auto;grid-template-columns:minmax(0,1fr)}}
-
-/* Profile presentation only. The panel, its script, and checklist data stay in the page. */
-body[data-workspace-page="profile"] .profile-emergency-panel{display:none!important}
-body[data-workspace-page="profile"] .profile-dashboard>.profile-side-panels:has(>.profile-emergency-panel):not(:has(>:not(.profile-emergency-panel))){display:none!important}
-body[data-workspace-page="profile"] .profile-dashboard{grid-template-columns:minmax(0,1fr)}
-body[data-workspace-page="profile"] .profile-dashboard>.profile-activity-panels{grid-column:auto;grid-template-columns:minmax(0,1fr);max-width:none;width:auto}
-@media(min-width:901px){body[data-workspace-page="profile"] .profile-dashboard:not(:has(.profile-activity-panels>section[hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}}
