@@ -69,12 +69,12 @@ test('real WebAuthn registration, signature verification and credential counters
   await assert.rejects(f.store.authenticate(f.user, f.flow, { requestId: next.requestId, response: first.d.authenticate(next.options,1) }), /Verification failed/);
 });
 
-test('Authenticator enrollment is required before the first passkey and setup sessions cannot access business APIs', async t => {
+test('Authenticator is required before passkey enrollment but is sufficient for portal access by itself', async t => {
   const f = fixture(); t.after(() => f.store.close());
   await assert.rejects(f.store.registrationOptions(f.user, f.flow, ''), { code: 'TOTP_REQUIRED' });
   const auth = await f.enrollAuthenticator();
-  assert.equal(f.store.validSession(f.user, auth.token), false);
-  assert.equal(f.store.status(f.user, auth.token).verified, false);
+  assert.equal(f.store.validSession(f.user, auth.token), true);
+  assert.equal(f.store.status(f.user, auth.token).verified, true);
   const first = await f.enroll(device(), auth.token);
   assert.equal(f.store.validSession(f.user, first.token), true);
   assert.equal(f.store.status(f.user, first.token).verified, true);
@@ -135,7 +135,8 @@ test('recovery codes are single use and only unlock replacement enrollment', asy
   const list = f.store.list(f.user,replacement.token);
   assert.equal(list.credentials.length,2);
   f.store.remove(f.user,replacement.token,first.d.id);
-  assert.throws(() => f.store.remove(f.user,replacement.token,replacement.d.id), /last passkey/);
+  f.store.remove(f.user,replacement.token,replacement.d.id);
+  assert.equal(f.store.list(f.user,replacement.token).credentials.length,0);
   const codes = f.store.rotateRecovery(f.user,replacement.token);
   assert.equal(codes.length,8);
   assert.throws(() => f.store.recover(f.user,first.recoveryCodes[1]), /Verification failed/);

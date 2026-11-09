@@ -15,7 +15,7 @@ test('SHA-1 HOTP matches the published test vector', () => {
   assert.doesNotMatch(fs.readFileSync('.env.example', 'utf8'), /EMAIL_OTP|HAS_EMAIL_OTP/);
 });
 
-test('initial authenticator enrollment stays pending until confirmation and setup sessions remain restricted', async () => {
+test('initial Authenticator enrollment stays pending until confirmation and can authorize login alone', async () => {
   const store = createPasskeyStore({ filename: ':memory:', origin: 'https://has-station.com', now: () => now });
   const currentUser = () => ({ ...user, authTime: Math.floor(now / 1000) });
   const codeFor = (secret, at = now) => hotp(decodeBase32(secret), Math.floor(at / 1000 / 30));
@@ -25,10 +25,10 @@ test('initial authenticator enrollment stays pending until confirmation and setu
     assert.equal(second.secret, first.secret);
     const secret = first.secret.replaceAll(' ', '');
     const confirmed = store.confirmTotp(currentUser(), codeFor(secret));
-    assert.equal(store.validSession(currentUser(), confirmed.token), false);
+    assert.equal(store.validSession(currentUser(), confirmed.token), true);
     now += 30000;
     const stillActive = store.verifyTotp(currentUser(), codeFor(secret));
-    assert.equal(store.validSession(currentUser(), stillActive.token), false);
+    assert.equal(store.validSession(currentUser(), stillActive.token), true);
     await assert.rejects(store.beginTotp(currentUser()), error => error.code === 'PASSKEY_REQUIRED');
     for (let attempt = 0; attempt < 5; attempt += 1) assert.throws(() => store.verifyTotp(currentUser(), '000000'), error => error.code === 'TOTP_WRONG');
     assert.throws(() => store.verifyTotp(currentUser(), '000000'), error => /Too many attempts/.test(error.message));

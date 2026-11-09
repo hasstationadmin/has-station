@@ -164,7 +164,6 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
     validSession: (user, token) => {
       const row = session(user, token);
       return row?.kind === 'full'
-        && credentials(user.uid).length > 0
         && Boolean(db.prepare('SELECT 1 FROM passkey_totp WHERE uid=? AND confirmed=1').get(user.uid));
     },
     expiresAt: (user, token) => session(user, token)?.expires || 0,
@@ -172,7 +171,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
       const row = session(user, token);
       const enrolled = credentials(user.uid).length > 0;
       const authenticator = Boolean(db.prepare('SELECT 1 FROM passkey_totp WHERE uid=? AND confirmed=1').get(user.uid));
-      return { enrolled, authenticator, credentialIds: credentials(user.uid).map(item => item.id), verified: row?.kind === 'full' && enrolled && authenticator, recovery: row?.kind === 'recovery', needsReauthentication: !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300, emailVerified: true };
+      return { enrolled, authenticator, credentialIds: credentials(user.uid).map(item => item.id), verified: row?.kind === 'full' && authenticator, recovery: row?.kind === 'recovery', needsReauthentication: !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300, emailVerified: true };
     },
     async beginTotp(user, token) {
       fresh(user); allowed(user);
@@ -209,7 +208,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
         db.prepare('INSERT INTO passkey_totp(uid,secret,created,confirmed,last_counter) VALUES(?,?,?,1,?) ON CONFLICT(uid) DO UPDATE SET secret=excluded.secret,created=excluded.created,confirmed=1,last_counter=excluded.last_counter').run(user.uid, pending.secret, pending.created, step);
         db.prepare('DELETE FROM passkey_totp_pending WHERE uid=?').run(user.uid);
         audit(user.uid, 'totp_enrolled');
-        return { token: issue(user, credentials(user.uid).length ? 'full' : 'setup') };
+        return { token: issue(user) };
       })();
     },
     verifyTotp(user, code) {
@@ -217,7 +216,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
       const step = this.acceptTotp(user, active?.secret, code, 'Set up Microsoft Authenticator first.', active?.last_counter ?? -1);
       db.prepare('UPDATE passkey_totp SET last_counter=? WHERE uid=? AND confirmed=1').run(step, user.uid);
       audit(user.uid, 'totp_verified');
-      return { token: issue(user, credentials(user.uid).length ? 'full' : 'setup') };
+      return { token: issue(user) };
     },
     resetTotp(user, token) {
       requireSession(user, token);
@@ -261,6 +260,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
         const currentCredentials = credentials(user.uid);
         const currentAuthenticator = Boolean(db.prepare('SELECT 1 FROM passkey_totp WHERE uid=? AND confirmed=1').get(user.uid));
         if (!currentAuthenticator) reject('Set up Microsoft Authenticator before registering a passkey.', 403, 'TOTP_REQUIRED');
+        if (currentCredentials.length && !hadCredentials) reject('A passkey was already registered during initial setup. Sign in again to add another.', 409, 'PASSKEY_REQUIRED');
         if (currentCredentials.length) session(user, token)?.kind === 'recovery' ? requireSession(user, token, true) : recentFactor(user, token);
         else {
           const row = session(user, token);
@@ -327,7 +327,8 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
     remove(user, token, id) {
       requireSession(user, token);
       db.transaction(() => {
-        if (credentials(user.uid).length <= 1) reject('Add another passkey before removing your last passkey.');
+        const activeAuthenticator = Boolean(db.prepare('SELECT 1 FROM passkey_totp WHERE uid=? AND confirmed=1').get(user.uid));
+        if (credentials(user.uid).length <= 1 && !activeAuthenticator) reject('Add another passkey or set up Microsoft Authenticator before removing your last passkey.');
         const removed = db.prepare('DELETE FROM passkey_credentials WHERE id=? AND uid=?').run(String(id || ''), user.uid);
         if (!removed.changes) reject('Passkey not found.', 404);
         // Removing a lost credential also invalidates other signed-in browsers.

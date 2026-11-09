@@ -90,7 +90,7 @@ function showChooser(state) {
   factorState = { ...factorState, ...state, enrollTotp: false };
   const methods = [];
   const onThisDevice = !state.enrolled || deviceHasPasskey(state.credentialIds || []);
-  if (state.enrolled) methods.push({ id: 'choose-passkey', kind: 'passkey', label: 'Passkey / Face ID / Windows Hello', detail: onThisDevice ? 'Face ID, fingerprint, Windows Hello, or a security key' : 'Use Microsoft Authenticator on this device, then add its passkey' });
+  if (state.enrolled) methods.push({ id: 'choose-passkey', kind: 'passkey', label: 'Passkey / Face ID / Windows Hello', detail: onThisDevice ? 'Face ID, fingerprint, Windows Hello, or a security key' : 'Try a passkey on this device; Authenticator is available if needed' });
   if (state.authenticator) methods.push({ id: 'choose-authenticator', kind: 'totp', label: 'Microsoft Authenticator', detail: onThisDevice ? 'Enter the 6-digit code from the app' : 'Easier on a new phone or computer' });
   else methods.push({ id: 'choose-authenticator-setup', kind: 'totp-setup', label: 'Set up Microsoft Authenticator', detail: 'Scan a QR code, then enter the 6-digit code' });
   $('factor-methods').replaceChildren(...methods.map(method => {
@@ -102,13 +102,6 @@ function showChooser(state) {
     button.onclick = () => {
       if (method.kind === 'passkey') {
         factorState = { ...factorState, enrollTotp: false };
-        // On devices we've already seen, skip the OS passkey picker entirely when
-        // this browser has no locally remembered credential. This avoids the
-        // cross-device QR flow on a phone that should use its own Authenticator.
-        if (factorState.enrolled && localPasskeyIds() !== null && !deviceHasPasskey(factorState.credentialIds || []) && factorState.authenticator) {
-          message('This device has no saved passkey. Verify with Microsoft Authenticator, then add a passkey for this device.');
-          return action(() => openAuthenticator());
-        }
         promptPasskey(factorState);
         if (factorState.enrolled) return $('passkey-action').onclick();
       }
@@ -214,12 +207,6 @@ async function finish() {
     $('passkey-description').textContent = 'Set up Microsoft Authenticator to finish securing your account.';
     return;
   }
-  if (!factorState.enrolled) {
-    factorState = { ...factorState, requirePasskey: true };
-    promptPasskey(factorState);
-    message('Add a passkey to finish securing your account.');
-    return;
-  }
   if (offerDevicePasskey) { offerDevicePasskey = false; show('device-passkey-panel'); message(''); return; }
   enter();
 }
@@ -276,15 +263,15 @@ $('authenticator-form').onsubmit = event => { event.preventDefault(); action(asy
   $('authenticator-code').value = '';
   factorState = { ...factorState, authenticator: true };
   if (!factorState.enrolled) {
-    // Initial setup and authenticator-only accounts must add a passkey before
-    // entering. Keep the enrollment panel available if the OS prompt is canceled.
-    factorState = { ...factorState, requirePasskey: true, recovery: false };
+    // Passkey is offered immediately after the required Authenticator step,
+    // but canceling the optional OS prompt still completes sign-in.
+    factorState = { ...factorState, recovery: false };
     promptPasskey(factorState);
-    message('Add a passkey to finish securing your account.');
     if (browserSupportsWebAuthn()) {
       try { await register($('device-passkey-name').value.trim() || 'This phone'); }
-      catch { promptPasskey(factorState); message('Add a passkey to finish securing your account.', true); }
+      catch { enter(); }
     }
+    else enter();
     return;
   }
   const thisDeviceNeedsPasskey = !deviceHasPasskey(factorState.credentialIds || []);
@@ -303,6 +290,7 @@ $('passkey-action').onclick = () => action(async () => {
   message(enrolling ? 'Follow your device instructions to create a passkey…' : 'Confirm on your device…');
   if (enrolling) return register($('passkey-name').value.trim());
   const request = await api('/authenticate/options', {});
+  request.options.hints = ['client-device'];
   const response = await startAuthentication({ optionsJSON: request.options });
   await api('/authenticate/verify', { requestId: request.requestId, response });
   if (response?.id) rememberPasskey(response.id);
