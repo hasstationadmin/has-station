@@ -262,25 +262,10 @@ $('authenticator-form').onsubmit = event => { event.preventDefault(); action(asy
   await api(mode === 'confirm' ? '/totp/confirm' : '/totp/verify', { code });
   $('authenticator-code').value = '';
   factorState = { ...factorState, authenticator: true };
-  if (!factorState.enrolled) {
-    // Passkey is offered immediately after the required Authenticator step,
-    // but canceling the optional OS prompt still completes sign-in.
-    factorState = { ...factorState, recovery: false };
-    promptPasskey(factorState);
-    if (browserSupportsWebAuthn()) {
-      try { await register($('device-passkey-name').value.trim() || 'This phone'); }
-      catch { enter(); }
-    }
-    else enter();
-    return;
-  }
-  const thisDeviceNeedsPasskey = !deviceHasPasskey(factorState.credentialIds || []);
-  if (mode === 'verify' && thisDeviceNeedsPasskey) {
+  if (!factorState.enrolled || !deviceHasPasskey(factorState.credentialIds || [])) {
     offerDevicePasskey = false;
-    if (browserSupportsWebAuthn()) {
-      try { await register($('device-passkey-name').value.trim() || 'This phone'); }
-      catch { enter(); }
-    } else enter();
+    show('device-passkey-panel');
+    message('');
     return;
   }
   maybeOfferDevicePasskey();
