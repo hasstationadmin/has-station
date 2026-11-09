@@ -99,7 +99,7 @@ function showChooser(state) {
     button.querySelector('strong').textContent = method.label;
     button.querySelector('small').textContent = method.detail;
     button.onclick = () => {
-      if (method.kind === 'passkey') { factorState = { ...factorState, enrollTotp: false }; promptPasskey(factorState); }
+      if (method.kind === 'passkey') { factorState = { ...factorState, enrollTotp: false }; promptPasskey(factorState); if (factorState.enrolled) return $('passkey-action').onclick(); }
       else action(() => openAuthenticator());
     };
     return button;
@@ -149,13 +149,15 @@ function friendlyError(error) {
     show('has-login-form');
     return message('Enter your email and password again, then verify your passkey.', true);
   }
+  const duplicate = error.name === 'InvalidStateError' || error.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED' || /previously registered|already registered/i.test(error.message || '');
+  if (duplicate) { offerDevicePasskey = false; message('A passkey for this account is already saved in the selected authenticator. You can continue, or choose another device to add a different passkey.'); return; }
   const cancelled = error.name === 'NotAllowedError' || error.code === 'ERROR_CEREMONY_ABORTED' || error.code === 'ERROR_PASSTHROUGH_SEE_CAUSE' && error.cause?.name === 'NotAllowedError';
   message(cancelled ? 'Passkey verification was cancelled or timed out. Try again or use your recovery code.' : error.message || 'Unable to verify. Please try again.', true);
 }
 async function action(fn) {
   if (busy) return;
   busy = true;
-  const buttons = [...document.querySelectorAll('#factor-chooser button,#authenticator-panel button,#passkey-panel button,#security-panel button,#recovery-codes-panel button')];
+  const buttons = [...document.querySelectorAll('#device-passkey-panel button,#factor-chooser button,#authenticator-panel button,#passkey-panel button,#security-panel button,#recovery-codes-panel button')];
   const states = buttons.map(button => button.disabled); buttons.forEach(button => button.disabled = true);
   try { await fn(); } catch (error) { friendlyError(error); }
   finally { busy = false; buttons.forEach((button, index) => button.disabled = states[index]); $('codes-continue').disabled = !$('codes-saved').checked; }

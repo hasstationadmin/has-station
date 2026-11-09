@@ -4053,10 +4053,12 @@ function Jo(e) {
 	}), H("factor-methods").replaceChildren(...t.map((e) => {
 		let t = document.createElement("button");
 		return t.type = "button", t.id = e.id, t.className = "factor-option", t.dataset.factor = e.kind, t.setAttribute("role", "listitem"), t.innerHTML = `<span class="factor-icon">${qo[e.kind === "totp-setup" ? "totp" : e.kind]}</span><span class="factor-copy"><strong></strong><small></small></span>`, t.querySelector("strong").textContent = e.label, t.querySelector("small").textContent = e.detail, t.onclick = () => {
-			e.kind === "passkey" ? (J = {
-				...J,
-				enrollTotp: !1
-			}, Z(J)) : Q(() => Yo());
+			if (e.kind === "passkey") {
+				if (J = {
+					...J,
+					enrollTotp: !1
+				}, Z(J), J.enrolled) return H("passkey-action").onclick();
+			} else Q(() => Yo());
 		}, t;
 	})), X("factor-chooser"), t.length) {
 		Y("");
@@ -4088,12 +4090,12 @@ function Xo(e) {
 }
 function Zo(e) {
 	if (e.code === "REAUTH_REQUIRED" || e.code === "PASSKEY_REQUIRED") return X("has-login-form"), Y("Enter your email and password again, then verify your passkey.", !0);
-	Y(e.name === "NotAllowedError" || e.code === "ERROR_CEREMONY_ABORTED" || e.code === "ERROR_PASSTHROUGH_SEE_CAUSE" && e.cause?.name === "NotAllowedError" ? "Passkey verification was cancelled or timed out. Try again or use your recovery code." : e.message || "Unable to verify. Please try again.", !0);
+	e.name === "InvalidStateError" || e.code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED" || /previously registered|already registered/i.test(e.message || "") ? (q = !1, Y("A passkey for this account is already saved in the selected authenticator. You can continue, or choose another device to add a different passkey.")) : Y(e.name === "NotAllowedError" || e.code === "ERROR_CEREMONY_ABORTED" || e.code === "ERROR_PASSTHROUGH_SEE_CAUSE" && e.cause?.name === "NotAllowedError" ? "Passkey verification was cancelled or timed out. Try again or use your recovery code." : e.message || "Unable to verify. Please try again.", !0);
 }
 async function Q(e) {
 	if (G) return;
 	G = !0;
-	let t = [...document.querySelectorAll("#factor-chooser button,#authenticator-panel button,#passkey-panel button,#security-panel button,#recovery-codes-panel button")], n = t.map((e) => e.disabled);
+	let t = [...document.querySelectorAll("#device-passkey-panel button,#factor-chooser button,#authenticator-panel button,#passkey-panel button,#security-panel button,#recovery-codes-panel button")], n = t.map((e) => e.disabled);
 	t.forEach((e) => e.disabled = !0);
 	try {
 		await e();
