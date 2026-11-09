@@ -31,6 +31,8 @@ test('home mobile logo moves to the upper left without changing the asset or des
   assert.match(css, /body\[data-workspace-page="home"\] \.home-topbar \.home-brand\{grid-column:1;grid-row:1;justify-self:start/);
   assert.match(css, /object-fit:contain;object-position:left center/);
   assert.match(css, /\.home-brand img\{width:178px;height:76px;object-fit:contain\}/);
+  assert.match(html, /href="https:\/\/has-station\.com\/has-pbb\.html" data-pbb-nav/);
+  assert.match(css, /\.home-sidebar \[data-checklist-access\],\.home-page \.home-emergency-panel\{display:none!important\}/);
   assert.doesNotMatch(css, /body\[data-workspace-page="home"\] \.home-emergency-panel\{display:\s*none/);
   const file = path.join(os.tmpdir(), 'has-home-logo-fixture.html');
   fs.writeFileSync(file, homeFixture());
@@ -48,11 +50,14 @@ test('home mobile logo moves to the upper left without changing the asset or des
     const avatar = await mobile.measure(box('.flight-user-avatar'));
     const permissions = await mobile.measure(box('.workspace-permission-button'));
     const emergency = await mobile.measure(box('.home-emergency-panel'));
+    const pbb = await mobile.measure(box('[data-pbb-nav]'));
     assert.ok(Math.abs(image.width - image.height) < 1, `mobile logo box ${image.width}x${image.height}`);
     assert.equal(await mobile.measure(`getComputedStyle(document.querySelector('a.home-brand img')).objectFit`), 'contain');
     assert.ok(Math.abs(logo.left - header.left - 14) <= 2, `logo left ${logo.left} header ${header.left}`);
     assert.ok(logo.top < nav.top && menu.top > logo.bottom - 4);
-    assert.equal(emergency.display, 'flex');
+    assert.equal(emergency.display, 'none');
+    assert.equal(pbb.display, 'flex');
+    assert.equal(await mobile.measure(`document.querySelector('[data-pbb-nav]').getAttribute('href')`), 'https://has-station.com/has-pbb.html');
     for (const control of [account, bell, avatar, permissions]) assert.equal(overlaps(logo, control), false);
     await mobile.screenshot('/opt/cursor/artifacts/home-mobile-390.png');
     await mobile.close();
