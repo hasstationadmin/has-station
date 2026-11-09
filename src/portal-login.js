@@ -14,7 +14,7 @@ form.insertAdjacentHTML('afterend', `
 <section id="factor-chooser" class="factor-chooser" hidden aria-labelledby="factor-title">
   <h3 id="factor-title">Choose a way to verify</h3>
   <div id="factor-methods" role="list"></div>
-  <button id="factor-chooser-back" type="button">Back</button>
+  <button id="factor-chooser-back" class="login-link" type="button">Back</button>
 </section>
 <section id="authenticator-panel" hidden aria-labelledby="authenticator-title">
   <h3 id="authenticator-title">Microsoft Authenticator</h3>
@@ -35,15 +35,33 @@ form.insertAdjacentHTML('afterend', `
   <button id="factor-back" class="login-link" type="button">Choose another method</button>
 </section>
 <section id="recovery-codes-panel" hidden><h3>Save your recovery codes</h3><p>Each code works once, after your email and password. Keep them somewhere safe, separate from your passkey device. These codes are shown only now.</p><pre id="recovery-codes"></pre><button id="download-codes" type="button">Download codes</button><label class="save-codes"><input id="codes-saved" type="checkbox">I have saved my recovery codes</label><button id="codes-continue" type="button" disabled>Continue</button></section>
-<section id="security-panel" hidden><h3>Passkeys &amp; recovery</h3><p>Add a spare phone or security key so you can still sign in if a device is lost.</p><ul id="passkey-list"></ul><p id="recovery-count"></p><label>Name a new passkey<input id="backup-name" maxlength="80" placeholder="Spare phone or security key" autocomplete="off"></label><button id="add-passkey" type="button">Add a backup passkey</button><button id="rotate-codes" class="login-link" type="button">Replace recovery codes</button><button id="security-continue" type="button">Continue to HAS-STATION</button></section>
+<section id="security-panel" hidden><h3>Passkeys</h3><p>Each phone, computer, or security key can have its own passkey.</p><ul id="passkey-list"></ul><p id="recovery-count"></p><label>Name a new passkey<input id="backup-name" maxlength="80" placeholder="This phone or computer" autocomplete="off"></label><button id="add-passkey" type="button">Add a passkey for this device</button><button id="rotate-codes" class="login-link" type="button">Replace recovery codes</button><button id="security-continue" type="button">Continue to HAS-STATION</button></section>
+<section id="device-passkey-panel" hidden><h3>Add a passkey for this device</h3><p>This phone or computer does not have a passkey yet. Add one to sign in with Face ID, Windows Hello, or a fingerprint next time.</p><label>Name this passkey<input id="device-passkey-name" maxlength="80" placeholder="This phone or computer" autocomplete="off"></label><button id="save-device-passkey" type="button">Add a passkey</button><button id="skip-device-passkey" class="login-link" type="button">Not now</button></section>
 <div id="login-tools"><button id="verify-email" class="login-link" type="button" hidden>Send verification email</button><button id="reset-password" class="login-link" type="button">Forgot password?</button><button id="switch-account" class="login-link" type="button" hidden>Sign in with another account</button></div>`);
 const $ = id => document.getElementById(id);
 $('login-tools').after(status);
-let auth, user, authenticating = false, busy = false, enrolling = false, recoveryCodes = [], factorState = { enrolled: false, authenticator: false };
+let auth, user, authenticating = false, busy = false, enrolling = false, recoveryCodes = [], offerDevicePasskey = false, factorState = { enrolled: false, authenticator: false };
+function localPasskeyIds() {
+  try {
+    if (typeof localStorage === 'undefined' || !user?.uid) return null;
+    return JSON.parse(localStorage.getItem('has-device-passkeys:' + user.uid) || '[]');
+  } catch { return null; }
+}
+function rememberPasskey(id) {
+  const ids = localPasskeyIds();
+  if (!id || !ids || ids.includes(id)) return;
+  ids.push(id);
+  try { localStorage.setItem('has-device-passkeys:' + user.uid, JSON.stringify(ids)); } catch {}
+}
+function deviceHasPasskey(ids = []) {
+  const local = localPasskeyIds();
+  if (!local) return true;
+  return ids.some(id => local.includes(id));
+}
 const managing = new URLSearchParams(location.search).get('security') === 'passkeys';
 function message(text, error = false) { status.textContent = text; status.classList.toggle('has-login-error', error); }
 function show(panel) {
-  for (const id of ['has-login-form', 'factor-chooser', 'authenticator-panel', 'passkey-panel', 'recovery-codes-panel', 'security-panel']) $(id).hidden = id !== panel;
+  for (const id of ['has-login-form', 'factor-chooser', 'authenticator-panel', 'passkey-panel', 'recovery-codes-panel', 'security-panel', 'device-passkey-panel']) $(id).hidden = id !== panel;
   $('switch-account').hidden = panel === 'has-login-form';
 }
 function promptPasskey(state) {
@@ -67,21 +85,35 @@ const factorIcons = {
   totp: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 7h6M10 17h4"/></svg>',
 };
 function showChooser(state) {
-  factorState = state;
+  factorState = { ...factorState, ...state, enrollTotp: false };
   const methods = [];
-  if (state.enrolled || (!state.authenticator && browserSupportsWebAuthn())) methods.push({ id: 'choose-passkey', kind: 'passkey', label: 'Passkey / Face ID / Windows Hello' });
-  if (state.authenticator) methods.push({ id: 'choose-authenticator', kind: 'totp', label: 'Microsoft Authenticator 6-digit code' });
+  const onThisDevice = !state.enrolled || deviceHasPasskey(state.credentialIds || []);
+  if (state.enrolled || (!state.authenticator && browserSupportsWebAuthn())) methods.push({ id: 'choose-passkey', kind: 'passkey', label: state.enrolled ? 'Passkey / Face ID / Windows Hello' : 'Create a passkey', detail: state.enrolled ? (onThisDevice ? 'Face ID, fingerprint, Windows Hello, or a security key' : 'Use a saved passkey here, or scan a QR code from another device') : 'Set up Face ID, Windows Hello, or a security key' });
+  if (state.authenticator) methods.push({ id: 'choose-authenticator', kind: 'totp', label: 'Microsoft Authenticator', detail: onThisDevice ? 'Enter the 6-digit code from the app' : 'Easier on a new phone or computer' });
+  else methods.push({ id: 'choose-authenticator-setup', kind: 'totp-setup', label: 'Set up Microsoft Authenticator', detail: 'Scan a QR code, then enter the 6-digit code' });
   $('factor-methods').replaceChildren(...methods.map(method => {
     const button = document.createElement('button');
-    button.type = 'button'; button.id = method.id; button.dataset.factor = method.kind;
-    button.innerHTML = `<span class="factor-icon">${factorIcons[method.kind]}</span><span>${method.label}</span>`;
-    button.onclick = () => method.kind === 'passkey' ? promptPasskey(factorState) : action(() => openAuthenticator());
+    button.type = 'button'; button.id = method.id; button.className = 'factor-option'; button.dataset.factor = method.kind; button.setAttribute('role', 'listitem');
+    button.innerHTML = `<span class="factor-icon">${factorIcons[method.kind === 'totp-setup' ? 'totp' : method.kind]}</span><span class="factor-copy"><strong></strong><small></small></span>`;
+    button.querySelector('strong').textContent = method.label;
+    button.querySelector('small').textContent = method.detail;
+    button.onclick = () => {
+      if (method.kind === 'passkey') { factorState = { ...factorState, enrollTotp: false }; promptPasskey(factorState); }
+      else action(() => openAuthenticator());
+    };
     return button;
   }));
   show('factor-chooser');
-  message(methods.length ? '' : 'No verification method is available for this account. Contact your administrator.', !methods.length);
+  if (methods.length) { message(''); const first = $('factor-methods').querySelector('button'); if (typeof first?.focus === 'function') first.focus(); }
+  else message('No verification method is available for this account. Contact your administrator.', true);
 }
-async function openAuthenticator() {
+async function openAuthenticator({ verifiedPasskey = false } = {}) {
+  if (!factorState.authenticator && factorState.enrolled && !verifiedPasskey) {
+    factorState = { ...factorState, enrollTotp: true };
+    promptPasskey(factorState);
+    $('passkey-description').textContent = 'Verify your passkey first. You can then set up Microsoft Authenticator.';
+    return;
+  }
   show('authenticator-panel');
   $('authenticator-code').value = '';
   if (factorState.authenticator) {
@@ -128,12 +160,14 @@ async function action(fn) {
 async function security() {
   const data = await api('/credentials');
   show('security-panel');
+  const lastFactor = data.credentials.length <= 1 && !data.authenticator;
   $('passkey-list').replaceChildren(...data.credentials.map(item => {
-    const li = document.createElement('li'), label = document.createElement('span'), button = document.createElement('button');
+    const li = document.createElement('li'), label = document.createElement('span'), meta = document.createElement('small'), button = document.createElement('button');
     label.textContent = item.name;
-    button.type = 'button'; button.textContent = 'Remove'; button.className = 'login-link'; button.disabled = data.credentials.length <= 1;
+    meta.textContent = 'Added ' + new Date(item.created).toLocaleDateString() + (item.lastUsed ? ' · Last used ' + new Date(item.lastUsed).toLocaleDateString() : ' · Not used yet');
+    button.type = 'button'; button.textContent = 'Remove'; button.className = 'login-link'; button.disabled = lastFactor;
     button.onclick = () => { if (window.confirm('Remove this passkey? Other signed-in devices will need to verify again.')) action(async () => { await api('/credentials/remove', { id: item.id }); await security(); message('Passkey removed.'); }); };
-    li.append(label, button); return li;
+    li.append(label, meta, button); return li;
   }));
   $('recovery-count').textContent = data.recoveryCodesRemaining + ' recovery codes remaining.';
   const totp = document.createElement('button');
@@ -147,13 +181,21 @@ async function security() {
   });
   $('recovery-count').before(totp);
 }
-async function finish() { recoveryCodes = []; $('recovery-codes').textContent = ''; if (managing) { await security(); message(''); } else enter(); }
+function maybeOfferDevicePasskey() { offerDevicePasskey = localPasskeyIds() !== null && !deviceHasPasskey(factorState.credentialIds || []); }
+async function finish() {
+  recoveryCodes = []; $('recovery-codes').textContent = '';
+  if (managing) { await security(); message(''); return; }
+  if (offerDevicePasskey) { offerDevicePasskey = false; show('device-passkey-panel'); message(''); return; }
+  enter();
+}
 async function register(name) {
   const request = await api('/register/options', {});
   const response = await startRegistration({ optionsJSON: request.options });
   const result = await api('/register/verify', { requestId: request.requestId, response, name });
+  rememberPasskey(result.credentialId);
+  offerDevicePasskey = false;
   if (result.recoveryCodes) showCodes(result.recoveryCodes);
-  else if (managing) { await security(); message('Passkey added.'); }
+  else if (managing || $('security-panel') && !$('security-panel').hidden) { await security(); message('Passkey added.'); }
   else enter();
 }
 function destination() {
@@ -194,6 +236,7 @@ $('authenticator-form').onsubmit = event => { event.preventDefault(); action(asy
   const code = $('authenticator-code').value.trim();
   await api($('authenticator-form').dataset.mode === 'confirm' ? '/totp/confirm' : '/totp/verify', { code });
   $('authenticator-code').value = '';
+  maybeOfferDevicePasskey();
   await finish();
 }); };
 $('passkey-action').onclick = () => action(async () => {
@@ -202,6 +245,8 @@ $('passkey-action').onclick = () => action(async () => {
   const request = await api('/authenticate/options', {});
   const response = await startAuthentication({ optionsJSON: request.options });
   await api('/authenticate/verify', { requestId: request.requestId, response });
+  if (factorState.enrollTotp) { factorState = { ...factorState, enrollTotp: false }; await openAuthenticator({ verifiedPasskey: true }); return; }
+  if (response?.id && localPasskeyIds() && !localPasskeyIds().includes(response.id)) offerDevicePasskey = true;
   await finish();
 });
 $('use-recovery').onclick = () => { $('recovery-form').hidden = !$('recovery-form').hidden; };
@@ -218,6 +263,8 @@ $('download-codes').onclick = () => {
   link.href = url; link.download = 'HAS-STATION-recovery-codes.txt'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 $('add-passkey').onclick = () => action(() => register($('backup-name').value.trim()));
+$('save-device-passkey').onclick = () => action(() => register($('device-passkey-name').value.trim()));
+$('skip-device-passkey').onclick = () => { offerDevicePasskey = false; enter(); };
 $('rotate-codes').onclick = () => { if (window.confirm('Replace all previous recovery codes? Save the new codes before leaving this page.')) action(async () => showCodes((await api('/recovery/rotate', {})).recoveryCodes)); };
 $('security-continue').onclick = enter;
 $('switch-account').onclick = () => action(async () => { await api('/logout', {}); await signOut(auth); user = null; show('has-login-form'); recoveryCodes = []; $('recovery-codes').textContent = ''; message(''); });

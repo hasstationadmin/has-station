@@ -36,8 +36,8 @@ export function passkeyRoutes({ primaryAuthenticate, store, origin }) {
   router.post('/register/verify', handle(req => store.register(req.loginUser, req.passkeyFlow, passkeyToken(req), req.body || {})));
   router.post('/authenticate/options', handle(req => store.authenticationOptions(req.loginUser, req.passkeyFlow)));
   router.post('/authenticate/verify', handle(req => store.authenticate(req.loginUser, req.passkeyFlow, req.body || {})));
-  router.post('/totp/enroll', handle(req => store.beginTotp(req.loginUser)));
-  router.post('/totp/confirm', handle(req => store.confirmTotp(req.loginUser, req.body?.code)));
+  router.post('/totp/enroll', handle(req => store.beginTotp(req.loginUser, passkeyToken(req))));
+  router.post('/totp/confirm', handle(req => store.confirmTotp(req.loginUser, req.body?.code, passkeyToken(req))));
   router.post('/totp/verify', handle(req => store.verifyTotp(req.loginUser, req.body?.code)));
   router.post('/totp/reset', handle(req => store.resetTotp(req.loginUser, passkeyToken(req))));
   router.post('/recovery', handle(req => store.recover(req.loginUser, req.body?.code)));

@@ -140,6 +140,28 @@ test('expiry, stale first-step login, reset and cross-user credential removal', 
   assert.equal(f.store.validSession(f.user,replacement.token),false);
 });
 
+test('another device can add its own passkey after a recent second factor', async t => {
+  const f = fixture(); t.after(() => f.store.close());
+  const phone = await f.enroll();
+  await assert.rejects(f.store.registrationOptions(f.user, f.flow, ''), { code: 'PASSKEY_REQUIRED' });
+  const computer = device();
+  const request = await f.store.registrationOptions(f.user, f.flow, phone.token);
+  assert.equal(request.options.authenticatorSelection.residentKey, 'preferred');
+  assert.equal(request.options.authenticatorSelection.userVerification, 'preferred');
+  assert.equal(request.options.authenticatorSelection.authenticatorAttachment, undefined);
+  assert.equal(request.options.excludeCredentials.some(item => item.id === phone.d.id), true);
+  const added = await f.store.register(f.user, f.flow, phone.token, { requestId: request.requestId, response: computer.register(request.options), name: 'Office computer' });
+  assert.equal(added.credentialId, computer.id);
+  assert.equal(f.store.list(f.user, added.token).credentials.length, 2);
+  const signIn = await f.store.authenticationOptions(f.user, f.flow);
+  assert.equal(signIn.options.userVerification, 'preferred');
+  await f.store.authenticate(f.user, f.flow, { requestId: signIn.requestId, response: computer.authenticate(signIn.options) });
+  const listed = f.store.list(f.user, added.token);
+  assert.equal(listed.credentials.find(item => item.id === computer.id).lastUsed > 0, true);
+  f.advance(601000);
+  await assert.rejects(f.store.registrationOptions(f.user, f.flow, added.token), { code: 'REAUTH_REQUIRED' });
+});
+
 test('HTTP routes enforce primary auth, CSRF, cookie flags and second step on business APIs', async t => {
   const f = fixture(); t.after(() => f.store.close());
   const app = express(); app.use(express.json());
