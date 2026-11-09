@@ -32,7 +32,8 @@ for name in ['server', 'src', 'scripts', 'test', 'migration-runtime']:
         lower = entry.name.lower()
         if (lower.startswith('.env') or entry.suffix.lower() in blocked_suffixes
                 or lower.endswith(('-wal', '-shm', '-journal'))
-                or 'service-account' in lower or lower in {'credentials.json', 'firebase-users.json'}):
+                or ('service-account' in lower and entry.suffix.lower() == '.json')
+                or lower in {'credentials.json', 'firebase-users.json'}):
             continue
         files.append(entry)
 for name in ['package.json', 'package-lock.json', '.gitignore', '.env.example', 'ecosystem.config.cjs', 'vite.portal.config.js']:
