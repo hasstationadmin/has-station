@@ -16,13 +16,6 @@ form.insertAdjacentHTML('afterend', `
   <div id="factor-methods" role="list"></div>
   <button id="factor-chooser-back" type="button">Back</button>
 </section>
-<section id="email-otp-panel" hidden aria-labelledby="email-otp-title">
-  <h3 id="email-otp-title">Email code</h3>
-  <p id="email-otp-description">Enter the 6-digit code sent to your email.</p>
-  <form id="email-otp-form"><label>6-digit code<input id="email-otp-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,8}" maxlength="8" required></label><button type="submit">Verify code</button></form>
-  <button id="email-otp-resend" class="login-link" type="button">Send another code</button>
-  <button id="email-otp-back" class="login-link" type="button">Choose another method</button>
-</section>
 <section id="authenticator-panel" hidden aria-labelledby="authenticator-title">
   <h3 id="authenticator-title">Microsoft Authenticator</h3>
   <p id="authenticator-description"></p>
@@ -50,7 +43,7 @@ let auth, user, authenticating = false, busy = false, enrolling = false, recover
 const managing = new URLSearchParams(location.search).get('security') === 'passkeys';
 function message(text, error = false) { status.textContent = text; status.classList.toggle('has-login-error', error); }
 function show(panel) {
-  for (const id of ['has-login-form', 'factor-chooser', 'authenticator-panel', 'email-otp-panel', 'passkey-panel', 'recovery-codes-panel', 'security-panel']) $(id).hidden = id !== panel;
+  for (const id of ['has-login-form', 'factor-chooser', 'authenticator-panel', 'passkey-panel', 'recovery-codes-panel', 'security-panel']) $(id).hidden = id !== panel;
   $('switch-account').hidden = panel === 'has-login-form';
 }
 function promptPasskey(state) {
@@ -72,34 +65,21 @@ function promptPasskey(state) {
 const factorIcons = {
   passkey: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M6 19c1.2-3 3.2-4.5 6-4.5S16.8 16 18 19"/><path d="M16 8.5 18 7"/></svg>',
   totp: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 7h6M10 17h4"/></svg>',
-  email: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>',
 };
 function showChooser(state) {
   factorState = state;
   const methods = [];
-  if (state.enrolled || (!state.authenticator && !state.email && browserSupportsWebAuthn())) methods.push({ id: 'choose-passkey', kind: 'passkey', label: 'Passkey / Face ID / Windows Hello' });
+  if (state.enrolled || (!state.authenticator && browserSupportsWebAuthn())) methods.push({ id: 'choose-passkey', kind: 'passkey', label: 'Passkey / Face ID / Windows Hello' });
   if (state.authenticator) methods.push({ id: 'choose-authenticator', kind: 'totp', label: 'Microsoft Authenticator 6-digit code' });
-  if (state.email) methods.push({ id: 'choose-email', kind: 'email', label: 'Email code' });
   $('factor-methods').replaceChildren(...methods.map(method => {
     const button = document.createElement('button');
     button.type = 'button'; button.id = method.id; button.dataset.factor = method.kind;
     button.innerHTML = `<span class="factor-icon">${factorIcons[method.kind]}</span><span>${method.label}</span>`;
-    button.onclick = () => {
-      if (method.kind === 'passkey') promptPasskey(factorState);
-      else if (method.kind === 'totp') action(() => openAuthenticator());
-      else action(sendEmailCode);
-    };
+    button.onclick = () => method.kind === 'passkey' ? promptPasskey(factorState) : action(() => openAuthenticator());
     return button;
   }));
   show('factor-chooser');
   message(methods.length ? '' : 'No verification method is available for this account. Contact your administrator.', !methods.length);
-}
-async function sendEmailCode() {
-  const sent = await api('/email-otp/send', {});
-  show('email-otp-panel');
-  $('email-otp-code').value = '';
-  $('email-otp-description').textContent = 'Enter the 6-digit code sent to ' + (sent.hint || 'your email') + '. It expires in 10 minutes.';
-  message('');
 }
 async function openAuthenticator() {
   show('authenticator-panel');
@@ -140,7 +120,7 @@ function friendlyError(error) {
 async function action(fn) {
   if (busy) return;
   busy = true;
-  const buttons = [...document.querySelectorAll('#factor-chooser button,#email-otp-panel button,#authenticator-panel button,#passkey-panel button,#security-panel button,#recovery-codes-panel button')];
+  const buttons = [...document.querySelectorAll('#factor-chooser button,#authenticator-panel button,#passkey-panel button,#security-panel button,#recovery-codes-panel button')];
   const states = buttons.map(button => button.disabled); buttons.forEach(button => button.disabled = true);
   try { await fn(); } catch (error) { friendlyError(error); }
   finally { busy = false; buttons.forEach((button, index) => button.disabled = states[index]); $('codes-continue').disabled = !$('codes-saved').checked; }
@@ -209,13 +189,6 @@ async function completeSignIn(current) {
 }
 $('factor-chooser-back').onclick = () => { show('has-login-form'); message(''); };
 $('authenticator-back').onclick = () => showChooser(factorState);
-$('email-otp-back').onclick = () => showChooser(factorState);
-$('email-otp-resend').onclick = () => action(sendEmailCode);
-$('email-otp-form').onsubmit = event => { event.preventDefault(); action(async () => {
-  await api('/email-otp/verify', { code: $('email-otp-code').value.trim() });
-  $('email-otp-code').value = '';
-  await finish();
-}); };
 $('factor-back').onclick = () => showChooser(factorState);
 $('authenticator-form').onsubmit = event => { event.preventDefault(); action(async () => {
   const code = $('authenticator-code').value.trim();

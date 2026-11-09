@@ -40,8 +40,6 @@ export function passkeyRoutes({ primaryAuthenticate, store, origin }) {
   router.post('/totp/confirm', handle(req => store.confirmTotp(req.loginUser, req.body?.code)));
   router.post('/totp/verify', handle(req => store.verifyTotp(req.loginUser, req.body?.code)));
   router.post('/totp/reset', handle(req => store.resetTotp(req.loginUser, passkeyToken(req))));
-  router.post('/email-otp/send', handle(req => store.sendEmailOtp(req.loginUser)));
-  router.post('/email-otp/verify', handle(req => store.verifyEmailOtp(req.loginUser, req.body?.code)));
   router.post('/recovery', handle(req => store.recover(req.loginUser, req.body?.code)));
   router.get('/credentials', handle(req => store.list(req.loginUser, passkeyToken(req))));
   router.post('/credentials/remove', handle(req => { store.remove(req.loginUser, passkeyToken(req), req.body?.id); return { ok: true }; }));

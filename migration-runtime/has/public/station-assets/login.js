@@ -3978,7 +3978,7 @@ async function Mo(e) {
 }
 // src/portal-login.js
 var No = document.getElementById("has-login-form"), Po = document.getElementById("has-login-email"), Fo = document.getElementById("has-login-password"), Io = document.getElementById("has-signin"), Lo = document.getElementById("has-login-status"), Ro = document.getElementById("toggle-password");
-No.insertAdjacentHTML("afterend", "\n<section id=\"factor-chooser\" class=\"factor-chooser\" hidden aria-labelledby=\"factor-title\">\n  <h3 id=\"factor-title\">Choose a way to verify</h3>\n  <div id=\"factor-methods\" role=\"list\"></div>\n  <button id=\"factor-chooser-back\" type=\"button\">Back</button>\n</section>\n<section id=\"email-otp-panel\" hidden aria-labelledby=\"email-otp-title\">\n  <h3 id=\"email-otp-title\">Email code</h3>\n  <p id=\"email-otp-description\">Enter the 6-digit code sent to your email.</p>\n  <form id=\"email-otp-form\"><label>6-digit code<input id=\"email-otp-code\" inputmode=\"numeric\" autocomplete=\"one-time-code\" pattern=\"[0-9 ]{6,8}\" maxlength=\"8\" required></label><button type=\"submit\">Verify code</button></form>\n  <button id=\"email-otp-resend\" class=\"login-link\" type=\"button\">Send another code</button>\n  <button id=\"email-otp-back\" class=\"login-link\" type=\"button\">Choose another method</button>\n</section>\n<section id=\"authenticator-panel\" hidden aria-labelledby=\"authenticator-title\">\n  <h3 id=\"authenticator-title\">Microsoft Authenticator</h3>\n  <p id=\"authenticator-description\"></p>\n  <img id=\"authenticator-qr\" alt=\"\" width=\"220\" height=\"220\" hidden>\n  <p id=\"authenticator-secret\" hidden></p>\n  <form id=\"authenticator-form\"><label>6-digit code<input id=\"authenticator-code\" inputmode=\"numeric\" autocomplete=\"one-time-code\" pattern=\"[0-9 ]{6,8}\" maxlength=\"8\" required></label><button type=\"submit\">Verify code</button></form>\n  <button id=\"authenticator-back\" class=\"login-link\" type=\"button\">Choose another method</button>\n</section>\n<section id=\"passkey-panel\" hidden aria-labelledby=\"passkey-title\">\n  <h3 id=\"passkey-title\">Verify your passkey</h3><p id=\"passkey-description\"></p>\n  <p class=\"passkey-note\">On a shared computer, use your personal phone or security key. Avoid saving a passkey in a shared Windows account.</p>\n  <label id=\"passkey-name-label\" hidden>Name this passkey<input id=\"passkey-name\" maxlength=\"80\" placeholder=\"My phone or security key\" autocomplete=\"off\"></label>\n  <button id=\"passkey-action\" type=\"button\">Continue with passkey</button>\n  <button id=\"use-recovery\" class=\"login-link\" type=\"button\">Use a recovery code</button>\n  <form id=\"recovery-form\" hidden><label>Recovery code<input id=\"recovery-code\" autocomplete=\"off\" spellcheck=\"false\" required maxlength=\"39\" placeholder=\"xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx\"></label><button type=\"submit\">Recover and add a new passkey</button></form>\n  <p id=\"recovery-help\">Lost all passkeys and recovery codes? Contact your account administrator for identity verification and a security reset.</p>\n  <button id=\"factor-back\" class=\"login-link\" type=\"button\">Choose another method</button>\n</section>\n<section id=\"recovery-codes-panel\" hidden><h3>Save your recovery codes</h3><p>Each code works once, after your email and password. Keep them somewhere safe, separate from your passkey device. These codes are shown only now.</p><pre id=\"recovery-codes\"></pre><button id=\"download-codes\" type=\"button\">Download codes</button><label class=\"save-codes\"><input id=\"codes-saved\" type=\"checkbox\">I have saved my recovery codes</label><button id=\"codes-continue\" type=\"button\" disabled>Continue</button></section>\n<section id=\"security-panel\" hidden><h3>Passkeys &amp; recovery</h3><p>Add a spare phone or security key so you can still sign in if a device is lost.</p><ul id=\"passkey-list\"></ul><p id=\"recovery-count\"></p><label>Name a new passkey<input id=\"backup-name\" maxlength=\"80\" placeholder=\"Spare phone or security key\" autocomplete=\"off\"></label><button id=\"add-passkey\" type=\"button\">Add a backup passkey</button><button id=\"rotate-codes\" class=\"login-link\" type=\"button\">Replace recovery codes</button><button id=\"security-continue\" type=\"button\">Continue to HAS-STATION</button></section>\n<div id=\"login-tools\"><button id=\"verify-email\" class=\"login-link\" type=\"button\" hidden>Send verification email</button><button id=\"reset-password\" class=\"login-link\" type=\"button\">Forgot password?</button><button id=\"switch-account\" class=\"login-link\" type=\"button\" hidden>Sign in with another account</button></div>");
+No.insertAdjacentHTML("afterend", "\n<section id=\"factor-chooser\" class=\"factor-chooser\" hidden aria-labelledby=\"factor-title\">\n  <h3 id=\"factor-title\">Choose a way to verify</h3>\n  <div id=\"factor-methods\" role=\"list\"></div>\n  <button id=\"factor-chooser-back\" type=\"button\">Back</button>\n</section>\n<section id=\"authenticator-panel\" hidden aria-labelledby=\"authenticator-title\">\n  <h3 id=\"authenticator-title\">Microsoft Authenticator</h3>\n  <p id=\"authenticator-description\"></p>\n  <img id=\"authenticator-qr\" alt=\"\" width=\"220\" height=\"220\" hidden>\n  <p id=\"authenticator-secret\" hidden></p>\n  <form id=\"authenticator-form\"><label>6-digit code<input id=\"authenticator-code\" inputmode=\"numeric\" autocomplete=\"one-time-code\" pattern=\"[0-9 ]{6,8}\" maxlength=\"8\" required></label><button type=\"submit\">Verify code</button></form>\n  <button id=\"authenticator-back\" class=\"login-link\" type=\"button\">Choose another method</button>\n</section>\n<section id=\"passkey-panel\" hidden aria-labelledby=\"passkey-title\">\n  <h3 id=\"passkey-title\">Verify your passkey</h3><p id=\"passkey-description\"></p>\n  <p class=\"passkey-note\">On a shared computer, use your personal phone or security key. Avoid saving a passkey in a shared Windows account.</p>\n  <label id=\"passkey-name-label\" hidden>Name this passkey<input id=\"passkey-name\" maxlength=\"80\" placeholder=\"My phone or security key\" autocomplete=\"off\"></label>\n  <button id=\"passkey-action\" type=\"button\">Continue with passkey</button>\n  <button id=\"use-recovery\" class=\"login-link\" type=\"button\">Use a recovery code</button>\n  <form id=\"recovery-form\" hidden><label>Recovery code<input id=\"recovery-code\" autocomplete=\"off\" spellcheck=\"false\" required maxlength=\"39\" placeholder=\"xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx\"></label><button type=\"submit\">Recover and add a new passkey</button></form>\n  <p id=\"recovery-help\">Lost all passkeys and recovery codes? Contact your account administrator for identity verification and a security reset.</p>\n  <button id=\"factor-back\" class=\"login-link\" type=\"button\">Choose another method</button>\n</section>\n<section id=\"recovery-codes-panel\" hidden><h3>Save your recovery codes</h3><p>Each code works once, after your email and password. Keep them somewhere safe, separate from your passkey device. These codes are shown only now.</p><pre id=\"recovery-codes\"></pre><button id=\"download-codes\" type=\"button\">Download codes</button><label class=\"save-codes\"><input id=\"codes-saved\" type=\"checkbox\">I have saved my recovery codes</label><button id=\"codes-continue\" type=\"button\" disabled>Continue</button></section>\n<section id=\"security-panel\" hidden><h3>Passkeys &amp; recovery</h3><p>Add a spare phone or security key so you can still sign in if a device is lost.</p><ul id=\"passkey-list\"></ul><p id=\"recovery-count\"></p><label>Name a new passkey<input id=\"backup-name\" maxlength=\"80\" placeholder=\"Spare phone or security key\" autocomplete=\"off\"></label><button id=\"add-passkey\" type=\"button\">Add a backup passkey</button><button id=\"rotate-codes\" class=\"login-link\" type=\"button\">Replace recovery codes</button><button id=\"security-continue\" type=\"button\">Continue to HAS-STATION</button></section>\n<div id=\"login-tools\"><button id=\"verify-email\" class=\"login-link\" type=\"button\" hidden>Send verification email</button><button id=\"reset-password\" class=\"login-link\" type=\"button\">Forgot password?</button><button id=\"switch-account\" class=\"login-link\" type=\"button\" hidden>Sign in with another account</button></div>");
 var W = (e) => document.getElementById(e);
 W("login-tools").after(Lo);
 var G, K, zo = !1, q = !1, J = !1, Bo = [], Y = {
@@ -3993,7 +3993,6 @@ function Z(e) {
 		"has-login-form",
 		"factor-chooser",
 		"authenticator-panel",
-		"email-otp-panel",
 		"passkey-panel",
 		"recovery-codes-panel",
 		"security-panel"
@@ -4005,13 +4004,12 @@ function Ho(e) {
 }
 var Uo = {
 	passkey: "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"8\" r=\"3\"/><path d=\"M6 19c1.2-3 3.2-4.5 6-4.5S16.8 16 18 19\"/><path d=\"M16 8.5 18 7\"/></svg>",
-	totp: "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"6\" y=\"3\" width=\"12\" height=\"18\" rx=\"2\"/><path d=\"M9 7h6M10 17h4\"/></svg>",
-	email: "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"m4 7 8 6 8-6\"/></svg>"
+	totp: "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"6\" y=\"3\" width=\"12\" height=\"18\" rx=\"2\"/><path d=\"M9 7h6M10 17h4\"/></svg>"
 };
 function Wo(e) {
 	Y = e;
 	let t = [];
-	(e.enrolled || !e.authenticator && !e.email && yo()) && t.push({
+	(e.enrolled || !e.authenticator && yo()) && t.push({
 		id: "choose-passkey",
 		kind: "passkey",
 		label: "Passkey / Face ID / Windows Hello"
@@ -4019,22 +4017,12 @@ function Wo(e) {
 		id: "choose-authenticator",
 		kind: "totp",
 		label: "Microsoft Authenticator 6-digit code"
-	}), e.email && t.push({
-		id: "choose-email",
-		kind: "email",
-		label: "Email code"
 	}), W("factor-methods").replaceChildren(...t.map((e) => {
 		let t = document.createElement("button");
-		return t.type = "button", t.id = e.id, t.dataset.factor = e.kind, t.innerHTML = `<span class="factor-icon">${Uo[e.kind]}</span><span>${e.label}</span>`, t.onclick = () => {
-			e.kind === "passkey" ? Ho(Y) : e.kind === "totp" ? Q(() => Ko()) : Q(Go);
-		}, t;
+		return t.type = "button", t.id = e.id, t.dataset.factor = e.kind, t.innerHTML = `<span class="factor-icon">${Uo[e.kind]}</span><span>${e.label}</span>`, t.onclick = () => e.kind === "passkey" ? Ho(Y) : Q(() => Go()), t;
 	})), Z("factor-chooser"), X(t.length ? "" : "No verification method is available for this account. Contact your administrator.", !t.length);
 }
 async function Go() {
-	let e = await $("/email-otp/send", {});
-	Z("email-otp-panel"), W("email-otp-code").value = "", W("email-otp-description").textContent = "Enter the 6-digit code sent to " + (e.hint || "your email") + ". It expires in 10 minutes.", X("");
-}
-async function Ko() {
 	if (Z("authenticator-panel"), W("authenticator-code").value = "", Y.authenticator) {
 		W("authenticator-title").textContent = "Microsoft Authenticator", W("authenticator-description").textContent = "Enter the 6-digit code currently shown in Microsoft Authenticator.", W("authenticator-qr").hidden = !0, W("authenticator-secret").hidden = !0, W("authenticator-form").dataset.mode = "verify", X("");
 		return;
@@ -4042,33 +4030,33 @@ async function Ko() {
 	let e = await $("/totp/enroll", {});
 	W("authenticator-title").textContent = "Set up Microsoft Authenticator", W("authenticator-description").textContent = "Add an account in Microsoft Authenticator and scan this QR code, then enter the 6-digit code.", W("authenticator-qr").hidden = !e.qr, e.qr && (W("authenticator-qr").src = e.qr, W("authenticator-qr").alt = "Microsoft Authenticator setup QR code"), W("authenticator-secret").hidden = !1, W("authenticator-secret").textContent = "Or enter this key manually: " + e.secret, W("authenticator-form").dataset.mode = "confirm", X("");
 }
-function qo(e) {
+function Ko(e) {
 	Bo = e, W("recovery-codes").textContent = e.join("\n"), W("codes-saved").checked = !1, W("codes-continue").disabled = !0, Z("recovery-codes-panel"), X("Save these codes before continuing.");
 }
-function Jo(e) {
+function qo(e) {
 	if (e.code === "REAUTH_REQUIRED" || e.code === "PASSKEY_REQUIRED") return Z("has-login-form"), X("Enter your email and password again, then verify your passkey.", !0);
 	X(e.name === "NotAllowedError" || e.code === "ERROR_CEREMONY_ABORTED" || e.code === "ERROR_PASSTHROUGH_SEE_CAUSE" && e.cause?.name === "NotAllowedError" ? "Passkey verification was cancelled or timed out. Try again or use your recovery code." : e.message || "Unable to verify. Please try again.", !0);
 }
 async function Q(e) {
 	if (q) return;
 	q = !0;
-	let t = [...document.querySelectorAll("#factor-chooser button,#email-otp-panel button,#authenticator-panel button,#passkey-panel button,#security-panel button,#recovery-codes-panel button")], n = t.map((e) => e.disabled);
+	let t = [...document.querySelectorAll("#factor-chooser button,#authenticator-panel button,#passkey-panel button,#security-panel button,#recovery-codes-panel button")], n = t.map((e) => e.disabled);
 	t.forEach((e) => e.disabled = !0);
 	try {
 		await e();
 	} catch (e) {
-		Jo(e);
+		qo(e);
 	} finally {
 		q = !1, t.forEach((e, t) => e.disabled = n[t]), W("codes-continue").disabled = !W("codes-saved").checked;
 	}
 }
-async function Yo() {
+async function Jo() {
 	let e = await $("/credentials");
 	Z("security-panel"), W("passkey-list").replaceChildren(...e.credentials.map((t) => {
 		let n = document.createElement("li"), r = document.createElement("span"), i = document.createElement("button");
 		return r.textContent = t.name, i.type = "button", i.textContent = "Remove", i.className = "login-link", i.disabled = e.credentials.length <= 1, i.onclick = () => {
 			window.confirm("Remove this passkey? Other signed-in devices will need to verify again.") && Q(async () => {
-				await $("/credentials/remove", { id: t.id }), await Yo(), X("Passkey removed.");
+				await $("/credentials/remove", { id: t.id }), await Jo(), X("Passkey removed.");
 			});
 		}, n.append(r, i), n;
 	})), W("recovery-count").textContent = e.recoveryCodesRemaining + " recovery codes remaining.";
@@ -4077,25 +4065,25 @@ async function Yo() {
 		(!e.authenticator || window.confirm("Reset Microsoft Authenticator? The current app entry will stop working until you verify a new code.")) && (e.authenticator && await $("/totp/reset", {}), Y = {
 			...Y,
 			authenticator: !1
-		}, await Ko());
+		}, await Go());
 	}), W("recovery-count").before(t);
 }
-async function Xo() {
-	Bo = [], W("recovery-codes").textContent = "", Vo ? (await Yo(), X("")) : $o();
+async function Yo() {
+	Bo = [], W("recovery-codes").textContent = "", Vo ? (await Jo(), X("")) : Qo();
 }
-async function Zo(e) {
+async function Xo(e) {
 	let t = await $("/register/options", {}), n = await Do({ optionsJSON: t.options }), r = await $("/register/verify", {
 		requestId: t.requestId,
 		response: n,
 		name: e
 	});
-	r.recoveryCodes ? qo(r.recoveryCodes) : Vo ? (await Yo(), X("Passkey added.")) : $o();
+	r.recoveryCodes ? Ko(r.recoveryCodes) : Vo ? (await Jo(), X("Passkey added.")) : Qo();
 }
-function Qo() {
+function Zo() {
 	let e = new URLSearchParams(location.search).get("next") || "/home";
 	return /^\/(?:home|profile|admin|hr|qa|QA|has-(?:pbb(?:-[a-z-]+)?|form|report(?:-dashboard)?|checklist)|attendance-request|approval-workflow)(?:\.html)?(?:\?[^#]*)?$/.test(e) ? e : "/home";
 }
-function $o() {
+function Qo() {
 	for (let e of ["localStorage", "sessionStorage"]) try {
 		window[e].setItem("mufc_login_origin", "has");
 		for (let t of [
@@ -4104,7 +4092,7 @@ function $o() {
 			"mufc_auth_last_activity_at"
 		]) window[e].setItem(t, String(Date.now()));
 	} catch {}
-	location.replace(Qo());
+	location.replace(Zo());
 }
 async function $(e, t) {
 	let n = await fetch("/auth-api" + e, {
@@ -4118,38 +4106,34 @@ async function $(e, t) {
 	if (!n.ok) throw Object.assign(Error(r.error || "Authentication failed. Please try again."), { code: r.code });
 	return r;
 }
-async function es(e) {
+async function $o(e) {
 	K = e;
 	try {
 		let e = await $("/status");
-		if (W("verify-email").hidden = !0, e.verified && !Vo) return $o();
+		if (W("verify-email").hidden = !0, e.verified && !Vo) return Qo();
 		if (e.needsReauthentication) {
 			Z("has-login-form"), X("Enter your email and password again to continue.");
 			return;
 		}
-		e.verified ? (await Yo(), X("")) : e.recovery ? Ho(e) : Wo(e);
+		e.verified ? (await Jo(), X("")) : e.recovery ? Ho(e) : Wo(e);
 	} catch (e) {
 		throw W("verify-email").hidden = e.code !== "EMAIL_VERIFICATION_REQUIRED", e;
 	}
 }
 W("factor-chooser-back").onclick = () => {
 	Z("has-login-form"), X("");
-}, W("authenticator-back").onclick = () => Wo(Y), W("email-otp-back").onclick = () => Wo(Y), W("email-otp-resend").onclick = () => Q(Go), W("email-otp-form").onsubmit = (e) => {
-	e.preventDefault(), Q(async () => {
-		await $("/email-otp/verify", { code: W("email-otp-code").value.trim() }), W("email-otp-code").value = "", await Xo();
-	});
-}, W("factor-back").onclick = () => Wo(Y), W("authenticator-form").onsubmit = (e) => {
+}, W("authenticator-back").onclick = () => Wo(Y), W("factor-back").onclick = () => Wo(Y), W("authenticator-form").onsubmit = (e) => {
 	e.preventDefault(), Q(async () => {
 		let e = W("authenticator-code").value.trim();
-		await $(W("authenticator-form").dataset.mode === "confirm" ? "/totp/confirm" : "/totp/verify", { code: e }), W("authenticator-code").value = "", await Xo();
+		await $(W("authenticator-form").dataset.mode === "confirm" ? "/totp/confirm" : "/totp/verify", { code: e }), W("authenticator-code").value = "", await Yo();
 	});
 }, W("passkey-action").onclick = () => Q(async () => {
-	if (X(J ? "Follow your device instructions to create a passkey…" : "Confirm on your device…"), J) return Zo(W("passkey-name").value.trim());
+	if (X(J ? "Follow your device instructions to create a passkey…" : "Confirm on your device…"), J) return Xo(W("passkey-name").value.trim());
 	let e = await $("/authenticate/options", {}), t = await Mo({ optionsJSON: e.options });
 	await $("/authenticate/verify", {
 		requestId: e.requestId,
 		response: t
-	}), await Xo();
+	}), await Yo();
 }), W("use-recovery").onclick = () => {
 	W("recovery-form").hidden = !W("recovery-form").hidden;
 }, W("recovery-form").onsubmit = (e) => {
@@ -4162,13 +4146,13 @@ W("factor-chooser-back").onclick = () => {
 }, W("codes-saved").onchange = () => {
 	W("codes-continue").disabled = !W("codes-saved").checked;
 }, W("codes-continue").onclick = () => {
-	W("codes-saved").checked && Q(Xo);
+	W("codes-saved").checked && Q(Yo);
 }, W("download-codes").onclick = () => {
 	let e = new Blob(["HAS-STATION recovery codes\nAccount: " + K.email + "\nEach code works once after email/password sign-in.\n\n" + Bo.join("\n")], { type: "text/plain" }), t = URL.createObjectURL(e), n = document.createElement("a");
 	n.href = t, n.download = "HAS-STATION-recovery-codes.txt", n.click(), setTimeout(() => URL.revokeObjectURL(t), 1e3);
-}, W("add-passkey").onclick = () => Q(() => Zo(W("backup-name").value.trim())), W("rotate-codes").onclick = () => {
-	window.confirm("Replace all previous recovery codes? Save the new codes before leaving this page.") && Q(async () => qo((await $("/recovery/rotate", {})).recoveryCodes));
-}, W("security-continue").onclick = $o, W("switch-account").onclick = () => Q(async () => {
+}, W("add-passkey").onclick = () => Q(() => Xo(W("backup-name").value.trim())), W("rotate-codes").onclick = () => {
+	window.confirm("Replace all previous recovery codes? Save the new codes before leaving this page.") && Q(async () => Ko((await $("/recovery/rotate", {})).recoveryCodes));
+}, W("security-continue").onclick = Qo, W("switch-account").onclick = () => Q(async () => {
 	await $("/logout", {}), await ki(G), K = null, Z("has-login-form"), Bo = [], W("recovery-codes").textContent = "", X("");
 }), Ro.onclick = () => {
 	let e = Fo.type === "password";
@@ -4177,7 +4161,7 @@ W("factor-chooser-back").onclick = () => {
 	if (e.preventDefault(), !q && G) {
 		q = zo = !0, Io.disabled = !0, X("Checking sign-in…");
 		try {
-			await es((await Ci(G, Po.value.trim(), Fo.value)).user);
+			await $o((await Ci(G, Po.value.trim(), Fo.value)).user);
 		} catch (e) {
 			X(e.code === "auth/too-many-requests" ? "Too many attempts. Please wait and try again." : e.code?.startsWith("auth/") ? "Unable to sign in. Check your email and password." : e.message, !0);
 		} finally {
@@ -4202,7 +4186,7 @@ try {
 	let e = await fetch("/__/firebase/init.json");
 	if (!e.ok) throw Error("Configuration unavailable");
 	G = go(Ut(await e.json())), await Ti(G, Li), Io.disabled = !1, X(""), Oi(G, (e) => {
-		e && !zo ? es(e).catch((e) => X(e.message, !0)) : e || (K = null, Z("has-login-form"), W("verify-email").hidden = !0, Io.disabled = !1);
+		e && !zo ? $o(e).catch((e) => X(e.message, !0)) : e || (K = null, Z("has-login-form"), W("verify-email").hidden = !0, Io.disabled = !1);
 	});
 } catch {
 	X("Unable to connect. Please reload and try again.", !0);

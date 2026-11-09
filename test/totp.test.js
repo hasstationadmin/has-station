@@ -9,6 +9,10 @@ let now = 1_700_000_000_000;
 
 test('SHA-1 HOTP matches the published test vector', () => {
   assert.equal(hotp(Buffer.from('12345678901234567890'), 0), '755224');
+  assert.equal(fs.existsSync('server/email-otp-mail.js'), false);
+  assert.doesNotMatch(fs.readFileSync('server/passkey-routes.js', 'utf8'), /email-otp|emailOtp|EMAIL_OTP/);
+  assert.doesNotMatch(fs.readFileSync('src/portal-login.js', 'utf8'), /email-otp|emailOtp|EMAIL_OTP|sendEmailOtp/);
+  assert.doesNotMatch(fs.readFileSync('.env.example', 'utf8'), /EMAIL_OTP|HAS_EMAIL_OTP/);
 });
 
 test('starting authenticator enrollment twice keeps the pending secret until a code verifies it', async () => {
