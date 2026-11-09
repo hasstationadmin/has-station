@@ -69,6 +69,34 @@
     return {targets:targets.map(row=>row.id),employee:{name:String(name).trim(),position,station:first.station,account:first.account,reportsTo:first.reportsTo,nickname:'',companyEmail:''}};
   }
   function assignable(row,access,rows){return canEdit(row,access,rows)||!!row?.unassigned&&row.id!==access?.employeeId&&(access?.mode==='admin'||!row.isAdministrator&&(access?.editablePositions||[]).includes(normalize(row.position))&&row.station===access.station&&row.account===access.account);}
+  function mainAccountPlan(id,changes,access,rows,vacancyId){
+    const original=rows.find(row=>row.id===id);
+    if(!original||access?.mode!=='admin'||!canEdit(original,access,rows))throw Error('Only an administrator can change main accounts.');
+    const moved={...original,...changes,additionalAccounts:(changes.additionalAccounts||original.additionalAccounts||[]).filter(scope=>!sameScope(scope,changes))};
+    if(sameScope(original,moved))throw Error('Choose a different Main Account.');
+    if(original.station!==moved.station)throw Error('Main account must remain in this employee’s station.');
+    if(!vacancyId||rows.some(row=>row.id===vacancyId))throw Error('Choose a unique vacant position.');
+    const target=rows.find(row=>row.id!==id&&row.createdForOrganization&&!String(row.name||'').trim()&&sameScope(row,moved)&&normalize(row.position)===normalize(moved.position)&&!row.loginId);
+    // A vacancy holds only the position and its reporting line, never personal or login data.
+    const vacancy={id:vacancyId,name:'',nickname:'',email:'',companyEmail:'',phone:'',code:'',discordId:'',loginId:'',pbbId:'',pbbExpiry:'',pbbMscId:'',pbbMscExpiry:'',attach:false,detach:false,spotter:false,position:original.position,station:original.station,account:original.account,additionalAccounts:[],membershipReporting:[],reportsTo:original.reportsTo||'',createdForOrganization:true,isInserted:!!original.isInserted,unassigned:!!original.unassigned};
+    const secondary=(original.membershipReporting||[]).find(scope=>sameScope(scope,moved));
+    moved.reportsTo=target?target.reportsTo:secondary?secondary.reportsTo:moved.reportsTo;
+    if(isGroup(moved.reportsTo))moved.reportsTo=supervisorGroup(moved);
+    moved.createdForOrganization=false;moved.isInserted=!!target?.isInserted;moved.unassigned=false;
+    moved.membershipReporting=(moved.membershipReporting||[]).filter(scope=>(moved.additionalAccounts||[]).some(value=>sameScope(scope,value)));
+    const employees=rows.filter(row=>row.id!==target?.id).map(row=>{
+      if(row.id===id)return moved;
+      return {...row,reportsTo:row.reportsTo===id?vacancyId:target&&row.reportsTo===target.id?id:row.reportsTo,membershipReporting:(row.membershipReporting||[]).map(scope=>({...scope,reportsTo:scope.reportsTo===id&&sameScope(scope,original)?vacancyId:target&&scope.reportsTo===target.id?id:scope.reportsTo}))};
+    });
+    employees.push(vacancy);
+    // Empty destination accounts can await a manager without blocking the move.
+    if(isGroup(moved.reportsTo)&&!reportingManagers(moved,employees).length)moved.reportsTo='';
+    moved.unassigned=!moved.reportsTo;
+    validateLine(moved,moved.reportsTo,employees);
+    validateLine(vacancy,vacancy.reportsTo,employees);
+    for(const row of employees)if(row.id!==id&&row.id!==vacancyId&&(row.reportsTo===id||row.reportsTo===vacancyId))validateLine(row,row.reportsTo,employees);
+    return {employees,selectedId:id,vacancyId,removedId:target?.id};
+  }
   function assignmentPlan(targetId,sourceId,access,rows){
     const target=rows.find(row=>row.id===targetId),source=rows.find(row=>row.id===sourceId);
     if(!canEdit(target,access,rows)||!assignable(source,access,rows)||sourceId===targetId)throw Error('Choose an employee you can manage for this position.');
@@ -90,5 +118,5 @@
     for(const row of next)if(row.reportsTo)validateLine(row,row.reportsTo,next);
     return {employees:next};
   }
-  return {sameScope,membershipIndex,membershipView,forWorkspace,applyDefaultReporting,descendants,canEdit,titlesFor,validateLine,managersFor,rank,supervisorGroup,isGroup,reportingManagers,insertionPlan,assignmentPlan,removalPlan,assignable};
+  return {sameScope,membershipIndex,membershipView,forWorkspace,applyDefaultReporting,descendants,canEdit,titlesFor,validateLine,managersFor,rank,supervisorGroup,isGroup,reportingManagers,insertionPlan,mainAccountPlan,assignmentPlan,removalPlan,assignable};
 });

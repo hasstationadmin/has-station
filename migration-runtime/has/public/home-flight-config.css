@@ -1,0 +1,48 @@
+/* Flight Configuration: distinct arrival and departure states. */
+#home-flight-panel{container-type:inline-size}
+.home-page #home-flight-panel{max-height:500px}
+#home-flight-panel #home-flight-form{display:flex;flex-direction:column;flex:1;min-height:0}
+#home-flight-panel #home-flight-pairs{flex:1;min-height:0}
+#home-flight-panel #home-flight-add{align-self:flex-start;flex-shrink:0}
+#home-flight-panel .home-flight-actions,#home-flight-panel #home-flight-status{flex-shrink:0}
+#home-flight-panel .home-flight-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0 18px}
+#home-flight-panel .home-flight-metric{position:relative;isolation:isolate;display:flex;align-items:center;gap:10px;min-height:84px;padding:13px 14px;overflow:hidden;border:1px solid #ffffffb3;border-radius:17px;box-sizing:border-box;box-shadow:0 4px 12px #23395d06}
+#home-flight-panel .home-flight-metric::after{content:"";position:absolute;z-index:-1;width:100%;height:50%;right:0;bottom:0;mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 100' preserveAspectRatio='none'%3E%3Cpath d='M0 100C65 100 90 26 154 48S239 72 320 0V100Z'/%3E%3C/svg%3E");mask-size:100% 100%;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 100' preserveAspectRatio='none'%3E%3Cpath d='M0 100C65 100 90 26 154 48S239 72 320 0V100Z'/%3E%3C/svg%3E");-webkit-mask-size:100% 100%}
+#home-flight-panel .home-flight-metric--arrival{background:linear-gradient(115deg,#f6fcf2,#e2f5db);color:#376e28}
+#home-flight-panel .home-flight-metric--arrival::after{background:#cfedc4}
+#home-flight-panel .home-flight-metric--departure{background:linear-gradient(115deg,#f1f9ff,#deefff);color:#25649f}
+#home-flight-panel .home-flight-metric--departure::after{background:#bfddf7}
+#home-flight-panel .home-flight-metric-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:#e7f6df;color:#45882c}
+#home-flight-panel .home-flight-metric--departure .home-flight-metric-icon{background:#e1f0ff;color:#2473bf}
+#home-flight-panel .home-flight-metric-icon svg{width:25px;height:25px;fill:currentColor;transform:rotate(-16deg)}
+#home-flight-panel .home-flight-metric-copy{min-width:0;display:grid;gap:4px}
+#home-flight-panel .home-flight-metric-copy>span{color:inherit;font-size:11px;font-weight:650;line-height:1.3}
+#home-flight-panel .home-flight-metric-copy>strong{margin:0;color:#17234a;font-size:28px;font-weight:800;line-height:1;letter-spacing:-1px}
+#home-flight-panel .home-flight-pair{padding:27px 12px 11px;gap:10px}
+#home-flight-panel .home-flight-leg-row{grid-template-columns:minmax(72px,.85fr) 77px minmax(190px,2fr);gap:10px}
+#home-flight-panel .home-flight-leg{font-size:11px;padding:4px 9px;line-height:1.1;white-space:nowrap}
+#home-flight-panel .home-flight-leg[data-kind=inbound]{background:#e5f5dc;color:#39792a}
+#home-flight-panel .home-flight-leg[data-kind=outbound]{background:#deefff;color:#25649f}
+#home-flight-panel .home-flight-pair input[name=flightNo]{font-size:18px;min-width:0}
+#home-flight-panel .home-flight-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;grid-column:auto}
+#home-flight-panel .home-flight-days label{box-sizing:border-box;min-width:0;width:100%;height:26px;margin:0;border:1px solid #e0e4eb;border-radius:7px;background:#eceff3;color:#87909f;font-size:10px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s}
+#home-flight-panel [data-leg=inbound] .home-flight-days label.is-on,
+#home-flight-panel [data-leg=inbound] .home-flight-days label:has(input:checked){border-color:#bfdfb0;background:#dcf1cf;color:#347526}
+#home-flight-panel [data-leg=outbound] .home-flight-days label.is-on,
+#home-flight-panel [data-leg=outbound] .home-flight-days label:has(input:checked){border-color:#b8d8f4;background:#dbeefc;color:#22649e}
+#home-flight-panel .home-flight-days label:has(input:focus-visible){outline:2px solid currentColor;outline-offset:2px}
+#home-flight-panel .home-flight-days label:has(input:disabled){cursor:default}
+@container(max-width:430px){
+  #home-flight-panel .home-flight-leg-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  #home-flight-panel .home-flight-days{grid-column:1/-1}
+  #home-flight-panel .home-flight-leg{justify-self:end}
+  #home-flight-panel .home-flight-metric{gap:8px;padding:12px 10px}
+  #home-flight-panel .home-flight-summary{gap:10px}
+  #home-flight-panel .home-flight-metric-icon{width:30px;height:30px}
+  #home-flight-panel .home-flight-metric-icon svg{width:21px;height:21px}
+}
+@container(max-width:310px){
+  #home-flight-panel .home-flight-metric{gap:6px;padding:11px 8px}
+  #home-flight-panel .home-flight-metric-icon{width:24px;height:24px}
+  #home-flight-panel .home-flight-metric-copy>span{font-size:10px}
+}

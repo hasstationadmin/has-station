@@ -97,6 +97,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
   const credentials = uid => db.prepare('SELECT * FROM passkey_credentials WHERE uid=? ORDER BY created,id').all(uid);
   const resetAfter = uid => db.prepare('SELECT reset_after FROM passkey_accounts WHERE uid=?').get(uid)?.reset_after || 0;
   function fresh(user) {
+    if (user.provider === 'passkey') reject('Enter your email and password before changing security settings.', 401, 'REAUTH_REQUIRED');
     if (!Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300 || user.authTime > now()/1000+60) reject('Enter your email and password again to continue.', 401, 'REAUTH_REQUIRED');
   }
   function allowed(user) {
@@ -109,7 +110,8 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
     reject(message, 401, code);
   }
   function session(user, token) {
-    const row = token && db.prepare('SELECT * FROM passkey_sessions WHERE id=? AND uid=? AND auth_time=? AND expires>?').get(hash(token), user.uid, user.authTime, now());
+    const row = token && db.prepare("SELECT * FROM passkey_sessions WHERE id=? AND uid=? AND expires>? AND (auth_time=? OR (kind='passwordless' AND ?='passkey'))").get(hash(token), user.uid, now(), user.authTime, user.provider || '');
+    if (row?.kind === 'passwordless' && (user.provider !== 'passkey' || row.auth_time <= resetAfter(user.uid))) return null;
     return row || null;
   }
   function recentFactor(user, token) {
@@ -126,7 +128,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
   function issue(user, kind = 'full') {
     const token = random();
     db.prepare('DELETE FROM passkey_sessions WHERE expires<=?').run(now());
-    db.prepare('INSERT INTO passkey_sessions VALUES(?,?,?,?,?,?)').run(hash(token), user.uid, user.authTime, kind, now(), now() + (kind === 'full' ? 8*3600000 : 600000));
+    db.prepare('INSERT INTO passkey_sessions VALUES(?,?,?,?,?,?)').run(hash(token), user.uid, user.authTime, kind, now(), now() + (kind === 'recovery' ? 600000 : 8*3600000));
     db.prepare('DELETE FROM passkey_attempts WHERE uid=?').run(user.uid);
     return token;
   }
@@ -163,7 +165,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
     db, close: () => db.close(),
     validSession: (user, token) => {
       const row = session(user, token);
-      return row?.kind === 'full'
+      return ['full', 'passwordless'].includes(row?.kind)
         && Boolean(db.prepare('SELECT 1 FROM passkey_totp WHERE uid=? AND confirmed=1').get(user.uid));
     },
     expiresAt: (user, token) => session(user, token)?.expires || 0,
@@ -171,7 +173,36 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
       const row = session(user, token);
       const enrolled = credentials(user.uid).length > 0;
       const authenticator = Boolean(db.prepare('SELECT 1 FROM passkey_totp WHERE uid=? AND confirmed=1').get(user.uid));
-      return { enrolled, authenticator, credentialIds: credentials(user.uid).map(item => item.id), verified: row?.kind === 'full' && authenticator, recovery: row?.kind === 'recovery', needsReauthentication: !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300, emailVerified: true };
+      return { enrolled, authenticator, credentialIds: credentials(user.uid).map(item => item.id), verified: ['full', 'passwordless'].includes(row?.kind) && authenticator, recovery: row?.kind === 'recovery', needsReauthentication: !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300, emailVerified: true };
+    },
+    async loginOptions(flow) {
+      const options = await generateAuthenticationOptions({ rpID, userVerification: 'required', timeout: 60000 });
+      return { options, requestId: challenge({ uid: '', authTime: 0 }, flow, 'login', options.challenge) };
+    },
+    async login(flow, body) {
+      // Consume the anonymous, browser-bound challenge before awaiting signature verification.
+      const pending = db.prepare("DELETE FROM passkey_challenges WHERE id=? AND uid='' AND flow=? AND kind='login' RETURNING *").get(String(body.requestId || ''), hash(flow));
+      if (!pending || pending.expires <= now()) reject('This request expired. Start sign-in again.', 400, 'CHALLENGE_EXPIRED');
+      const row = db.prepare('SELECT * FROM passkey_credentials WHERE id=?').get(String(body.response?.id || ''));
+      if (!row) reject('No registered passkey was found. Sign in with your password to add this phone.', 401);
+      const user = { uid: row.uid, authTime: Math.floor(now()/1000), provider: 'passkey' };
+      allowed(user);
+      const pendingEpoch = { epoch: epoch(user.uid) };
+      const handle = body.response?.response?.userHandle;
+      if (handle && handle !== crypto.createHash('sha256').update(user.uid).digest('base64url')) return failed(user);
+      let result;
+      try {
+        result = await verifyAuthenticationResponse({ response: body.response, expectedChallenge: pending.challenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true, credential: { id: row.id, publicKey: new Uint8Array(row.public_key), counter: row.counter, transports: JSON.parse(row.transports) } });
+      } catch { return failed(user); }
+      if (!result.verified) return failed(user);
+      return db.transaction(() => {
+        checkEpoch(user, pendingEpoch);
+        if (user.authTime <= resetAfter(user.uid)) reject('Sign in again.', 401);
+        const updated = db.prepare('UPDATE passkey_credentials SET counter=?,last_used=? WHERE id=? AND uid=? AND counter=?').run(result.authenticationInfo.newCounter, now(), row.id, user.uid, row.counter);
+        if (!updated.changes) reject('Passkey changed. Sign in again.', 401);
+        audit(user.uid, 'passkey_login');
+        return { uid: user.uid, token: issue(user, 'passwordless') };
+      })();
     },
     async beginTotp(user, token) {
       fresh(user); allowed(user);

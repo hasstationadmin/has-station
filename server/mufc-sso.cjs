@@ -22,7 +22,11 @@ function createMufcSso({firebase,employees,blocked,groups,fetch=global.fetch,now
   const result=await response.json();if(!Array.isArray(result.accounts)||!result.accounts.some(a=>a.station==='LAX'&&a.account==='MU'))throw failure('Link your MUFC employee account first.');
   // The upstream verifies the signature, project, expiry and blocked-account state.
   const claims=JSON.parse(Buffer.from(token.split('.')[1]||'','base64url'));
-  if(claims.email_verified!==true||!claims.sub||!claims.email||!Number.isFinite(claims.exp)||claims.exp*1000<=now())throw failure('MUFC sign-in expired.',401);
+  if(!Number.isFinite(claims.exp)||claims.exp*1000<=now())throw failure('MUFC sign-in expired.',401);
+  if(!claims.sub||!claims.email)throw failure('Your MUFC employee sign-in has no account identity.',401);
+  // MUFC permits approved password accounts with an unverified email flag.
+  // Trust only its authenticated workspace membership here; the matching HAS
+  // identity must still be enabled and explicitly linked below.
   return claims;
  }
  function employee(email){
@@ -36,10 +40,10 @@ function createMufcSso({firebase,employees,blocked,groups,fetch=global.fetch,now
   const claims=await source(token),person=employee(claims.email);
   if(!groups.belongs(person,{station:'LAX',account:'MU'}))throw failure('LAX/MU access is required.');
   const target=await firebase.getUserByEmail(normal(person.loginId));
-  if(target.disabled||!target.emailVerified)throw failure('Your HAS Station account must be verified and active.');
+  if(target.disabled)throw failure('Your HAS Station account is disabled.');
   const linked=employees.db.prepare('SELECT employee_id FROM employee_accounts WHERE uid=?').get(target.uid);
   if(linked?.employee_id!==person.id)throw failure('Link the matching employee account in HAS Station first.');
-  const user={uid:target.uid,email:target.email,emailVerified:true,provider:'custom',authTime:claims.auth_time};
+  const user={uid:target.uid,email:target.email,emailVerified:target.emailVerified===true,provider:'custom',authTime:claims.auth_time};
   if(blocked(employees.db,user))throw failure('Your HAS Station account is disabled.');
   const code=crypto.randomBytes(32).toString('base64url');
   pending.set(hash(code),{until:now()+30000,token,claims,user,destination});

@@ -52,6 +52,41 @@ function fixture() {
   return { store, user, flow, enroll, enrollAuthenticator, advance: ms => { now += ms; } };
 }
 
+test('passwordless passkey login verifies a real signature without a password identity', async t => {
+  const f = fixture(); t.after(() => f.store.close());
+  const first = await f.enroll();
+  f.advance(3600000);
+  const request = await f.store.loginOptions(f.flow);
+  assert.equal(request.options.userVerification, 'required');
+  assert.equal(request.options.allowCredentials?.length || 0, 0);
+  const response = first.d.authenticate(request.options);
+  await assert.rejects(f.store.login('other-browser', { requestId: request.requestId, response }), { code: 'CHALLENGE_EXPIRED' });
+  const result = await f.store.login(f.flow, { requestId: request.requestId, response });
+  assert.equal(result.uid, f.user.uid);
+  const user = { ...f.user, provider: 'passkey', authTime: f.user.authTime + 3601 };
+  assert.equal(f.store.validSession(user, result.token), true);
+  assert.equal(f.store.status(user, result.token).verified, true);
+  assert.equal(f.store.validSession(f.user, result.token), false);
+  await assert.rejects(f.store.login(f.flow, { requestId: request.requestId, response }), { code: 'CHALLENGE_EXPIRED' });
+  f.store.logout(result.token);
+  assert.equal(f.store.validSession(user, result.token), false);
+});
+
+test('passwordless login rejects missing user verification, wrong origins, expired challenges and removed credentials', async t => {
+  const f = fixture(); t.after(() => f.store.close());
+  const first = await f.enroll();
+  for (const overrides of [{ flags: 1 }, { client: { origin: 'https://evil.invalid' } }, { rpID: 'evil.invalid' }]) {
+    const request = await f.store.loginOptions(f.flow);
+    await assert.rejects(f.store.login(f.flow, { requestId: request.requestId, response: first.d.authenticate(request.options, 1, overrides) }), /Verification failed/);
+  }
+  const expired = await f.store.loginOptions(f.flow);
+  f.advance(300001);
+  await assert.rejects(f.store.login(f.flow, { requestId: expired.requestId, response: first.d.authenticate(expired.options) }), { code: 'CHALLENGE_EXPIRED' });
+  const removed = await f.store.loginOptions(f.flow);
+  f.store.reset(f.user.uid, 'operator', 'Verified employee identity via established company channel');
+  await assert.rejects(f.store.login(f.flow, { requestId: removed.requestId, response: first.d.authenticate(removed.options) }), /No registered passkey/);
+});
+
 test('real WebAuthn registration, signature verification and credential counters', async t => {
   const f = fixture(); t.after(() => f.store.close());
   const first = await f.enroll();
@@ -182,6 +217,41 @@ test('another device can add its own passkey after a recent second factor', asyn
   assert.equal(listed.credentials.find(item => item.id === computer.id).lastUsed > 0, true);
   f.advance(601000);
   await assert.rejects(f.store.registrationOptions(f.user, f.flow, added.token), { code: 'REAUTH_REQUIRED' });
+});
+
+test('passwordless HTTP routes enforce origin and flow binding, issue a cookie and check account eligibility', async t => {
+  const f = fixture(); t.after(() => f.store.close());
+  const first = await f.enroll();
+  let issued = 0, deny = false;
+  const app = express(); app.use(express.json());
+  app.use('/auth-api', passkeyRoutes({ primaryAuthenticate: async () => { throw Error('No password identity'); }, store: f.store, origin, issueLoginToken: async (uid, sessionHash) => {
+    assert.equal(uid, f.user.uid); assert.match(sessionHash, /^[a-f0-9]{64}$/);
+    if (deny) throw Error('Account disabled');
+    issued++; return 'signed-custom-token';
+  } }));
+  const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const headers = { Origin: origin, 'Content-Type': 'application/json' };
+  assert.equal((await fetch(base + '/auth-api/login/options', { method: 'POST', headers: { ...headers, Origin: 'https://evil.invalid' }, body: '{}' })).status, 403);
+  const options = await fetch(base + '/auth-api/login/options', { method: 'POST', headers, body: '{}' });
+  const request = await options.json();
+  headers.Cookie = options.headers.getSetCookie().find(value => value.startsWith('__Host-has_passkey_flow=')).split(';')[0];
+  const body = JSON.stringify({ requestId: request.requestId, response: first.d.authenticate(request.options) });
+  const verified = await fetch(base + '/auth-api/login/verify', { method: 'POST', headers, body });
+  assert.equal(verified.status, 200);
+  assert.equal((await verified.json()).customToken, 'signed-custom-token');
+  assert.match(verified.headers.get('set-cookie'), /__Host-has_passkey=/);
+  assert.match(verified.headers.get('set-cookie'), /HttpOnly/);
+  assert.match(verified.headers.get('set-cookie'), /Secure/);
+  assert.equal(issued, 1);
+  assert.equal((await fetch(base + '/auth-api/login/verify', { method: 'POST', headers, body })).status, 400);
+  deny = true;
+  const next = await (await fetch(base + '/auth-api/login/options', { method: 'POST', headers, body: '{}' })).json();
+  const before = f.store.db.prepare('SELECT count(*) AS n FROM passkey_sessions').get().n;
+  const denied = await fetch(base + '/auth-api/login/verify', { method: 'POST', headers, body: JSON.stringify({ requestId: next.requestId, response: first.d.authenticate(next.options, 2) }) });
+  assert.equal(denied.status, 401);
+  assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM passkey_sessions').get().n, before);
 });
 
 test('HTTP routes enforce primary auth, CSRF, cookie flags and second step on business APIs', async t => {

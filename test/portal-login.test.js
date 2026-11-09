@@ -13,12 +13,14 @@ async function loginFixture(result = { ok: true, body: { verified: true } }, loc
   const localStorage = { getItem: key => local.get(key) ?? null, setItem: (key, value) => local.set(key, String(value)) };
   const user = { uid: 'test-user', getIdToken: async () => 'identity-token' };
   const context = {
+    navigator: { userAgent: overrides.userAgent || 'Desktop browser' },
     window, document, localStorage, URLSearchParams, browserSupportsWebAuthn: () => true, startRegistration: overrides.startRegistration || (async () => ({})), startAuthentication: overrides.startAuthentication || (async () => ({})),
     location: { search: '?next=%2Fhas-report', replace: value => destinations.push(value) },
     initializeApp: () => ({}), getAuth: () => ({}),
     setPersistence: async () => {}, browserSessionPersistence: 'session',
     onAuthStateChanged: (_, callback) => { authChanged = callback; },
     signInWithEmailAndPassword: async () => ({ user }),
+    signInWithCustomToken: async (_, token) => { assert.equal(token, 'passkey-custom-token'); return { user }; },
     sendEmailVerification: async () => {}, sendPasswordResetEmail: async () => {},
     fetch: async (url, options) => {
       requests.push({ url, options });
@@ -31,6 +33,24 @@ async function loginFixture(result = { ok: true, body: { verified: true } }, loc
   await vm.runInNewContext(`(async () => {${source}\n})()`, context);
   return { document, requests, destinations, user, authChanged };
 }
+
+test('mobile passkey signs in with a custom token without submitting a password or second factor', async () => {
+  const f = await loginFixture(url => ({ ok: true, json: async () => url === '/auth-api/login/options'
+    ? { options: { challenge: 'challenge' }, requestId: 'login-request' }
+    : url === '/auth-api/login/verify' ? { customToken: 'passkey-custom-token' } : { verified: true } }), [], { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' });
+  assert.equal(f.document.getElementById('mobile-passkey-signin').disabled, false);
+  await f.document.getElementById('mobile-passkey-signin').onclick();
+  assert.deepEqual(f.destinations, ['/has-report']);
+  assert.deepEqual(f.requests.map(r => r.url), ['/__/firebase/init.json', '/auth-api/login/options', '/auth-api/login/verify', '/auth-api/status']);
+  assert.equal(f.requests[1].options.headers.Authorization, undefined);
+  assert.equal(f.document.getElementById('has-login-password').value || '', '');
+});
+
+test('desktop keeps its existing password login form', async () => {
+  const f = await loginFixture();
+  assert.equal(f.document.getElementById('mobile-passkey-signin'), null);
+  assert.equal(f.document.getElementById('has-login-form').hidden, false);
+});
 
 test('password sign-in enters only when the server confirms an existing passkey session', async () => {
   const f = await loginFixture();
@@ -94,7 +114,7 @@ test('Passkey choice tries a client-device credential before falling back to Aut
   assert.equal(f.requests.some(request => request.url === '/auth-api/authenticate/options'), true);
 });
 
-test('canceling the optional new-device passkey prompt completes Authenticator sign-in', async () => {
+test('skipping the optional new-device passkey prompt completes Authenticator sign-in', async () => {
   const f = await loginFixture(url => ({ ok: true, json: async () => url === '/auth-api/status'
     ? { enrolled: true, authenticator: true, credentialIds: ['registered-on-computer'], verified: false }
     : url === '/auth-api/register/options' ? { options: {}, requestId: 'register-request' } : {} }), [], {
@@ -107,9 +127,11 @@ test('canceling the optional new-device passkey prompt completes Authenticator s
   f.document.getElementById('authenticator-code').value = '123456';
   await form.onsubmit({ preventDefault() {} });
   await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.document.getElementById('device-passkey-panel').hidden, false);
+  f.document.getElementById('skip-device-passkey').onclick();
   assert.deepEqual(f.destinations, ['/has-report']);
   assert.equal(f.requests.some(request => request.url === '/auth-api/totp/verify'), true);
-  assert.equal(f.requests.some(request => request.url === '/auth-api/register/options'), true);
+  assert.equal(f.requests.some(request => request.url === '/auth-api/register/options'), false);
 });
 
 test('first enrollment requires saving recovery codes before the login UI continues', async () => {
@@ -131,6 +153,8 @@ test('first enrollment requires saving recovery codes before the login UI contin
   f.document.getElementById('authenticator-code').value = '123456';
   f.document.getElementById('authenticator-form').onsubmit({ preventDefault() {} });
   await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.document.getElementById('device-passkey-panel').hidden, false);
+  await f.document.getElementById('save-device-passkey').onclick();
   assert.deepEqual(f.destinations, []);
   assert.equal(f.document.getElementById('recovery-codes-panel').hidden, false);
   assert.equal(f.document.getElementById('codes-continue').disabled, true);
@@ -143,7 +167,7 @@ test('first enrollment requires saving recovery codes before the login UI contin
   assert.deepEqual(f.destinations, ['/has-report']);
 });
 
-test('first-time Authenticator setup still completes login when the optional passkey prompt is canceled', async () => {
+test('first-time Authenticator setup still completes login when the optional passkey is skipped', async () => {
   const f = await loginFixture(url => ({ ok: true, json: async () => {
     if (url === '/auth-api/status') return { enrolled: false, authenticator: false, verified: false };
     if (url === '/auth-api/totp/enroll') return { enrolling: true, secret: 'TEST SECRET', qr: '' };
@@ -156,9 +180,11 @@ test('first-time Authenticator setup still completes login when the optional pas
   f.document.getElementById('authenticator-code').value = '123456';
   f.document.getElementById('authenticator-form').onsubmit({ preventDefault() {} });
   await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.document.getElementById('device-passkey-panel').hidden, false);
+  f.document.getElementById('skip-device-passkey').onclick();
   assert.deepEqual(f.destinations, ['/has-report']);
   assert.equal(f.requests.some(request => request.url === '/auth-api/totp/confirm'), true);
-  assert.equal(f.requests.some(request => request.url === '/auth-api/register/options'), true);
+  assert.equal(f.requests.some(request => request.url === '/auth-api/register/options'), false);
 });
 
 test('authenticator setup is offered after password only when no passkey exists', async () => {

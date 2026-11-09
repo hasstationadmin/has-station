@@ -67,11 +67,24 @@ function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseD
     if(!String(next.name||'').trim())fail('Enter the employee name.');
     if(access.mode!=='admin'&&(next.station!==original.station||next.account!==original.account))fail('Only an administrator can change main accounts.',403);
     if((next.station!==original.station||next.account!==original.account)&&!current.accounts.some(a=>a.station===next.station&&a.account===next.account))fail('Choose an existing main account.');
+    if(!model.sameScope(next,original)){
+      const plan=model.mainAccountPlan(original.id,next,access,all,require('node:crypto').randomUUID());
+      if(plan.removedId&&db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='employee_accounts'").get()&&db.prepare('SELECT 1 FROM employee_accounts WHERE employee_id=?').get(plan.removedId))fail('The destination position is linked to an employee account.',409);
+      store.save({revision:current.revision,employees:plan.employees},req.employeeAdmin);
+      const edge=db.prepare('INSERT OR REPLACE INTO employee_reporting VALUES(?,?)'),flag=db.prepare('INSERT OR REPLACE INTO employee_organization_nodes VALUES(?,?,?,?)');
+      const membership=db.prepare('INSERT OR REPLACE INTO employee_membership_reporting VALUES(?,?,?,?,?)');
+      for(const person of plan.employees){
+        if(person.reportsTo)edge.run(person.id,person.reportsTo);else db.prepare('DELETE FROM employee_reporting WHERE employee_id=?').run(person.id);
+        flag.run(person.id,Number(!!person.createdForOrganization),Number(!!person.isInserted),Number(!!person.unassigned));
+        db.prepare('DELETE FROM employee_membership_reporting WHERE employee_id=?').run(person.id);
+        for(const scope of person.membershipReporting||[])membership.run(person.id,scope.station,scope.account,scope.reportsTo||'',Number(!!scope.unassigned));
+      }
+      if(plan.removedId)for(const table of ['employee_reporting','employee_organization_nodes','employee_membership_reporting'])db.prepare('DELETE FROM '+table+' WHERE employee_id=?').run(plan.removedId);
+      return view(accessFor(req.employeeAdmin));
+    }
     const nextRows=all.map(row=>row.id===next.id?next:row);
     const managerId=model.validateLine(next,String(next.reportsTo||''),nextRows);
     if(access.mode!=='admin'&&(!managerId||!model.managersFor(next,access,all).some(r=>r.id===managerId)))fail('Choose a manager within your reporting team.',403);
-    // Changing account order retains the existing team when the old account is kept.
-    if((next.station!==original.station||next.account!==original.account)&&model.membershipIndex(next,original)<0&&model.descendants(next.id,all).size)fail('Keep the current account as a 2nd or 3rd account, or reassign direct reports before removing it.');
     for(const child of all.filter(r=>model.reportingManagers(r,all).some(manager=>manager.id===next.id)))model.validateLine(child,child.reportsTo,nextRows);
     store.save({revision:current.revision,employees:current.employees.map(row=>row.id===next.id?{...row,...Object.fromEntries(allowed.filter(key=>key!=='reportsTo').map(key=>[key,next[key]]))}:row)},req.employeeAdmin);
     if(managerId)db.prepare('INSERT OR REPLACE INTO employee_reporting VALUES(?,?)').run(next.id,managerId);else db.prepare('DELETE FROM employee_reporting WHERE employee_id=?').run(next.id);

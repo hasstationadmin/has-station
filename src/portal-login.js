@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, signOut, signInWithEmailAndPassword, onAuthStateChanged, setPersistence, browserSessionPersistence, sendEmailVerification, sendPasswordResetEmail } from 'firebase/auth';
+import { getAuth, signOut, signInWithEmailAndPassword, signInWithCustomToken, onAuthStateChanged, setPersistence, browserSessionPersistence, sendEmailVerification, sendPasswordResetEmail } from 'firebase/auth';
 import './portal-login.css';
 
 const form = document.getElementById('has-login-form');
@@ -9,6 +9,9 @@ const submit = document.getElementById('has-signin');
 const status = document.getElementById('has-login-status');
 const toggle = document.getElementById('toggle-password');
 import { startRegistration, startAuthentication, browserSupportsWebAuthn } from '@simplewebauthn/browser';
+
+const mobilePasskey = typeof navigator !== 'undefined' && /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent || '') && browserSupportsWebAuthn();
+if (mobilePasskey) form.insertAdjacentHTML('afterbegin', `<div class="mobile-passkey-login"><button id="mobile-passkey-signin" type="button" disabled>Sign in with Face ID / Passkey</button><p>Already added a passkey? Sign in directly, without a password or verification code.<br>First time on this phone? Sign in below, then add a passkey.</p></div>`);
 
 form.insertAdjacentHTML('afterend', `
 <section id="factor-chooser" class="factor-chooser" hidden aria-labelledby="factor-title">
@@ -254,6 +257,34 @@ async function completeSignIn(current) {
     throw error;
   }
 }
+if (mobilePasskey) $('mobile-passkey-signin').onclick = async () => {
+  if (busy || !auth) return;
+  busy = authenticating = true;
+  $('mobile-passkey-signin').disabled = true;
+  submit.disabled = true;
+  message('Confirm with Face ID or your phone’s passkey…');
+  try {
+    const loginApi = async (route, body) => {
+      const response = await fetch('/auth-api/login/' + route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Unable to sign in with this passkey.');
+      return data;
+    };
+    const request = await loginApi('options', {});
+    request.options.hints = ['client-device'];
+    const response = await startAuthentication({ optionsJSON: request.options });
+    const result = await loginApi('verify', { requestId: request.requestId, response });
+    const signedIn = await signInWithCustomToken(auth, result.customToken);
+    await completeSignIn(signedIn.user);
+  } catch (error) {
+    const cancelled = error.name === 'NotAllowedError' || /CANCEL|ABORT/i.test(error.code || '');
+    message(cancelled ? 'Passkey sign-in was cancelled. Try again or sign in below.' : error.message || 'Unable to sign in. Use your password below to add a passkey for this phone.', true);
+  } finally {
+    busy = authenticating = false;
+    $('mobile-passkey-signin').disabled = false;
+    submit.disabled = false;
+  }
+};
 $('factor-chooser-back').onclick = () => { show('has-login-form'); message(''); };
 $('authenticator-back').onclick = () => showChooser(factorState);
 $('factor-back').onclick = () => showChooser(factorState);
@@ -325,5 +356,6 @@ try {
   auth = getAuth(initializeApp(await response.json()));
   await setPersistence(auth, browserSessionPersistence);
   submit.disabled = false; message('');
+  if (mobilePasskey) $('mobile-passkey-signin').disabled = false;
   onAuthStateChanged(auth, current => { if (current && !authenticating) completeSignIn(current).catch(error => message(error.message, true)); else if (!current) { user = null; show('has-login-form'); $('verify-email').hidden = true; submit.disabled = false; } });
 } catch { message('Unable to connect. Please reload and try again.', true); }

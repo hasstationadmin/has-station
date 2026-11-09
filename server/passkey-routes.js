@@ -10,7 +10,7 @@ const cookie = (req, name) => {
   return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? token : '';
 };
 export const passkeyToken = req => cookie(req, cookieName);
-export function passkeyRoutes({ primaryAuthenticate, store, origin }) {
+export function passkeyRoutes({ primaryAuthenticate, store, origin, issueLoginToken }) {
   const router = Router();
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -19,11 +19,33 @@ export function passkeyRoutes({ primaryAuthenticate, store, origin }) {
   });
   // Shared airport networks can put many employees behind the same public IP.
   router.use(rateLimit({ windowMs: 60000, limit: 300, standardHeaders: 'draft-8', legacyHeaders: false }));
+  router.use((req, res, next) => {
+    req.passkeyFlow = cookie(req, flowName) || crypto.randomBytes(32).toString('base64url');
+    res.cookie(flowName, req.passkeyFlow, { ...cookieOptions, maxAge: 15*60000 });
+    next();
+  });
+  if (issueLoginToken) {
+    const loginLimit = rateLimit({ windowMs: 60000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false });
+    router.post('/login/options', loginLimit, async (req, res) => {
+      try { res.json(await store.loginOptions(req.passkeyFlow)); }
+      catch { res.status(400).json({ error: 'Unable to start passkey sign-in.' }); }
+    });
+    router.post('/login/verify', loginLimit, async (req, res) => {
+      let result;
+      try {
+        result = await store.login(req.passkeyFlow, req.body || {});
+        const customToken = await issueLoginToken(result.uid, crypto.createHash('sha256').update(result.token).digest('hex'));
+        res.cookie(cookieName, result.token, { ...cookieOptions, maxAge: 8*3600000 });
+        res.json({ customToken });
+      } catch (error) {
+        if (result?.token) store.logout(result.token);
+        res.status(error.status || 401).json({ error: error.status === 429 ? error.message : 'Passkey sign-in failed. Try again or sign in with your password.', code: error.code || 'SIGN_IN_REQUIRED' });
+      }
+    });
+  }
   router.use(async (req, res, next) => {
     try {
       req.loginUser = await primaryAuthenticate(req);
-      req.passkeyFlow = cookie(req, flowName) || crypto.randomBytes(32).toString('base64url');
-      res.cookie(flowName, req.passkeyFlow, { ...cookieOptions, maxAge: 15*60000 });
       next();
     } catch (error) { res.status(error.status || 401).json({ error: error.status === 403 ? error.message : 'Please sign in again.', code: error.code || 'SIGN_IN_REQUIRED' }); }
   });

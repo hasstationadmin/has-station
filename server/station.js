@@ -42,11 +42,13 @@ async function verifyIdentity(req) {
   let cached = identityCache.get(cacheKey);
   if (!cached || cached.until < Date.now()) {
     const token = await firebase.verifyIdToken(match[1], true);
-    if (token.firebase?.sign_in_provider !== 'password') throw new Error('Email and password sign-in required');
-    cached = { until: Math.min(Date.now() + 15000, token.exp * 1000), user: { uid: token.uid, email: token.email || '', emailVerified: token.email_verified === true, provider: 'password', authTime: token.auth_time } };
+    const passwordless = token.firebase?.sign_in_provider === 'custom' && token.hasPasskeyLogin === true && /^[a-f0-9]{64}$/.test(token.hasPasskeySession || '');
+    if (token.firebase?.sign_in_provider !== 'password' && !passwordless) throw new Error('Sign in required');
+    cached = { until: Math.min(Date.now() + 15000, token.exp * 1000), sessionHash: passwordless ? token.hasPasskeySession : null, user: { uid: token.uid, email: token.email || '', emailVerified: token.email_verified === true, provider: passwordless ? 'passkey' : 'password', authTime: token.auth_time } };
     if (identityCache.size > 500) identityCache.clear();
     identityCache.set(cacheKey, cached);
   }
+  if (cached.sessionHash && (crypto.createHash('sha256').update(passkeyToken(req) || '').digest('hex') !== cached.sessionHash || !passkeys.validSession(cached.user, passkeyToken(req)))) throw new Error('Passkey session expired');
   if (accountStatus.blocked(employees.db, cached.user)) throw new Error('Account disabled');
   return cached.user;
 }
@@ -87,7 +89,11 @@ app.get('/__/firebase/init.js', (req, res) => res.type('application/javascript')
 mufcSso.mount(app);
 app.get('/mufc-sso',(req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(publicRoot,'mufc-sso.html')));
 app.get('/mufc-da',(req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(publicRoot,'mufc-da.html')));
-app.use('/auth-api', passkeyRoutes({ primaryAuthenticate, store: passkeys, origin }));
+app.use('/auth-api', passkeyRoutes({ primaryAuthenticate, store: passkeys, origin, issueLoginToken: async (uid, sessionHash) => {
+  const account = await firebase.getUser(uid);
+  if (account.disabled || !account.emailVerified || accountStatus.blocked(employees.db, { uid, email: account.email || '' })) throw new Error('Account unavailable');
+  return mufcFirebase.createCustomToken(uid, { hasPasskeyLogin: true, hasPasskeySession: sessionHash });
+} }));
 app.use(async (req, res, next) => {
   if (!/^\/[a-z-]+-api(?:\/|$)/.test(req.path)) return next();
   res.set('Cache-Control', 'private, no-store');
