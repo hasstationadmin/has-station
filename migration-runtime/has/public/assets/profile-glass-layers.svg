@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" fill="none" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="face" x1="330" y1="0" x2="760" y2="190" gradientUnits="userSpaceOnUse"><stop stop-color="#2e5785" stop-opacity=".27"/><stop offset=".5" stop-color="#193b60" stop-opacity=".16"/><stop offset="1" stop-color="#081a2d" stop-opacity="0"/></linearGradient>
+  <linearGradient id="shadow" x1="270" y1="15" x2="570" y2="190" gradientUnits="userSpaceOnUse"><stop stop-color="#010b16" stop-opacity=".1"/><stop offset=".6" stop-color="#000914" stop-opacity=".4"/><stop offset="1" stop-color="#000914" stop-opacity="0"/></linearGradient>
+  <linearGradient id="rim" x1="180" y1="0" x2="980" y2="200" gradientUnits="userSpaceOnUse"><stop stop-color="#95b9dc" stop-opacity="0"/><stop offset=".35" stop-color="#8cbbdf" stop-opacity=".19"/><stop offset="1" stop-color="#678aad" stop-opacity="0"/></linearGradient>
+ </defs>
+ <path d="M190-30H505L1005 187 530 62Z" fill="url(#face)"/>
+ <path d="M-30 0 530 62 1005 187 450 112-30 29Z" fill="url(#shadow)"/>
+ <path d="m190-20 340 82 475 125" stroke="url(#rim)" stroke-width=".9"/>
+ <path d="M-20 24 450 112 1005 187" stroke="url(#rim)" stroke-opacity=".35" stroke-width=".7"/>
+</svg>

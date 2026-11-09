@@ -1,0 +1,146 @@
+import express from 'express';
+import helmet from 'helmet';
+import crypto from 'node:crypto';
+import path from 'node:path';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { initializeApp, applicationDefault } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import Database from 'better-sqlite3';
+import { createMfaStore } from './mfa-store.js';
+import { mfaRoutes, sessionToken } from './mfa-routes.js';
+import { createRolePermissions } from './role-permissions.js';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const runtime = path.join(root, 'migration-runtime');
+const require = createRequire(path.join(runtime, 'package.json'));
+const data = process.env.HAS_DATA_DIR || path.join(root, 'data');
+const publicRoot = path.join(runtime, 'has/public');
+const origin = process.env.PUBLIC_ORIGIN || 'https://has-station.com';
+if (process.env.FIREBASE_AUTH_EMULATOR_HOST) throw new Error('Authentication emulator is disabled');
+fs.mkdirSync(data, { recursive: true, mode: 0o700 });
+const publicConfig = JSON.parse(fs.readFileSync(process.env.FIREBASE_WEB_CONFIG_PATH || path.join(data, 'firebase-web.json'), 'utf8'));
+if (publicConfig.projectId !== 'has-station') throw new Error('Unexpected Firebase project');
+initializeApp({ projectId: publicConfig.projectId, credential: applicationDefault() });
+const firebase = getAuth();
+const identityCache = new Map();
+const pbbDb = new Database(path.join(data, 'pbb.db'), { fileMustExist: true });
+pbbDb.pragma('journal_mode = WAL');
+pbbDb.pragma('busy_timeout = 5000');
+process.env.PBB_EMPLOYEE_DB_PATH = path.join(data, 'EP.DB');
+delete process.env.HAS_REPORT_DB_PATH;
+const employees = require('./has/server/employeeDatabase').openEmployeeDatabase(pbbDb, { seed: [] });
+const accountStatus = require('./has/server/employeeAccountStatus');
+const rolePermissions = createRolePermissions({ db: employees.db, policy: require('./has/public/employee-permissions'), positions: require('./has/public/employee-positions'), isAdmin: user => require('./has/server/employees').ADMIN_EMAILS.has(String(user.email || '').toLowerCase()) });
+const mfa = createMfaStore({ filename: path.join(data, 'authentication.db'), encryptionKey: process.env.MFA_ENCRYPTION_KEY });
+async function verifyIdentity(req) {
+  const match = /^Bearer ([^\s]+)$/.exec(req.get('Authorization') || '');
+  if (!match) throw new Error('Sign in required');
+  const cacheKey = crypto.createHash('sha256').update(match[1]).digest('hex');
+  let cached = identityCache.get(cacheKey);
+  if (!cached || cached.until < Date.now()) {
+    const token = await firebase.verifyIdToken(match[1], true);
+    if (token.firebase?.sign_in_provider !== 'password') throw new Error('Email and password sign-in required');
+    cached = { until: Math.min(Date.now() + 15000, token.exp * 1000), user: { uid: token.uid, email: token.email || '', emailVerified: token.email_verified === true, provider: 'password', authTime: token.auth_time } };
+    if (identityCache.size > 500) identityCache.clear();
+    identityCache.set(cacheKey, cached);
+  }
+  if (accountStatus.blocked(employees.db, cached.user)) throw new Error('Account disabled');
+  return cached.user;
+}
+async function authenticate(req) {
+  const user = await verifyIdentity(req);
+  if (!mfa.validSession(user, sessionToken(req))) throw new Error('Authenticator verification required');
+  if (req.res && !req.mfaExpiryTimer) {
+    req.mfaExpiryTimer = setTimeout(() => req.res.end(), Math.max(1, mfa.expiresAt(sessionToken(req)) - Date.now()));
+    req.mfaExpiryTimer.unref();
+    req.res.once('close', () => clearTimeout(req.mfaExpiryTimer));
+  }
+  return user;
+}
+require('./has/server/pbbAuth').authenticate = authenticate;
+const app = express();
+app.set('trust proxy', 'loopback');
+app.disable('x-powered-by');
+app.use(helmet({ contentSecurityPolicy: {
+  directives: {
+    defaultSrc: ["'self'"],
+    scriptSrc: ["'self'", "'unsafe-inline'", 'https://www.gstatic.com'],
+    styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+    fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
+    imgSrc: ["'self'", 'data:', 'blob:'],
+    connectSrc: ["'self'", 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com', 'https://firebaseinstallations.googleapis.com'],
+    frameSrc: ["'self'", 'blob:', 'https://has-station.firebaseapp.com'],
+    objectSrc: ["'none'"],
+  },
+}, crossOriginEmbedderPolicy: false }));
+app.use(express.json({ limit: '12mb' }));
+app.get('/api/health', (req, res) => res.set('Cache-Control', 'no-store').json({ status: 'ok' }));
+app.get('/api/ready', (req, res) => {
+  try {
+    employees.db.prepare('SELECT 1 FROM pbb_employees').get();
+    pbbDb.prepare('SELECT 1 FROM has_pbb_records LIMIT 1').get();
+    mfa.db.prepare('SELECT 1 FROM mfa_enrollments LIMIT 1').get();
+    res.json({ status: 'ready', mfa: 'totp', authentication: 'has-station' });
+  } catch { res.status(503).json({ status: 'unavailable' }); }
+});
+app.get('/__/firebase/init.json', (req, res) => res.set('Cache-Control', 'no-store').json(publicConfig));
+app.get('/__/firebase/init.js', (req, res) => res.type('application/javascript').set('Cache-Control', 'no-store').send(`window.MU_API_BASE=location.origin;window.HAS_ROLE_PERMISSIONS=${JSON.stringify(rolePermissions.snapshot().overrides)};firebase.initializeApp(${JSON.stringify(publicConfig)});(()=>{const auth=firebase.auth(),original=auth.signOut.bind(auth);auth.signOut=async()=>{try{if(auth.currentUser)await fetch('/auth-api/logout',{method:'POST',headers:{Authorization:'Bearer '+await auth.currentUser.getIdToken(),'Content-Type':'application/json'},body:'{}'});}catch{}finally{await original();}};})();`));
+app.use('/auth-api', mfaRoutes({ verifyIdentity, store: mfa, origin }));
+app.use(async (req, res, next) => {
+  if (!/^\/[a-z-]+-api(?:\/|$)/.test(req.path)) return next();
+  res.set('Cache-Control', 'private, no-store');
+  if (req.method !== 'GET' && req.get('Origin') && req.get('Origin') !== origin) return res.status(403).json({ error: 'Cross-site request rejected.' });
+  try { await authenticate(req); next(); }
+  catch { res.status(401).json({ error: 'Sign in and verify Microsoft Authenticator to continue.', code: 'MFA_REQUIRED' }); }
+});
+// Staff Schedule and Briefing are excluded; the requests list retains its existing route.
+app.use((req, res, next) => {
+  if (/^\/(?:has\/)?(?:briefing|schedule|read-sign)(?:[./-]|$)/i.test(req.path) && !req.path.endsWith('.js') && !req.path.endsWith('.css') || /^\/(?:briefing(?:-[a-z]+)?|read-sign)-api(?:\/|$)/.test(req.path)) return res.status(404).json({ error: 'This module is not available on HAS-STATION.' });
+  if (req.path.startsWith('/staff-schedule-api') && !req.path.startsWith('/staff-schedule-api/requests')) return res.status(404).json({ error: 'Staff Schedule has not been migrated.' });
+  next();
+});
+const closers = [];
+rolePermissions.register(app, authenticate);
+app.post('/employee-admin-api/organization/permissions', (req, res) => res.status(410).json({ error: 'Individual permission overrides are disabled. Configure the employee role instead.' }));
+const options = { employees, authenticate };
+const profiles = require('./has/server/employeeProfiles').registerProfiles(app, options);
+Object.assign(options, { profiles });
+require('./has/server/workspacePagePermissions').registerWorkspacePagePermissions(app, options);
+const push = require('./has/server/approvalPush').registerPush(app, options); closers.push(push);
+closers.push(require('./has/server/notificationCenter').registerNotificationCenter(app, { ...options, push, intervalMs: 0 }));
+closers.push(require('./has/server/staffSchedule').registerStaffSchedule(app, options));
+closers.push(require('./has/server/uniformRequests').registerUniform(app, options));
+require('./has/server/newAccessRequests').registerNewAccess(app, options);
+closers.push(require('./has/server/hasReports').registerHasReports(app, options));
+require('./has/server/incidentReports').registerIncidentReports(app, options);
+require('./has/server/expenseReports').registerExpenseReports(app, options);
+require('./has/server/terrificReports').registerTerrificReports(app, options);
+require('./has/server/employees').registerEmployees(app, { ...options, store: employees });
+closers.push(require('./has/server/hasPbb').registerHasPbb(app, { ...options, store: { db: pbbDb, now: () => new Date() } }));
+const attendanceModule = require('./attendanceRequests');
+const attendanceStorage = attendanceModule.createSqliteStorage({ db: pbbDb });
+attendanceModule.registerAttendance(app, { ...options, db: pbbDb, storage: attendanceStorage });
+app.get('/', (req, res) => res.redirect('/has-login.html'));
+app.get(['/login', '/login.html'], (req, res) => res.redirect('/has-login.html'));
+app.get(['/admin', '/admin.html', '/hr', '/hr.html'], (req, res) => res.sendFile(path.join(publicRoot, 'hr.html')));
+app.get(['/QA', '/qa'], (req, res) => res.sendFile(path.join(publicRoot, 'qa.html')));
+app.get(['/report', '/reports', '/REPORT'], (req, res) => res.redirect('/has-report'));
+app.get(['/request', '/REQUEST'], (req, res) => res.redirect('/has-form'));
+app.get('/checklist', (req, res) => res.redirect('/has-checklist'));
+app.use('/has', express.static(publicRoot, { extensions: ['html'], index: false }));
+app.use(express.static(publicRoot, { extensions: ['html'], index: false }));
+app.use((req, res) => res.status(404).send('Page not found'));
+app.use((error, req, res, next) => {
+  console.error('Request failed', { code: error.code || 'INTERNAL' });
+  if (!res.headersSent) res.status(500).json({ error: 'Service temporarily unavailable.' });
+});
+const server = app.listen(Number(process.env.PORT || 3000), process.env.HOST || '127.0.0.1', () => console.log('HAS-STATION ready; Microsoft Authenticator TOTP is required'));
+function shutdown() {
+  for (const service of closers) service?.close?.();
+  server.close(() => { mfa.close(); employees.close(); pbbDb.close(); process.exit(0); });
+  setTimeout(() => process.exit(1), 10000).unref();
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

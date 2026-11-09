@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+firebase-debug.log
+*.key
+*service-account*.json
+private-migration/
+*.tar.gz
+data/

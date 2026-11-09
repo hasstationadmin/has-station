@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en" class="home-auth-pending">
+<head><script src="/station-runtime.js"></script><style>#has-briefing-button,#home-tab-sign,#home-sign-panel,[data-briefing-nav],[data-schedule-nav],a[href="/read-sign"],a[href="/briefing"],a[href="/schedule"]{display:none!important}</style>
+  
+  
+  <link rel="manifest" href="/has/push-manifest.webmanifest?v=20261031-mufc-clean-v3">
+  <script src="/workspace-routes.js?v=20261030-glass"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>html.home-auth-pending body{visibility:hidden}</style>
+  <meta name="theme-color" content="#dceaff">
+  <title>Home · Hallmark Aviation Services</title>
+  <meta name="description" content="Your Hallmark workspace. People, operations, and everything you need for a seamless day.">
+  <link rel="stylesheet" href="/home.css?v=20261102-red-approval-count">
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script defer src="/__/firebase/init.js"></script>
+  <script defer src="/has/home-auth.js?v=20261031-require-login"></script>
+  <script defer src="/employee-profile-api.js?v=20261026-avatar-crop"></script>
+  <script defer src="/employee-sidebar-art.js?v=20261030-glass-clean-routes"></script>
+  <script defer src="/info-access.js?v=20261030-resources"></script>
+  <script defer src="/home.js?v=20261102-approval-forms"></script>
+  <script defer src="/emergency-notification-model.js?v=20261030-calls"></script>
+  <script defer src="/home-emergency.js?v=20261030-phone-right"></script>
+<script defer src="/department-access.js?v=qa-workspace"></script><link rel="stylesheet" href="/has/page-permissions.css?v=workspace"><script defer src="/has/page-permissions.js?v=editor-visibility"></script><link rel="icon" type="image/png" sizes="32x32" href="/assets/station-icons/has-station-transparent-v2-32.png"><link rel="apple-touch-icon" sizes="180x180" href="/assets/station-icons/has-station-transparent-v2-180.png"></head>
+<body data-workspace-page="home" data-permission-pending class="home-page">
+  <div class="app-frame">
+    <header class="home-topbar profile-topbar">
+      <button class="menu-toggle" type="button" aria-label="Open workspace navigation" aria-controls="home-sidebar" aria-expanded="false"><svg class="menu-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="blue" x1="10" y1="8" x2="35" y2="39" gradientUnits="userSpaceOnUse"><stop stop-color="#a8e4ff"/><stop offset=".42" stop-color="#469aff"/><stop offset="1" stop-color="#105bd4"/></linearGradient>
+    <linearGradient id="edge" x1="10" y1="10" x2="38" y2="37" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#8bc5ff"/></linearGradient>
+  </defs>
+  <g fill="#175bc0" opacity=".22"><rect x="10" y="12" width="28" height="7" rx="3.5"/><rect x="10" y="23" width="28" height="7" rx="3.5"/><rect x="10" y="34" width="28" height="7" rx="3.5"/></g>
+  <g fill="url(#blue)" stroke="url(#edge)" stroke-width="1"><rect x="10" y="9" width="28" height="7" rx="3.5"/><rect x="10" y="20" width="28" height="7" rx="3.5"/><rect x="10" y="31" width="28" height="7" rx="3.5"/></g>
+  <g stroke="#fff" stroke-opacity=".75" stroke-width="1.2" stroke-linecap="round"><path d="M14 11h18M14 22h18M14 33h18"/></g>
+</svg></button>
+      <a class="home-brand" href="/profile" aria-label="Hallmark Aviation Services profile"><img src="/assets/has-station-logo-transparent-v2.png" alt="Hallmark Aviation Services"></a>
+      <nav class="top-nav" aria-label="Main navigation">
+        <a href="/home" aria-current="page">Home</a>
+        <a data-department="hr" data-department-href="/admin" aria-disabled="true" tabindex="-1">Admin</a>
+        <span class="top-nav-placeholder" aria-disabled="true">Finance</span><a data-department="qa" aria-disabled="true" tabindex="-1">QA</a>
+      </nav>
+      <span class="topbar-date" id="home-date"></span><div id="flight-account" class="flight-account"></div>
+    </header>
+    <button class="sidebar-scrim" aria-label="Close workspace navigation" hidden></button>
+    <aside id="home-sidebar" class="home-sidebar profile-sidebar" aria-label="Workspace navigation">
+      <button class="sidebar-collapse" type="button" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="home-sidebar"><svg class="collapse-arrow" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="arrow-blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#91d6ff"/><stop offset=".45" stop-color="#328aff"/><stop offset="1" stop-color="#0951c8"/></linearGradient><linearGradient id="arrow-edge" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#e7f7ff"/><stop offset="1" stop-color="#7ebaff"/></linearGradient></defs><path d="M25 10 11 22a4 4 0 0 0 0 6l14 12a3.8 3.8 0 0 0 6-3v-5h8a4 4 0 0 0 4-4v-5a4 4 0 0 0-4-4h-8v-6a3.8 3.8 0 0 0-6-3Z" fill="#0e53bd" opacity=".24" transform="translate(0 2)"/><path d="M24 8 10 20a4 4 0 0 0 0 6l14 12a3.8 3.8 0 0 0 6-3v-5h8a4 4 0 0 0 4-4v-5a4 4 0 0 0-4-4h-8v-6a3.8 3.8 0 0 0-6-3Z" fill="url(#arrow-blue)" stroke="url(#arrow-edge)" stroke-width="1.5"/><path d="m25 11-13 11m19-2h7" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <p class="sidebar-caption">QUICK ACCESS</p>
+      <nav>
+        <a href="/briefing" data-briefing-nav hidden><span class="art-icon icon-briefing" aria-hidden="true"></span><span>Briefing</span></a>
+        <a href="/schedule" data-schedule-nav hidden><span class="art-icon icon-schedule" aria-hidden="true"></span><span>Schedule</span></a>
+        <a href="/admin" id="profile-admin-nav" hidden><span class="art-icon icon-profile" aria-hidden="true"></span><span>Admin</span></a>
+        <a href="/has-report" data-report-access><span class="art-icon icon-report" aria-hidden="true"></span><span>Report</span></a>
+        <a href="/has-form"><span class="art-icon icon-request" aria-hidden="true"></span><span>Request</span></a>
+        <a href="/has-checklist" data-checklist-access hidden><span class="art-icon icon-checklist" aria-hidden="true"></span><span>Checklist</span></a>
+        
+        <a href="/read-sign"><span class="art-icon icon-sign" aria-hidden="true"></span><span>Read &amp; Sign</span></a>
+        
+      </nav>
+      <div class="home-team-art" data-employee-art></div>
+      <div class="sidebar-footer"><span class="footer-mark">HALLMARK</span><p>People. Operations. Together.</p><span class="footer-line"></span><small>Providing Peace of Mind.</small></div>
+    </aside>
+    <main class="home-main">
+      <div class="home-overview">
+      <section class="home-hero" aria-labelledby="hero-title">
+        <div class="hero-copy"><p class="eyebrow">WELCOME TO HALLMARK</p><h1 id="hero-title">Peace of Mind.<br><span>Every step of the way.</span></h1><p class="hero-description">Great people. Seamless operations.<br>One team.</p></div>
+        <div class="hero-caption"><span class="status-dot"></span> PEOPLE AT THE HEART OF AVIATION</div>
+      </section>
+
+      </div>
+      <div class="home-panels">
+        <section class="glass-panel home-tasks-panel" aria-labelledby="home-tasks-heading"><div class="panel-heading"><h2 id="home-tasks-heading">To-do</h2><span class="panel-tag">MY UPDATES</span></div><div class="home-task-tabs" role="tablist" aria-label="To-do notifications"><button type="button" id="home-tab-approve" role="tab" aria-selected="true" aria-controls="home-approve-panel">Pending Approve <span id="home-approve-count" hidden></span></button><button type="button" id="home-tab-sign" role="tab" aria-selected="false" aria-controls="home-sign-panel" tabindex="-1">Read &amp; Sign <span id="home-sign-count" hidden></span></button></div><div id="home-approve-panel" role="tabpanel" aria-labelledby="home-tab-approve" tabindex="0"><p class="home-task-empty">Sign in to view pending approvals.</p></div><div id="home-sign-panel" role="tabpanel" aria-labelledby="home-tab-sign" tabindex="0" hidden><p class="home-task-empty">Sign in to view documents awaiting your signature.</p></div></section>
+        <section class="glass-panel home-report-panel" aria-labelledby="home-report-heading"><div class="panel-heading"><h2 id="home-report-heading">Report</h2><a class="panel-view-all" href="/has-report" data-report-access>View All <span aria-hidden="true">→</span></a></div><p class="home-report-description">Your team’s reports, in one place.</p><nav class="home-report-links" aria-label="Report shortcuts"><a href="/has-report?kind=da" data-report-access><span class="art-icon icon-report" aria-hidden="true"></span><span><strong>Daily Flight Activity</strong><small>DA · Daily operations</small></span><span aria-hidden="true">↗</span></a><a href="/has-report?kind=wwh" data-report-access><span class="art-icon icon-schedule" aria-hidden="true"></span><span><strong>Weekly Worked Hours</strong><small>WWH · Team hours</small></span><span aria-hidden="true">↗</span></a><a href="/has-report?kind=rechargeable" data-report-access><span class="art-icon icon-request" aria-hidden="true"></span><span><strong>Rechargeable hours</strong><small>Account reporting</small></span><span aria-hidden="true">↗</span></a></nav><p class="home-report-empty" id="home-report-empty">Sign in to view available reports.</p></section>
+        <section class="glass-panel home-quick-panel home-emergency-panel" aria-labelledby="home-quick-heading"><div class="panel-heading"><h2 id="home-quick-heading">Emergency Procedure Notification</h2></div><p id="home-emergency-status" class="home-emergency-status" role="status">Sign in to view your account’s emergency contact.</p><div id="home-emergency-contact" hidden><p id="home-emergency-scope" class="home-emergency-account"></p><ol id="home-emergency-list" class="home-emergency-list" aria-label="Emergency notification call order"></ol></div><a href="/has-checklist" class="home-emergency-all">View full procedure →</a></section>
+      </div>
+      <footer class="page-footer"><span>HALLMARK AVIATION SERVICES</span><span>One team. A world of possibilities.</span></footer>
+    </main>
+  </div>
+</body>
+</html>
