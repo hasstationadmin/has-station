@@ -22,6 +22,8 @@ Check-Command 'Downloading deployed snapshot'
 $checkout = Join-Path $staging 'repository'
 & gh repo clone hasstationadmin/has-station $checkout -- --branch main --single-branch --quiet
 Check-Command 'Opening GitHub backup repository'
+& git -C $checkout config core.autocrlf false
+Check-Command 'Preserving deployed file bytes'
 
 # Remove tracked files only in this newly-created staging checkout, preserving .git.
 $checkoutRoot = [IO.Path]::GetFullPath($checkout) + [IO.Path]::DirectorySeparatorChar

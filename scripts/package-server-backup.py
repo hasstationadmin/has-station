@@ -11,7 +11,7 @@ import sys
 root = Path('/var/www/has-station')
 destination = Path('/home/ubuntu/has-station-backups')
 destination.mkdir(parents=True, exist_ok=True)
-stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
 archive = destination / ('source-' + stamp + '.tar.gz')
 blocked_dirs = {'node_modules', '.git', 'data', 'dist', 'private-migration', '__pycache__', '.aws', '.codex', '.agents'}
 blocked_suffixes = {'.key', '.pem', '.p12', '.pfx', '.db', '.sqlite', '.sqlite3', '.log', '.gz', '.zip', '.csv', '.tsv', '.pyc'}

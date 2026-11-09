@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261109T041245Z",
+  "capturedAtUTC": "20261109T041326674796Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -556,14 +556,14 @@
     "migration-runtime/visaStore.js": "0f112aee8d4aeb35668fb1398854b13ddc1b5a27da5b0cee15a2b52dd4e73610",
     "package-lock.json": "5ec4bb5646fe4410e3a3adbfdec5f6f456ba392b0e7e13e284377edc3ee1db85",
     "package.json": "459afc2076fc34f6fb38833a461f35aa935f1a95b31b0278a9d29d6eecedc3a5",
-    "scripts/backup-server.ps1": "a2d05cf21e6425dac009586a0c5061470e9ce4bc80be4183420be3770e1f8966",
+    "scripts/backup-server.ps1": "3e55408221af21cf92112a8de237e63a60b8dcfb5d1cbc60151367bc0ba557d0",
     "scripts/build-icons.cjs": "90d8aa2fe314beb7dcdbbf579be6989073ff24bc952ffa960580d9e9763a573d",
     "scripts/enable-firebase-mfa.cjs": "c89deb3779c576d56f13a437b4eb75a5138551426a27b068579b512721cdb855",
     "scripts/firebase-admin-client.cjs": "ed7865abc14221bba1764ab99cd76392b219ebce9869d56e71580e5c2d0137f4",
     "scripts/import-firebase.cjs": "376371e99c4c20608a93e637acdf3f9b9a489fc97a6459bbc09f429e4a3f07bd",
     "scripts/inspect-firebase.cjs": "bbec5f984356cada13fb7fe0331e963e74d83989dc9ca62049c78dd403d480c8",
     "scripts/link-transferred-owner.cjs": "fe39b062effc277654938e81a74f39865e71e479a9af3ce200629539557fa7bd",
-    "scripts/package-server-backup.py": "a0429301d90c5732fccc611c47e4fc05a6cf9d46788662cb54bb2e9cbcf98078",
+    "scripts/package-server-backup.py": "b5eaa32988bd4332bdb9ceb15ebfc3644544ccc377d0f53ffc6014edb93dc7c9",
     "scripts/prepare-portal.cjs": "6e6c745a6ff6433f2fcbbed827144e100bc8a8bc92a44ef756b1b20e7ccab98a",
     "scripts/reset-passkeys.js": "df51a02b9371f9b3628cdfc2909f9ddc570fa3336438df6ae04ef47455d56285",
     "scripts/simplify-employee-profiles.cjs": "d5c526df3c2c3be4eb22ba3cfa892530dd9ced00a5a448354bdf2dd880188f79",
