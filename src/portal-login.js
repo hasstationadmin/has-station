@@ -156,6 +156,16 @@ async function security() {
     li.append(label, button); return li;
   }));
   $('recovery-count').textContent = data.recoveryCodesRemaining + ' recovery codes remaining.';
+  const totp = document.createElement('button');
+  totp.type = 'button'; totp.className = 'login-link';
+  totp.textContent = data.authenticator ? 'Reset Microsoft Authenticator' : 'Set up Microsoft Authenticator';
+  totp.onclick = () => action(async () => {
+    if (data.authenticator && !window.confirm('Reset Microsoft Authenticator? The current app entry will stop working until you verify a new code.')) return;
+    if (data.authenticator) await api('/totp/reset', {});
+    factorState = { ...factorState, authenticator: false };
+    await openAuthenticator();
+  });
+  $('recovery-count').before(totp);
 }
 async function finish() { recoveryCodes = []; $('recovery-codes').textContent = ''; if (managing) { await security(); message(''); } else enter(); }
 async function register(name) {

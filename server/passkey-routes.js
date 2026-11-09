@@ -39,6 +39,7 @@ export function passkeyRoutes({ primaryAuthenticate, store, origin }) {
   router.post('/totp/enroll', handle(req => store.beginTotp(req.loginUser)));
   router.post('/totp/confirm', handle(req => store.confirmTotp(req.loginUser, req.body?.code)));
   router.post('/totp/verify', handle(req => store.verifyTotp(req.loginUser, req.body?.code)));
+  router.post('/totp/reset', handle(req => store.resetTotp(req.loginUser, passkeyToken(req))));
   router.post('/email-otp/send', handle(req => store.sendEmailOtp(req.loginUser)));
   router.post('/email-otp/verify', handle(req => store.verifyEmailOtp(req.loginUser, req.body?.code)));
   router.post('/recovery', handle(req => store.recover(req.loginUser, req.body?.code)));

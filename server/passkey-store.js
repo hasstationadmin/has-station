@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import Database from 'better-sqlite3';
 import QRCode from 'qrcode';
 import { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } from '@simplewebauthn/server';
-import { generateSecret, keyUri, matchingStep } from './totp.js';
+import { classifyCode, generateSecret, keyUri } from './totp.js';
 import { sendLoginCode } from './email-otp-mail.js';
 
 export const reject = (message, status = 400, code = 'PASSKEY_ERROR') => { throw Object.assign(new Error(message), { status, code }); };
@@ -24,12 +24,20 @@ export function createPasskeyStore({ filename, origin, now = Date.now, sendMail 
     CREATE TABLE IF NOT EXISTS passkey_attempts(uid TEXT PRIMARY KEY,failures INTEGER NOT NULL,started INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS passkey_audit(id INTEGER PRIMARY KEY,uid TEXT NOT NULL,action TEXT NOT NULL,actor TEXT NOT NULL,at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS passkey_totp(uid TEXT PRIMARY KEY,secret TEXT NOT NULL,created INTEGER NOT NULL,confirmed INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS passkey_totp_replay(uid TEXT NOT NULL,step INTEGER NOT NULL,expires INTEGER NOT NULL,PRIMARY KEY(uid,step));
+    CREATE TABLE IF NOT EXISTS passkey_totp_pending(uid TEXT PRIMARY KEY,secret TEXT NOT NULL,created INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS passkey_totp_replay(uid TEXT NOT NULL,step INTEGER NOT NULL,secret_hash TEXT NOT NULL DEFAULT '',expires INTEGER NOT NULL,PRIMARY KEY(uid,step,secret_hash));
     CREATE TABLE IF NOT EXISTS passkey_email_otp(id TEXT PRIMARY KEY,uid TEXT NOT NULL,code_hash TEXT NOT NULL,created INTEGER NOT NULL,expires INTEGER NOT NULL,used INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS passkey_email_sends(uid TEXT PRIMARY KEY,last_sent INTEGER NOT NULL,window_start INTEGER NOT NULL,window_count INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS passkey_email_attempts(uid TEXT PRIMARY KEY,failures INTEGER NOT NULL,started INTEGER NOT NULL);
   `);
   const audit = (uid, action, actor = uid) => db.prepare('INSERT INTO passkey_audit(uid,action,actor,at) VALUES(?,?,?,?)').run(uid, action, actor, now());
+  const replayColumns = db.prepare('PRAGMA table_info(passkey_totp_replay)').all();
+  if (replayColumns.length && !replayColumns.some(column => column.name === 'secret_hash')) db.exec('DROP TABLE passkey_totp_replay');
+  db.exec('CREATE TABLE IF NOT EXISTS passkey_totp_replay(uid TEXT NOT NULL,step INTEGER NOT NULL,secret_hash TEXT NOT NULL DEFAULT \'\',expires INTEGER NOT NULL,PRIMARY KEY(uid,step,secret_hash))');
+  for (const row of db.prepare('SELECT uid,secret,created FROM passkey_totp WHERE confirmed=0').all()) {
+    db.prepare('INSERT OR IGNORE INTO passkey_totp_pending VALUES(?,?,?)').run(row.uid, row.secret, row.created);
+    db.prepare('DELETE FROM passkey_totp WHERE uid=? AND confirmed=0').run(row.uid);
+  }
   const epoch = uid => db.prepare('SELECT epoch FROM passkey_accounts WHERE uid=?').get(uid)?.epoch || 0;
   const invalidatePending = uid => db.prepare('INSERT INTO passkey_accounts VALUES(?,1,0) ON CONFLICT(uid) DO UPDATE SET epoch=epoch+1').run(uid);
   const checkEpoch = (user, pending) => { if (pending.epoch !== epoch(user.uid)) reject('Security settings changed. Sign in again.', 401, 'REAUTH_REQUIRED'); };
@@ -42,10 +50,10 @@ export function createPasskeyStore({ filename, origin, now = Date.now, sendMail 
     const row = db.prepare('SELECT * FROM passkey_attempts WHERE uid=?').get(user.uid);
     if (row && row.started + 300000 > now() && row.failures >= 5) reject('Too many attempts. Wait five minutes before trying again.', 429, 'PASSKEY_RATE_LIMIT');
   }
-  function failed(user, message = 'Verification failed. Try your passkey again or use a recovery code.') {
+  function failed(user, message = 'Verification failed. Try your passkey again or use a recovery code.', code = 'PASSKEY_ERROR') {
     db.prepare(`INSERT INTO passkey_attempts VALUES(?,1,?) ON CONFLICT(uid) DO UPDATE SET failures=CASE WHEN started+300000<=excluded.started THEN 1 ELSE failures+1 END,started=CASE WHEN started+300000<=excluded.started THEN excluded.started ELSE started END`).run(user.uid, now());
     audit(user.uid, 'verification_failed');
-    reject(message);
+    reject(message, 401, code);
   }
   function session(user, token) {
     const row = token && db.prepare('SELECT * FROM passkey_sessions WHERE id=? AND uid=? AND auth_time=? AND expires>?').get(hash(token), user.uid, user.authTime, now());
@@ -143,32 +151,52 @@ export function createPasskeyStore({ filename, origin, now = Date.now, sendMail 
     },
     async beginTotp(user) {
       fresh(user); allowed(user);
-      const current = db.prepare('SELECT * FROM passkey_totp WHERE uid=?').get(user.uid);
-      if (current?.confirmed) reject('Microsoft Authenticator is already set up. Enter its current 6-digit code.');
-      const secret = current && current.created + 600000 > now() ? current.secret : generateSecret();
-      if (secret !== current?.secret) db.prepare('INSERT INTO passkey_totp VALUES(?,?,?,0) ON CONFLICT(uid) DO UPDATE SET secret=excluded.secret,created=excluded.created,confirmed=0').run(user.uid, secret, now());
-      const uri = keyUri({ secret, account: user.email || user.uid });
+      let pending = db.prepare('SELECT * FROM passkey_totp_pending WHERE uid=?').get(user.uid);
+      if (!pending) {
+        pending = { secret: generateSecret(), created: now() };
+        db.prepare('INSERT INTO passkey_totp_pending VALUES(?,?,?)').run(user.uid, pending.secret, pending.created);
+        audit(user.uid, 'totp_enrollment_started');
+      }
+      const uri = keyUri({ secret: pending.secret, account: user.email || user.uid });
       let qr = '';
       try { qr = await QRCode.toDataURL(uri, { margin: 1, width: 220, errorCorrectionLevel: 'M' }); } catch { qr = ''; }
-      audit(user.uid, 'totp_enrollment_started');
-      return { enrolling: true, secret: secret.match(/.{4}/g).join(' '), qr };
+      return { enrolling: true, secret: pending.secret.match(/.{4}/g).join(' '), qr, replaces: Boolean(db.prepare('SELECT 1 FROM passkey_totp WHERE uid=? AND confirmed=1').get(user.uid)) };
     },
-    confirmTotp(user, code) { return this.consumeTotp(user, code, false); },
-    verifyTotp(user, code) { return this.consumeTotp(user, code, true); },
-    consumeTotp(user, code, confirmedOnly) {
+    acceptTotp(user, secret, code, missing) {
       fresh(user); allowed(user);
-      const row = db.prepare('SELECT * FROM passkey_totp WHERE uid=?').get(user.uid);
-      if (!row || (confirmedOnly && !row.confirmed)) reject('Set up Microsoft Authenticator first.');
-      const step = matchingStep(row.secret, code, now(), 1);
-      if (step == null) return failed(user, 'That code was not accepted. Check Microsoft Authenticator and try again.');
+      if (!secret) reject(missing, 400, 'TOTP_MISSING');
+      const result = classifyCode(secret, code, now());
+      if (result.kind === 'format') reject('Enter the 6-digit code from Microsoft Authenticator.', 400, 'TOTP_FORMAT');
+      if (result.kind === 'wrong') return failed(user, 'That code is wrong. Check Microsoft Authenticator and try again.', 'TOTP_WRONG');
+      if (result.kind === 'expired') return failed(user, 'That code has expired. Use the current code in Microsoft Authenticator.', 'TOTP_EXPIRED');
+      db.prepare('DELETE FROM passkey_totp_replay WHERE expires<=?').run(now());
+      const saved = db.prepare('INSERT OR IGNORE INTO passkey_totp_replay VALUES(?,?,?,?)').run(user.uid, result.step, hash(secret), now() + 90000);
+      if (!saved.changes) reject('That code was already used. Wait for the next code.', 401, 'TOTP_REPLAY');
+      return result.step;
+    },
+    confirmTotp(user, code) {
+      const pending = db.prepare('SELECT * FROM passkey_totp_pending WHERE uid=?').get(user.uid);
+      this.acceptTotp(user, pending?.secret, code, 'Start Microsoft Authenticator setup again.');
       return db.transaction(() => {
-        db.prepare('DELETE FROM passkey_totp_replay WHERE expires<=?').run(now());
-        const saved = db.prepare('INSERT OR IGNORE INTO passkey_totp_replay VALUES(?,?,?)').run(user.uid, step, now() + 120000);
-        if (!saved.changes) reject('That code was already used. Wait for the next Microsoft Authenticator code.', 401, 'TOTP_REPLAY');
-        if (!row.confirmed) db.prepare('UPDATE passkey_totp SET confirmed=1 WHERE uid=?').run(user.uid);
-        audit(user.uid, row.confirmed ? 'totp_verified' : 'totp_enrolled');
+        db.prepare('INSERT INTO passkey_totp VALUES(?,?,?,1) ON CONFLICT(uid) DO UPDATE SET secret=excluded.secret,created=excluded.created,confirmed=1').run(user.uid, pending.secret, pending.created);
+        db.prepare('DELETE FROM passkey_totp_pending WHERE uid=?').run(user.uid);
+        audit(user.uid, 'totp_enrolled');
         return { token: issue(user) };
       })();
+    },
+    verifyTotp(user, code) {
+      const active = db.prepare('SELECT * FROM passkey_totp WHERE uid=? AND confirmed=1').get(user.uid);
+      this.acceptTotp(user, active?.secret, code, 'Set up Microsoft Authenticator first.');
+      audit(user.uid, 'totp_verified');
+      return { token: issue(user) };
+    },
+    resetTotp(user, token) {
+      requireSession(user, token);
+      db.prepare('DELETE FROM passkey_totp WHERE uid=?').run(user.uid);
+      db.prepare('DELETE FROM passkey_totp_pending WHERE uid=?').run(user.uid);
+      db.prepare('DELETE FROM passkey_totp_replay WHERE uid=?').run(user.uid);
+      audit(user.uid, 'totp_reset');
+      return { ok: true };
     },
     async registrationOptions(user, flow, token) {
       fresh(user); allowed(user);
@@ -246,7 +274,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now, sendMail 
     },
     list(user, token) {
       requireSession(user, token);
-      return { credentials: credentials(user.uid).map(({ id, name, created }) => ({ id, name, created })), recoveryCodesRemaining: db.prepare('SELECT count(*) AS n FROM passkey_recovery WHERE uid=?').get(user.uid).n };
+      return { credentials: credentials(user.uid).map(({ id, name, created }) => ({ id, name, created })), recoveryCodesRemaining: db.prepare('SELECT count(*) AS n FROM passkey_recovery WHERE uid=?').get(user.uid).n, authenticator: Boolean(db.prepare('SELECT 1 FROM passkey_totp WHERE uid=? AND confirmed=1').get(user.uid)) };
     },
     remove(user, token, id) {
       requireSession(user, token);
@@ -266,7 +294,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now, sendMail 
     reset(uid, actor, reason) {
       if (!uid || !actor || String(reason).trim().length < 10) reject('UID, operator and an identity-verification reason are required.');
       db.transaction(() => {
-        for (const table of ['passkey_credentials','passkey_sessions','passkey_challenges','passkey_recovery','passkey_attempts','passkey_totp','passkey_totp_replay']) db.prepare(`DELETE FROM ${table} WHERE uid=?`).run(uid);
+        for (const table of ['passkey_credentials','passkey_sessions','passkey_challenges','passkey_recovery','passkey_attempts','passkey_totp','passkey_totp_pending','passkey_totp_replay']) db.prepare(`DELETE FROM ${table} WHERE uid=?`).run(uid);
         invalidatePending(uid);
         db.prepare('UPDATE passkey_accounts SET reset_after=? WHERE uid=?').run(Math.floor(now()/1000), uid);
         audit(uid, 'admin_reset: '+String(reason).slice(0,300), actor);

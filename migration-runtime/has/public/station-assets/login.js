@@ -4072,6 +4072,13 @@ async function Yo() {
 			});
 		}, n.append(r, i), n;
 	})), W("recovery-count").textContent = e.recoveryCodesRemaining + " recovery codes remaining.";
+	let t = document.createElement("button");
+	t.type = "button", t.className = "login-link", t.textContent = e.authenticator ? "Reset Microsoft Authenticator" : "Set up Microsoft Authenticator", t.onclick = () => Q(async () => {
+		(!e.authenticator || window.confirm("Reset Microsoft Authenticator? The current app entry will stop working until you verify a new code.")) && (e.authenticator && await $("/totp/reset", {}), Y = {
+			...Y,
+			authenticator: !1
+		}, await Ko());
+	}), W("recovery-count").before(t);
 }
 async function Xo() {
 	Bo = [], W("recovery-codes").textContent = "", Vo ? (await Yo(), X("")) : $o();

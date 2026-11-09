@@ -45,16 +45,26 @@ function sameCode(left, right) {
 }
 
 // Microsoft Authenticator uses 6-digit SHA-1 TOTP with a 30-second step.
-export function matchingStep(secret, code, now, window = 1) {
+export function classifyCode(secret, code, now) {
   const normalized = String(code || '').replace(/\s+/g, '');
-  if (!/^\d{6}$/.test(normalized)) return null;
+  if (!/^\d{6}$/.test(normalized)) return { kind: 'format' };
+  let key;
+  try { key = decodeBase32(secret); } catch { return { kind: 'format' }; }
   const current = Math.floor(now / 1000 / 30);
-  const key = decodeBase32(secret);
-  for (let offset = -window; offset <= window; offset += 1) {
+  for (let offset = -8; offset <= 2; offset += 1) {
     const step = current + offset;
-    if (sameCode(hotp(key, step), normalized)) return step;
+    if (step < 0) continue;
+    if (!sameCode(hotp(key, step), normalized)) continue;
+    return Math.abs(offset) <= 1 ? { kind: 'match', step } : { kind: 'expired', step };
   }
-  return null;
+  return { kind: 'wrong' };
+}
+
+export function matchingStep(secret, code, now, window = 1) {
+  const result = classifyCode(secret, code, now);
+  if (result.kind !== 'match') return null;
+  const current = Math.floor(now / 1000 / 30);
+  return Math.abs(result.step - current) <= window ? result.step : null;
 }
 
 export function keyUri({ secret, account, issuer = 'HAS-STATION' }) {

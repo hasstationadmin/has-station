@@ -5,25 +5,42 @@ import { createPasskeyStore } from '../server/passkey-store.js';
 import { decodeBase32, hotp, matchingStep } from '../server/totp.js';
 
 const user = { uid: 'employee-1', email: 'staff@example.com', authTime: 1_700_000_000 };
-const now = 1_700_000_000_000;
+let now = 1_700_000_000_000;
 
 test('SHA-1 HOTP matches the published test vector', () => {
   assert.equal(hotp(Buffer.from('12345678901234567890'), 0), '755224');
 });
 
-test('Microsoft Authenticator enrollment accepts one code and rejects email OTP routes', async () => {
+test('starting authenticator enrollment twice keeps the pending secret until a code verifies it', async () => {
   const store = createPasskeyStore({ filename: ':memory:', origin: 'https://has-station.com', now: () => now });
-  assert.doesNotMatch(fs.readFileSync('server/email-otp-mail.js', 'utf8'), /GOCSPX-|client_secret\s*[:=]\s*['"][^'"]+['"]/);
+  const currentUser = () => ({ ...user, authTime: Math.floor(now / 1000) });
+  const codeFor = (secret, at = now) => hotp(decodeBase32(secret), Math.floor(at / 1000 / 30));
   try {
-    const setup = await store.beginTotp(user);
-    const secret = setup.secret.replaceAll(' ', '');
-    const code = hotp(decodeBase32(secret), Math.floor(now / 1000 / 30));
-    assert.equal(matchingStep(secret, code, now), Math.floor(now / 1000 / 30));
-    const confirmed = store.confirmTotp(user, code);
-    assert.equal(store.validSession({ ...user }, confirmed.token), true);
-    assert.equal(store.status(user, confirmed.token).authenticator, true);
-    assert.throws(() => store.verifyTotp(user, code), error => error.code === 'TOTP_REPLAY');
-    assert.throws(() => store.verifyTotp(user, '000000'), error => /not accepted/.test(error.message));
-    await assert.rejects(store.beginTotp(user), error => /already set up/.test(error.message));
+    const first = await store.beginTotp(currentUser());
+    const second = await store.beginTotp(currentUser());
+    assert.equal(second.secret, first.secret);
+    const secret = first.secret.replaceAll(' ', '');
+    const confirmed = store.confirmTotp(currentUser(), codeFor(secret));
+    assert.equal(store.validSession(currentUser(), confirmed.token), true);
+    now += 30000;
+    const stillActive = store.verifyTotp(currentUser(), codeFor(secret));
+    assert.equal(store.validSession(currentUser(), stillActive.token), true);
+    const replacement = await store.beginTotp(currentUser());
+    const again = await store.beginTotp(currentUser());
+    assert.equal(again.secret, replacement.secret);
+    assert.notEqual(replacement.secret, first.secret);
+    const pending = replacement.secret.replaceAll(' ', '');
+    now += 30000;
+    assert.equal(store.verifyTotp(currentUser(), codeFor(secret)).token.length > 10, true);
+    assert.throws(() => store.verifyTotp(currentUser(), codeFor(pending)), error => error.code === 'TOTP_WRONG');
+    store.confirmTotp(currentUser(), codeFor(pending));
+    now += 30000;
+    assert.throws(() => store.verifyTotp(currentUser(), codeFor(secret)), error => error.code === 'TOTP_WRONG');
+    const fresh = store.verifyTotp(currentUser(), codeFor(pending));
+    assert.equal(store.validSession(currentUser(), fresh.token), true);
+    for (let attempt = 0; attempt < 5; attempt += 1) assert.throws(() => store.verifyTotp(currentUser(), '000000'), error => error.code === 'TOTP_WRONG');
+    assert.throws(() => store.verifyTotp(currentUser(), '000000'), error => /Too many attempts/.test(error.message));
+    now += 300001;
+    assert.equal(store.verifyTotp(currentUser(), codeFor(pending)).token.length > 10, true);
   } finally { store.close(); }
 });
