@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, setPersistence, browserSessionPersistence, sendEmailVerification, sendPasswordResetEmail } from 'firebase/auth';
+import { getAuth, signOut, signInWithEmailAndPassword, onAuthStateChanged, setPersistence, browserSessionPersistence, sendEmailVerification, sendPasswordResetEmail } from 'firebase/auth';
 import './portal-login.css';
 
 const form = document.getElementById('has-login-form');
@@ -8,11 +8,88 @@ const password = document.getElementById('has-login-password');
 const submit = document.getElementById('has-signin');
 const status = document.getElementById('has-login-status');
 const toggle = document.getElementById('toggle-password');
-form.insertAdjacentHTML('afterend', `<div id="login-tools"><button id="verify-email" class="login-link" type="button" hidden>Send verification email</button><button id="reset-password" class="login-link" type="button">Forgot password?</button></div>`);
+import { startRegistration, startAuthentication, browserSupportsWebAuthn } from '@simplewebauthn/browser';
+
+form.insertAdjacentHTML('afterend', `
+<section id="passkey-panel" hidden aria-labelledby="passkey-title">
+  <h3 id="passkey-title">Verify your passkey</h3><p id="passkey-description"></p>
+  <p class="passkey-note">On a shared computer, use your personal phone or security key. Avoid saving a passkey in a shared Windows account.</p>
+  <label id="passkey-name-label" hidden>Name this passkey<input id="passkey-name" maxlength="80" placeholder="My phone or security key" autocomplete="off"></label>
+  <button id="passkey-action" type="button">Continue with passkey</button>
+  <button id="use-recovery" class="login-link" type="button">Use a recovery code</button>
+  <form id="recovery-form" hidden><label>Recovery code<input id="recovery-code" autocomplete="off" spellcheck="false" required maxlength="39" placeholder="xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx"></label><button type="submit">Recover and add a new passkey</button></form>
+  <p id="recovery-help">Lost all passkeys and recovery codes? Contact your account administrator for identity verification and a security reset.</p>
+</section>
+<section id="recovery-codes-panel" hidden><h3>Save your recovery codes</h3><p>Each code works once, after your email and password. Keep them somewhere safe, separate from your passkey device. These codes are shown only now.</p><pre id="recovery-codes"></pre><button id="download-codes" type="button">Download codes</button><label class="save-codes"><input id="codes-saved" type="checkbox">I have saved my recovery codes</label><button id="codes-continue" type="button" disabled>Continue</button></section>
+<section id="security-panel" hidden><h3>Passkeys &amp; recovery</h3><p>Add a spare phone or security key so you can still sign in if a device is lost.</p><ul id="passkey-list"></ul><p id="recovery-count"></p><label>Name a new passkey<input id="backup-name" maxlength="80" placeholder="Spare phone or security key" autocomplete="off"></label><button id="add-passkey" type="button">Add a backup passkey</button><button id="rotate-codes" class="login-link" type="button">Replace recovery codes</button><button id="security-continue" type="button">Continue to HAS-STATION</button></section>
+<div id="login-tools"><button id="verify-email" class="login-link" type="button" hidden>Send verification email</button><button id="reset-password" class="login-link" type="button">Forgot password?</button><button id="switch-account" class="login-link" type="button" hidden>Sign in with another account</button></div>`);
 const $ = id => document.getElementById(id);
 $('login-tools').after(status);
-let auth, user, authenticating = false, busy = false;
+let auth, user, authenticating = false, busy = false, enrolling = false, recoveryCodes = [];
+const managing = new URLSearchParams(location.search).get('security') === 'passkeys';
 function message(text, error = false) { status.textContent = text; status.classList.toggle('has-login-error', error); }
+function show(panel) {
+  for (const id of ['has-login-form', 'passkey-panel', 'recovery-codes-panel', 'security-panel']) $(id).hidden = id !== panel;
+  $('switch-account').hidden = panel === 'has-login-form';
+}
+function promptPasskey(state) {
+  enrolling = !state.enrolled || state.recovery;
+  show('passkey-panel');
+  $('passkey-title').textContent = enrolling ? 'Create your passkey' : 'Verify your passkey';
+  $('passkey-description').textContent = state.recovery ? 'Your recovery code was accepted. Create a replacement passkey to complete sign-in.' : enrolling ? 'After email and password, use Face ID, fingerprint, Windows Hello or a security key to protect your account.' : 'Confirm using your passkey with Face ID, fingerprint, Windows Hello or a security key.';
+  $('passkey-action').textContent = enrolling ? 'Create a passkey' : 'Continue with passkey';
+  $('passkey-name-label').hidden = !enrolling;
+  $('use-recovery').hidden = enrolling;
+  $('recovery-form').hidden = true;
+  message('');
+  if (!browserSupportsWebAuthn()) {
+    $('passkey-action').disabled = true;
+    message('This browser cannot use passkeys. Use an updated browser, or use a recovery code to enroll on a supported device.', true);
+  }
+}
+function showCodes(codes) {
+  recoveryCodes = codes;
+  $('recovery-codes').textContent = codes.join('\n');
+  $('codes-saved').checked = false; $('codes-continue').disabled = true;
+  show('recovery-codes-panel'); message('Save these codes before continuing.');
+}
+function friendlyError(error) {
+  if (error.code === 'REAUTH_REQUIRED' || error.code === 'PASSKEY_REQUIRED') {
+    show('has-login-form');
+    return message('Enter your email and password again, then verify your passkey.', true);
+  }
+  const cancelled = error.name === 'NotAllowedError' || error.code === 'ERROR_CEREMONY_ABORTED' || error.code === 'ERROR_PASSTHROUGH_SEE_CAUSE' && error.cause?.name === 'NotAllowedError';
+  message(cancelled ? 'Passkey verification was cancelled or timed out. Try again or use your recovery code.' : error.message || 'Unable to verify. Please try again.', true);
+}
+async function action(fn) {
+  if (busy) return;
+  busy = true;
+  const buttons = [...document.querySelectorAll('#passkey-panel button,#security-panel button,#recovery-codes-panel button')];
+  const states = buttons.map(button => button.disabled); buttons.forEach(button => button.disabled = true);
+  try { await fn(); } catch (error) { friendlyError(error); }
+  finally { busy = false; buttons.forEach((button, index) => button.disabled = states[index]); $('codes-continue').disabled = !$('codes-saved').checked; }
+}
+async function security() {
+  const data = await api('/credentials');
+  show('security-panel');
+  $('passkey-list').replaceChildren(...data.credentials.map(item => {
+    const li = document.createElement('li'), label = document.createElement('span'), button = document.createElement('button');
+    label.textContent = item.name;
+    button.type = 'button'; button.textContent = 'Remove'; button.className = 'login-link'; button.disabled = data.credentials.length <= 1;
+    button.onclick = () => { if (window.confirm('Remove this passkey? Other signed-in devices will need to verify again.')) action(async () => { await api('/credentials/remove', { id: item.id }); await security(); message('Passkey removed.'); }); };
+    li.append(label, button); return li;
+  }));
+  $('recovery-count').textContent = data.recoveryCodesRemaining + ' recovery codes remaining.';
+}
+async function finish() { recoveryCodes = []; $('recovery-codes').textContent = ''; if (managing) { await security(); message(''); } else enter(); }
+async function register(name) {
+  const request = await api('/register/options', {});
+  const response = await startRegistration({ optionsJSON: request.options });
+  const result = await api('/register/verify', { requestId: request.requestId, response, name });
+  if (result.recoveryCodes) showCodes(result.recoveryCodes);
+  else if (managing) { await security(); message('Passkey added.'); }
+  else enter();
+}
 function destination() {
   const next = new URLSearchParams(location.search).get('next') || '/home';
   return /^\/(?:home|profile|admin|hr|qa|QA|has-(?:pbb(?:-[a-z-]+)?|form|report(?:-dashboard)?|checklist)|attendance-request|approval-workflow)(?:\.html)?(?:\?[^#]*)?$/.test(next) ? next : '/home';
@@ -32,14 +109,42 @@ async function api(route, body) {
 async function completeSignIn(current) {
   user = current;
   try {
-    await api('/status');
+    const state = await api('/status');
     $('verify-email').hidden = true;
-    enter();
+    if (state.verified && !managing) return enter();
+    if (state.needsReauthentication) { show('has-login-form'); message('Enter your email and password again to continue.'); return; }
+    if (state.verified) { await security(); message(''); }
+    else promptPasskey(state);
   } catch (error) {
     $('verify-email').hidden = error.code !== 'EMAIL_VERIFICATION_REQUIRED';
     throw error;
   }
 }
+$('passkey-action').onclick = () => action(async () => {
+  message(enrolling ? 'Follow your device instructions to create a passkey…' : 'Confirm on your device…');
+  if (enrolling) return register($('passkey-name').value.trim());
+  const request = await api('/authenticate/options', {});
+  const response = await startAuthentication({ optionsJSON: request.options });
+  await api('/authenticate/verify', { requestId: request.requestId, response });
+  await finish();
+});
+$('use-recovery').onclick = () => { $('recovery-form').hidden = !$('recovery-form').hidden; };
+$('recovery-form').onsubmit = event => { event.preventDefault(); action(async () => {
+  await api('/recovery', { code: $('recovery-code').value.trim() });
+  $('recovery-code').value = '';
+  promptPasskey({ enrolled: true, recovery: true });
+}); };
+$('codes-saved').onchange = () => { $('codes-continue').disabled = !$('codes-saved').checked; };
+$('codes-continue').onclick = () => { if ($('codes-saved').checked) action(finish); };
+$('download-codes').onclick = () => {
+  const blob = new Blob(['HAS-STATION recovery codes\nAccount: '+user.email+'\nEach code works once after email/password sign-in.\n\n'+recoveryCodes.join('\n')], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob), link = document.createElement('a');
+  link.href = url; link.download = 'HAS-STATION-recovery-codes.txt'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+$('add-passkey').onclick = () => action(() => register($('backup-name').value.trim()));
+$('rotate-codes').onclick = () => { if (window.confirm('Replace all previous recovery codes? Save the new codes before leaving this page.')) action(async () => showCodes((await api('/recovery/rotate', {})).recoveryCodes)); };
+$('security-continue').onclick = enter;
+$('switch-account').onclick = () => action(async () => { await api('/logout', {}); await signOut(auth); user = null; show('has-login-form'); recoveryCodes = []; $('recovery-codes').textContent = ''; message(''); });
 toggle.onclick = () => { const visible = password.type === 'password'; password.type = visible ? 'text' : 'password'; toggle.textContent = visible ? 'Hide' : 'Show'; toggle.setAttribute('aria-pressed', String(visible)); toggle.setAttribute('aria-label', visible ? 'Hide password' : 'Show password'); };
 form.onsubmit = async event => {
   event.preventDefault();
@@ -59,5 +164,5 @@ try {
   auth = getAuth(initializeApp(await response.json()));
   await setPersistence(auth, browserSessionPersistence);
   submit.disabled = false; message('');
-  onAuthStateChanged(auth, current => { if (current && !authenticating) completeSignIn(current).catch(error => message(error.message, true)); else if (!current) { user = null; $('verify-email').hidden = true; submit.disabled = false; } });
+  onAuthStateChanged(auth, current => { if (current && !authenticating) completeSignIn(current).catch(error => message(error.message, true)); else if (!current) { user = null; show('has-login-form'); $('verify-email').hidden = true; submit.disabled = false; } });
 } catch { message('Unable to connect. Please reload and try again.', true); }

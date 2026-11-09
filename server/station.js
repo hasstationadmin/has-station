@@ -8,7 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import Database from 'better-sqlite3';
-import { createAuthenticator } from './authentication.js';
+import { createAuthenticator, createPasskeyAuthenticator } from './authentication.js';
+import { createPasskeyStore } from './passkey-store.js';
+import { passkeyRoutes, passkeyToken } from './passkey-routes.js';
 import { createRolePermissions } from './role-permissions.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -47,7 +49,9 @@ async function verifyIdentity(req) {
   if (accountStatus.blocked(employees.db, cached.user)) throw new Error('Account disabled');
   return cached.user;
 }
-const authenticate = createAuthenticator(verifyIdentity);
+const primaryAuthenticate = createAuthenticator(verifyIdentity);
+const passkeys = createPasskeyStore({ filename: path.join(data, 'passkeys.db'), origin });
+const authenticate = createPasskeyAuthenticator(primaryAuthenticate, passkeys, passkeyToken);
 require('./has/server/pbbAuth').authenticate = authenticate;
 const app = express();
 app.set('trust proxy', 'loopback');
@@ -70,11 +74,13 @@ app.get('/api/ready', (req, res) => {
   try {
     employees.db.prepare('SELECT 1 FROM pbb_employees').get();
     pbbDb.prepare('SELECT 1 FROM has_pbb_records LIMIT 1').get();
-    res.json({ status: 'ready', authentication: 'email-password' });
+    passkeys.db.prepare('SELECT 1 FROM passkey_credentials LIMIT 1').get();
+    res.json({ status: 'ready', authentication: 'email-password', secondFactor: 'passkey' });
   } catch { res.status(503).json({ status: 'unavailable' }); }
 });
 app.get('/__/firebase/init.json', (req, res) => res.set('Cache-Control', 'no-store').json(publicConfig));
-app.get('/__/firebase/init.js', (req, res) => res.type('application/javascript').set('Cache-Control', 'no-store').send(`window.MU_API_BASE=location.origin;window.HAS_ROLE_PERMISSIONS=${JSON.stringify(rolePermissions.snapshot().overrides)};firebase.initializeApp(${JSON.stringify(publicConfig)});`));
+app.get('/__/firebase/init.js', (req, res) => res.type('application/javascript').set('Cache-Control', 'no-store').send(`window.MU_API_BASE=location.origin;window.HAS_ROLE_PERMISSIONS=${JSON.stringify(rolePermissions.snapshot().overrides)};firebase.initializeApp(${JSON.stringify(publicConfig)});(()=>{const auth=firebase.auth(),original=auth.signOut.bind(auth);auth.signOut=async()=>{try{if(auth.currentUser)await fetch('/auth-api/logout',{method:'POST',headers:{Authorization:'Bearer '+await auth.currentUser.getIdToken(),'Content-Type':'application/json'},body:'{}'});}finally{await original();}};})();`));
+app.use('/auth-api', passkeyRoutes({ primaryAuthenticate, store: passkeys, origin }));
 app.use(async (req, res, next) => {
   if (!/^\/[a-z-]+-api(?:\/|$)/.test(req.path)) return next();
   res.set('Cache-Control', 'private, no-store');
@@ -82,7 +88,6 @@ app.use(async (req, res, next) => {
   try { req.loginUser = await authenticate(req); next(); }
   catch (error) { res.status(error.status || 401).json({ error: error.status === 403 ? error.message : 'Please sign in to continue.', code: error.code || 'SIGN_IN_REQUIRED' }); }
 });
-app.get('/auth-api/status', (req, res) => res.json({ authenticated: true, emailVerified: req.loginUser.emailVerified }));
 // Staff Schedule and Briefing are excluded; the requests list retains its existing route.
 app.use((req, res, next) => {
   if (/^\/(?:has\/)?(?:briefing|schedule|read-sign)(?:[./-]|$)/i.test(req.path) && !req.path.endsWith('.js') && !req.path.endsWith('.css') || /^\/(?:briefing(?:-[a-z]+)?|read-sign)-api(?:\/|$)/.test(req.path)) return res.status(404).json({ error: 'This module is not available on HAS-STATION.' });
@@ -117,6 +122,7 @@ app.get(['/QA', '/qa'], (req, res) => res.sendFile(path.join(publicRoot, 'qa.htm
 app.get(['/report', '/reports', '/REPORT'], (req, res) => res.redirect('/has-report'));
 app.get(['/request', '/REQUEST'], (req, res) => res.redirect('/has-form'));
 app.get('/checklist', (req, res) => res.redirect('/has-checklist'));
+app.use((req, res, next) => { if (/has-login(?:\.html)?$/.test(req.path) || req.path.startsWith('/station-assets/')) res.set('Cache-Control', 'no-store'); next(); });
 app.use('/has', express.static(publicRoot, { extensions: ['html'], index: false }));
 app.use(express.static(publicRoot, { extensions: ['html'], index: false }));
 app.use((req, res) => res.status(404).send('Page not found'));
@@ -124,10 +130,10 @@ app.use((error, req, res, next) => {
   console.error('Request failed', { code: error.code || 'INTERNAL' });
   if (!res.headersSent) res.status(500).json({ error: 'Service temporarily unavailable.' });
 });
-const server = app.listen(Number(process.env.PORT || 3000), process.env.HOST || '127.0.0.1', () => console.log('HAS-STATION ready; email and password sign-in is required'));
+const server = app.listen(Number(process.env.PORT || 3000), process.env.HOST || '127.0.0.1', () => console.log('HAS-STATION ready; email, password and passkey verification are required'));
 function shutdown() {
   for (const service of closers) service?.close?.();
-  server.close(() => { employees.close(); pbbDb.close(); process.exit(0); });
+  server.close(() => { passkeys.close(); employees.close(); pbbDb.close(); process.exit(0); });
   setTimeout(() => process.exit(1), 10000).unref();
 }
 process.on('SIGTERM', shutdown);
