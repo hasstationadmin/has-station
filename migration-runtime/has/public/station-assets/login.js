@@ -4095,7 +4095,10 @@ async function Zo(e) {
 		return;
 	}
 	let t = e.name === "NotAllowedError" || e.code === "ERROR_CEREMONY_ABORTED" || e.code === "ERROR_PASSTHROUGH_SEE_CAUSE" && e.cause?.name === "NotAllowedError";
-	t && J.authenticator && J.enrolled ? (await Yo(), Y("")) : Y(t ? "Passkey verification was cancelled or timed out. Try again or use your recovery code." : e.message || "Unable to verify. Please try again.", !0);
+	t && J.authenticator && J.enrolled ? (J = {
+		...J,
+		offerPasskeyAfterAuthenticator: !0
+	}, await Yo(), Y("")) : Y(t ? "Passkey verification was cancelled or timed out. Try again or use your recovery code." : e.message || "Unable to verify. Please try again.", !0);
 }
 async function Q(e) {
 	if (G) return;
@@ -4206,7 +4209,10 @@ H("factor-chooser-back").onclick = () => {
 		await $(e === "confirm" ? "/totp/confirm" : "/totp/verify", { code: t }), H("authenticator-code").value = "", J = {
 			...J,
 			authenticator: !0
-		}, !J.enrolled || !Go(J.credentialIds || []) ? (q = !1, X("device-passkey-panel"), Y("")) : ($o(), await es());
+		}, J.offerPasskeyAfterAuthenticator || !J.enrolled || !Go(J.credentialIds || []) ? (J = {
+			...J,
+			offerPasskeyAfterAuthenticator: !1
+		}, q = !1, X("device-passkey-panel"), Y("")) : ($o(), await es());
 	});
 }, H("passkey-action").onclick = () => Q(async () => {
 	if (Y(K ? "Follow your device instructions to create a passkey…" : "Confirm on your device…"), K) return ts(H("passkey-name").value.trim());

@@ -158,6 +158,7 @@ async function friendlyError(error) {
   if (duplicate) { offerDevicePasskey = false; message('A passkey for this account is already saved in the selected authenticator. You can continue, or choose another device to add a different passkey.'); return; }
   const cancelled = error.name === 'NotAllowedError' || error.code === 'ERROR_CEREMONY_ABORTED' || error.code === 'ERROR_PASSTHROUGH_SEE_CAUSE' && error.cause?.name === 'NotAllowedError';
   if (cancelled && factorState.authenticator && factorState.enrolled) {
+    factorState = { ...factorState, offerPasskeyAfterAuthenticator: true };
     await openAuthenticator();
     message('');
     return;
@@ -262,7 +263,8 @@ $('authenticator-form').onsubmit = event => { event.preventDefault(); action(asy
   await api(mode === 'confirm' ? '/totp/confirm' : '/totp/verify', { code });
   $('authenticator-code').value = '';
   factorState = { ...factorState, authenticator: true };
-  if (!factorState.enrolled || !deviceHasPasskey(factorState.credentialIds || [])) {
+  if (factorState.offerPasskeyAfterAuthenticator || !factorState.enrolled || !deviceHasPasskey(factorState.credentialIds || [])) {
+    factorState = { ...factorState, offerPasskeyAfterAuthenticator: false };
     offerDevicePasskey = false;
     show('device-passkey-panel');
     message('');
