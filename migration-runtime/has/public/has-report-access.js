@@ -12,5 +12,27 @@
   if(!response.ok){const data=await response.json().catch(()=>({}));throw Object.assign(Error(data.error||'Live updates are unavailable.'),{status:response.status});}return response;
  };
  const publish=detail=>{window.hasReportContext=detail;const admin=document.getElementById('profile-admin-nav');if(admin&&typeof detail.canAdmin==='boolean')admin.hidden=!detail.canAdmin;document.querySelectorAll('[data-checklist-access]').forEach(link=>{link.hidden=!detail.canChecklist;if(['/has-checklist','/has-checklist.html'].includes(location.pathname)){link.classList.add('is-active');link.setAttribute('aria-current','page');}});window.dispatchEvent(new CustomEvent('has-report-context',{detail}));};
- auth?.onAuthStateChanged(async user=>{const current=++generation;document.querySelectorAll('[data-report-access]').forEach(a=>a.hidden=true);publish({error:user?'Checking report access…':'Please sign in first.'});if(!user)return;try{const context=await window.hasReportRequest('/context');if(current!==generation)return;document.querySelectorAll('[data-report-access]').forEach(a=>a.hidden=new URL(a.href,location.href).searchParams.has('kind')?!context.permissions[new URL(a.href,location.href).searchParams.get('kind')]:!Object.values(context.permissions).some(Boolean));publish(context);}catch(error){if(current===generation)publish({error:error.message});}});
+ const accountHeader=()=>window.workspaceHeaders?.()['X-Workspace-Account']||'';
+ function accountReady(){
+  if(window.workspaceAccountReady)return Promise.resolve();
+  return new Promise(resolve=>{const finish=()=>{clearTimeout(timer);window.removeEventListener('workspace-account-ready',finish);resolve();};const timer=setTimeout(finish,2000);window.addEventListener('workspace-account-ready',finish);});
+ }
+ async function load(user,attempt=0){
+  const current=++generation;
+  document.querySelectorAll('[data-report-access]').forEach(a=>a.hidden=true);
+  publish({error:user?'Checking report access…':'Please sign in first.'});
+  if(!user)return;
+  await accountReady();
+  if(current!==generation||auth.currentUser!==user)return;
+  const scope=accountHeader();
+  try{
+   const context=await window.hasReportRequest('/context');
+   if(current!==generation||auth.currentUser!==user)return;
+   if(accountHeader()!==scope&&attempt<2)return load(user,attempt+1);
+   document.querySelectorAll('[data-report-access]').forEach(a=>a.hidden=new URL(a.href,location.href).searchParams.has('kind')?!context.permissions[new URL(a.href,location.href).searchParams.get('kind')]:!Object.values(context.permissions).some(Boolean));
+   publish(context);
+  }catch(error){if(current===generation)publish({error:error.message});}
+ }
+ auth?.onAuthStateChanged(user=>{void load(user);});
+ window.addEventListener('workspace-account-ready',()=>{const user=auth?.currentUser;if(user)void load(user);});
 })();

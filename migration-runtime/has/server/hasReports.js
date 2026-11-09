@@ -14,10 +14,12 @@ const unavailable=()=>fail('Reports are temporarily unavailable. Please retry la
 function excel(){try{return require('exceljs');}catch(error){console.error('HAS report Excel dependency:',error);unavailable();}}
 const DA_ROLES=['Lead','Supervisor','Senior Supervisor','Duty Manager','Business Manager','Airport Operations Manager','Airport Manager','Interim General Manager','General Manager','Regional Manager'];
 const permissionPolicy=require('../public/employee-permissions');
-function access(employee){const main=employee&&(employee.isServerOwner||require('./serverOwners').isOwner(employee.loginId)||!groups.isHeadquarter(employee));return {da:Boolean(main&&permissionPolicy.allowed(employee,'report.da')),wwh:Boolean(main&&permissionPolicy.allowed(employee,'report.wwh'))};}
-function canDashboard(employee){return Boolean(employee&&(employee.isServerOwner||require('./serverOwners').isOwner(employee.loginId)||!groups.isHeadquarter(employee))&&permissionPolicy.allowed(employee,'report.dashboard'));}
-function canHrSafety(employee){return Boolean(employee&&(employee.isServerOwner||require('./serverOwners').isOwner(employee.loginId)||!groups.isHeadquarter(employee))&&permissionPolicy.allowed(employee,'report.hrSafety'));}
-function canChecklistManage(employee){return Boolean(employee&&(employee.isServerOwner||require('./serverOwners').isOwner(employee.loginId)||!groups.isHeadquarter(employee))&&permissionPolicy.allowed(employee,'checklist.supervisor'));}
+function stationReport(employee){return Boolean(employee&&(employee.reportAdmin||employee.isServerOwner||require('./serverOwners').isOwner(employee.loginId)||!groups.isHeadquarter(employee)));}
+function roleAllows(employee,key){return Boolean(employee?.reportAdmin||permissionPolicy.allowed(employee,key));}
+function access(employee){const main=stationReport(employee);return {da:Boolean(main&&roleAllows(employee,'report.da')),wwh:Boolean(main&&roleAllows(employee,'report.wwh'))};}
+function canDashboard(employee){return Boolean(stationReport(employee)&&roleAllows(employee,'report.dashboard'));}
+function canHrSafety(employee){return Boolean(stationReport(employee)&&roleAllows(employee,'report.hrSafety'));}
+function canChecklistManage(employee){return Boolean(stationReport(employee)&&roleAllows(employee,'checklist.supervisor'));}
 function monthFormat(cell,name){cell.style={...cell.style,numFmt:'"'+name.toUpperCase()+'"-yy'};}
 async function template(kind,month,scope,extraRows={}){
  const {year,name}=reportMonth(month);
@@ -57,9 +59,9 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,liveHe
    db=candidate;ownsDatabase=owned;return db;
   }catch(error){if(owned&&candidate?.open)candidate.close();console.error('HAS report database initialization:',error);unavailable();}
  }
- app.use('/has-report-api',async(req,res,next)=>{res.set('Cache-Control','private, no-store');try{req.reportUser={...await authenticate(req),workspaceScope:req.get('X-Workspace-Account')||null};next();}catch{res.status(401).json({error:'Sign in required.'});}});
- const context=user=>{const employee=require('./workspaceScope').scopeEmployee(profiles.linked(user),user.workspaceScope);if(!employee)fail('Link your employee profile first.',403);return {employee,scope:groups.scope(employee),permissions:{...access(employee),terrific:canDashboard(employee),expense:canDashboard(employee)}};};
- const authorize=req=>{const ctx=context(req.reportUser);if(!['da','wwh',...forms.kinds].includes(req.params.kind))fail('Unknown report type.',404);if(!ctx.permissions[req.params.kind])fail('Report access denied for your Main Account position.',403);return ctx;};
+ app.use('/has-report-api',async(req,res,next)=>{res.set('Cache-Control','private, no-store');try{req.reportUser=require('./workspaceScope').attachWorkspace(req,await authenticate(req));next();}catch{res.status(401).json({error:'Sign in required.'});}});
+ const context=user=>{const employee=require('./workspaceScope').scopeReportEmployee(profiles.linked(user),user,user.workspaceScope,require('./workspaceScope').knownReportAccounts(employees));if(!employee)fail('Link your employee profile first.',403);return {employee,scope:groups.scope(employee),permissions:{...access(employee),terrific:canDashboard(employee),expense:canDashboard(employee)}};};
+ const authorize=req=>{const ctx=context(req.reportUser);if(!['da','wwh',...forms.kinds].includes(req.params.kind))fail('Unknown report type.',404);if(!ctx.permissions[req.params.kind])fail('Report access denied for this account.',403);return ctx;};
  const key=scope=>JSON.stringify([scope.station,scope.account]);
  const read=(scope,kind,month)=>{const row=database().prepare('SELECT data FROM has_reports WHERE scope=? AND kind=? AND month=?').get(key(scope),kind,month);const data=row?JSON.parse(row.data):{revision:0,values:{}};if(['da','wwh'].includes(kind))delete data.values[kind==='wwh'?'B1':'C4'];if(kind==='wwh')for(const [old,target] of [['A31','A32'],['A38','A39'],['A47','A48'],['A50','A51'],['A53','B54']]){const value=data.values[old];if(typeof value==='string'&&!data.values[target]&&!/^(?:ADDITIONAL\s+)?COMMENTS:\s*(?:NIL)?$/i.test(value.trim()))data.values[target]=value.replace(/^(?:ADDITIONAL\s+)?COMMENTS:\s*/i,'');}return data;};
  const live=require('./hasReportLive').createReportLive({context,read,heartbeatMs:liveHeartbeatMs});
@@ -89,7 +91,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,liveHe
   model.daRevision=saved.revision;return source;
  };
  app.get('/has-report-api/dashboard/:year',handler(async(req,res)=>{
-  const ctx=context(req.reportUser);if(!canDashboard(ctx.employee))fail('Dashboard access requires Supervisor or above in your Main Account.',403);
+  const ctx=context(req.reportUser);if(!canDashboard(ctx.employee))fail('Dashboard access requires Supervisor or above for this account.',403);
   if(!/^\d{4}$/.test(req.params.year)||+req.params.year<2026)fail('Select a year from 2026 onward.');
   const year=+req.params.year,months=[],hoursCache=new Map();
   for(let m=1;m<=12;m++){
@@ -111,7 +113,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,liveHe
    if(!row.hasDA){row.balanceHours=null;row.budgetHours=null;}
    months.push(row);
   }
-  const latest=context(req.reportUser);if(!canDashboard(latest.employee)||key(latest.scope)!==key(ctx.scope))fail('Your Main Account access changed. Reload the page.',403);
+  const latest=context(req.reportUser);if(!canDashboard(latest.employee)||key(latest.scope)!==key(ctx.scope))fail('Your account access changed. Reload the page.',403);
   res.json({year,scope:ctx.scope,months,generatedAt:new Date().toISOString(),basis:'budgetHours + rechargeHours - actualHours'});
  }));
  recharge.register(app,{context,database,read,key,handler,template,live});

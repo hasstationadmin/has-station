@@ -1,13 +1,13 @@
-@import url('/home.css?v=20261030-mobile-navigation');
+@import url('/home.css?v=20261109-hallmark-logo');
 @import url('/approval-glass.css?v=20261030-status-icons');
 
 /* The home design system surrounds existing editors without changing their geometry or data. */
 html:has(body.workspace-glass){color-scheme:light;background:#dce9fc}
 body.workspace-glass.profile-page{display:flow-root;min-width:320px;min-height:100vh;margin:0;background:#dce9fc;color:#18365d;font-family:Inter,"Segoe UI",Arial,sans-serif;--profile-border:#d8e6fa;--profile-muted:#7186a3}
-.workspace-glass.profile-page .app-frame{background:#eaf2ff;grid-template-rows:98px 1fr;min-width:0}
-.workspace-glass.profile-page .profile-topbar{position:relative;inset:auto;width:auto;height:98px;min-height:0;display:flex;align-items:center;gap:30px;padding:14px 30px;border:0;border-bottom:1px solid #ffffffc4;background:linear-gradient(105deg,#ffffffb8,#e6f0ff80);box-shadow:none;z-index:40}
-.workspace-glass .home-brand{min-width:0;flex:none;margin:0}
-.workspace-glass .home-brand img{width:178px;height:76px;object-fit:contain}
+.workspace-glass.profile-page .app-frame{background:#eaf2ff;grid-template-rows:112px 1fr;min-width:0}
+.workspace-glass.profile-page .profile-topbar{position:relative;inset:auto;width:auto;height:112px;min-height:0;display:flex;align-items:center;gap:30px;padding:12px 30px;border:0;border-bottom:1px solid #ffffffc4;background:linear-gradient(105deg,#ffffffb8,#e6f0ff80);box-shadow:none;z-index:40}
+.workspace-glass .home-brand{min-width:0;flex:none;margin:0;width:156px;height:84px}
+.workspace-glass .home-brand img{width:156px;height:84px;object-fit:contain;object-position:left center}
 .workspace-glass.profile-page .profile-sidebar{position:relative;inset:auto;display:flex;flex-direction:column;width:100%;padding:27px 13px 24px 20px;overflow:visible;background:transparent;border:0;border-right:1px solid #ffffffb3;min-height:0;z-index:25}
 .workspace-glass.profile-page .profile-shell{grid-column:2;grid-row:2;display:block;min-width:0;width:auto;max-width:none;margin:0!important;padding:24px 28px 32px 24px;background:transparent;color:#18365d}
 .workspace-glass.profile-page .profile-sidebar nav{display:flex;flex-direction:column;gap:7px}
@@ -64,12 +64,12 @@ body.workspace-glass.profile-page{display:flow-root;min-width:320px;min-height:1
  .workspace-glass.sidebar-collapsed .profile-sidebar nav a>span:not(.art-icon):not(.request-alert){display:none}
  .workspace-glass.sidebar-collapsed .profile-sidebar .home-team-art,.workspace-glass.sidebar-collapsed .sidebar-footer,.workspace-glass.sidebar-collapsed .sidebar-caption{display:none}
 }
-@media(max-width:1100px) and (min-width:761px){.workspace-glass.profile-page .profile-topbar{gap:18px;padding:12px 22px}.workspace-glass .home-brand{width:150px}.workspace-glass .home-brand img{width:145px}.workspace-glass .top-nav{margin-left:0;gap:4px}.workspace-glass .department-nav>summary{min-width:65px;padding:0 10px}.workspace-glass .profile-shell{padding-right:20px}}
+@media(max-width:1100px) and (min-width:761px){.workspace-glass.profile-page .profile-topbar{gap:18px;padding:12px 22px}.workspace-glass .home-brand{width:132px;height:76px}.workspace-glass .home-brand img{width:132px;height:76px;object-fit:contain;object-position:left center}.workspace-glass .top-nav{margin-left:0;gap:4px}.workspace-glass .department-nav>summary{min-width:65px;padding:0 10px}.workspace-glass .profile-shell{padding-right:20px}}
 @media(max-width:760px){
  .workspace-glass.profile-page .app-frame{display:block}
  .workspace-glass.profile-page .profile-topbar{display:grid;position:relative;grid-template-columns:44px minmax(0,1fr) 44px;grid-template-rows:68px 40px;gap:3px 8px;height:auto;min-height:0;padding:7px 14px 9px}
- .workspace-glass .home-brand{grid-column:1/-1;grid-row:1;justify-self:center;width:120px;height:64px}
- .workspace-glass .home-brand img{width:120px;height:64px}
+ .workspace-glass .home-brand{grid-column:1 / 3;grid-row:1;justify-self:start;align-self:center;width:108px;height:64px;z-index:1}
+ .workspace-glass .home-brand img{width:108px;height:64px;object-fit:contain;object-position:left center}
  .workspace-glass .profile-topbar>#flight-account{grid-column:3;grid-row:1;justify-self:end;margin:0}
  .workspace-glass .profile-topbar .menu-toggle{grid-column:1;grid-row:2;display:grid;place-items:center;width:38px;height:38px;padding:2px;border:1px solid #fff;border-radius:12px;background:linear-gradient(140deg,#ffffffc4,#d2e5ff9c);box-shadow:inset 0 1px white,0 4px 10px #4d7fbd20}
  .workspace-glass .profile-topbar .menu-icon{width:32px;height:32px;stroke:none;fill:none}

@@ -16,9 +16,9 @@ for (const file of [...walk(path.join(root, 'has/server')), ...walk(pub)].filter
 for (const file of walk(pub).filter(file => /\.(?:js|html|css|webmanifest)$/.test(file))) {
   let text = fs.readFileSync(file, 'utf8');
   text = text.replaceAll('https://api.mufcapp.net', 'https://has-station.com').replaceAll('https://www.mufcapp.net', 'https://has-station.com').replaceAll('https://mufcapp.net', 'https://has-station.com');
-  text = text.replaceAll('/assets/home-hallmark-transparent-v1.png', '/assets/has-station-logo-transparent-v2.png')
-    .replaceAll('/assets/hallmark-company-login.jpg', '/assets/has-station-logo-transparent-v2.png')
-    .replaceAll('/assets/has-station-logo-v1.png', '/assets/has-station-logo-transparent-v2.png');
+  text = text.replaceAll('/assets/hallmark-company-login.jpg', '/assets/home-hallmark-transparent-v1.png')
+    .replaceAll('/assets/has-station-logo-transparent-v2.png', '/assets/home-hallmark-transparent-v1.png')
+    .replaceAll('/assets/has-station-logo-v1.png', '/assets/home-hallmark-transparent-v1.png');
   fs.writeFileSync(file, text);
 }
 let login = fs.readFileSync(path.join(pub, 'has-login.html'), 'utf8');
@@ -27,7 +27,7 @@ login = login.replace(/<meta\b[^>]*(?:property="og:(?:title|site_name|image|url|
 login = login.replace('</head>', '<meta property="og:title" content="HAS-Station Sign in"><meta property="og:site_name" content="HAS-Station"><meta property="og:type" content="website"><meta property="og:url" content="https://has-station.com/has-login.html"><meta property="og:image" content="https://has-station.com/assets/station-icons/has-station-transparent-v2-512.png"><meta name="twitter:title" content="HAS-Station Sign in"></head>');
 login = login.replace(/<link[^>]*href="\/station-assets\/login\.css(?:\?[^" ]*)?"[^>]*>/g, '').replace(/<script[^>]*src="\/station-assets\/login\.js(?:\?[^" ]*)?"[^>]*><\/script>/g, '');
 login = login.replace(/<script[^>]*src="(?:https:\/\/www\.gstatic\.com\/firebasejs\/[^" ]+|\/__\/firebase\/init\.js|\/has-login\.js[^" ]*)"[^>]*><\/script>/g, '');
-login = login.replace('</head>', '<link rel="stylesheet" href="/station-assets/login.css?v=20261108-passkeys"><script type="module" src="/station-assets/login.js?v=20261108-passkeys"></script></head>');
+login = login.replace('</head>', '<link rel="stylesheet" href="/station-assets/login.css?v=20261109-authenticator"><script type="module" src="/station-assets/login.js?v=20261109-authenticator"></script></head>');
 fs.writeFileSync(path.join(pub, 'has-login.html'), login);
 fs.writeFileSync(path.join(pub, 'has-network.js'), 'window.MU_API_BASE=location.origin;\n');
 fs.writeFileSync(path.join(pub, 'station-runtime.js'), `(() => {
