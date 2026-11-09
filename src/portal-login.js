@@ -22,7 +22,7 @@ form.insertAdjacentHTML('afterend', `
   <img id="authenticator-qr" alt="" width="220" height="220" hidden>
   <p id="authenticator-secret" hidden></p>
   <form id="authenticator-form"><label>6-digit code<input id="authenticator-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,8}" maxlength="8" required></label><button type="submit">Verify code</button></form>
-  <button id="authenticator-back" class="login-link" type="button">Choose another method</button>
+  <button id="authenticator-lost" class="login-link" type="button">Authenticator deleted? Rebind securely</button><button id="authenticator-back" class="login-link" type="button">Choose another method</button>
 </section>
 <section id="passkey-panel" hidden aria-labelledby="passkey-title">
   <h3 id="passkey-title">Verify your passkey</h3><p id="passkey-description"></p>
@@ -35,7 +35,7 @@ form.insertAdjacentHTML('afterend', `
   <button id="factor-back" class="login-link" type="button">Choose another method</button>
 </section>
 <section id="recovery-codes-panel" hidden><h3>Save your recovery codes</h3><p>Each code works once, after your email and password. Keep them somewhere safe, separate from your passkey device. These codes are shown only now.</p><pre id="recovery-codes"></pre><button id="download-codes" type="button">Download codes</button><label class="save-codes"><input id="codes-saved" type="checkbox">I have saved my recovery codes</label><button id="codes-continue" type="button" disabled>Continue</button></section>
-<section id="security-panel" hidden><h3>Passkeys</h3><p>Each phone, computer, or security key can have its own passkey.</p><ul id="passkey-list"></ul><p id="recovery-count"></p><label>Name a new passkey<input id="backup-name" maxlength="80" placeholder="This phone or computer" autocomplete="off"></label><button id="add-passkey" type="button">Add a passkey for this device</button><button id="rotate-codes" class="login-link" type="button">Replace recovery codes</button><button id="security-continue" type="button">Continue to HAS-STATION</button></section>
+<section id="security-panel" hidden><h3>Passkeys</h3><p>Each phone, computer, or security key can have its own passkey.</p><ul id="passkey-list"></ul><p id="recovery-count"></p><label>Name a new passkey<input id="backup-name" maxlength="80" placeholder="This phone or computer" autocomplete="off"></label><button id="add-passkey" type="button">Add this device</button><button id="add-other-passkey" type="button">Add a phone or another device</button><button id="rotate-codes" class="login-link" type="button">Replace recovery codes</button><button id="security-continue" type="button">Continue to HAS-STATION</button></section>
 <section id="device-passkey-panel" hidden><h3>Add a passkey for this device</h3><p>This phone or computer does not have a passkey yet. Add one to sign in with Face ID, Windows Hello, or a fingerprint next time.</p><label>Name this passkey<input id="device-passkey-name" maxlength="80" placeholder="This phone or computer" autocomplete="off"></label><button id="save-device-passkey" type="button">Add a passkey</button><button id="skip-device-passkey" class="login-link" type="button">Not now</button></section>
 <div id="login-tools"><button id="verify-email" class="login-link" type="button" hidden>Send verification email</button><button id="reset-password" class="login-link" type="button">Forgot password?</button><button id="switch-account" class="login-link" type="button" hidden>Sign in with another account</button></div>`);
 const $ = id => document.getElementById(id);
@@ -65,6 +65,7 @@ function show(panel) {
   $('switch-account').hidden = panel === 'has-login-form';
 }
 function promptPasskey(state) {
+  $('passkey-action').hidden = false;
   enrolling = !state.enrolled || state.recovery;
   show('passkey-panel');
   $('passkey-title').textContent = enrolling ? 'Create your passkey' : 'Verify your passkey';
@@ -108,6 +109,8 @@ function showChooser(state) {
   else message('No verification method is available for this account. Contact your administrator.', true);
 }
 async function openAuthenticator({ verifiedPasskey = false } = {}) {
+  const replacing = verifiedPasskey && factorState.replaceTotp;
+  if (replacing) factorState = { ...factorState, authenticator: false, replaceTotp: false };
   if (!factorState.authenticator && factorState.enrolled && !verifiedPasskey) {
     factorState = { ...factorState, enrollTotp: true };
     promptPasskey(factorState);
@@ -175,10 +178,11 @@ async function security() {
   totp.textContent = data.authenticator ? 'Reset Microsoft Authenticator' : 'Set up Microsoft Authenticator';
   totp.onclick = () => action(async () => {
     if (data.authenticator && !window.confirm('Reset Microsoft Authenticator? The current app entry will stop working until you verify a new code.')) return;
-    if (data.authenticator) await api('/totp/reset', {});
+    // Keep the old binding active until the replacement code is confirmed.
     factorState = { ...factorState, authenticator: false };
     await openAuthenticator();
   });
+  document.getElementById('manage-authenticator')?.remove(); totp.id = 'manage-authenticator';
   $('recovery-count').before(totp);
 }
 function maybeOfferDevicePasskey() { offerDevicePasskey = localPasskeyIds() !== null && !deviceHasPasskey(factorState.credentialIds || []); }
@@ -188,8 +192,9 @@ async function finish() {
   if (offerDevicePasskey) { offerDevicePasskey = false; show('device-passkey-panel'); message(''); return; }
   enter();
 }
-async function register(name) {
+async function register(name, otherDevice = false) {
   const request = await api('/register/options', {});
+  if (otherDevice) { request.options.authenticatorSelection = { ...request.options.authenticatorSelection, authenticatorAttachment: 'cross-platform' }; request.options.hints = ['hybrid', 'security-key']; }
   const response = await startRegistration({ optionsJSON: request.options });
   const result = await api('/register/verify', { requestId: request.requestId, response, name });
   rememberPasskey(result.credentialId);
@@ -262,6 +267,8 @@ $('download-codes').onclick = () => {
   const url = URL.createObjectURL(blob), link = document.createElement('a');
   link.href = url; link.download = 'HAS-STATION-recovery-codes.txt'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
+$('add-other-passkey').onclick = () => action(async () => { message('On this computer, choose another device in the system prompt. Scan the computer QR code with your phone, keep Bluetooth on, and save the passkey on your phone.'); await register($('backup-name').value.trim() || 'Phone or other device', true); });
+$('authenticator-lost').onclick = () => { if (factorState.enrolled) { factorState = { ...factorState, enrollTotp: true, replaceTotp: true }; promptPasskey(factorState); $('passkey-description').textContent = 'Verify your saved passkey first, then scan a new Authenticator setup QR code. If no passkey is accessible, use a recovery code below or contact your administrator.'; } else { promptPasskey({ ...factorState, enrolled: true }); $('passkey-action').hidden = true; $('recovery-form').hidden = false; message('Use a saved recovery code to enroll a replacement passkey, then open security settings to rebind Authenticator. Without a recovery code, contact your administrator for identity verification.'); } };
 $('add-passkey').onclick = () => action(() => register($('backup-name').value.trim()));
 $('save-device-passkey').onclick = () => action(() => register($('device-passkey-name').value.trim()));
 $('skip-device-passkey').onclick = () => { offerDevicePasskey = false; enter(); };
