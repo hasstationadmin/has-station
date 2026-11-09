@@ -4,13 +4,16 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { parseHTML } from 'linkedom';
 
-async function loginFixture(result = { ok: true, body: { verified: true } }) {
+async function loginFixture(result = { ok: true, body: { verified: true } }, localIds, overrides = {}) {
   const { window, document } = parseHTML(fs.readFileSync('migration-runtime/has/public/has-login.html', 'utf8'));
   const requests = [], destinations = [];
   let authChanged;
-  const user = { getIdToken: async () => 'identity-token' };
+  const local = new Map();
+  if (localIds !== undefined) local.set('has-device-passkeys:test-user', JSON.stringify(localIds));
+  const localStorage = { getItem: key => local.get(key) ?? null, setItem: (key, value) => local.set(key, String(value)) };
+  const user = { uid: 'test-user', getIdToken: async () => 'identity-token' };
   const context = {
-    window, document, URLSearchParams, browserSupportsWebAuthn: () => true, startRegistration: async () => ({}), startAuthentication: async () => ({}),
+    window, document, localStorage, URLSearchParams, browserSupportsWebAuthn: () => true, startRegistration: overrides.startRegistration || (async () => ({})), startAuthentication: async () => ({}),
     location: { search: '?next=%2Fhas-report', replace: value => destinations.push(value) },
     initializeApp: () => ({}), getAuth: () => ({}),
     setPersistence: async () => {}, browserSessionPersistence: 'session',
@@ -58,7 +61,7 @@ test('existing Firebase sessions also enter through the server identity check', 
 });
 
 test('a password identity without a verified second step chooses passkey or Microsoft Authenticator', async () => {
-  const f = await loginFixture({ ok: true, body: { enrolled: true, authenticator: true, verified: false } });
+  const f = await loginFixture({ ok: true, body: { enrolled: true, authenticator: true, credentialIds: ['test-credential'], verified: false } }, ['test-credential']);
   await f.document.getElementById('has-login-form').onsubmit({ preventDefault() {} });
   assert.deepEqual(f.destinations, []);
   const chooser = f.document.getElementById('factor-chooser');
@@ -76,24 +79,65 @@ test('a password identity without a verified second step chooses passkey or Micr
   assert.equal(f.document.getElementById('use-recovery').hidden, false);
 });
 
+test('a browser without a remembered passkey skips the QR picker and verifies Authenticator first', async () => {
+  const f = await loginFixture(url => ({ ok: true, json: async () => url === '/auth-api/status'
+    ? { enrolled: true, authenticator: true, credentialIds: ['registered-on-computer'], verified: false }
+    : { ok: true } }), []);
+  await f.document.getElementById('has-login-form').onsubmit({ preventDefault() {} });
+  await f.document.getElementById('choose-passkey').onclick();
+  assert.equal(f.document.getElementById('authenticator-panel').hidden, false);
+  assert.equal(f.document.getElementById('passkey-panel').hidden, true);
+  assert.equal(f.document.getElementById('authenticator-form').dataset.mode, 'verify');
+  assert.equal(f.requests.some(request => request.url === '/auth-api/authenticate/options'), false);
+});
+
+test('canceling the optional new-device passkey prompt completes Authenticator sign-in', async () => {
+  const f = await loginFixture(url => ({ ok: true, json: async () => url === '/auth-api/status'
+    ? { enrolled: true, authenticator: true, credentialIds: ['registered-on-computer'], verified: false }
+    : url === '/auth-api/register/options' ? { options: {}, requestId: 'register-request' } : {} }), [], {
+    startRegistration: async () => { const error = new Error('Canceled'); error.name = 'NotAllowedError'; throw error; },
+  });
+  await f.document.getElementById('has-login-form').onsubmit({ preventDefault() {} });
+  await f.document.getElementById('choose-passkey').onclick();
+  const form = f.document.getElementById('authenticator-form');
+  form.dataset.mode = 'verify';
+  f.document.getElementById('authenticator-code').value = '123456';
+  await form.onsubmit({ preventDefault() {} });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(f.destinations, ['/has-report']);
+  assert.equal(f.requests.some(request => request.url === '/auth-api/totp/verify'), true);
+  assert.equal(f.requests.some(request => request.url === '/auth-api/register/options'), true);
+});
+
 test('first enrollment requires saving recovery codes before the login UI continues', async () => {
   const calls = [];
   const f = await loginFixture(url => {
     calls.push(url);
-    const body = url === '/auth-api/status' ? { enrolled: false, verified: false }
+    const body = url === '/auth-api/status' ? { enrolled: false, authenticator: false, verified: false }
+      : url === '/auth-api/totp/enroll' ? { enrolling: true, secret: 'TEST SECRET', qr: '' }
       : url === '/auth-api/register/options' ? { options: {}, requestId: 'request' }
-      : { recoveryCodes: ['1111-2222-test-recovery-code'] };
+      : url === '/auth-api/register/verify' ? { recoveryCodes: ['1111-2222-test-recovery-code'], credentialId: 'first-device' } : {};
     return { ok: true, json: async () => body };
   });
   await f.document.getElementById('has-login-form').onsubmit({ preventDefault() {} });
-  f.document.getElementById('choose-passkey').onclick();
-  assert.equal(f.document.getElementById('passkey-action').textContent, 'Create a passkey');
-  await f.document.getElementById('passkey-action').onclick();
+  assert.equal(f.document.getElementById('choose-passkey'), null);
+  assert.ok(f.document.getElementById('choose-authenticator-setup'));
+  f.document.getElementById('choose-authenticator-setup').onclick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.document.getElementById('authenticator-form').dataset.mode, 'confirm');
+  f.document.getElementById('authenticator-code').value = '123456';
+  f.document.getElementById('authenticator-form').onsubmit({ preventDefault() {} });
+  await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(f.destinations, []);
   assert.equal(f.document.getElementById('recovery-codes-panel').hidden, false);
   assert.equal(f.document.getElementById('codes-continue').disabled, true);
   assert.equal(f.document.getElementById('recovery-codes').textContent, '1111-2222-test-recovery-code');
-  assert.deepEqual(calls, ['/auth-api/status', '/auth-api/register/options', '/auth-api/register/verify']);
+  assert.deepEqual(calls, ['/auth-api/status', '/auth-api/totp/enroll', '/auth-api/totp/confirm', '/auth-api/register/options', '/auth-api/register/verify']);
+  f.document.getElementById('codes-saved').checked = true;
+  f.document.getElementById('codes-saved').onchange();
+  f.document.getElementById('codes-continue').onclick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(f.destinations, ['/has-report']);
 });
 
 test('authenticator setup is offered after password only when no passkey exists', async () => {

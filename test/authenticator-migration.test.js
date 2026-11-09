@@ -49,7 +49,7 @@ test('an enabled authenticator imports as active and verifies with the same 30-s
     assert.equal(store.status({ ...owner, uid: 'pending-a' }, '').authenticator, false);
     assert.equal(store.db.prepare('SELECT confirmed,last_counter FROM passkey_totp WHERE uid=?').get('owner').confirmed, 1);
     const verified = store.verifyTotp(owner, hotp(decodeBase32(activeSecret), step));
-    assert.equal(store.validSession(owner, verified.token), true);
+    assert.equal(store.validSession(owner, verified.token), false, 'an Authenticator-only setup session must add a passkey before using the portal');
     assert.throws(() => store.verifyTotp(owner, hotp(decodeBase32(activeSecret), step)), error => error.code === 'TOTP_REPLAY');
     assert.throws(() => store.verifyTotp({ ...owner, uid: 'used' }, hotp(decodeBase32(usedSecret), step)), error => error.code === 'TOTP_REPLAY');
     store.close();

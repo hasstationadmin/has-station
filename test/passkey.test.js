@@ -6,6 +6,7 @@ import express from 'express';
 import { createPasskeyStore } from '../server/passkey-store.js';
 import { createAuthenticator, createPasskeyAuthenticator } from '../server/authentication.js';
 import { passkeyRoutes, passkeyToken } from '../server/passkey-routes.js';
+import { decodeBase32, hotp } from '../server/totp.js';
 
 const origin = 'https://has-station.com';
 const hash = value => crypto.createHash('sha256').update(value).digest();
@@ -37,11 +38,18 @@ function fixture() {
   const user = { uid: 'user-a', email: 'staff@example.invalid', emailVerified: true, authTime: Math.floor(now/1000) };
   const store = createPasskeyStore({ filename: ':memory:', origin, now: () => now });
   const flow = 'browser-a';
+  const enrollAuthenticator = async () => {
+    const setup = await store.beginTotp(user, '');
+    const secret = setup.secret.replaceAll(' ', '');
+    const code = hotp(decodeBase32(secret), Math.floor(now/30000));
+    return store.confirmTotp(user, code, '');
+  };
   const enroll = async (d = device(), token) => {
+    if (!store.status(user, token || '').authenticator) token = (await enrollAuthenticator()).token;
     const request = await store.registrationOptions(user, flow, token);
     return { d, ...(await store.register(user, flow, token, { requestId: request.requestId, response: d.register(request.options), name: 'Phone' })) };
   };
-  return { store, user, flow, enroll, advance: ms => { now += ms; } };
+  return { store, user, flow, enroll, enrollAuthenticator, advance: ms => { now += ms; } };
 }
 
 test('real WebAuthn registration, signature verification and credential counters', async t => {
@@ -61,23 +69,36 @@ test('real WebAuthn registration, signature verification and credential counters
   await assert.rejects(f.store.authenticate(f.user, f.flow, { requestId: next.requestId, response: first.d.authenticate(next.options,1) }), /Verification failed/);
 });
 
+test('Authenticator enrollment is required before the first passkey and setup sessions cannot access business APIs', async t => {
+  const f = fixture(); t.after(() => f.store.close());
+  await assert.rejects(f.store.registrationOptions(f.user, f.flow, ''), { code: 'TOTP_REQUIRED' });
+  const auth = await f.enrollAuthenticator();
+  assert.equal(f.store.validSession(f.user, auth.token), false);
+  assert.equal(f.store.status(f.user, auth.token).verified, false);
+  const first = await f.enroll(device(), auth.token);
+  assert.equal(f.store.validSession(f.user, first.token), true);
+  assert.equal(f.store.status(f.user, first.token).verified, true);
+});
+
 test('registration rejects wrong origins and missing device user verification', async t => {
   const f = fixture(); t.after(() => f.store.close());
+  const auth = await f.enrollAuthenticator();
   for (const overrides of [{ client: { origin: 'https://evil.invalid' } }, { flags: 0x41 }]) {
-    const d = device(), request = await f.store.registrationOptions(f.user, f.flow);
-    await assert.rejects(f.store.register(f.user, f.flow, '', { requestId: request.requestId, response: d.register(request.options,overrides) }), /Verification failed/);
+    const d = device(), request = await f.store.registrationOptions(f.user, f.flow, auth.token);
+    await assert.rejects(f.store.register(f.user, f.flow, auth.token, { requestId: request.requestId, response: d.register(request.options,overrides) }), /Verification failed/);
   }
   assert.equal(f.store.status(f.user,'').enrolled, false);
 });
 
 test('reopening enrollment does not invalidate the first challenge and concurrent enrollment cannot overwrite it', async t => {
   const f = fixture(); t.after(() => f.store.close());
-  const first = await f.store.registrationOptions(f.user,f.flow);
-  const second = await f.store.registrationOptions(f.user,f.flow);
+  const auth = await f.enrollAuthenticator();
+  const first = await f.store.registrationOptions(f.user,f.flow,auth.token);
+  const second = await f.store.registrationOptions(f.user,f.flow,auth.token);
   const a = device(), b = device();
   const results = await Promise.allSettled([
-    f.store.register(f.user,f.flow,'',{requestId:first.requestId,response:a.register(first.options)}),
-    f.store.register(f.user,f.flow,'',{requestId:second.requestId,response:b.register(second.options)}),
+    f.store.register(f.user,f.flow,auth.token,{requestId:first.requestId,response:a.register(first.options)}),
+    f.store.register(f.user,f.flow,auth.token,{requestId:second.requestId,response:b.register(second.options)}),
   ]);
   assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
   assert.equal(results.find(r=>r.status==='rejected').reason.code,'PASSKEY_REQUIRED');

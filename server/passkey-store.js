@@ -161,11 +161,18 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
   }
   return {
     db, close: () => db.close(),
-    validSession: (user, token) => session(user, token)?.kind === 'full',
+    validSession: (user, token) => {
+      const row = session(user, token);
+      return row?.kind === 'full'
+        && credentials(user.uid).length > 0
+        && Boolean(db.prepare('SELECT 1 FROM passkey_totp WHERE uid=? AND confirmed=1').get(user.uid));
+    },
     expiresAt: (user, token) => session(user, token)?.expires || 0,
     status(user, token) {
       const row = session(user, token);
-      return { enrolled: credentials(user.uid).length > 0, authenticator: Boolean(db.prepare('SELECT 1 FROM passkey_totp WHERE uid=? AND confirmed=1').get(user.uid)), credentialIds: credentials(user.uid).map(item => item.id), verified: row?.kind === 'full', recovery: row?.kind === 'recovery', needsReauthentication: !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300, emailVerified: true };
+      const enrolled = credentials(user.uid).length > 0;
+      const authenticator = Boolean(db.prepare('SELECT 1 FROM passkey_totp WHERE uid=? AND confirmed=1').get(user.uid));
+      return { enrolled, authenticator, credentialIds: credentials(user.uid).map(item => item.id), verified: row?.kind === 'full' && enrolled && authenticator, recovery: row?.kind === 'recovery', needsReauthentication: !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300, emailVerified: true };
     },
     async beginTotp(user, token) {
       fresh(user); allowed(user);
@@ -202,7 +209,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
         db.prepare('INSERT INTO passkey_totp(uid,secret,created,confirmed,last_counter) VALUES(?,?,?,1,?) ON CONFLICT(uid) DO UPDATE SET secret=excluded.secret,created=excluded.created,confirmed=1,last_counter=excluded.last_counter').run(user.uid, pending.secret, pending.created, step);
         db.prepare('DELETE FROM passkey_totp_pending WHERE uid=?').run(user.uid);
         audit(user.uid, 'totp_enrolled');
-        return { token: issue(user) };
+        return { token: issue(user, credentials(user.uid).length ? 'full' : 'setup') };
       })();
     },
     verifyTotp(user, code) {
@@ -210,7 +217,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
       const step = this.acceptTotp(user, active?.secret, code, 'Set up Microsoft Authenticator first.', active?.last_counter ?? -1);
       db.prepare('UPDATE passkey_totp SET last_counter=? WHERE uid=? AND confirmed=1').run(step, user.uid);
       audit(user.uid, 'totp_verified');
-      return { token: issue(user) };
+      return { token: issue(user, credentials(user.uid).length ? 'full' : 'setup') };
     },
     resetTotp(user, token) {
       requireSession(user, token);
@@ -223,7 +230,13 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
     async registrationOptions(user, flow, token) {
       fresh(user); allowed(user);
       const rows = credentials(user.uid);
+      const hasAuthenticator = Boolean(db.prepare('SELECT 1 FROM passkey_totp WHERE uid=? AND confirmed=1').get(user.uid));
+      if (!hasAuthenticator) reject('Set up Microsoft Authenticator before registering a passkey.', 403, 'TOTP_REQUIRED');
       if (rows.length) session(user, token)?.kind === 'recovery' ? requireSession(user, token, true) : recentFactor(user, token);
+      else {
+        const row = session(user, token);
+        if (!row || !['setup','full'].includes(row.kind) || row.created + 600000 <= now()) reject('Verify Microsoft Authenticator before registering your first passkey.', 401, 'PASSKEY_REQUIRED');
+      }
       if (rows.length >= 10) reject('You can register up to ten passkeys.');
       const options = await generateRegistrationOptions({ rpName: 'HAS-STATION', rpID, userName: user.email || user.uid, userID: crypto.createHash('sha256').update(user.uid).digest(), attestationType: 'none', supportedAlgorithmIDs: [-7, -257], excludeCredentials: rows.map(row => ({ id: row.id, transports: JSON.parse(row.transports) })), authenticatorSelection: { residentKey: 'preferred', userVerification: 'preferred' }, timeout: 60000 });
       return { options, requestId: challenge(user, flow, 'register', options.challenge) };
@@ -231,7 +244,13 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
     async register(user, flow, token, body) {
       const pending = take(user, flow, 'register', body.requestId);
       const hadCredentials = credentials(user.uid).length > 0;
+      const hasAuthenticator = Boolean(db.prepare('SELECT 1 FROM passkey_totp WHERE uid=? AND confirmed=1').get(user.uid));
+      if (!hasAuthenticator) reject('Set up Microsoft Authenticator before registering a passkey.', 403, 'TOTP_REQUIRED');
       if (hadCredentials) session(user, token)?.kind === 'recovery' ? requireSession(user, token, true) : recentFactor(user, token);
+      else {
+        const row = session(user, token);
+        if (!row || !['setup','full'].includes(row.kind) || row.created + 600000 <= now()) reject('Verify Microsoft Authenticator before registering your first passkey.', 401, 'PASSKEY_REQUIRED');
+      }
       let result;
       try { result = await verifyRegistrationResponse({ response: body.response, expectedChallenge: pending.challenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true }); }
       catch { return failed(user); }
@@ -239,7 +258,14 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
       return db.transaction(() => {
         checkEpoch(user, pending);
         // Recheck after await: another browser may have finished first-time enrollment.
-        if (credentials(user.uid).length) session(user, token)?.kind === 'recovery' ? requireSession(user, token, true) : recentFactor(user, token);
+        const currentCredentials = credentials(user.uid);
+        const currentAuthenticator = Boolean(db.prepare('SELECT 1 FROM passkey_totp WHERE uid=? AND confirmed=1').get(user.uid));
+        if (!currentAuthenticator) reject('Set up Microsoft Authenticator before registering a passkey.', 403, 'TOTP_REQUIRED');
+        if (currentCredentials.length) session(user, token)?.kind === 'recovery' ? requireSession(user, token, true) : recentFactor(user, token);
+        else {
+          const row = session(user, token);
+          if (!row || !['setup','full'].includes(row.kind) || row.created + 600000 <= now()) reject('Verify Microsoft Authenticator before registering your first passkey.', 401, 'PASSKEY_REQUIRED');
+        }
         if (credentials(user.uid).length >= 10) reject('You can register up to ten passkeys.');
         const { credential } = result.registrationInfo;
         if (db.prepare('SELECT 1 FROM passkey_credentials WHERE id=?').get(credential.id)) reject('This passkey is already registered.');
@@ -301,8 +327,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
     remove(user, token, id) {
       requireSession(user, token);
       db.transaction(() => {
-        const activeAuthenticator = Boolean(db.prepare('SELECT 1 FROM passkey_totp WHERE uid=? AND confirmed=1').get(user.uid));
-        if (credentials(user.uid).length <= 1 && !activeAuthenticator) reject('Add another passkey before removing your last passkey.');
+        if (credentials(user.uid).length <= 1) reject('Add another passkey before removing your last passkey.');
         const removed = db.prepare('DELETE FROM passkey_credentials WHERE id=? AND uid=?').run(String(id || ''), user.uid);
         if (!removed.changes) reject('Passkey not found.', 404);
         // Removing a lost credential also invalidates other signed-in browsers.

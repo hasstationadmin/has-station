@@ -75,6 +75,7 @@ function promptPasskey(state) {
   $('use-recovery').hidden = enrolling;
   $('factor-back').hidden = Boolean(state.recovery);
   $('recovery-form').hidden = true;
+  $('passkey-authenticator-fallback')?.remove();
   message('');
   if (!browserSupportsWebAuthn()) {
     $('passkey-action').disabled = true;
@@ -89,7 +90,7 @@ function showChooser(state) {
   factorState = { ...factorState, ...state, enrollTotp: false };
   const methods = [];
   const onThisDevice = !state.enrolled || deviceHasPasskey(state.credentialIds || []);
-  if (state.enrolled || (!state.authenticator && browserSupportsWebAuthn())) methods.push({ id: 'choose-passkey', kind: 'passkey', label: state.enrolled ? 'Passkey / Face ID / Windows Hello' : 'Create a passkey', detail: state.enrolled ? (onThisDevice ? 'Face ID, fingerprint, Windows Hello, or a security key' : 'Use a saved passkey here, or scan a QR code from another device') : 'Set up Face ID, Windows Hello, or a security key' });
+  if (state.enrolled) methods.push({ id: 'choose-passkey', kind: 'passkey', label: 'Passkey / Face ID / Windows Hello', detail: onThisDevice ? 'Face ID, fingerprint, Windows Hello, or a security key' : 'Use Microsoft Authenticator on this device, then add its passkey' });
   if (state.authenticator) methods.push({ id: 'choose-authenticator', kind: 'totp', label: 'Microsoft Authenticator', detail: onThisDevice ? 'Enter the 6-digit code from the app' : 'Easier on a new phone or computer' });
   else methods.push({ id: 'choose-authenticator-setup', kind: 'totp-setup', label: 'Set up Microsoft Authenticator', detail: 'Scan a QR code, then enter the 6-digit code' });
   $('factor-methods').replaceChildren(...methods.map(method => {
@@ -99,7 +100,18 @@ function showChooser(state) {
     button.querySelector('strong').textContent = method.label;
     button.querySelector('small').textContent = method.detail;
     button.onclick = () => {
-      if (method.kind === 'passkey') { factorState = { ...factorState, enrollTotp: false }; promptPasskey(factorState); if (factorState.enrolled) return $('passkey-action').onclick(); }
+      if (method.kind === 'passkey') {
+        factorState = { ...factorState, enrollTotp: false };
+        // On devices we've already seen, skip the OS passkey picker entirely when
+        // this browser has no locally remembered credential. This avoids the
+        // cross-device QR flow on a phone that should use its own Authenticator.
+        if (factorState.enrolled && localPasskeyIds() !== null && !deviceHasPasskey(factorState.credentialIds || []) && factorState.authenticator) {
+          message('This device has no saved passkey. Verify with Microsoft Authenticator, then add a passkey for this device.');
+          return action(() => openAuthenticator());
+        }
+        promptPasskey(factorState);
+        if (factorState.enrolled) return $('passkey-action').onclick();
+      }
       else action(() => openAuthenticator());
     };
     return button;
@@ -144,7 +156,7 @@ function showCodes(codes) {
   $('codes-saved').checked = false; $('codes-continue').disabled = true;
   show('recovery-codes-panel'); message('Save these codes before continuing.');
 }
-function friendlyError(error) {
+async function friendlyError(error) {
   if (error.code === 'REAUTH_REQUIRED' || error.code === 'PASSKEY_REQUIRED') {
     show('has-login-form');
     return message('Enter your email and password again, then verify your passkey.', true);
@@ -152,6 +164,11 @@ function friendlyError(error) {
   const duplicate = error.name === 'InvalidStateError' || error.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED' || /previously registered|already registered/i.test(error.message || '');
   if (duplicate) { offerDevicePasskey = false; message('A passkey for this account is already saved in the selected authenticator. You can continue, or choose another device to add a different passkey.'); return; }
   const cancelled = error.name === 'NotAllowedError' || error.code === 'ERROR_CEREMONY_ABORTED' || error.code === 'ERROR_PASSTHROUGH_SEE_CAUSE' && error.cause?.name === 'NotAllowedError';
+  if (cancelled && factorState.authenticator && factorState.enrolled) {
+    await openAuthenticator();
+    message('');
+    return;
+  }
   message(cancelled ? 'Passkey verification was cancelled or timed out. Try again or use your recovery code.' : error.message || 'Unable to verify. Please try again.', true);
 }
 async function action(fn) {
@@ -159,7 +176,7 @@ async function action(fn) {
   busy = true;
   const buttons = [...document.querySelectorAll('#device-passkey-panel button,#factor-chooser button,#authenticator-panel button,#passkey-panel button,#security-panel button,#recovery-codes-panel button')];
   const states = buttons.map(button => button.disabled); buttons.forEach(button => button.disabled = true);
-  try { await fn(); } catch (error) { friendlyError(error); }
+  try { await fn(); } catch (error) { await friendlyError(error); }
   finally { busy = false; buttons.forEach((button, index) => button.disabled = states[index]); $('codes-continue').disabled = !$('codes-saved').checked; }
 }
 async function security() {
@@ -191,6 +208,18 @@ function maybeOfferDevicePasskey() { offerDevicePasskey = localPasskeyIds() !== 
 async function finish() {
   recoveryCodes = []; $('recovery-codes').textContent = '';
   if (managing) { await security(); message(''); return; }
+  if (!factorState.authenticator && factorState.enrolled) {
+    factorState = { ...factorState, enrollTotp: true };
+    promptPasskey(factorState);
+    $('passkey-description').textContent = 'Set up Microsoft Authenticator to finish securing your account.';
+    return;
+  }
+  if (!factorState.enrolled) {
+    factorState = { ...factorState, requirePasskey: true };
+    promptPasskey(factorState);
+    message('Add a passkey to finish securing your account.');
+    return;
+  }
   if (offerDevicePasskey) { offerDevicePasskey = false; show('device-passkey-panel'); message(''); return; }
   enter();
 }
@@ -200,6 +229,7 @@ async function register(name, otherDevice = false) {
   const response = await startRegistration({ optionsJSON: request.options });
   const result = await api('/register/verify', { requestId: request.requestId, response, name });
   rememberPasskey(result.credentialId);
+  factorState = { ...factorState, enrolled: true, requirePasskey: false, credentialIds: [...new Set([...(factorState.credentialIds || []), result.credentialId])] };
   offerDevicePasskey = false;
   if (result.recoveryCodes) showCodes(result.recoveryCodes);
   else if (managing || $('security-panel') && !$('security-panel').hidden) { await security(); message('Passkey added.'); }
@@ -240,9 +270,32 @@ $('factor-chooser-back').onclick = () => { show('has-login-form'); message(''); 
 $('authenticator-back').onclick = () => showChooser(factorState);
 $('factor-back').onclick = () => showChooser(factorState);
 $('authenticator-form').onsubmit = event => { event.preventDefault(); action(async () => {
+  const mode = $('authenticator-form').dataset.mode;
   const code = $('authenticator-code').value.trim();
-  await api($('authenticator-form').dataset.mode === 'confirm' ? '/totp/confirm' : '/totp/verify', { code });
+  await api(mode === 'confirm' ? '/totp/confirm' : '/totp/verify', { code });
   $('authenticator-code').value = '';
+  factorState = { ...factorState, authenticator: true };
+  if (!factorState.enrolled) {
+    // Initial setup and authenticator-only accounts must add a passkey before
+    // entering. Keep the enrollment panel available if the OS prompt is canceled.
+    factorState = { ...factorState, requirePasskey: true, recovery: false };
+    promptPasskey(factorState);
+    message('Add a passkey to finish securing your account.');
+    if (browserSupportsWebAuthn()) {
+      try { await register($('device-passkey-name').value.trim() || 'This phone'); }
+      catch { promptPasskey(factorState); message('Add a passkey to finish securing your account.', true); }
+    }
+    return;
+  }
+  const thisDeviceNeedsPasskey = !deviceHasPasskey(factorState.credentialIds || []);
+  if (mode === 'verify' && thisDeviceNeedsPasskey) {
+    offerDevicePasskey = false;
+    if (browserSupportsWebAuthn()) {
+      try { await register($('device-passkey-name').value.trim() || 'This phone'); }
+      catch { enter(); }
+    } else enter();
+    return;
+  }
   maybeOfferDevicePasskey();
   await finish();
 }); };
@@ -252,7 +305,8 @@ $('passkey-action').onclick = () => action(async () => {
   const request = await api('/authenticate/options', {});
   const response = await startAuthentication({ optionsJSON: request.options });
   await api('/authenticate/verify', { requestId: request.requestId, response });
-  if (factorState.enrollTotp) { factorState = { ...factorState, enrollTotp: false }; await openAuthenticator({ verifiedPasskey: true }); return; }
+  if (response?.id) rememberPasskey(response.id);
+  if (factorState.enrollTotp || !factorState.authenticator) { factorState = { ...factorState, enrollTotp: false }; await openAuthenticator({ verifiedPasskey: true }); return; }
   if (response?.id && localPasskeyIds() && !localPasskeyIds().includes(response.id)) offerDevicePasskey = true;
   await finish();
 });

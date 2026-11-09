@@ -15,7 +15,7 @@ test('SHA-1 HOTP matches the published test vector', () => {
   assert.doesNotMatch(fs.readFileSync('.env.example', 'utf8'), /EMAIL_OTP|HAS_EMAIL_OTP/);
 });
 
-test('starting authenticator enrollment twice keeps the pending secret until a code verifies it', async () => {
+test('initial authenticator enrollment stays pending until confirmation and setup sessions remain restricted', async () => {
   const store = createPasskeyStore({ filename: ':memory:', origin: 'https://has-station.com', now: () => now });
   const currentUser = () => ({ ...user, authTime: Math.floor(now / 1000) });
   const codeFor = (secret, at = now) => hotp(decodeBase32(secret), Math.floor(at / 1000 / 30));
@@ -25,28 +25,14 @@ test('starting authenticator enrollment twice keeps the pending secret until a c
     assert.equal(second.secret, first.secret);
     const secret = first.secret.replaceAll(' ', '');
     const confirmed = store.confirmTotp(currentUser(), codeFor(secret));
-    assert.equal(store.validSession(currentUser(), confirmed.token), true);
+    assert.equal(store.validSession(currentUser(), confirmed.token), false);
     now += 30000;
     const stillActive = store.verifyTotp(currentUser(), codeFor(secret));
-    assert.equal(store.validSession(currentUser(), stillActive.token), true);
-    const replacement = await store.beginTotp(currentUser(), stillActive.token);
-    const again = await store.beginTotp(currentUser(), stillActive.token);
-    assert.equal(again.secret, replacement.secret);
-    assert.notEqual(replacement.secret, first.secret);
-    const pending = replacement.secret.replaceAll(' ', '');
-    now += 30000;
-    const activeSession = store.verifyTotp(currentUser(), codeFor(secret));
-    assert.equal(activeSession.token.length > 10, true);
-    assert.throws(() => store.verifyTotp(currentUser(), codeFor(pending)), error => error.code === 'TOTP_WRONG');
+    assert.equal(store.validSession(currentUser(), stillActive.token), false);
     await assert.rejects(store.beginTotp(currentUser()), error => error.code === 'PASSKEY_REQUIRED');
-    store.confirmTotp(currentUser(), codeFor(pending), activeSession.token);
-    now += 30000;
-    assert.throws(() => store.verifyTotp(currentUser(), codeFor(secret)), error => error.code === 'TOTP_WRONG');
-    const fresh = store.verifyTotp(currentUser(), codeFor(pending));
-    assert.equal(store.validSession(currentUser(), fresh.token), true);
     for (let attempt = 0; attempt < 5; attempt += 1) assert.throws(() => store.verifyTotp(currentUser(), '000000'), error => error.code === 'TOTP_WRONG');
     assert.throws(() => store.verifyTotp(currentUser(), '000000'), error => /Too many attempts/.test(error.message));
     now += 300001;
-    assert.equal(store.verifyTotp(currentUser(), codeFor(pending)).token.length > 10, true);
+    assert.equal(store.verifyTotp(currentUser(), codeFor(secret)).token.length > 10, true);
   } finally { store.close(); }
 });

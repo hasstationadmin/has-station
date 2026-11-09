@@ -27,9 +27,9 @@ Check-Command 'Preserving deployed file bytes'
 
 # Remove tracked files only in this newly-created staging checkout, preserving .git.
 $checkoutRoot = [IO.Path]::GetFullPath($checkout) + [IO.Path]::DirectorySeparatorChar
-$tracked = (& git -C $checkout ls-files -z) -join "`n"
+$tracked = @(& git -C $checkout ls-files)
 Check-Command 'Reading backup index'
-foreach ($relative in $tracked.Split([char]0, [StringSplitOptions]::RemoveEmptyEntries)) {
+foreach ($relative in $tracked) {
     $target = [IO.Path]::GetFullPath((Join-Path $checkout $relative))
     if (-not $target.StartsWith($checkoutRoot, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe staging file path.' }
     Remove-Item -LiteralPath $target -Force
