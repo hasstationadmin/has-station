@@ -1,0 +1,1 @@
+document.getElementById('has-no-photo')?.addEventListener('change',event=>{document.getElementById('has-photo-filename').textContent=event.target.files?.[0]?.name||'No photo selected';});document.getElementById('has-no-form')?.addEventListener('reset',()=>{document.getElementById('has-photo-filename').textContent='No photo selected';});
