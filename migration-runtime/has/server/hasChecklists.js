@@ -1,6 +1,6 @@
 const path=require('node:path'),fs=require('node:fs/promises');
 const groups=require('../public/employee-account-groups'),positions=require('../public/employee-positions');
-const allowed=employee=>Boolean(employee&&(employee.isServerOwner||require('./serverOwners').isOwner(employee.loginId)||!groups.isHeadquarter(employee)&&['Agent','Lead','Supervisor','Senior Supervisor','Duty Manager','Business Manager','Airport Operations Manager','Airport Manager','Interim General Manager','General Manager','Regional Manager'].includes(positions.normalize(employee.position))));
+const allowed=employee=>Boolean(employee&&(employee.reportAdmin||employee.isServerOwner||require('./serverOwners').isOwner(employee.loginId)||!groups.isHeadquarter(employee)&&['Agent','Lead','Supervisor','Senior Supervisor','Duty Manager','Business Manager','Airport Operations Manager','Airport Manager','Interim General Manager','General Manager','Regional Manager'].includes(positions.normalize(employee.position))));
 const items=[
  {id:'bomb-threat',title:'Bomb Threat Checklist',version:'v3.0',file:'bomb-threat-checklist.pdf',format:'pdf'},
  {id:'emergency-notification',title:'Emergency Procedure Notification',version:'v 012025',file:'emergency-procedure-notification.docx',format:'pdf'},
@@ -10,7 +10,7 @@ const items=[
  {id:'ca-mpn',title:'CA MPN Acknowledgement Form',version:'9.1.13',file:'ca-mpn-acknowledgement-form.pdf',format:'pdf',category:'Workers Comp'}
 ];
 function register(app,{context,handler,supervisor,database,read,key,employees}){
- supervisor=employee=>require('../public/employee-permissions').allowed(employee,'checklist.supervisor');
+ supervisor=employee=>Boolean(employee?.reportAdmin||require('../public/employee-permissions').allowed(employee,'checklist.supervisor'));
  const auth=req=>{const ctx=context(req.reportUser);if(!allowed(ctx.employee))throw Object.assign(Error('Checklist requires Agent or above in your Main Account.'),{status:403});return ctx;};
  const visible=(ctx,item)=>['bomb-threat','emergency-notification'].includes(item.id)||supervisor(ctx.employee);
  app.get('/has-report-api/checklist',handler(async(req,res)=>{const ctx=auth(req);res.json({scope:ctx.scope,categories:['SAFETY','Workers Comp'].map(name=>({name,items:items.filter(item=>(item.category||'SAFETY')===name&&visible(ctx,item)).map(({file,...item})=>({...item,canEdit:item.id==='emergency-notification'&&supervisor(ctx.employee)}))})).filter(category=>category.items.length)});}));
