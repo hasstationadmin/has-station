@@ -74,12 +74,12 @@
  async function load(){
   const year=$('dashboard-year').value,request=++generation;if(!allowed)return;if(!/^\d{4}$/.test(year)||+year<2026){$('dashboard-status').textContent='Select a year from 2026 onward.';clear();return;}
   $('dashboard-refresh').disabled=true;clear(true);$('dashboard-status').textContent='Loading '+year+' dashboard…';
-  try{const next=await window.hasReportRequest('/dashboard/'+year);if(request!==generation||!allowed)return;data=next;summary();window.chargeDashboard?.($('dashboard-summary'),{replay:true});charts();table();$('dashboard-scope').textContent=data.scope.station+'/'+data.scope.account+' · Main Account';$('dashboard-status').textContent='';$('dashboard-updated').textContent='Updated '+new Date(data.generatedAt).toLocaleTimeString();history.replaceState(null,'','?year='+year);}
+  try{const next=await window.hasReportRequest('/dashboard/'+year);if(request!==generation||!allowed)return;data=next;summary();window.chargeDashboard?.($('dashboard-summary'),{replay:true});charts();table();$('dashboard-scope').textContent=data.scope.station+'/'+data.scope.account;$('dashboard-status').textContent='';$('dashboard-updated').textContent='Updated '+new Date(data.generatedAt).toLocaleTimeString();history.replaceState(null,'','?year='+year);}
   catch(error){if(request!==generation)return;clear();$('dashboard-status').textContent=error.message;if([401,403].includes(error.status)){allowed=false;$('dashboard-controls').hidden=true;clear();}}
   finally{if(request===generation){$('dashboard-refresh').disabled=false;}}
  }
  clear(true);
  $('dashboard-year').addEventListener('change',load);$('dashboard-refresh').onclick=load;$('dashboard-delay-metric').onchange=()=>{if(data)charts();};
- window.addEventListener('has-report-context',event=>{const ctx=event.detail;generation++;allowed=Boolean(ctx.canDashboard&&!ctx.error);$('dashboard-controls').hidden=!allowed;clear();if(!allowed){$('dashboard-status').textContent=ctx.error||'Dashboard access requires Supervisor or above in your Main Account.';return;}$('dashboard-scope').textContent=ctx.scope.station+'/'+ctx.scope.account+' · Main Account';void load();});
+ window.addEventListener('has-report-context',event=>{const ctx=event.detail;generation++;allowed=Boolean(ctx.canDashboard&&!ctx.error);$('dashboard-controls').hidden=!allowed;clear();if(!allowed){$('dashboard-status').textContent=ctx.error||'Dashboard access requires Supervisor or above for this account.';return;}$('dashboard-scope').textContent=ctx.scope.station+'/'+ctx.scope.account;void load();});
  if(window.hasReportContext)window.dispatchEvent(new CustomEvent('has-report-context',{detail:window.hasReportContext}));
 })();

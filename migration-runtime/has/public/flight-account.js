@@ -4,7 +4,21 @@
   const auth=window.firebase?.apps?.length && window.firebase?.auth ? firebase.auth() : null;
   let profileGeneration=0;
   let activeScope=null;
-  window.workspaceHeaders=()=>activeScope?{'X-Workspace-Account':JSON.stringify(activeScope)}:{};
+  window.workspaceAccountReady=false;
+  function readStoredAccount(uid){
+    if(!uid)return null;
+    try{
+      const saved=JSON.parse(sessionStorage.getItem('workspace-account:'+uid)||'null');
+      if(saved&&typeof saved.station==='string'&&typeof saved.account==='string'&&saved.station.trim()&&saved.account.trim())return {station:saved.station.trim().toUpperCase(),account:saved.account.trim().toUpperCase()};
+    }catch{}
+    return null;
+  }
+  function publishWorkspaceAccount(scope){
+    activeScope=scope;
+    window.workspaceAccountReady=true;
+    window.dispatchEvent(new CustomEvent('workspace-account-ready',{detail:{scope}}));
+  }
+  window.workspaceHeaders=()=>activeScope?{'X-Workspace-Account':JSON.stringify({station:activeScope.station,account:activeScope.account})}:{};
   const brandSelector='header a.home-brand,header a.profile-brand,header a.has-brand,header a.flight-brand,header a.brand';
   const brandDefaults=new WeakMap();
   function rememberBrand(link){if(!brandDefaults.has(link))brandDefaults.set(link,{href:link.getAttribute('href'),label:link.getAttribute('aria-label'),hidden:link.hidden});return brandDefaults.get(link);}
@@ -58,10 +72,10 @@
     const label=profile?.nickname||profile?.name||user?.displayName||'Account';host.querySelector('#current-user').textContent=label;host.querySelector('.flight-account-name').textContent=label;
     avatar.replaceChildren();if(profile?.avatar){const img=document.createElement('img');img.alt='';img.src=profile.avatar;avatar.append(img);}else avatar.textContent=label.split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase();
   }
-  const headerScript=document.createElement('script');headerScript.src='/workspace-header.js?v=20261031-notification-bells';document.head.append(headerScript);
+  const headerScript=document.createElement('script');headerScript.src='/workspace-header.js?v=20261109-report-account';document.head.append(headerScript);
   window.addEventListener('employee-profile-updated',event=>renderProfile(event.detail));
   auth?.onAuthStateChanged(async user=>{
-    const generation=++profileGeneration;activeScope=null;try{if(user)activeScope=JSON.parse(sessionStorage.getItem('workspace-account:'+user.uid)||'null');}catch{}
+    const generation=++profileGeneration;publishWorkspaceAccount(user?readStoredAccount(user.uid):null);
     const allowed=Boolean(user)&&(!/^[^@\s]+@mu\.com$/i.test(user.email||'')||['lax@mu.com','lake@mu.com','lake.xia@hallmark-aviation.com'].includes((user.email||'').trim().toLowerCase()));
     profileButton.hidden=!allowed;
     document.querySelectorAll('a[href="/profile"]').forEach(link=>{link.hidden=!allowed;});

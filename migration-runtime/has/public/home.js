@@ -54,10 +54,10 @@
   const moveFeatures = () => { const features = header.querySelector('.workspace-features'); if (features) document.querySelector('.sidebar-footer').before(features); };
   new MutationObserver(moveFeatures).observe(header, {childList: true}); moveFeatures();
   if (window.firebase?.apps?.length && typeof firebase.auth === 'function') {
-    const accountScript = document.createElement('script'); accountScript.src = '/flight-account.js?v=20261030-visual-followup';
+    const accountScript = document.createElement('script'); accountScript.src = '/flight-account.js?v=20261109-report-account';
     const inboxScript = document.createElement('script'); inboxScript.src = '/request-inbox.js?v=20261031-report-time';
     accountScript.async = false; inboxScript.async = false;
-    accountScript.onload = () => { const accessScript = document.createElement('script'); accessScript.src = '/has-report-access.js?v=20261030-glass-clean-routes'; document.head.append(accessScript); };
+    accountScript.onload = () => { const accessScript = document.createElement('script'); accessScript.src = '/has-report-access.js?v=20261109-report-account'; document.head.append(accessScript); };
     document.head.append(accountScript, inboxScript);
   } else {
     const login = document.createElement('a'); login.href = '/login.html'; login.className = 'home-sign-in'; login.textContent = 'Sign in'; document.getElementById('flight-account').append(login);

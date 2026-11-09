@@ -135,8 +135,13 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  const configScopes=user=>employeePositions.normalize(profiles.linked(user)?.position)==='Business Manager'?[employeeAccounts.scope(employee(user))]:accounts(employee(user));
  const requestedConfigScopes=(user,query={})=>{
   if(query.station===undefined&&query.account===undefined)return dashboard(user)?null:configScopes(user);
+  if(dashboard(user)){
+   const station=String(query.station||'').trim().toUpperCase(),account=String(query.account||'').trim().toUpperCase();
+   if(!/^[A-Z0-9-]{2,20}$/.test(station)||!/^[A-Z0-9-]{1,20}$/.test(account))fail('Select a station and account.',400);
+   return [{station,account}];
+  }
   const selected=employeeAccounts.scope(employee(user,query));
-  if(!dashboard(user)&&!configScopes(user).some(scope=>same(scope,selected)))fail('You can only configure your own station and accounts.',403);
+  if(!configScopes(user).some(scope=>same(scope,selected)))fail('You can only configure your own station and accounts.',403);
   return [selected];
  };
  const configView=(user,data=schedule(),query)=>{const scopes=requestedConfigScopes(user,query);return scopes?{...data,scopes,pairs:data.pairs.filter(pair=>scopes.some(scope=>same(scope,pair)))}:data;};
