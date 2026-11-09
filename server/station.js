@@ -1,11 +1,12 @@
 import express from 'express';
+import mufcSsoModule from './mufc-sso.cjs';
 import helmet from 'helmet';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { initializeApp, applicationDefault } from 'firebase-admin/app';
+import { initializeApp, applicationDefault, cert } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import Database from 'better-sqlite3';
 import { createAuthenticator, createPasskeyAuthenticator } from './authentication.js';
@@ -51,7 +52,10 @@ async function verifyIdentity(req) {
 }
 const primaryAuthenticate = createAuthenticator(verifyIdentity);
 const passkeys = createPasskeyStore({ filename: path.join(data, 'passkeys.db'), origin });
-const authenticate = createPasskeyAuthenticator(primaryAuthenticate, passkeys, passkeyToken);
+const passwordAuthenticate = createPasskeyAuthenticator(primaryAuthenticate, passkeys, passkeyToken);
+const mufcFirebase=getAuth(initializeApp({projectId:publicConfig.projectId,credential:cert(JSON.parse(fs.readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS,'utf8')))},'mufc-sso'));
+const mufcSso = mufcSsoModule.createMufcSso({firebase:mufcFirebase,employees,blocked:accountStatus.blocked,groups:require('./has/public/employee-account-groups')});
+const authenticate = async req => await mufcSso.authenticate(req) || passwordAuthenticate(req);
 require('./has/server/pbbAuth').authenticate = authenticate;
 const app = express();
 app.set('trust proxy', 'loopback');
@@ -80,6 +84,9 @@ app.get('/api/ready', (req, res) => {
 });
 app.get('/__/firebase/init.json', (req, res) => res.set('Cache-Control', 'no-store').json(publicConfig));
 app.get('/__/firebase/init.js', (req, res) => res.type('application/javascript').set('Cache-Control', 'no-store').send(`window.MU_API_BASE=location.origin;window.HAS_ROLE_PERMISSIONS=${JSON.stringify(rolePermissions.snapshot().overrides)};firebase.initializeApp(${JSON.stringify(publicConfig)});(()=>{const auth=firebase.auth(),original=auth.signOut.bind(auth);auth.signOut=async()=>{try{if(auth.currentUser)await fetch('/auth-api/logout',{method:'POST',headers:{Authorization:'Bearer '+await auth.currentUser.getIdToken(),'Content-Type':'application/json'},body:'{}'});}finally{await original();}};})();`));
+mufcSso.mount(app);
+app.get('/mufc-sso',(req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(publicRoot,'mufc-sso.html')));
+app.get('/mufc-da',(req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(publicRoot,'mufc-da.html')));
 app.use('/auth-api', passkeyRoutes({ primaryAuthenticate, store: passkeys, origin }));
 app.use(async (req, res, next) => {
   if (!/^\/[a-z-]+-api(?:\/|$)/.test(req.path)) return next();
@@ -132,6 +139,7 @@ app.use((error, req, res, next) => {
 });
 const server = app.listen(Number(process.env.PORT || 3000), process.env.HOST || '127.0.0.1', () => console.log('HAS-STATION ready; email, password and passkey verification are required'));
 function shutdown() {
+  mufcSso.close();
   for (const service of closers) service?.close?.();
   server.close(() => { passkeys.close(); employees.close(); pbbDb.close(); process.exit(0); });
   setTimeout(() => process.exit(1), 10000).unref();
