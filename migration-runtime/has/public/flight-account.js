@@ -23,7 +23,7 @@
 
   const loginOriginKey='mufc_login_origin';
   const readLoginOrigin=()=>{for(const storageName of ['localStorage','sessionStorage']){try{const value=window[storageName].getItem(loginOriginKey);if(value)return value;}catch{}}return '';};
-  host.innerHTML=`<button class="login-button" type="button" aria-label="Open login menu" aria-expanded="false" aria-controls="flight-login-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12.5a4.25 4.25 0 1 0 0-8.5 4.25 4.25 0 0 0 0 8.5Z"/><path d="M4.25 20.25a8.25 8.25 0 0 1 15.5 0"/></svg><span class="flight-account-name">Account</span><span aria-hidden="true">⌄</span></button><div class="login-menu" id="flight-login-menu" hidden><div class="login-user"><span>LOGGED IN AS</span><strong id="current-user">Checking session…</strong></div><button id="change-password" type="button">CHANGE PASSWORD</button><button id="enable-notifications" type="button">Enable Notifications</button><button id="logout" type="button">LOGOUT</button></div>`;
+  host.innerHTML=`<button class="login-button" type="button" aria-label="Open login menu" aria-expanded="false" aria-controls="flight-login-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12.5a4.25 4.25 0 1 0 0-8.5 4.25 4.25 0 0 0 0 8.5Z"/><path d="M4.25 20.25a8.25 8.25 0 0 1 15.5 0"/></svg><span class="flight-account-name">Account</span><span aria-hidden="true">⌄</span></button><div class="login-menu" id="flight-login-menu" hidden><div class="login-user"><span>LOGGED IN AS</span><strong id="current-user">Checking session…</strong></div><button id="manage-passkeys" type="button">Passkeys &amp; recovery</button><button id="change-password" type="button">CHANGE PASSWORD</button><button id="enable-notifications" type="button">Enable Notifications</button><button id="logout" type="button">LOGOUT</button></div>`;
   const pushScript=document.createElement('script');pushScript.src='/has/push-notifications.js?v=20261101-mobile-only';document.head.append(pushScript);
   if(!document.querySelector('link[rel=manifest]')){const manifest=document.createElement('link');manifest.rel='manifest';manifest.href='/has/push-manifest.webmanifest';document.head.append(manifest);}
   const style=document.createElement('style');
@@ -84,6 +84,7 @@
     try { if(auth?.currentUser) await auth.signOut(); } finally { location.replace(target); }
   }
   host.querySelector('#logout').onclick=logout;
+  host.querySelector('#manage-passkeys').onclick=()=>location.assign('/has-login.html?security=passkeys');
   const dialog=document.createElement('dialog');dialog.className='flight-password';
   dialog.innerHTML=`<form><h2>Change Password</h2><label>New password<input id="flight-new-password" type="password" autocomplete="new-password" minlength="6" required></label><label>Confirm password<input id="flight-confirm-password" type="password" autocomplete="new-password" minlength="6" required></label><p id="password-status" role="status"></p><button id="flight-save-password" type="submit">Update password</button> <button id="flight-close-password" type="button">Close</button></form>`;
   document.body.append(dialog);

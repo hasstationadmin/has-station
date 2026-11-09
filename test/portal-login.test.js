@@ -4,13 +4,13 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { parseHTML } from 'linkedom';
 
-async function loginFixture(result = { ok: true, body: { authenticated: true } }) {
+async function loginFixture(result = { ok: true, body: { verified: true } }) {
   const { window, document } = parseHTML(fs.readFileSync('migration-runtime/has/public/has-login.html', 'utf8'));
   const requests = [], destinations = [];
   let authChanged;
   const user = { getIdToken: async () => 'identity-token' };
   const context = {
-    window, document, URLSearchParams,
+    window, document, URLSearchParams, browserSupportsWebAuthn: () => true, startRegistration: async () => ({}), startAuthentication: async () => ({}),
     location: { search: '?next=%2Fhas-report', replace: value => destinations.push(value) },
     initializeApp: () => ({}), getAuth: () => ({}),
     setPersistence: async () => {}, browserSessionPersistence: 'session',
@@ -21,7 +21,7 @@ async function loginFixture(result = { ok: true, body: { authenticated: true } }
       requests.push({ url, options });
       return url === '/__/firebase/init.json'
         ? { ok: true, json: async () => ({}) }
-        : { ok: result.ok, json: async () => result.body };
+        : typeof result === 'function' ? result(url) : { ok: result.ok, json: async () => result.body };
     },
   };
   const source = fs.readFileSync('src/portal-login.js', 'utf8').replace(/^import .*;\r?\n/gm, '');
@@ -29,7 +29,7 @@ async function loginFixture(result = { ok: true, body: { authenticated: true } }
   return { document, requests, destinations, user, authChanged };
 }
 
-test('password sign-in checks the server and enters the workspace without a second step', async () => {
+test('password sign-in enters only when the server confirms an existing passkey session', async () => {
   const f = await loginFixture();
   f.document.getElementById('has-login-password').value = 'test-password';
   await f.document.getElementById('has-login-form').onsubmit({ preventDefault() {} });
@@ -55,4 +55,44 @@ test('existing Firebase sessions also enter through the server identity check', 
   f.authChanged(f.user);
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(f.destinations, ['/has-report']);
+});
+
+test('a password identity without a verified second step is prompted for a passkey', async () => {
+  const f = await loginFixture({ ok: true, body: { enrolled: true, verified: false } });
+  await f.document.getElementById('has-login-form').onsubmit({ preventDefault() {} });
+  assert.deepEqual(f.destinations, []);
+  assert.equal(f.document.getElementById('passkey-panel').hidden, false);
+  assert.equal(f.document.getElementById('passkey-action').textContent, 'Continue with passkey');
+  assert.equal(f.document.getElementById('use-recovery').hidden, false);
+});
+
+test('first enrollment requires saving recovery codes before the login UI continues', async () => {
+  const calls = [];
+  const f = await loginFixture(url => {
+    calls.push(url);
+    const body = url === '/auth-api/status' ? { enrolled: false, verified: false }
+      : url === '/auth-api/register/options' ? { options: {}, requestId: 'request' }
+      : { recoveryCodes: ['1111-2222-test-recovery-code'] };
+    return { ok: true, json: async () => body };
+  });
+  await f.document.getElementById('has-login-form').onsubmit({ preventDefault() {} });
+  assert.equal(f.document.getElementById('passkey-action').textContent, 'Create a passkey');
+  await f.document.getElementById('passkey-action').onclick();
+  assert.deepEqual(f.destinations, []);
+  assert.equal(f.document.getElementById('recovery-codes-panel').hidden, false);
+  assert.equal(f.document.getElementById('codes-continue').disabled, true);
+  assert.equal(f.document.getElementById('recovery-codes').textContent, '1111-2222-test-recovery-code');
+  assert.deepEqual(calls, ['/auth-api/status', '/auth-api/register/options', '/auth-api/register/verify']);
+});
+
+test('recovery code acceptance prompts for a replacement passkey instead of entering', async () => {
+  const f = await loginFixture(url => ({ ok: true, json: async () => url === '/auth-api/status' ? { enrolled: true, verified: false } : { recovery: true } }));
+  await f.document.getElementById('has-login-form').onsubmit({ preventDefault() {} });
+  f.document.getElementById('recovery-code').value = 'test-code';
+  f.document.getElementById('recovery-form').onsubmit({ preventDefault() {} });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(f.destinations, []);
+  assert.equal(f.document.getElementById('passkey-action').textContent, 'Create a passkey');
+  assert.match(f.document.getElementById('passkey-description').textContent, /replacement/);
+  assert.equal(f.document.getElementById('recovery-code').value, '');
 });

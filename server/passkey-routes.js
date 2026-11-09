@@ -1,0 +1,45 @@
+import crypto from 'node:crypto';
+import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
+
+const cookieName = '__Host-has_passkey';
+const flowName = '__Host-has_passkey_flow';
+const cookieOptions = { httpOnly: true, secure: true, sameSite: 'strict', path: '/' };
+const cookie = (req, name) => {
+  const token = String(req.headers.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith(name+'='))?.slice(name.length+1);
+  return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? token : '';
+};
+export const passkeyToken = req => cookie(req, cookieName);
+export function passkeyRoutes({ primaryAuthenticate, store, origin }) {
+  const router = Router();
+  router.use((req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    if (req.get('Sec-Fetch-Site') === 'cross-site' || (req.method !== 'GET' && req.get('Origin') !== origin)) return res.status(403).json({ error: 'Cross-site request rejected.' });
+    next();
+  });
+  // Shared airport networks can put many employees behind the same public IP.
+  router.use(rateLimit({ windowMs: 60000, limit: 300, standardHeaders: 'draft-8', legacyHeaders: false }));
+  router.use(async (req, res, next) => {
+    try {
+      req.loginUser = await primaryAuthenticate(req);
+      req.passkeyFlow = cookie(req, flowName) || crypto.randomBytes(32).toString('base64url');
+      res.cookie(flowName, req.passkeyFlow, { ...cookieOptions, maxAge: 15*60000 });
+      next();
+    } catch (error) { res.status(error.status || 401).json({ error: error.status === 403 ? error.message : 'Please sign in again.', code: error.code || 'SIGN_IN_REQUIRED' }); }
+  });
+  const handle = fn => async (req, res) => {
+    try { const result = await fn(req); if (result?.token) res.cookie(cookieName, result.token, { ...cookieOptions, maxAge: 8*3600000 }); const { token, ...body } = result || { ok: true }; res.json(body); }
+    catch (error) { res.status(error.status || 500).json({ error: error.status ? error.message : 'Authentication temporarily unavailable.', code: error.code || 'PASSKEY_ERROR' }); }
+  };
+  router.get('/status', handle(req => store.status(req.loginUser, passkeyToken(req))));
+  router.post('/register/options', handle(req => store.registrationOptions(req.loginUser, req.passkeyFlow, passkeyToken(req))));
+  router.post('/register/verify', handle(req => store.register(req.loginUser, req.passkeyFlow, passkeyToken(req), req.body || {})));
+  router.post('/authenticate/options', handle(req => store.authenticationOptions(req.loginUser, req.passkeyFlow)));
+  router.post('/authenticate/verify', handle(req => store.authenticate(req.loginUser, req.passkeyFlow, req.body || {})));
+  router.post('/recovery', handle(req => store.recover(req.loginUser, req.body?.code)));
+  router.get('/credentials', handle(req => store.list(req.loginUser, passkeyToken(req))));
+  router.post('/credentials/remove', handle(req => { store.remove(req.loginUser, passkeyToken(req), req.body?.id); return { ok: true }; }));
+  router.post('/recovery/rotate', handle(req => ({ recoveryCodes: store.rotateRecovery(req.loginUser, passkeyToken(req)) })));
+  router.post('/logout', (req, res) => { store.logout(passkeyToken(req)); res.clearCookie(cookieName, cookieOptions); res.clearCookie(flowName, cookieOptions); res.json({ ok: true }); });
+  return router;
+}
