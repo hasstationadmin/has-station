@@ -21,3 +21,5 @@ The backup script captures the current server source, checks it for changes duri
 Production databases and secret configuration remain covered by the separate server backup process. The scheduled SQLite job includes `EP.DB`, `pbb.db`, `authentication.db` and `passkeys.db`. Keep configuration/credential backups private and outside GitHub.
 
 The former live `.git` metadata is retained under `/home/ubuntu/has-station-backups/` for recovery, rather than being used as the deployment mechanism. No GitHub Actions deployment is configured by this workflow.
+
+Recharge printing requires libreoffice-calc and fonts-liberation; PDF verification uses poppler-utils. Populated Excel worksheets are converted directly to Letter PDF in private temporary directories, removed after conversion.

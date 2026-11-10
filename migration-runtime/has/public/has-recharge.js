@@ -26,15 +26,15 @@
  return {table:sheet,inputs,formats,attach:editor=>{const model={rows:lastRow,columns,cells:{},formats};for(const [a,input] of Object.entries(inputs)){input.dataset.cellInput=a;model.cells[a]={editable:true,value:input.value};}let applying=false;const controller=window.hasReportGrid.attach({editor,getModel:()=>model,isBusy:()=>saving,format:a=>inputs[a]?.value||'',applyValues:changes=>{for(const [a,value] of Object.entries(changes)){if(inputs[a]?.type==='number'&&String(value).trim()!==''&&(!Number.isFinite(Number(value))||Number(value)<0||Number(value)>10000||Math.abs(Number(value)*100-Math.round(Number(value)*100))>1e-7))throw Error('Hours must be non-negative numbers with up to two decimals.');}applying=true;try{for(const [a,value] of Object.entries(changes)){inputs[a].value=value;inputs[a].dispatchEvent(new Event('input',{bubbles:true}));}}finally{applying=false;}},onFormats:changes=>{Object.assign(formats,changes);window.hasReportAlignment.paint(editor,formats);formDirty=true;},onNotice:message=>table.dispatchEvent(new CustomEvent('recharge-grid-notice',{bubbles:true,detail:message}))});sheet.addEventListener('input',e=>{const a=e.target.dataset.cellInput;if(!a)return;const before=model.cells[a].value;model.cells[a].value=e.target.value;if(!applying)controller.record(a,before,e.target.value);});window.hasReportAlignment.paint(editor,formats);return controller;}};
  }
  async function print(entry){
-  let frame;const previousStatus=$('report-status').textContent;
+  let frame,url;const previousStatus=$('report-status').textContent;
   try{
-   $('report-status').textContent='Preparing Excel print layout…';
-   const {html}=await request('/print',{entry});
-   document.getElementById('recharge-print-frame')?.remove();frame=el('iframe');frame.id='recharge-print-frame';frame.title='Rechargeable hours print';frame.style.cssText='position:fixed;width:816px;height:1056px;left:-10000px;top:0;border:0';
-   const ready=new Promise((resolve,reject)=>{frame.onload=resolve;frame.onerror=()=>reject(Error('Unable to prepare the print sheet.'));});frame.srcdoc=html;document.body.append(frame);await ready;await frame.contentDocument.fonts.ready;
-   for(const text of frame.contentDocument.querySelectorAll('[data-shrink="true"]')){let size=parseFloat(frame.contentWindow.getComputedStyle(text).fontSize);while(text.scrollWidth>text.clientWidth&&size>6){size-=.25;text.style.fontSize=size+'px';}}
-   frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});$('report-status').textContent=previousStatus;frame.contentWindow.focus();frame.contentWindow.print();
-  }catch(e){frame?.remove();error(e);}
+   $('report-status').textContent='Preparing Excel PDF for printing…';
+   const {pdf}=await request('/print',{entry});const bytes=Uint8Array.from(atob(pdf),c=>c.charCodeAt(0));url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+   const previous=document.getElementById('recharge-print-frame');if(previous){if(previous.dataset.pdfUrl)URL.revokeObjectURL(previous.dataset.pdfUrl);previous.remove();}
+   frame=el('iframe');frame.id='recharge-print-frame';frame.dataset.pdfUrl=url;frame.title='Rechargeable hours PDF';frame.style.cssText='position:fixed;width:816px;height:1056px;left:-10000px;top:0;border:0';
+   const ready=new Promise((resolve,reject)=>{frame.onload=resolve;frame.onerror=()=>reject(Error('Unable to open the print PDF.'));});frame.src=url;document.body.append(frame);await ready;
+   $('report-status').textContent=previousStatus;frame.contentWindow.focus();frame.contentWindow.print();
+  }catch(e){frame?.remove();if(url)URL.revokeObjectURL(url);const message=dialog?.querySelector('[role="alert"]');if(message)message.textContent=e.message;error(e);}
  }
 
  function edit(entry){
