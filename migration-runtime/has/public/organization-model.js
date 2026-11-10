@@ -74,7 +74,7 @@
     if(!original||access?.mode!=='admin'||!canEdit(original,access,rows))throw Error('Only an administrator can change main accounts.');
     const moved={...original,...changes,additionalAccounts:(changes.additionalAccounts||original.additionalAccounts||[]).filter(scope=>!sameScope(scope,changes))};
     if(sameScope(original,moved))throw Error('Choose a different Main Account.');
-    if(original.station!==moved.station)throw Error('Main account must remain in this employee’s station.');
+    if(original.station!==moved.station&&!changes.workspaceStations?.includes(moved.station))throw Error('Assign the destination station before moving the Main account.');
     if(!vacancyId||rows.some(row=>row.id===vacancyId))throw Error('Choose a unique vacant position.');
     const target=rows.find(row=>row.id!==id&&row.createdForOrganization&&!String(row.name||'').trim()&&sameScope(row,moved)&&normalize(row.position)===normalize(moved.position)&&!row.loginId);
     // A vacancy holds only the position and its reporting line, never personal or login data.

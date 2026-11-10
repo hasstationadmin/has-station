@@ -1,0 +1,47 @@
+(function(root){
+ 'use strict';
+ root.createEmployeeAssignmentPanel=function({dialog,form,onChange,status}){
+  const names=['scope','secondScope','thirdScope'];
+  let stations=[],catalog=[],editable=false,busy=false,chosen='',target='scope';
+  const key=a=>a.station+'|'+a.account;
+  const aside=document.createElement('aside');aside.className='hr-assignment-panel';aside.setAttribute('aria-label','Assign stations and accounts');
+  const zone=document.createElement('section');zone.className='hr-station-drop';zone.tabIndex=0;zone.setAttribute('aria-label','Assigned stations. Drop a station here.');
+  form.elements.scope.closest('label').before(zone);dialog.append(aside);
+  function button(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=!editable;b.onclick=fn;return b;}
+  function changed(){onChange();render();}
+  function addStation(station){if(!editable||busy||!catalog.some(a=>a.station===station))return;if(!stations.includes(station))stations.push(station);chosen=station;changed();}
+  function assign(scope,name){
+   if(!editable||busy||!names.includes(name)||form.elements[name].disabled)return;
+   if(!stations.includes(scope.station)){status('Assign '+scope.station+' to the profile first.');return;}
+   if(!catalog.some(a=>key(a)===key(scope)))return;
+   if(names.some(other=>other!==name&&form.elements[other].value===key(scope))){status('This account is already assigned to another slot.');return;}
+   form.elements[name].value=key(scope);changed();status('Unsaved assignments · Save changes to apply.');
+  }
+  function drop(el,kind,fn){el.addEventListener('dragover',e=>{if(editable&&!busy){e.preventDefault();e.dataTransfer.dropEffect='copy';el.classList.add('is-drop-target');}});el.addEventListener('dragleave',()=>el.classList.remove('is-drop-target'));el.addEventListener('drop',e=>{e.preventDefault();el.classList.remove('is-drop-target');if(!editable||busy)return;try{const value=JSON.parse(e.dataTransfer.getData('application/x-has-assignment'));if(value.kind===kind)fn(value);}catch{status('Choose a station or account from the assignment panel.');}});}
+  drop(zone,'station',value=>addStation(value.station));
+  for(const name of names){const el=form.elements[name].closest('label');el.classList.add('hr-account-drop');drop(el,'account',value=>assign(value,name));form.elements[name].addEventListener('focus',()=>{target=name;renderAside();});}
+  function draggable(b,value){b.draggable=editable;b.addEventListener('dragstart',e=>{if(!editable||busy){e.preventDefault();return;}e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('application/x-has-assignment',JSON.stringify(value));});return b;}
+  function renderAside(){
+   aside.replaceChildren();const h=document.createElement('h2');h.textContent='Station & Account';aside.append(h);
+   const help=document.createElement('p');help.textContent=editable?'Drag a station into the profile, then drag an account into a slot. You can also use the buttons below.':'Station and account assignments are managed by an administrator.';aside.append(help);
+   const title=document.createElement('h3');title.textContent='1 · Station';aside.append(title);
+   const list=document.createElement('div');list.className='hr-assignment-stations';
+   for(const station of [...new Set(catalog.map(a=>a.station))].sort()){
+    const b=draggable(button(station,()=>{chosen=station;renderAside();}),{kind:'station',station});b.setAttribute('aria-pressed',String(chosen===station));list.append(b);
+   }aside.append(list);
+   if(!chosen)return;
+   const add=button(stations.includes(chosen)?chosen+' assigned':'Assign '+chosen,()=>addStation(chosen));add.disabled=!editable||stations.includes(chosen);aside.append(add);
+   const heading=document.createElement('h3');heading.textContent='2 · '+chosen+' Accounts';aside.append(heading);
+   const label=document.createElement('label');label.textContent='Click an account to assign to';const select=document.createElement('select');select.setAttribute('aria-label','Account destination');for(const [i,name] of names.entries()){const o=document.createElement('option');o.value=name;o.textContent=['Main account','2nd account','3rd account'][i];select.append(o);}select.value=target;select.disabled=!editable;select.onchange=()=>target=select.value;label.append(select);aside.append(label);
+   const accounts=document.createElement('div');accounts.className='hr-assignment-accounts';for(const scope of catalog.filter(a=>a.station===chosen)){const b=draggable(button(scope.account,()=>assign(scope,target)),{kind:'account',...scope});b.title=scope.station+' / '+scope.account;b.disabled=!editable||!stations.includes(chosen);accounts.append(b);}aside.append(accounts);
+  }
+  function render(){
+   zone.replaceChildren();const h=document.createElement('strong');h.textContent='Assigned stations';zone.append(h);
+   const help=document.createElement('p');help.textContent='Drop stations here. General Manager and Regional Manager can access all reports in these stations.';zone.append(help);
+   for(const station of stations){const b=button(station+' ×',()=>{if(names.some(name=>form.elements[name].value.split('|')[0]===station)){status('Move or clear the accounts in '+station+' before removing it.');return;}stations=stations.filter(s=>s!==station);changed();});b.setAttribute('aria-label','Remove station '+station);zone.append(b);}
+   for(const name of names){const select=form.elements[name],value=select.value;select.replaceChildren();if(name!=='scope'){const o=document.createElement('option');o.value='';o.textContent='None';select.append(o);}for(const scope of catalog.filter(a=>stations.includes(a.station))){const o=document.createElement('option');o.value=key(scope);o.textContent=scope.account+' · '+scope.station;select.append(o);}select.value=value;for(const o of select.options)o.disabled=!!o.value&&names.some(other=>other!==name&&form.elements[other].value===o.value);}
+   renderAside();
+  }
+  return {load(row,accounts,canEdit){catalog=accounts;stations=[...new Set(row.workspaceStations??[row.station,...(row.additionalAccounts||[]).map(a=>a.station)])];editable=canEdit;chosen=stations[0]||catalog[0]?.station||'';render();},stations:()=>[...stations],setBusy(value){busy=value;aside.inert=value;zone.inert=value;}};
+ };
+})(window);

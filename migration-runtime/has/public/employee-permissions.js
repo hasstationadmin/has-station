@@ -9,7 +9,7 @@
   {key:'briefing.config',label:'Briefing configuration',description:'Cabin configuration settings',roles:above('Duty Manager'),scope:'LAX / MU'},
   {key:'schedule.edit',label:'Schedule editing',description:'Edit schedules and schedule settings',roles:above('Supervisor'),scope:'LAX / MU'},
   {key:'report.da',label:'Daily Flight Activity',description:'Edit DA reports',roles:above('Lead'),scope:'Selected account'},
-  {key:'report.wwh',label:'Weekly Worked Hours',description:'Edit WWH reports',roles:['Supervisor','Business Manager','Duty Manager'],scope:'Selected account'},
+  {key:'report.wwh',label:'Weekly Worked Hours',description:'Edit WWH reports',roles:['Regional Manager','General Manager','Supervisor','Business Manager','Duty Manager'],scope:'Selected account'},
   {key:'report.dashboard',label:'Account reports & dashboard',description:'Dashboard, Expense and Terrific Ten reports',roles:above('Supervisor'),scope:'Selected account'},
   {key:'report.recharge',label:'Rechargeable hours',description:'Edit rechargeable hours reports',roles:above('Supervisor'),scope:'Selected account'},
   {key:'report.hrSafety',label:'Safety & HR reports',description:'Incident Investigation, COS, PAF and Record of Discussion',roles:above('Supervisor'),scope:'Selected account'},
