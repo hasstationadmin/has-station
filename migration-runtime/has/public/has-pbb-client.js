@@ -132,6 +132,18 @@
   const copy=ready?'Your spotter has verified that all safety conditions have been met. You can now start moving the jet bridge.':'Please wait until the spotter confirms ready to move.';
   return `<section class="has-panel has-driver-movement ${ready?'is-ready':'is-waiting'}">${hasEmployeeStatusArt(ready?'ready':'waiting',record.id+':'+(record.resetToken||''))}<h2>${ready?'Ready to Go':'Waiting for spotter'}</h2><p class="has-movement-copy">${copy}</p><button id="move" ${!ready||busy?'disabled':''}><span aria-hidden="true">${ready?'':'▷ '}</span>Start Jet Bridge Movement <span aria-hidden="true">${ready?' →':''}</span></button><p id="has-question-status" class="has-save-feedback ${saveError?'has-save-error':''}" role="status" aria-live="polite" ${!saveFeedback?'hidden':''}>${esc(saveFeedback)}</p><div class="has-movement-footer"><span aria-hidden="true">${ready?'✓':'ⓘ'}</span>${ready?'Starting confirms Driver readiness.':'The spotter will confirm when all safety conditions have been met.'}</div></section>`;
  }
+ function updateGateAvatar(profile=window.workspaceProfile?.profile){
+  const badge=view.querySelector('.has-unified-avatar');
+  if(!badge)return;
+  badge.querySelector('img')?.remove();
+  if(!profile?.avatar)return;
+  const photo=document.createElement('img');
+  photo.alt='';
+  photo.onerror=()=>photo.remove();
+  photo.src=profile.avatar;
+  badge.append(photo);
+ }
+ window.addEventListener('workspace-profile',event=>updateGateAvatar(event.detail.profile));
  function render(){
   clearInterval(slidesTimer);slidesTimer=null;
   const e=context.employee;let html='';
@@ -163,7 +175,7 @@
    }
   }
   if(record?.daTimeSync&&record.signatures?.driver)html+=`<p class="has-da-time-status ${record.daTimeSync.status==='failed'?'is-failed':''}" role="status">${esc(record.type==='departure'?'Push Back Time':'Block Time')}: ${esc(record.blockTime)} · DA ${record.type==='departure'?'ATD':'ATA'} ${record.daTimeSync.status==='saved'?'saved':record.daTimeSync.status==='failed'?'pending: '+record.daTimeSync.error+' (automatic retry)':'saving…'}</p>`;
-  view.innerHTML=html;document.body.classList.toggle('has-is-moving',!!view.querySelector('.has-movement-experience'));view.dataset.revision=record?.revision||'';view.dataset.gate=record?.gate||'';
+  view.innerHTML=html;updateGateAvatar();document.body.classList.toggle('has-is-moving',!!view.querySelector('.has-movement-experience'));view.dataset.revision=record?.revision||'';view.dataset.gate=record?.gate||'';
   if(!record){
    const form=$('gate-form');const submit=view.querySelector('.has-unified-submit');if(submit)submit.append($('confirm-gate'));bindGateInput();form.elements.flightNo.onchange=()=>{selectFlight(form.elements.flightNo.value);render();};$('has-role').onchange=ev=>{role=ev.target.value;strokes=[];render();};
 
