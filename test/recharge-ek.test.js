@@ -11,7 +11,7 @@ const scope={station:'LAX',account:'EK'},categories=['ST','T5','DT','TRAIN'];
 test('EK validates all six roles, retains 24 hour cells, and other accounts keep three roles',()=>{
  const entry={day:9,lines:ek.roles.map((role,i)=>({row:23+i,name:role,role,category:categories[i%4],hours:1.25})),formats:{Z23:{bold:true},Y23:{align:'right'}}};
  const saved=recharge.validate(entry,'2026-11',[],scope);assert.equal(saved.lines.length,6);assert.equal(saved.formats.Z23.bold,true);
- assert.throws(()=>recharge.validate(entry,'2026-11',[],{station:'LAX',account:'MU'}),/name, role/);
+ assert.throws(()=>recharge.validate(entry,'2026-11',[],{station:'LAX',account:'MU'}),/role, category/);
  assert.equal(recharge.totals([saved],scope)[9].length,24);
 });
 test('legacy EK entries and formatting migrate by role without losing hours',()=>{

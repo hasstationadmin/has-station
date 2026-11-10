@@ -123,7 +123,7 @@ const closers = [];
 rolePermissions.register(app, authenticate);
 app.post('/employee-admin-api/organization/permissions', (req, res) => res.status(410).json({ error: 'Individual permission overrides are disabled. Configure the employee role instead.' }));
 const options = { employees, authenticate };
-require('./has/server/financeDemo').registerFinanceDemo(app, options);
+// Finance is registered after the existing report service.
 const profiles = require('./has/server/employeeProfiles').registerProfiles(app, options);
 Object.assign(options, { profiles });
 closers.push(require('./has/server/siteFeedback').registerSiteFeedback(app, options));
@@ -134,6 +134,8 @@ closers.push(require('./has/server/staffSchedule').registerStaffSchedule(app, op
 closers.push(require('./has/server/uniformRequests').registerUniform(app, options));
 require('./has/server/newAccessRequests').registerNewAccess(app, options);
 const reports = require('./has/server/hasReports').registerHasReports(app, options); closers.push(reports); reports.startWheelchairMail();
+require('./has/server/finance').registerFinance(app, {...options,reports});
+closers.push(require('./has/server/muReportSubmission').registerMuSubmissionPilot(app,{reports}));
 require('./has/server/incidentReports').registerIncidentReports(app, options);
 require('./has/server/expenseReports').registerExpenseReports(app, options);
 require('./has/server/terrificReports').registerTerrificReports(app, options);

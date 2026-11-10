@@ -1,0 +1,20 @@
+.mu-pilot-dashboard{position:relative;width:min(480px,100%);box-sizing:border-box;margin:20px 0 24px auto;border:1px solid #d8e2ef;border-radius:20px;background:linear-gradient(135deg,#fffffff5,#f4f8fff0);padding:18px 22px 20px;color:#4e5b81;box-shadow:0 8px 24px #617aa314}
+.mu-pilot-dashboard-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:13px;margin-bottom:14px}
+.mu-pilot-badge{font-size:9px;color:#8a80ac;background:#ede9fa;border-radius:6px;padding:4px 7px}
+.mu-pilot-status-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px}
+.mu-pilot-status-table th{font-weight:600;color:#8890aa;text-align:center;font-size:10px;padding:5px 6px 9px}
+.mu-pilot-status-table th:first-child{width:100px;text-align:left}
+.mu-pilot-status-table td{border-top:1px solid #e3eaf4;padding:10px 6px;vertical-align:middle;text-align:center}
+.mu-pilot-status-table td:first-child{text-align:left}.mu-pilot-status-table td small{display:block;color:#8e96ac;font-size:10px;margin-top:3px}
+.mu-pilot-marker{display:inline-flex;align-items:center;justify-content:center;gap:5px;position:relative;flex-wrap:wrap;vertical-align:middle;margin:3px 7px;max-width:100%}
+.mu-pilot-marker .mu-pilot-check{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;width:27px;min-width:27px;height:27px;padding:4px!important;border:1px solid #c5cfdb!important;border-radius:9px!important;background:linear-gradient(180deg,#f5f8fb 0%,#dce3eb 55%,#cbd5e0 100%)!important;color:#8998a9!important;box-shadow:inset 0 2px 2px #ffffffed,inset 0 -2px 2px #a7b5c05c,0 3px 0 #b2bdcb,0 5px 8px #54718b24!important;cursor:pointer;transition:transform .15s,filter .15s}
+.mu-pilot-marker .mu-pilot-check.is-checked{border-color:#50c492!important;background:linear-gradient(180deg,#87e9b8 0%,#37cd87 46%,#1ca767 100%)!important;color:white!important;box-shadow:inset 0 2px 2px #c9ffe2c7,inset 0 -2px 2px #087e644f,0 3px 0 #158b5c,0 5px 9px #1da87738!important}
+.mu-pilot-marker .mu-pilot-check:disabled{cursor:default;opacity:1!important}.mu-pilot-check:not(:disabled):hover{filter:brightness(1.05);transform:translateY(-1px)}.mu-pilot-check:not(:disabled):active{transform:translateY(2px)}.mu-pilot-check:focus-visible{outline:2px solid #618acf;outline-offset:5px}
+.mu-pilot-check svg{width:19px;height:19px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1px #42675a66)}
+.mu-pilot-check svg.mu-pilot-lock{position:absolute;box-sizing:content-box;width:11px;height:11px;right:-5px;bottom:-4px;padding:3px;background:linear-gradient(#fff5c2,#e9b94e);color:#856121;border:1px solid #d0a14b;border-radius:5px;stroke-width:2.5;box-shadow:inset 0 1px 1px #fff9dc,0 2px 2px #87662955;filter:none}
+.mu-pilot-mark-cell{padding:6px 8px!important;white-space:nowrap}.mu-pilot-mark-cell .mu-pilot-marker{margin:3px 6px 5px 9px}
+.mu-pilot-timer{font:10px/1.2 Arial,sans-serif!important;color:#6e8690!important;white-space:nowrap}.mu-pilot-timer:empty{display:none}
+.mu-pilot-dashboard .mu-pilot-marker{margin:2px 5px 5px;gap:7px;flex-direction:column}
+.mu-pilot-monthly{margin:4px 10px 9px 16px}.mu-pilot-monthly .mu-pilot-check{width:auto;min-width:166px;height:46px;padding:10px 22px!important;border-radius:28px!important;border-color:#70d9aa!important;background:linear-gradient(180deg,#74e2ac 0%,#3ac983 45%,#1eae6b 100%)!important;color:white!important;font:700 16px/1.2 Arial,sans-serif!important;text-shadow:0 1px 1px #15815555;box-shadow:inset 0 2px 2px #c5ffe0b3,inset 0 -2px 3px #10895244,0 3px 0 #189b67,0 6px 12px #27a67d38!important}.mu-pilot-monthly .mu-pilot-check>span{white-space:nowrap}.mu-pilot-monthly .mu-pilot-timer{font-size:11px!important;margin-left:5px}
+.mu-pilot-dash{color:#afb6c8}.mu-pilot-message{font-size:11px;line-height:1.5;color:#a25a5a;margin:10px 0 0}.mu-pilot-message:empty{display:none}
+@media(max-width:600px){.mu-pilot-dashboard{margin:16px 0 22px;padding:16px}.mu-pilot-status-table th:first-child{width:82px}.mu-pilot-status-table td{padding:10px 3px}.mu-pilot-mark-cell{padding:6px!important}}

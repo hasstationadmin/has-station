@@ -192,6 +192,6 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,liveHe
   res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').attachment(filename+'.xlsx').send(await exportWorkbook(model.workbook,model.sheetName));
  }));
  const wheelchairMailer=require('./hasWheelchairMail').createMailer({database,read,template});
- return {context,onDaChange(listener){daListeners.add(listener);return ()=>daListeners.delete(listener);},resolvePdfTime:require('./hasPbbReportTime').createPdfTimeReader({read,template}),syncFlightTime:require('./hasPbbReportTime').createFlightTimeWriter({database,read,key,template,live}),startWheelchairMail:()=>wheelchairMailer.start(),close(){daListeners.clear();wheelchairMailer.close();live.close();if(ownsDatabase&&db?.open)db.close();db=undefined;ownsDatabase=false;}};
+ return {context,financeSource:require('./financeSource').createFinanceSource({database,read,template,scopedTemplate,apply,linkDA}),onDaChange(listener){daListeners.add(listener);return ()=>daListeners.delete(listener);},resolvePdfTime:require('./hasPbbReportTime').createPdfTimeReader({read,template}),syncFlightTime:require('./hasPbbReportTime').createFlightTimeWriter({database,read,key,template,live}),startWheelchairMail:()=>wheelchairMailer.start(),close(){daListeners.clear();wheelchairMailer.close();live.close();if(ownsDatabase&&db?.open)db.close();db=undefined;ownsDatabase=false;}};
 }
 module.exports={access,template,registerHasReports};
