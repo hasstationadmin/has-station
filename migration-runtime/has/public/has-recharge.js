@@ -30,7 +30,7 @@
   try{
    $('report-status').textContent='Preparing Excel print layout…';
    const {html}=await request('/print',{entry});
-   document.getElementById('recharge-print-frame')?.remove();frame=el('iframe');frame.id='recharge-print-frame';frame.title='Rechargeable hours print';frame.style.cssText='position:fixed;width:1px;height:1px;left:-10000px;top:0;border:0';
+   document.getElementById('recharge-print-frame')?.remove();frame=el('iframe');frame.id='recharge-print-frame';frame.title='Rechargeable hours print';frame.style.cssText='position:fixed;width:816px;height:1056px;left:-10000px;top:0;border:0';
    const ready=new Promise((resolve,reject)=>{frame.onload=resolve;frame.onerror=()=>reject(Error('Unable to prepare the print sheet.'));});frame.srcdoc=html;document.body.append(frame);await ready;await frame.contentDocument.fonts.ready;
    for(const text of frame.contentDocument.querySelectorAll('[data-shrink="true"]')){let size=parseFloat(frame.contentWindow.getComputedStyle(text).fontSize);while(text.scrollWidth>text.clientWidth&&size>6){size-=.25;text.style.fontSize=size+'px';}}
    frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});$('report-status').textContent=previousStatus;frame.contentWindow.focus();frame.contentWindow.print();

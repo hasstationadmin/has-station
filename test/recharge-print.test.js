@@ -9,7 +9,7 @@ function worksheet(){
 }
 test('print retains merged flight field geometry, yellow fill and cached totals from Excel',()=>{
  const html=render([worksheet()]);
- assert.match(html,/data-address="A1" style="left:0px;top:0px;width:150px;height:20px;background:#FFFF00/);
+ assert.match(html,/data-address="A1" style="left:0px;top:0px;width:768px;height:102\.4px;background:#FFFF00/);
  assert.ok(!html.includes('data-address="B1"'));
  assert.match(html,/>MU586\/MU583</);assert.match(html,/>3\.75</);
  assert.match(html,/@page\{size:Letter portrait;margin:0.25in 0.25in 0.25in 0.25in/);
@@ -31,5 +31,10 @@ test('signature labels extend across blank cells as they do in Excel',()=>{
  const sheet=worksheet(),getCell=sheet.getCell;
  sheet.getCell=(r,c)=>r===2?{address:(c===1?'A':'B')+'2',value:c===1?'HAS BUSINESS MNGR - NAME:':null,font:{size:10},alignment:{horizontal:'left'},border:{}}:getCell(r,c);
  const html=render([sheet]);
- assert.match(html,/data-address="A2"[^>]+><div class="text"[^>]+style="width:150px;/);
+ assert.match(html,/data-address="A2"[^>]+><div class="text"[^>]+style="width:768px;/);
+});
+
+test('A4 template and legacy scale produce Letter without a second browser shrink',()=>{
+ const sheet=worksheet();sheet.pageSetup.paperSize=9;sheet.pageSetup.fitToPage=false;sheet.pageSetup.scale=60;
+ const html=render([sheet]);assert.match(html,/@page\{size:Letter portrait/);assert.ok(!html.includes('transform:scale'));assert.match(html,/class="worksheet" style="left:0px;width:768px;/);
 });
