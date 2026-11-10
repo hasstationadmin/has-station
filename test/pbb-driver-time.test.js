@@ -80,8 +80,11 @@ test('driver screen formats digits, gates the signature, and saves the departure
  assert.match(ctx.ui.signature(),/Final departure confirmation/);nodes={'has-final-confirm':{checked:false},'confirm-departure-final':{disabled:true}};
  ctx.ui.drawSignature();assert.equal(nodes['confirm-departure-final'].disabled,true);nodes['confirm-departure-final'].onclick();assert.equal(rendered,1);nodes['has-final-confirm'].onchange({target:{checked:true}});assert.equal(nodes['confirm-departure-final'].disabled,false);nodes['confirm-departure-final'].onclick();assert.equal(rendered,2);
  assert.match(ctx.ui.signature(),/Driver signature/);nodes={sign:{},'clear-signature':{},'edit-driver-time':{},'has-signature':{getContext:()=>({clearRect(){}})}};ctx.ui.drawSignature();nodes.sign.onclick();assert.equal(sent.blockTime,'12:30');assert.equal(sent.finalConfirmed,true);
+ record.id='optional';assert.match(ctx.ui.signature(),/Push Back Time \(Optional\)/);assert.doesNotMatch(ctx.ui.signature(),/" required aria-describedby/);
+ nodes={'has-time-form':{},'has-driver-time':{value:''},'has-time-error':{hidden:true}};ctx.ui.drawSignature();nodes['has-time-form'].onsubmit({preventDefault(){}});assert.equal(rendered,3);assert.match(ctx.ui.signature(),/Final departure confirmation/);
+ record.id='required';record.type='arrival';assert.match(ctx.ui.signature(),/" required aria-describedby/);nodes={'has-time-form':{},'has-driver-time':{value:'',focus(){}},'has-time-error':{hidden:true}};ctx.ui.drawSignature();nodes['has-time-form'].onsubmit({preventDefault(){}});assert.equal(nodes['has-time-error'].hidden,false);assert.equal(rendered,3);
 });
-test('server rejects missing departure cable answer, time or final confirmation before saving signatures',async()=>{
+test('server allows omitted departure time without syncing DA, validates supplied times, and requires arrival time',async()=>{
  const db=new Database(':memory:'),now=new Date('2026-11-09T20:00:00Z');
  const driver={id:'driver',name:'Driver',station:'LAX',account:'MU',position:'Agent',pbbId:'TEST',pbbExpiry:'2027-01-01'},spotter={...driver,id:'spotter',name:'Spotter'};
  const app=express();app.use(express.json());const service=require('../migration-runtime/has/server/hasPbb').registerHasPbb(app,{store:{db,now:()=>now},employees:{get:()=>({accounts:[{station:'LAX',account:'MU'}],employees:[driver,spotter]})},profiles:{status(){},linked:u=>u.uid==='spotter'?spotter:driver},authenticate:async req=>({uid:req.headers['x-test-role']||'driver',email:'test@example.test'}),buildPdf:async()=>Buffer.from('test'),sendProblemEmail:async()=>{},syncFlightTime:async()=>({cell:'H61'})});
@@ -92,9 +95,12 @@ test('server rejects missing departure cable answer, time or final confirmation 
  const post=async(body,role='driver')=>{const res=await fetch('http://127.0.0.1:'+server.address().port+'/has-pbb-api/records/r',{method:'POST',headers:{'Content-Type':'application/json','x-test-role':role},body:JSON.stringify({revision:1,role,...body})});return {status:res.status,data:await res.json()};};
  const strokes=[[[.1,.1],[.2,.2]]];
  try{let res=await post({action:'sign',strokes},'spotter');assert.equal(res.status,400);assert.match(res.data.error,/Complete your checks/);
- res=await post({action:'sign',strokes,finalConfirmed:true});assert.equal(res.status,400);assert.match(res.data.error,/Push Back Time/);
+ res=await post({action:'sign',strokes,blockTime:'24:99',finalConfirmed:true});assert.equal(res.status,400);assert.match(res.data.error,/Push Back Time/);
  res=await post({action:'sign',strokes,blockTime:'12:30'});assert.equal(res.status,400);assert.match(res.data.error,/Confirm all required/);
  res=await post({action:'sign',strokes,blockTime:'12:30',finalConfirmed:true});assert.equal(res.status,200);assert.equal(res.data.blockTime,'12:30');assert.equal(res.data.finalConfirmation.confirmed,true);assert.equal(res.data.daTimeSync.status,'saved');
+ put();res=await post({action:'sign',strokes,finalConfirmed:true});assert.equal(res.status,200);assert.equal(res.data.blockTime,'');assert.equal(res.data.daTimeSync,undefined);
+ put();res=await post({action:'sign',strokes,blockTime:'',finalConfirmed:true});assert.equal(res.status,200);assert.equal(res.data.blockTime,'');assert.equal(res.data.daTimeSync,undefined);
+ r.type='arrival';for(const q of items.filter(q=>q.type==='arrival'&&q.role==='driver'))r.answers.driver[q.id]=true;put();res=await post({action:'sign',strokes});assert.equal(res.status,400);assert.match(res.data.error,/Block Time/);r.type='departure';
  r.completedAt='2026-01-01T00:00:00Z';put();db.prepare('UPDATE has_pbb_records SET pdf=? WHERE id=?').run(Buffer.from('expired'),'r');
  const expired=await fetch('http://127.0.0.1:'+server.address().port+'/has-pbb-api/records/r/pdf');assert.equal(expired.status,410);assert.match((await expired.json()).error,/90 days/);
  db.prepare('UPDATE has_pbb_records SET pdf=NULL WHERE id=?').run('r');await service.deliver('r');assert.equal(db.prepare('SELECT pdf FROM has_pbb_records WHERE id=?').get('r').pdf,null);

@@ -262,10 +262,11 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
    if(items.some(x=>items.applies(x,r)&&(x.type||'arrival')===r.type&&x.role===role&&(role==='driver'||x.phase==='pre')&&!r.answers[role][x.id])||r.ready[role]!==true||role==='driver'&&!r.dockedAt)fail('Complete your checks before signing.');
    const strokes=b.strokes;if(!Array.isArray(strokes)||!strokes.length||strokes.length>100||strokes.some(s=>!Array.isArray(s)||s.length<2)||strokes.flat().length>10000||strokes.flat().some(p=>!Array.isArray(p)||p.length!==2||p.some(n=>!Number.isFinite(n)||n<0||n>1)))fail('Handwritten signature required.');
    if(role==='driver'){
-    if(!require('../public/has-pbb-time').valid(b.blockTime))fail('Enter a valid '+(r.type==='departure'?'Push Back Time':'Block Time')+' in HH:MM format.');
+    const blockTime=b.blockTime===undefined?'':b.blockTime;
+    if(!(r.type==='departure'&&blockTime==='')&&!require('../public/has-pbb-time').valid(blockTime))fail('Enter a valid '+(r.type==='departure'?'Push Back Time':'Block Time')+' in HH:MM format.');
     if(r.type==='departure'&&b.finalConfirmed!==true)fail('Confirm all required departure checks before signing.');
     if(r.type==='departure')r.finalConfirmation={confirmed:true,employeeId:e.id,name:e.name,at:stamp()};
-    r.blockTime=b.blockTime;r.daTimeSync={status:'pending'};
+    r.blockTime=blockTime;if(blockTime)r.daTimeSync={status:'pending'};else delete r.daTimeSync;
    }
    r.signatures[role]={employeeId:e.id,name:e.name,uid:req.hasUser.uid,strokes,at:stamp(),...(role==='driver'?{pbbId:terminalLicense.forGate(e,r.gate).id,pbbExpiry:terminalLicense.forGate(e,r.gate).expiry,pbbTerminal:terminalLicense.forGate(e,r.gate).terminal}:{})};
    if(r.signatures.driver&&r.signatures.spotter){r.completedAt=stamp();if(r.station==='LAX'&&r.account==='MU')r.discordDelivery={status:'pending'};}
