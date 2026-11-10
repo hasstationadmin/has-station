@@ -1,4 +1,5 @@
 const groups=require('../public/employee-account-groups');
+const roleAccounts=require('./roleAccountAccess');
 
 function isWorkspaceAdmin(user, employee){
   const emails=require('./employees').ADMIN_EMAILS;
@@ -43,15 +44,17 @@ function knownReportAccounts(employees){
 // Reports follow the header the user selected. The directory check is server-side:
 // a normal user may only open an account they are assigned to, and an administrator
 // may open any real account. A missing header keeps the employee's main account.
-function scopeReportEmployee(employee, user, value, known){
-  if(!employee)return null;
-  const selected=parseWorkspaceAccount(value);
-  const admin=isWorkspaceAdmin(user, employee);
-  if(!selected)return {...employee,...groups.scope(employee),reportAdmin:admin};
-  if(!admin&&!groups.belongs(employee, selected))throw Object.assign(Error('This account is not assigned to you.'),{status:403});
-  const directory=Array.isArray(known)?known:[];
-  if(directory.length&&!directory.some(row=>groups.same(row, selected))&&!groups.belongs(employee, selected))throw Object.assign(Error('Unknown account.'),{status:403});
-  return {...employee,...selected,reportAdmin:admin};
+function workspaceAccounts(employee,user,known){
+ return roleAccounts.accounts(employee,known,{admin:isWorkspaceAdmin(user,employee)});
+}
+function scopeReportEmployee(employee,user,value,known){
+ if(!employee)return null;
+ const directory=Array.isArray(known)?known:[],available=workspaceAccounts(employee,user,directory);
+ const selected=parseWorkspaceAccount(value)||available.find(scope=>groups.same(scope,employee))||available[0];
+ if(!selected)throw Object.assign(Error('No Station / Account access is configured for your Role.'),{status:403});
+ if(!available.some(scope=>groups.same(scope,selected)))throw Object.assign(Error('This account is not assigned or permitted for your Role.'),{status:403});
+ if(directory.length&&!directory.some(scope=>groups.same(scope,selected))&&!groups.belongs(employee,selected))throw Object.assign(Error('Unknown account.'),{status:403});
+ return {...employee,...selected,reportAdmin:isWorkspaceAdmin(user,employee)};
 }
 
 function attachWorkspace(req, user){
@@ -64,4 +67,4 @@ function reportActor(employees, profiles, user){
   return scopeReportEmployee(row, user, user?.workspaceScope, knownReportAccounts(employees));
 }
 
-module.exports={scopeEmployee,scopeOperationsEmployee,scopeReportEmployee,isWorkspaceAdmin,parseWorkspaceAccount,knownReportAccounts,attachWorkspace,reportActor};
+module.exports={workspaceAccounts,scopeEmployee,scopeOperationsEmployee,scopeReportEmployee,isWorkspaceAdmin,parseWorkspaceAccount,knownReportAccounts,attachWorkspace,reportActor};

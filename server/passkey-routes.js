@@ -39,7 +39,7 @@ export function passkeyRoutes({ primaryAuthenticate, store, origin, issueLoginTo
         res.json({ customToken });
       } catch (error) {
         if (result?.token) store.logout(result.token);
-        res.status(error.status || 401).json({ error: error.status === 429 ? error.message : 'Passkey sign-in failed. Try again or sign in with your password.', code: error.code || 'SIGN_IN_REQUIRED' });
+        res.status(error.status || 401).json({ error: error.status === 429 || error.code === 'PASSKEY_NOT_REGISTERED' ? error.message : 'Passkey sign-in failed. Try again or sign in with your password.', code: error.code || 'SIGN_IN_REQUIRED' });
       }
     });
   }

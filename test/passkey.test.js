@@ -84,7 +84,7 @@ test('passwordless login rejects missing user verification, wrong origins, expir
   await assert.rejects(f.store.login(f.flow, { requestId: expired.requestId, response: first.d.authenticate(expired.options) }), { code: 'CHALLENGE_EXPIRED' });
   const removed = await f.store.loginOptions(f.flow);
   f.store.reset(f.user.uid, 'operator', 'Verified employee identity via established company channel');
-  await assert.rejects(f.store.login(f.flow, { requestId: removed.requestId, response: first.d.authenticate(removed.options) }), /No registered passkey/);
+  await assert.rejects(f.store.login(f.flow, { requestId: removed.requestId, response: first.d.authenticate(removed.options) }), { code: 'PASSKEY_NOT_REGISTERED' });
 });
 
 test('real WebAuthn registration, signature verification and credential counters', async t => {
@@ -252,6 +252,14 @@ test('passwordless HTTP routes enforce origin and flow binding, issue a cookie a
   const denied = await fetch(base + '/auth-api/login/verify', { method: 'POST', headers, body: JSON.stringify({ requestId: next.requestId, response: first.d.authenticate(next.options, 2) }) });
   assert.equal(denied.status, 401);
   assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM passkey_sessions').get().n, before);
+  f.store.remove(f.user, first.token, first.d.id);
+  const removed = await (await fetch(base + '/auth-api/login/options', { method: 'POST', headers, body: '{}' })).json();
+  const missing = await fetch(base + '/auth-api/login/verify', { method: 'POST', headers, body: JSON.stringify({ requestId: removed.requestId, response: first.d.authenticate(removed.options, 3) }) });
+  assert.equal(missing.status, 401);
+  const missingBody = await missing.json();
+  assert.equal(missingBody.code, 'PASSKEY_NOT_REGISTERED');
+  assert.match(missingBody.error, /no longer linked/);
+  assert.equal(issued, 1);
 });
 
 test('HTTP routes enforce primary auth, CSRF, cookie flags and second step on business APIs', async t => {

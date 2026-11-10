@@ -2,6 +2,12 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, signOut, signInWithEmailAndPassword, signInWithCustomToken, onAuthStateChanged, setPersistence, browserSessionPersistence, sendEmailVerification, sendPasswordResetEmail } from 'firebase/auth';
 import './portal-login.css';
 
+async function resolveLogin(identifier) {
+  const response = await fetch('/auth-api/resolve-login', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier})});
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error || 'Unable to sign in. Try again.');
+  return result.email;
+}
 const form = document.getElementById('has-login-form');
 const email = document.getElementById('has-login-email');
 const password = document.getElementById('has-login-password');
@@ -10,8 +16,9 @@ const status = document.getElementById('has-login-status');
 const toggle = document.getElementById('toggle-password');
 import { startRegistration, startAuthentication, browserSupportsWebAuthn } from '@simplewebauthn/browser';
 
-const mobilePasskey = typeof navigator !== 'undefined' && /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent || '') && browserSupportsWebAuthn();
-if (mobilePasskey) form.insertAdjacentHTML('afterbegin', `<div class="mobile-passkey-login"><button id="mobile-passkey-signin" type="button" disabled>Sign in with Face ID / Passkey</button><p>Already added a passkey? Sign in directly, without a password or verification code.<br>First time on this phone? Sign in below, then add a passkey.</p></div>`);
+const passkeySupported = browserSupportsWebAuthn();
+const mobilePasskey = typeof navigator !== 'undefined' && /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent || '') && passkeySupported;
+if (passkeySupported) form.insertAdjacentHTML('afterbegin', `<div class="mobile-passkey-login"><button id="mobile-passkey-signin" type="button" aria-label="Sign in with Face ID / Passkey" title="Sign in with Face ID / Passkey" disabled><svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 5H10a5 5 0 0 0-5 5v6M32 5h6a5 5 0 0 1 5 5v6M43 32v6a5 5 0 0 1-5 5h-6M16 43h-6a5 5 0 0 1-5-5v-6M16 17v5M32 17v5M25 17v11h-4M16 32c4 5 12 5 16 0"/></svg><span class="faceid-copy"><strong class="mobile-faceid-caption">${mobilePasskey ? 'Sign in with Face ID' : 'Sign in with passkey'}</strong><small>${mobilePasskey ? 'Use Face ID for a fast, secure sign in.' : 'Use your device for a fast, secure sign in.'}</small></span><span class="faceid-card-arrow" aria-hidden="true">→</span></button><p id="mobile-passkey-help">Use Face ID to sign in.<br>First time? Sign in below to set it up.</p><div id="mobile-passkey-recovery" role="status" aria-live="polite" hidden><strong>Reconnect Face ID</strong><p>This passkey was removed from HAS-Station. The saved copy on your phone is no longer linked. Sign in below and verify your account, then add a new passkey.</p><button id="mobile-passkey-rebind" type="button">Sign in and rebind Face ID</button></div></div><div class="login-or" aria-hidden="true"><span>OR</span></div>`);
 
 form.insertAdjacentHTML('afterend', `
 <section id="factor-chooser" class="factor-chooser" hidden aria-labelledby="factor-title">
@@ -43,7 +50,58 @@ form.insertAdjacentHTML('afterend', `
 <div id="login-tools"><button id="verify-email" class="login-link" type="button" hidden>Send verification email</button><button id="reset-password" class="login-link" type="button">Forgot password?</button><button id="switch-account" class="login-link" type="button" hidden>Sign in with another account</button></div>`);
 const $ = id => document.getElementById(id);
 $('login-tools').after(status);
-let auth, user, authenticating = false, busy = false, enrolling = false, recoveryCodes = [], offerDevicePasskey = false, factorState = { enrolled: false, authenticator: false };
+let auth, user, authenticating = false, busy = false, enrolling = false, recoveryCodes = [], offerDevicePasskey = false, rebindPasskey = false, autoPasskeyAttempted = false, suppressAutoPasskey = false, factorState = { enrolled: false, authenticator: false };
+function rememberMobilePasskey(enabled) {
+  if (!mobilePasskey) return;
+  try { localStorage.setItem('has-mobile-passkey-enabled', enabled ? '1' : '0'); } catch {}
+  if (enabled) { try { sessionStorage.removeItem('has-passkey-auto-signout'); } catch {} }
+}
+function hasRememberedMobilePasskey() {
+  try {
+    const enabled = localStorage.getItem('has-mobile-passkey-enabled');
+    if (enabled !== null) return enabled === '1';
+    // Support phones enrolled before automatic sign-in was introduced.
+    for (let index = 0; index < (localStorage.length || 0); index++) {
+      const key = localStorage.key(index);
+      if (key?.startsWith('has-device-passkeys:') && JSON.parse(localStorage.getItem(key) || '[]')?.length) return true;
+    }
+  } catch {}
+  return false;
+}
+async function maybeAutoPasskey() {
+  if (!mobilePasskey || managing || autoPasskeyAttempted || suppressAutoPasskey || rebindPasskey || busy || !auth || form.hidden || document.visibilityState === 'hidden' || email.value || password.value || !hasRememberedMobilePasskey()) return false;
+  try {
+    if (sessionStorage.getItem('has-passkey-auto-signout')) { sessionStorage.removeItem('has-passkey-auto-signout'); suppressAutoPasskey = true; return false; }
+  } catch {}
+  autoPasskeyAttempted = true;
+  await signInWithMobilePasskey(true);
+  return true;
+}
+function showRebindNotice() {
+  rebindPasskey = true;
+  rememberMobilePasskey(false);
+  show('has-login-form');
+  $('mobile-passkey-recovery').hidden = false;
+  $('mobile-passkey-help').hidden = true;
+  $('mobile-passkey-signin').setAttribute('aria-label', 'Try another Face ID / Passkey');
+  message('This passkey is no longer linked. Sign in below to reconnect Face ID.', true);
+  $('mobile-passkey-recovery').scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+}
+function offerPasskeyRebind() {
+  offerDevicePasskey = false;
+  show('device-passkey-panel');
+  $('device-passkey-panel').querySelector('h3').textContent = rebindPasskey ? 'Reconnect Face ID on this phone' : 'Add a passkey for this device';
+  $('device-passkey-panel').querySelector('p').textContent = rebindPasskey ? 'Your account is verified. Add a new passkey to restore direct Face ID sign-in on this phone.' : 'This phone or computer does not have a passkey yet. Add one to sign in with Face ID, Windows Hello, or a fingerprint next time.';
+  $('save-device-passkey').textContent = rebindPasskey ? 'Bind Face ID again' : 'Add a passkey';
+  message('');
+}
+if (passkeySupported) $('mobile-passkey-rebind').onclick = () => {
+  if (busy) return;
+  showRebindNotice();
+  $('mobile-passkey-signin').hidden = true;
+  if (user?.email && !email.value) email.value = user.email;
+  email.focus?.();
+};
 function localPasskeyIds() {
   try {
     if (typeof localStorage === 'undefined' || !user?.uid) return null;
@@ -79,6 +137,7 @@ function promptPasskey(state) {
   $('factor-back').hidden = Boolean(state.recovery);
   $('recovery-form').hidden = true;
   $('passkey-authenticator-fallback')?.remove();
+  if (!enrolling && browserSupportsWebAuthn()) setTimeout(() => { if (!$('passkey-panel').hidden && !busy) $('passkey-action').click(); }, 0);
   message('');
   if (!browserSupportsWebAuthn()) {
     $('passkey-action').disabled = true;
@@ -113,6 +172,7 @@ function showChooser(state) {
     return button;
   }));
   show('factor-chooser');
+  if (mobilePasskey && state.enrolled && onThisDevice) setTimeout(() => { if (!$('factor-chooser').hidden && !busy) $('choose-passkey')?.click(); }, 0);
   if (methods.length) { message(''); const first = $('factor-methods').querySelector('button'); if (typeof first?.focus === 'function') first.focus(); }
   else message('No verification method is available for this account. Contact your administrator.', true);
 }
@@ -154,11 +214,12 @@ function showCodes(codes) {
 }
 async function friendlyError(error) {
   if (error.code === 'REAUTH_REQUIRED' || error.code === 'PASSKEY_REQUIRED') {
+    if (rebindPasskey && mobilePasskey) return showRebindNotice();
     show('has-login-form');
     return message('Enter your email and password again, then verify your passkey.', true);
   }
   const duplicate = error.name === 'InvalidStateError' || error.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED' || /previously registered|already registered/i.test(error.message || '');
-  if (duplicate) { offerDevicePasskey = false; message('A passkey for this account is already saved in the selected authenticator. You can continue, or choose another device to add a different passkey.'); return; }
+  if (duplicate) { offerDevicePasskey = false; message(rebindPasskey ? 'Your phone still has the old passkey. Remove the outdated HAS-Station entry from your phone’s saved passwords/passkeys, then tap Bind Face ID again.' : 'A passkey for this account is already saved in the selected authenticator. You can continue, or choose another device to add a different passkey.'); return; }
   const cancelled = error.name === 'NotAllowedError' || error.code === 'ERROR_CEREMONY_ABORTED' || error.code === 'ERROR_PASSTHROUGH_SEE_CAUSE' && error.cause?.name === 'NotAllowedError';
   if (cancelled && factorState.authenticator && factorState.enrolled) {
     factorState = { ...factorState, offerPasskeyAfterAuthenticator: true };
@@ -185,7 +246,7 @@ async function security() {
     label.textContent = item.name;
     meta.textContent = 'Added ' + new Date(item.created).toLocaleDateString() + (item.lastUsed ? ' · Last used ' + new Date(item.lastUsed).toLocaleDateString() : ' · Not used yet');
     button.type = 'button'; button.textContent = 'Remove'; button.className = 'login-link'; button.disabled = lastFactor;
-    button.onclick = () => { if (window.confirm('Remove this passkey? Other signed-in devices will need to verify again.')) action(async () => { await api('/credentials/remove', { id: item.id }); await security(); message('Passkey removed.'); }); };
+    button.onclick = () => { if (window.confirm('Remove this passkey? Other signed-in devices will need to verify again.')) action(async () => { await api('/credentials/remove', { id: item.id }); await security(); message('Passkey removed from HAS-Station. Saved copies on your devices will no longer sign in. Use another sign-in method to add a new passkey.'); }); };
     li.append(label, meta, button); return li;
   }));
   $('recovery-count').textContent = data.recoveryCodesRemaining + ' recovery codes remaining.';
@@ -204,6 +265,7 @@ async function security() {
 function maybeOfferDevicePasskey() { offerDevicePasskey = localPasskeyIds() !== null && !deviceHasPasskey(factorState.credentialIds || []); }
 async function finish() {
   recoveryCodes = []; $('recovery-codes').textContent = '';
+  if (rebindPasskey) return offerPasskeyRebind();
   if (managing) { await security(); message(''); return; }
   if (!factorState.authenticator && factorState.enrolled) {
     factorState = { ...factorState, enrollTotp: true };
@@ -219,6 +281,9 @@ async function register(name, otherDevice = false) {
   if (otherDevice) { request.options.authenticatorSelection = { ...request.options.authenticatorSelection, authenticatorAttachment: 'cross-platform' }; request.options.hints = ['hybrid', 'security-key']; }
   const response = await startRegistration({ optionsJSON: request.options });
   const result = await api('/register/verify', { requestId: request.requestId, response, name });
+  rememberMobilePasskey(true);
+  rebindPasskey = false;
+  if (passkeySupported) { $('mobile-passkey-recovery').hidden = true; $('mobile-passkey-signin').hidden = false; $('mobile-passkey-help').hidden = false; }
   rememberPasskey(result.credentialId);
   factorState = { ...factorState, enrolled: true, requirePasskey: false, credentialIds: [...new Set([...(factorState.credentialIds || []), result.credentialId])] };
   offerDevicePasskey = false;
@@ -247,7 +312,13 @@ async function completeSignIn(current) {
   try {
     const state = await api('/status');
     $('verify-email').hidden = true;
+    if (rebindPasskey && !state.needsReauthentication) {
+      factorState = { ...factorState, ...state };
+      if (state.verified) return offerPasskeyRebind();
+      if (state.authenticator) return openAuthenticator();
+    }
     if (state.verified && !managing) return enter();
+    if (!authenticating && await maybeAutoPasskey()) return;
     if (state.needsReauthentication) { show('has-login-form'); message('Enter your email and password again to continue.'); return; }
     if (state.verified) { await security(); message(''); }
     else if (state.recovery) promptPasskey(state);
@@ -257,17 +328,18 @@ async function completeSignIn(current) {
     throw error;
   }
 }
-if (mobilePasskey) $('mobile-passkey-signin').onclick = async () => {
+async function signInWithMobilePasskey(automatic = false) {
   if (busy || !auth) return;
   busy = authenticating = true;
   $('mobile-passkey-signin').disabled = true;
+  $('mobile-passkey-signin').setAttribute('aria-busy', 'true');
   submit.disabled = true;
   message('Confirm with Face ID or your phone’s passkey…');
   try {
     const loginApi = async (route, body) => {
       const response = await fetch('/auth-api/login/' + route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Unable to sign in with this passkey.');
+      if (!response.ok) throw Object.assign(new Error(data.error || 'Unable to sign in with this passkey.'), { code: data.code });
       return data;
     };
     const request = await loginApi('options', {});
@@ -275,16 +347,26 @@ if (mobilePasskey) $('mobile-passkey-signin').onclick = async () => {
     const response = await startAuthentication({ optionsJSON: request.options });
     const result = await loginApi('verify', { requestId: request.requestId, response });
     const signedIn = await signInWithCustomToken(auth, result.customToken);
+    rememberMobilePasskey(true);
+    rebindPasskey = false;
+    $('mobile-passkey-recovery').hidden = true;
     await completeSignIn(signedIn.user);
   } catch (error) {
+    if (error.code === 'PASSKEY_NOT_REGISTERED') { showRebindNotice(); return; }
     const cancelled = error.name === 'NotAllowedError' || /CANCEL|ABORT/i.test(error.code || '');
-    message(cancelled ? 'Passkey sign-in was cancelled. Try again or sign in below.' : error.message || 'Unable to sign in. Use your password below to add a passkey for this phone.', true);
+    if (automatic && (cancelled || error.name === 'SecurityError' || error.name === 'InvalidStateError')) message('Tap the Face ID icon to sign in, or use your password below.');
+    else message(cancelled ? 'Passkey sign-in was cancelled. Try again or sign in below.' : error.message || 'Unable to sign in. Use your password below to add a passkey for this phone.', true);
   } finally {
     busy = authenticating = false;
-    $('mobile-passkey-signin').disabled = false;
+    document.getElementById('mobile-passkey-signin').disabled = false;
+    document.getElementById('mobile-passkey-signin').removeAttribute('aria-busy');
     submit.disabled = false;
   }
-};
+}
+if (passkeySupported) {
+  $('mobile-passkey-signin').onclick = () => signInWithMobilePasskey();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !user) void maybeAutoPasskey(); });
+}
 $('factor-chooser-back').onclick = () => { show('has-login-form'); message(''); };
 $('authenticator-back').onclick = () => showChooser(factorState);
 $('factor-back').onclick = () => showChooser(factorState);
@@ -294,11 +376,10 @@ $('authenticator-form').onsubmit = event => { event.preventDefault(); action(asy
   await api(mode === 'confirm' ? '/totp/confirm' : '/totp/verify', { code });
   $('authenticator-code').value = '';
   factorState = { ...factorState, authenticator: true };
-  if (factorState.offerPasskeyAfterAuthenticator || !factorState.enrolled || !deviceHasPasskey(factorState.credentialIds || [])) {
+  if (rebindPasskey || factorState.offerPasskeyAfterAuthenticator || !factorState.enrolled || !deviceHasPasskey(factorState.credentialIds || [])) {
     factorState = { ...factorState, offerPasskeyAfterAuthenticator: false };
     offerDevicePasskey = false;
-    show('device-passkey-panel');
-    message('');
+    offerPasskeyRebind();
     return;
   }
   maybeOfferDevicePasskey();
@@ -336,13 +417,13 @@ $('save-device-passkey').onclick = () => action(() => register($('device-passkey
 $('skip-device-passkey').onclick = () => { offerDevicePasskey = false; enter(); };
 $('rotate-codes').onclick = () => { if (window.confirm('Replace all previous recovery codes? Save the new codes before leaving this page.')) action(async () => showCodes((await api('/recovery/rotate', {})).recoveryCodes)); };
 $('security-continue').onclick = enter;
-$('switch-account').onclick = () => action(async () => { await api('/logout', {}); await signOut(auth); user = null; show('has-login-form'); recoveryCodes = []; $('recovery-codes').textContent = ''; message(''); });
+$('switch-account').onclick = () => action(async () => { suppressAutoPasskey = true; await api('/logout', {}); await signOut(auth); user = null; show('has-login-form'); recoveryCodes = []; $('recovery-codes').textContent = ''; message(''); });
 toggle.onclick = () => { const visible = password.type === 'password'; password.type = visible ? 'text' : 'password'; toggle.textContent = visible ? 'Hide' : 'Show'; toggle.setAttribute('aria-pressed', String(visible)); toggle.setAttribute('aria-label', visible ? 'Hide password' : 'Show password'); };
 form.onsubmit = async event => {
   event.preventDefault();
   if (busy || !auth) return;
   busy = authenticating = true; submit.disabled = true; message('Checking sign-in…');
-  try { const result = await signInWithEmailAndPassword(auth, email.value.trim(), password.value); await completeSignIn(result.user); }
+  try { const result = await signInWithEmailAndPassword(auth, await resolveLogin(email.value.trim()), password.value); await completeSignIn(result.user); }
   catch (error) { message(error.code === 'auth/too-many-requests' ? 'Too many attempts. Please wait and try again.' : error.code?.startsWith('auth/') ? 'Unable to sign in. Check your email and password.' : error.message, true); }
   finally { password.value = ''; busy = authenticating = false; submit.disabled = false; }
 };
@@ -356,6 +437,6 @@ try {
   auth = getAuth(initializeApp(await response.json()));
   await setPersistence(auth, browserSessionPersistence);
   submit.disabled = false; message('');
-  if (mobilePasskey) $('mobile-passkey-signin').disabled = false;
-  onAuthStateChanged(auth, current => { if (current && !authenticating) completeSignIn(current).catch(error => message(error.message, true)); else if (!current) { user = null; show('has-login-form'); $('verify-email').hidden = true; submit.disabled = false; } });
+  if (passkeySupported) $('mobile-passkey-signin').disabled = false;
+  onAuthStateChanged(auth, current => { if (current && !authenticating) completeSignIn(current).catch(async error => { if (!await maybeAutoPasskey()) message(error.message, true); }); else if (!current) { user = null; show('has-login-form'); $('verify-email').hidden = true; submit.disabled = false; if (!authenticating) void maybeAutoPasskey(); } });
 } catch { message('Unable to connect. Please reload and try again.', true); }

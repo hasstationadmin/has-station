@@ -86,7 +86,7 @@
     moved.membershipReporting=(moved.membershipReporting||[]).filter(scope=>(moved.additionalAccounts||[]).some(value=>sameScope(scope,value)));
     const employees=rows.filter(row=>row.id!==target?.id).map(row=>{
       if(row.id===id)return moved;
-      return {...row,reportsTo:row.reportsTo===id?vacancyId:target&&row.reportsTo===target.id?id:row.reportsTo,membershipReporting:(row.membershipReporting||[]).map(scope=>({...scope,reportsTo:scope.reportsTo===id&&sameScope(scope,original)?vacancyId:target&&scope.reportsTo===target.id?id:scope.reportsTo}))};
+      return {...row,reportsTo:row.reportsTo===id&&sameScope(row,original)?vacancyId:target&&row.reportsTo===target.id?id:row.reportsTo,membershipReporting:(row.membershipReporting||[]).map(scope=>({...scope,reportsTo:scope.reportsTo===id&&sameScope(scope,original)?vacancyId:target&&scope.reportsTo===target.id?id:scope.reportsTo}))};
     });
     employees.push(vacancy);
     // Empty destination accounts can await a manager without blocking the move.

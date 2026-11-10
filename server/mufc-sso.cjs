@@ -76,8 +76,16 @@ function createMufcSso({firebase,employees,blocked,groups,fetch=global.fetch,now
  }
  function mount(app){
   const wrap=fn=>async(req,res)=>{res.set('Cache-Control','no-store');try{await fn(req,res);}catch(e){res.status(e.status||503).json({error:e.status?e.message:'Sign-in is temporarily unavailable.'});}};
+  const webOrigins=new Set(['https://www.mufcapp.net','https://mufcapp.net']);
+  const browserOrigin=(req,res,next)=>{
+   const origin=req.get('Origin');
+   if(origin&&origin!=='https://has-station.com'&&!webOrigins.has(origin))return res.status(403).json({error:'Cross-site request rejected.'});
+   if(webOrigins.has(origin)){res.set('Access-Control-Allow-Origin',origin);res.vary('Origin');res.set('Access-Control-Allow-Methods','POST, OPTIONS');res.set('Access-Control-Allow-Headers','Authorization, Content-Type');}
+   next();
+  };
+  app.options('/mufc-sso/start',browserOrigin,(_req,res)=>res.sendStatus(204));
+  app.post('/mufc-sso/start',browserOrigin);
   app.post('/mufc-sso/start',wrap(async(req,res)=>{
-   if(req.get('Origin')&&req.get('Origin')!=='https://has-station.com')throw failure('Cross-site request rejected.');
    const token=/^Bearer ([^\s]+)$/.exec(req.get('Authorization')||'')?.[1];res.json(await begin(token,req.body?.destination));
   }));
   app.post('/mufc-sso/redeem',wrap(async(req,res)=>{

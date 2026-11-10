@@ -129,3 +129,5 @@ body.workspace-glass.profile-page{display:flow-root;min-width:320px;min-height:1
 }
 
 @media(max-width:760px){.home-topbar .top-nav::-webkit-scrollbar,.workspace-glass.profile-page .profile-topbar>.top-nav::-webkit-scrollbar{display:none;width:0;height:0}}
+
+.sidebar-collapse{isolation:isolate;overflow:hidden;border-radius:50%!important}.sidebar-collapse .art-icon,.sidebar-collapse svg,.sidebar-collapse .collapse-arrow{background-color:transparent!important;box-shadow:none!important;border:0!important;filter:drop-shadow(0 2px 2px #7379ed40);border-radius:0!important}

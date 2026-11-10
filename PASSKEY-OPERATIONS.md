@@ -6,6 +6,8 @@ Microsoft Authenticator is required for accounts that have not enrolled it. A re
 
 On shared computers, store the passkey on your personal phone or security key. Do not register it in a shared Windows user profile. The site requests device user verification; the operating system chooses Face ID, fingerprint, Windows Hello or device PIN. It never sends biometrics to the server.
 
+On a remembered phone, the sign-in page tries to open Face ID / Passkey once automatically; the Face ID icon remains available when a browser requires a tap or the automatic request is cancelled. New phones do not auto-prompt, and explicit sign-out suppresses immediate automatic sign-in. Removing a credential on HAS-Station does not delete its saved copy from the phone. A stale saved credential now shows a reconnect notice and an action to sign in with password plus an existing second factor before registering a replacement. Deleted credentials never restore their own server binding.
+
 Recovery requires a fresh email/password login and an unused recovery code. A recovery code grants only temporary permission to register a replacement passkey; it does not unlock business APIs. Old credentials remain visible so the user can remove lost credentials after enrolling the replacement. Register a second passkey and regenerate codes if remaining codes are low or compromised.
 
 If all passkeys and recovery codes are lost, an administrator must independently verify the employee using an established company channel. Do not accept only an email or knowledge of a password as identity proof. Determine the employee's Firebase UID, record the operator and verification method, then run on the server:

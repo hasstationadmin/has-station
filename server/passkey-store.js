@@ -184,7 +184,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now }) {
       const pending = db.prepare("DELETE FROM passkey_challenges WHERE id=? AND uid='' AND flow=? AND kind='login' RETURNING *").get(String(body.requestId || ''), hash(flow));
       if (!pending || pending.expires <= now()) reject('This request expired. Start sign-in again.', 400, 'CHALLENGE_EXPIRED');
       const row = db.prepare('SELECT * FROM passkey_credentials WHERE id=?').get(String(body.response?.id || ''));
-      if (!row) reject('No registered passkey was found. Sign in with your password to add this phone.', 401);
+      if (!row) reject('This passkey is no longer linked to HAS-Station. Sign in with your password to bind this phone again.', 401, 'PASSKEY_NOT_REGISTERED');
       const user = { uid: row.uid, authTime: Math.floor(now()/1000), provider: 'passkey' };
       allowed(user);
       const pendingEpoch = { epoch: epoch(user.uid) };

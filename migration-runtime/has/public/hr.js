@@ -172,6 +172,7 @@
     assignmentId=null;mergeId=null;$('#person-merge-action').hidden=true;$('#assignment-note').hidden=true;$('#employee-suggestions').hidden=true;form.elements.name.setAttribute('aria-expanded','false');$('#remove-level').hidden=!row.isInserted||!editable;
     $('#person-summary').innerHTML=`<div class="hr-person-heading">${avatar(row)}${context.secondary?'<span class="org-membership-badge">'+(context.shown.membershipSlot===1?'2nd Acc':'3rd Acc')+'</span>':''}<h2 id="person-name">${escape(row.name||row.nickname||(row.createdForOrganization?'Vacant · Assign employee':'Unnamed employee'))}</h2><p>${escape(employeePositions.normalize(row.position))}</p><small>${escape(label(key(row)))}</small></div>`;
     $('#person-permission').textContent=context.secondary?'Reporting line for '+label(key(reportingWorkspace))+'.':editable?'You can update this employee’s details and reporting line.':row.id===access?.employeeId?'Your title and reporting line are managed by your manager.':'View only · This person is outside your management responsibility.';
+    form.elements.username.value=row.username||'';form.elements.username.disabled=!data.access?.isServerOwner;
     for(const field of ['name','nickname','email','companyEmail']){form.elements[field].value=row[field]||'';form.elements[field].disabled=!profileEditable;}
     for(const field of ['pbbId','pbbExpiry','pbbMscId','pbbMscExpiry']){form.elements[field].value=row[field]||'';form.elements[field].disabled=!profileEditable;}
     form.elements.name.disabled=!profileEditable;personTab('profile');renderPermissions(row,profileEditable);
@@ -252,6 +253,7 @@
     saving=true;$('#save-person').disabled=true;$('#person-status').textContent='Saving changes…';
     try{
       if(assignmentId){const sourceId=assignmentId;if(preview){const plan=model.assignmentPlan(row.id,sourceId,access,data.employees),result={...data,employees:plan.employees,revision:data.revision+1};localStorage.setItem(storageKey,JSON.stringify(result));data=result;}else data=await api({method:'POST',body:JSON.stringify({id:row.id,employeeId:sourceId,revision:data.revision})},'/assign');showPerson(sourceId);$('#person-status').textContent='Employee assigned. Their existing profile and PBB details have been retained.';return;}
+      if(data.access?.isServerOwner)changes.username=form.elements.username.value.trim();
       const moving=changes.station&&(!model.sameScope(changes,row));
       if(moving)changes.additionalAccounts=changes.additionalAccounts.filter(value=>!model.sameScope(value,changes));
       if(changes.additionalAccounts){const keys=[form.elements.scope.value,...changes.additionalAccounts.map(key)];if(new Set(keys).size!==keys.length)throw Error('Choose distinct Main, 2nd and 3rd accounts.');}

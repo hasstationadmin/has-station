@@ -1,4 +1,5 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import mufcSsoModule from './mufc-sso.cjs';
 import helmet from 'helmet';
 import crypto from 'node:crypto';
@@ -34,7 +35,7 @@ process.env.PBB_EMPLOYEE_DB_PATH = path.join(data, 'EP.DB');
 delete process.env.HAS_REPORT_DB_PATH;
 const employees = require('./has/server/employeeDatabase').openEmployeeDatabase(pbbDb, { seed: [] });
 const accountStatus = require('./has/server/employeeAccountStatus');
-const rolePermissions = createRolePermissions({ db: employees.db, policy: require('./has/public/employee-permissions'), positions: require('./has/public/employee-positions'), isAdmin: user => require('./has/server/employees').ADMIN_EMAILS.has(String(user.email || '').toLowerCase()) });
+const rolePermissions = createRolePermissions({ accounts: () => employees.get().accounts || [], db: employees.db, policy: require('./has/public/employee-permissions'), positions: require('./has/public/employee-positions'), isAdmin: user => require('./has/server/employees').ADMIN_EMAILS.has(String(user.email || '').toLowerCase()) });
 async function verifyIdentity(req) {
   const match = /^Bearer ([^\s]+)$/.exec(req.get('Authorization') || '');
   if (!match) throw new Error('Sign in required');
@@ -75,6 +76,15 @@ app.use(helmet({ contentSecurityPolicy: {
   },
 }, crossOriginEmbedderPolicy: false }));
 app.use(express.json({ limit: '12mb' }));
+app.post('/auth-api/resolve-login',rateLimit({windowMs:60000,limit:20,standardHeaders:true,legacyHeaders:false}), (req,res)=>{
+  const identifier=String(req.body?.identifier||'').trim().toLowerCase();
+  if(!identifier||identifier.length>254)return res.status(400).json({error:'Enter your username or email address.'});
+  const rows=employees.get().employees.filter(row=>!row.mergedInto);
+  const matches=rows.filter(row=>String(row.username??(row.loginId?.endsWith('@hm.com')?row.loginId:'')).toLowerCase()===identifier);
+  const row=matches.length===1?matches[0]:null;
+  const email=row?.loginId||row?.email||(identifier.includes('@')?identifier:'invalid-user@invalid.invalid');
+  res.set('Cache-Control','no-store').json({email});
+});
 app.get('/api/health', (req, res) => res.set('Cache-Control', 'no-store').json({ status: 'ok' }));
 app.get('/api/ready', (req, res) => {
   try {
@@ -85,7 +95,7 @@ app.get('/api/ready', (req, res) => {
   } catch { res.status(503).json({ status: 'unavailable' }); }
 });
 app.get('/__/firebase/init.json', (req, res) => res.set('Cache-Control', 'no-store').json(publicConfig));
-app.get('/__/firebase/init.js', (req, res) => res.type('application/javascript').set('Cache-Control', 'no-store').send(`window.MU_API_BASE=location.origin;window.HAS_ROLE_PERMISSIONS=${JSON.stringify(rolePermissions.snapshot().overrides)};firebase.initializeApp(${JSON.stringify(publicConfig)});(()=>{const auth=firebase.auth(),original=auth.signOut.bind(auth);auth.signOut=async()=>{try{if(auth.currentUser)await fetch('/auth-api/logout',{method:'POST',headers:{Authorization:'Bearer '+await auth.currentUser.getIdToken(),'Content-Type':'application/json'},body:'{}'});}finally{await original();}};})();`));
+app.get('/__/firebase/init.js', (req, res) => res.type('application/javascript').set('Cache-Control', 'no-store').send(`window.MU_API_BASE=location.origin;window.HAS_ROLE_PERMISSIONS=${JSON.stringify(rolePermissions.snapshot().overrides)};firebase.initializeApp(${JSON.stringify(publicConfig)});(()=>{const auth=firebase.auth(),original=auth.signOut.bind(auth);auth.signOut=async()=>{try{sessionStorage.setItem('has-passkey-auto-signout','1');}catch{}try{if(auth.currentUser)await fetch('/auth-api/logout',{method:'POST',headers:{Authorization:'Bearer '+await auth.currentUser.getIdToken(),'Content-Type':'application/json'},body:'{}'});}finally{await original();}};})();`));
 mufcSso.mount(app);
 app.get('/mufc-sso',(req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(publicRoot,'mufc-sso.html')));
 app.get('/mufc-da',(req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(publicRoot,'mufc-da.html')));

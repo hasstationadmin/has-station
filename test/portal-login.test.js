@@ -9,12 +9,16 @@ async function loginFixture(result = { ok: true, body: { verified: true } }, loc
   const requests = [], destinations = [];
   let authChanged;
   const local = new Map();
+  const session = new Map();
+  if (overrides.mobilePasskeyEnabled !== undefined) local.set('has-mobile-passkey-enabled', overrides.mobilePasskeyEnabled ? '1' : '0');
+  if (overrides.signedOut) session.set('has-passkey-auto-signout', '1');
   if (localIds !== undefined) local.set('has-device-passkeys:test-user', JSON.stringify(localIds));
-  const localStorage = { getItem: key => local.get(key) ?? null, setItem: (key, value) => local.set(key, String(value)) };
+  const localStorage = { get length() { return local.size; }, key: index => [...local.keys()][index] ?? null, getItem: key => local.get(key) ?? null, setItem: (key, value) => local.set(key, String(value)) };
+  const sessionStorage = { getItem: key => session.get(key) ?? null, setItem: (key, value) => session.set(key, String(value)), removeItem: key => session.delete(key) };
   const user = { uid: 'test-user', getIdToken: async () => 'identity-token' };
   const context = {
     navigator: { userAgent: overrides.userAgent || 'Desktop browser' },
-    window, document, localStorage, URLSearchParams, browserSupportsWebAuthn: () => true, startRegistration: overrides.startRegistration || (async () => ({})), startAuthentication: overrides.startAuthentication || (async () => ({})),
+    setTimeout, window, document, localStorage, sessionStorage, URLSearchParams, browserSupportsWebAuthn: () => true, startRegistration: overrides.startRegistration || (async () => ({})), startAuthentication: overrides.startAuthentication || (async () => ({})),
     location: { search: '?next=%2Fhas-report', replace: value => destinations.push(value) },
     initializeApp: () => ({}), getAuth: () => ({}),
     setPersistence: async () => {}, browserSessionPersistence: 'session',
@@ -23,6 +27,7 @@ async function loginFixture(result = { ok: true, body: { verified: true } }, loc
     signInWithCustomToken: async (_, token) => { assert.equal(token, 'passkey-custom-token'); return { user }; },
     sendEmailVerification: async () => {}, sendPasswordResetEmail: async () => {},
     fetch: async (url, options) => {
+      if(url==='/auth-api/resolve-login')return {ok:true,json:async()=>({email:'test@example.com'})};
       requests.push({ url, options });
       return url === '/__/firebase/init.json'
         ? { ok: true, json: async () => ({}) }
@@ -31,7 +36,7 @@ async function loginFixture(result = { ok: true, body: { verified: true } }, loc
   };
   const source = fs.readFileSync('src/portal-login.js', 'utf8').replace(/^import .*;\r?\n/gm, '');
   await vm.runInNewContext(`(async () => {${source}\n})()`, context);
-  return { document, requests, destinations, user, authChanged };
+  return { document, requests, destinations, user, authChanged, local, session };
 }
 
 test('mobile passkey signs in with a custom token without submitting a password or second factor', async () => {
@@ -46,10 +51,104 @@ test('mobile passkey signs in with a custom token without submitting a password 
   assert.equal(f.document.getElementById('has-login-password').value || '', '');
 });
 
-test('desktop keeps its existing password login form', async () => {
+test('supported desktop offers a passkey card alongside its password login form', async () => {
   const f = await loginFixture();
-  assert.equal(f.document.getElementById('mobile-passkey-signin'), null);
+  assert.ok(f.document.getElementById('mobile-passkey-signin'));
+  assert.match(f.document.getElementById('mobile-passkey-signin').textContent, /Sign in with passkey/);
   assert.equal(f.document.getElementById('has-login-form').hidden, false);
+});
+
+test('a remembered phone automatically invokes Face ID once without a button click', async () => {
+  let attempts = 0;
+  const f = await loginFixture(url => ({ ok: true, json: async () => url === '/auth-api/login/options'
+    ? { options: {}, requestId: 'request' } : url === '/auth-api/login/verify' ? { customToken: 'passkey-custom-token' } : { verified: true } }), [], {
+    userAgent: 'iPhone', mobilePasskeyEnabled: true, startAuthentication: async () => { attempts++; return { id: 'phone' }; },
+  });
+  assert.ok(f.document.querySelector('#mobile-passkey-signin svg'));
+  assert.match(f.document.getElementById('mobile-passkey-signin').getAttribute('aria-label'), /Face ID/);
+  f.authChanged(null);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(attempts, 1);
+  assert.deepEqual(f.destinations, ['/has-report']);
+});
+
+test('an automatic prompt rejected by the browser falls back to the icon without repeating', async () => {
+  let attempts = 0;
+  const f = await loginFixture(url => ({ ok: true, json: async () => ({ options: {}, requestId: 'request' }) }), [], {
+    userAgent: 'iPhone', mobilePasskeyEnabled: true, startAuthentication: async () => { attempts++; throw Object.assign(new Error('Gesture needed'), { name: 'NotAllowedError' }); },
+  });
+  f.authChanged(null);
+  await new Promise(resolve => setImmediate(resolve));
+  f.authChanged(null);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(attempts, 1);
+  assert.match(f.document.getElementById('has-login-status').textContent, /Tap the Face ID icon/);
+  assert.equal(f.document.getElementById('has-login-status').classList.contains('has-login-error'), false);
+  assert.equal(f.document.getElementById('mobile-passkey-signin').disabled, false);
+  assert.equal(f.document.getElementById('has-signin').disabled, false);
+});
+
+test('explicit sign-out and unregistered phones do not trigger an automatic Face ID prompt', async () => {
+  for (const settings of [{ mobilePasskeyEnabled: true, signedOut: true }, { mobilePasskeyEnabled: false }]) {
+    const f = await loginFixture(undefined, [], { userAgent: 'iPhone', ...settings });
+    f.authChanged(null);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(f.requests.some(request => request.url === '/auth-api/login/options'), false);
+  }
+});
+
+test('a phone enrolled before automatic login can use its remembered local credential', async () => {
+  const f = await loginFixture(url => ({ ok: true, json: async () => url === '/auth-api/login/options'
+    ? { options: {}, requestId: 'request' } : url === '/auth-api/login/verify' ? { customToken: 'passkey-custom-token' } : { verified: true } }), ['old-phone'], { userAgent: 'iPhone' });
+  f.authChanged(null);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(f.destinations, ['/has-report']);
+});
+
+test('removed mobile passkey gives a visible rebind path and requires password plus Authenticator before enrollment', async () => {
+  const f = await loginFixture(url => {
+    if (url === '/auth-api/login/options') return { ok: true, json: async () => ({ options: { challenge: 'challenge' }, requestId: 'request' }) };
+    if (url === '/auth-api/login/verify') return { ok: false, json: async () => ({ code: 'PASSKEY_NOT_REGISTERED', error: 'This passkey is no longer linked.' }) };
+    const body = url === '/auth-api/status' ? { verified: false, enrolled: true, authenticator: true, credentialIds: ['other-device'] }
+      : url === '/auth-api/register/options' ? { options: {}, requestId: 'registration' }
+      : url === '/auth-api/register/verify' ? { credentialId: 'replacement-device' } : {};
+    return { ok: true, json: async () => body };
+  }, ['other-device'], { userAgent: 'iPhone', startAuthentication: async () => ({ id: 'deleted-device' }) });
+  await f.document.getElementById('mobile-passkey-signin').onclick();
+  assert.equal(f.document.getElementById('mobile-passkey-recovery').hidden, false);
+  assert.match(f.document.getElementById('mobile-passkey-recovery').textContent, /removed from HAS-Station/);
+  assert.equal(f.document.getElementById('mobile-passkey-signin').disabled, false);
+  assert.equal(f.document.getElementById('has-signin').disabled, false);
+  assert.equal(f.requests.some(r => r.url === '/auth-api/register/options'), false);
+  assert.equal(f.requests.some(r => r.url === '/auth-api/status'), false);
+  assert.deepEqual(f.destinations, []);
+  f.document.getElementById('mobile-passkey-rebind').onclick();
+  assert.equal(f.document.getElementById('mobile-passkey-signin').hidden, true);
+  await f.document.getElementById('has-login-form').onsubmit({ preventDefault() {} });
+  assert.equal(f.document.getElementById('authenticator-panel').hidden, false);
+  assert.equal(f.document.getElementById('authenticator-form').dataset.mode, 'verify');
+  assert.equal(f.requests.some(r => r.url === '/auth-api/register/options'), false);
+  f.document.getElementById('authenticator-code').value = '123456';
+  f.document.getElementById('authenticator-form').onsubmit({ preventDefault() {} });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.document.getElementById('device-passkey-panel').hidden, false);
+  assert.equal(f.document.getElementById('save-device-passkey').textContent, 'Bind Face ID again');
+  await f.document.getElementById('save-device-passkey').onclick();
+  assert.equal(f.document.getElementById('mobile-passkey-recovery').hidden, true);
+  assert.equal(f.requests.some(r => r.url === '/auth-api/totp/verify'), true);
+  assert.equal(f.requests.some(r => r.url === '/auth-api/register/verify'), true);
+  assert.deepEqual(f.destinations, ['/has-report']);
+});
+
+test('canceling Face ID leaves password login usable without falsely claiming the passkey was removed', async () => {
+  const f = await loginFixture(url => ({ ok: true, json: async () => ({ options: {}, requestId: 'request' }) }), [], {
+    userAgent: 'iPhone', startAuthentication: async () => { throw Object.assign(new Error('Cancelled'), { name: 'NotAllowedError' }); },
+  });
+  await f.document.getElementById('mobile-passkey-signin').onclick();
+  assert.equal(f.document.getElementById('mobile-passkey-recovery').hidden, true);
+  assert.match(f.document.getElementById('has-login-status').textContent, /cancelled/);
+  assert.equal(f.document.getElementById('has-signin').disabled, false);
+  assert.deepEqual(f.destinations, []);
 });
 
 test('password sign-in enters only when the server confirms an existing passkey session', async () => {
