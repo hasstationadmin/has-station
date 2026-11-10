@@ -1,6 +1,4 @@
 import express from 'express';
-import { financeOverview } from './finance-overview.js';
-import { registerFinanceAccess } from './finance-access.js';
 import {createPbbDiscordClient} from './pbb-discord-client.js';
 import rateLimit from 'express-rate-limit';
 import mufcSsoModule from './mufc-sso.cjs';
@@ -66,6 +64,7 @@ require('./has/server/pbbAuth').authenticate = authenticate;
 const app = express();
 app.set('trust proxy', 'loopback');
 app.disable('x-powered-by');
+app.use((req,res,next)=>{if(/^\/(?:has\/)?finance(?:[./-]|$)/i.test(req.path))return res.status(404).set('Cache-Control','no-store').send('Page not found');next();});
 app.use(helmet({ contentSecurityPolicy: {
   directives: {
     defaultSrc: ["'self'"],
@@ -120,7 +119,6 @@ app.use((req, res, next) => {
   if (req.path.startsWith('/staff-schedule-api') && !req.path.startsWith('/staff-schedule-api/requests')) return res.status(404).json({ error: 'Staff Schedule has not been migrated.' });
   next();
 });
-registerFinanceAccess(app, { authenticate, isOwner: require('./has/server/serverOwners').isOwner, overview: month => financeOverview(employees.db,month) });
 const closers = [];
 rolePermissions.register(app, authenticate);
 app.post('/employee-admin-api/organization/permissions', (req, res) => res.status(410).json({ error: 'Individual permission overrides are disabled. Configure the employee role instead.' }));
