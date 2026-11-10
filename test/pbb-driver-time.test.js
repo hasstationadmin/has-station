@@ -38,6 +38,24 @@ test('arrival equipment confirmation matches the full rollers statement and does
  r.answers.driver['equipment-rollers']=false;assert.equal(templateChecks(r)[3],false);
  const q=items.find(q=>q.id==='equipment-rollers');assert.equal(q.role,'driver');assert.equal(q.type,'arrival');assert.equal(q.phase,'pre');assert.match(q.text,/bumpers, rollers, safety shoe/);assert.equal(q.photo,'has-equipment-yellow-bumper-v4-has-v1.webp');
 });
+test('EK-only area question belongs to Spotter on both operations and PDF requires its saved Yes',()=>{
+ for(const type of ['arrival','departure']){
+  const q=items.find(q=>q.id==='ek-clear-'+type);assert.equal(q.role,'spotter');assert.equal(q.phase,'pre');
+  assert.equal(items.applies(q,{account:'EK'}),true);assert.equal(items.applies(q,{account:'MU'}),false);
+  const r={type,account:'EK',answers:{driver:{},spotter:{}},ready:{}};const index=type==='arrival'?7:3;
+  assert.equal(templateChecks(r)[index],false);r.answers.spotter[q.id]=true;assert.equal(templateChecks(r)[index],true);
+  r.account='MU';assert.equal(templateChecks(r)[index],false);
+ }
+});
+test('PDF expires at 90 days; pruning removes the blob and retains checklist and signatures',()=>{
+ const {PDF_RETENTION_MS,pdfAvailable,pruneExpiredPdfs}=require('../migration-runtime/has/server/hasPbbRetention');
+ const completedAt='2026-08-01T12:00:00Z',r={completedAt,signatures:{driver:{name:'Driver'}},answers:{spotter:{}}},expiry=Date.parse(completedAt)+PDF_RETENTION_MS;
+ assert.equal(pdfAvailable(r,new Date(expiry-1)),true);assert.equal(pdfAvailable(r,new Date(expiry)),false);
+ const db=new Database(':memory:');db.exec('CREATE TABLE has_pbb_records(id TEXT,data TEXT,pdf BLOB)');
+ try{db.prepare('INSERT INTO has_pbb_records VALUES(?,?,?)').run('old',JSON.stringify(r),Buffer.from('pdf'));db.prepare('INSERT INTO has_pbb_records VALUES(?,?,?)').run('new',JSON.stringify({...r,completedAt:new Date(expiry).toISOString()}),Buffer.from('pdf'));
+ assert.equal(pruneExpiredPdfs(db,new Date(expiry)),1);const old=db.prepare('SELECT * FROM has_pbb_records WHERE id=?').get('old');assert.equal(old.pdf,null);assert.equal(JSON.parse(old.data).signatures.driver.name,'Driver');assert.ok(db.prepare('SELECT pdf FROM has_pbb_records WHERE id=?').get('new').pdf);
+ }finally{db.close();}
+});
 test('DA writer matches date, flight and account, retains unrelated edits and retries idempotently',async()=>{
  const db=new Database(':memory:');db.exec('CREATE TABLE has_reports(scope TEXT,kind TEXT,month TEXT,data TEXT,PRIMARY KEY(scope,kind,month))');
  const key=s=>JSON.stringify([s.station,s.account]),scope={station:'LAX',account:'MU'};
@@ -76,5 +94,8 @@ test('server rejects missing departure cable answer, time or final confirmation 
  res=await post({action:'sign',strokes,finalConfirmed:true});assert.equal(res.status,400);assert.match(res.data.error,/Push Back Time/);
  res=await post({action:'sign',strokes,blockTime:'12:30'});assert.equal(res.status,400);assert.match(res.data.error,/Confirm all required/);
  res=await post({action:'sign',strokes,blockTime:'12:30',finalConfirmed:true});assert.equal(res.status,200);assert.equal(res.data.blockTime,'12:30');assert.equal(res.data.finalConfirmation.confirmed,true);assert.equal(res.data.daTimeSync.status,'saved');
+ r.completedAt='2026-01-01T00:00:00Z';put();db.prepare('UPDATE has_pbb_records SET pdf=? WHERE id=?').run(Buffer.from('expired'),'r');
+ const expired=await fetch('http://127.0.0.1:'+server.address().port+'/has-pbb-api/records/r/pdf');assert.equal(expired.status,410);assert.match((await expired.json()).error,/90 days/);
+ db.prepare('UPDATE has_pbb_records SET pdf=NULL WHERE id=?').run('r');await service.deliver('r');assert.equal(db.prepare('SELECT pdf FROM has_pbb_records WHERE id=?').get('r').pdf,null);
  }finally{service.close();await new Promise(resolve=>server.close(resolve));db.close();}
 });

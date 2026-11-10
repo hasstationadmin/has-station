@@ -6,8 +6,8 @@ const ekAccount=r=>String(r.account||'').trim().toUpperCase()==='EK';
 function templateChecks(r){
  const a=id=>{const q=items.find(q=>q.id===id);return r.answers?.[q?.role]?.[id]===true;},ready=role=>r.ready?.[role]===true,moving=Boolean(r.movingAt),docked=Boolean(r.dockedAt);
  // Unmapped/partially covered statements remain unchecked; no new operator questions are inferred.
- if(r.type==='departure')return [a('d1')&&a('d3'),moving&&ready('driver')&&ready('spotter'),a('d2'),ekAccount(r),a('d4'),a('d-cables')&&ready('spotter')&&moving,moving&&ready('driver')&&ready('spotter'),ready('spotter'),docked,a('d11'),a('d3'),r.finalConfirmation?.confirmed===true&&Boolean(r.signatures?.driver)];
- return [Boolean(r.gateConfirmedAt),a('serviceable'),a('controls'),a('equipment-rollers'),a('cables'),a('stand'),ready('driver')||ready('spotter'),ekAccount(r),ready('driver')&&ready('spotter'),a('stopped'),a('chocks'),a('path'),ready('spotter'),moving&&ready('spotter'),moving&&ready('driver'),a('floor'),a('crew'),a('shoe'),a('leveler'),a('canopy')];
+ if(r.type==='departure')return [a('d1')&&a('d3'),moving&&ready('driver')&&ready('spotter'),a('d2'),ekAccount(r)&&a('ek-clear-departure'),a('d4'),a('d-cables')&&ready('spotter')&&moving,moving&&ready('driver')&&ready('spotter'),ready('spotter'),docked,a('d11'),a('d3'),r.finalConfirmation?.confirmed===true&&Boolean(r.signatures?.driver)];
+ return [Boolean(r.gateConfirmedAt),a('serviceable'),a('controls'),a('equipment-rollers'),a('cables'),a('stand'),ready('driver')||ready('spotter'),ekAccount(r)&&a('ek-clear-arrival'),ready('driver')&&ready('spotter'),a('stopped'),a('chocks'),a('path'),ready('spotter'),moving&&ready('spotter'),moving&&ready('driver'),a('floor'),a('crew'),a('shoe'),a('leveler'),a('canopy')];
 }
 async function buildHasPbbPdf(r){
  const departure=r.type==='departure',template=departure?'departure':'arrival';
@@ -40,7 +40,7 @@ async function buildHasPbbPdf(r){
   detail.drawText(report.resolvedAt?'Resolved: '+report.resolvedAt:'Unresolved',{x:36,y:45,size:9,font});
   await doc.attach(Buffer.from(report.reason,'utf8'),`problem-${role}-${itemId}.txt`,{mimeType:'text/plain',description:'Original problem explanation (UTF-8)'});
  }
- await doc.attach(Buffer.from(JSON.stringify({...r,pdfTemplate:{version:departure?'2026-11-01':'2026-11-01-rev1',type:template,ekOnly:{checked:ekAccount(r),source:'record.account'},gateConfirmedAt:r.gateConfirmedAt||null,communicationSource:'Driver/Spotter Ready handshake',checks}},null,2)),`HAS-PBB-${r.id}-audit.json`,{mimeType:'application/json',description:'Scoped checklist, qualification, readiness and signature audit'});
+ await doc.attach(Buffer.from(JSON.stringify({...r,pdfTemplate:{version:departure?'2026-11-01':'2026-11-01-rev1',type:template,ekOnly:{checked:ekAccount(r)&&r.answers?.spotter?.['ek-clear-'+r.type]===true,source:'Spotter EK-only answer'},gateConfirmedAt:r.gateConfirmedAt||null,communicationSource:'Driver/Spotter Ready handshake',checks}},null,2)),`HAS-PBB-${r.id}-audit.json`,{mimeType:'application/json',description:'Scoped checklist, qualification, readiness and signature audit'});
  doc.setTitle(`HAS PBB ${r.station} ${r.account} ${r.date} ${r.flightNo} ${r.bridge}`);return Buffer.from(await doc.save());
 }
 module.exports={buildHasPbbPdf,templateChecks};

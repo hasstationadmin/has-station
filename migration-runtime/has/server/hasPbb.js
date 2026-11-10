@@ -5,6 +5,7 @@ const employeeAccounts=require('../public/employee-account-groups');
 const employeePositions=require('../public/employee-positions');
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const validDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!Number.isNaN(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+const {pdfAvailable,pruneExpiredPdfs}=require('./hasPbbRetention');
 function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildPdf=require('./hasPbbPdf').buildHasPbbPdf,sendProblemEmail,syncFlightTime}){
  const db=store.db,streams=new Set(),jobs=new Map(),gateEpoch=crypto.randomUUID();let gateRevision=0;
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_records(id TEXT PRIMARY KEY, station TEXT NOT NULL, account TEXT NOT NULL, date TEXT NOT NULL, flight TEXT NOT NULL, bridge TEXT NOT NULL, data TEXT NOT NULL, pdf BLOB, UNIQUE(station,account,date,flight,bridge))');
@@ -70,8 +71,9 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  function publishGates(e){gateRevision++;const state=gateState(e);for(const s of streams){try{const current=employee(s.user,s.scope);if(!same(current,s.scope)){s.res.end();continue;}if(same(current,e))s.res.write(`event: gates\ndata: ${JSON.stringify(state)}\n\n`);}catch{s.res.end();}}return state;}
  async function deliver(id){
   const initial=get(id),generation=initial.resetToken||'',jobKey=id+':'+generation;
+  if(!pdfAvailable(initial,store.now()))return;
   if(jobs.has(jobKey))return jobs.get(jobKey);
-  const current=()=>{const r=get(id);return (r.resetToken||'')===generation&&!!r.completedAt;};
+  const current=()=>{const r=get(id);return (r.resetToken||'')===generation&&!!r.completedAt&&pdfAvailable(r,store.now());};
   const job=(async()=>{
    let r=get(id);const notifyDiscord=r.station==='LAX'&&r.account==='MU'&&!!client;if(!r.completedAt||r.delivery.status==='ready'&&(!notifyDiscord||r.discordDelivery?.status==='sent'))return;let pdf;
    try{
@@ -109,7 +111,8 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   return expired.length;
  }
  pruneIncomplete();
- const cleanupTimer=setInterval(pruneIncomplete,30000);cleanupTimer.unref();
+ pruneExpiredPdfs(db,store.now());
+ const cleanupTimer=setInterval(()=>{pruneIncomplete();pruneExpiredPdfs(db,store.now());},30000);cleanupTimer.unref();
  app.use('/has-pbb-api',async(req,res,next)=>{
   res.set('Cache-Control','private, no-store');
   try{
@@ -195,12 +198,12 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const e=req.hasEmployee;requireManager(e);db.prepare('DELETE FROM has_pbb_flights WHERE station=? AND account=? AND flight=?').run(e.station,e.account,String(req.params.flightNo).toUpperCase());res.json(defaultFlights(e));
  }));
  app.get('/has-pbb-api/records',route((req,res)=>res.json(list(req.hasEmployee))));
- function opsArrival(r){return r.station==='LAX'&&r.type==='arrival'&&schedule().pairs.some(p=>same(p,r)&&p.inbound.flightNo===r.flightNo&&p.opsArrivalSpotter);}
+ function opsArrival(r){return r.account!=='EK'&&r.station==='LAX'&&r.type==='arrival'&&schedule().pairs.some(p=>same(p,r)&&p.inbound.flightNo===r.flightNo&&p.opsArrivalSpotter);}
  function requireManualRole(r,role){if(role==='spotter'&&opsArrival(r))fail('Arrival Spotter is completed and locked by LAX/OPS configuration.',403);}
  function applyOpsArrival(r){
   const pair=schedule().pairs.find(p=>p.station===r.station&&p.account===r.account&&p.inbound.flightNo===r.flightNo);
-  if(r.station!=='LAX'||r.type!=='arrival'||!pair?.opsArrivalSpotter)return r;
-  for(const item of items.filter(x=>(x.type||'arrival')==='arrival'&&x.role==='spotter'))for(const id of [item.id,...(item.linkedAnswers||[])])r.answers.spotter[id]=true;
+  if(r.account==='EK'||r.station!=='LAX'||r.type!=='arrival'||!pair?.opsArrivalSpotter)return r;
+  for(const item of items.filter(x=>items.applies(x,r)&&(x.type||'arrival')==='arrival'&&x.role==='spotter'))for(const id of [item.id,...(item.linkedAnswers||[])])r.answers.spotter[id]=true;
   r.ready.spotter=true;r.owners.spotter='has-ops-ramp';
   r.signatures.spotter={employeeId:'has-ops-ramp',name:'HAS OPS RAMP',strokes:[],typedSignature:'HAS OPS RAMP',at:stamp(),source:'configured-ops-arrival',configuredBy:schedule().updatedBy};
   return r;
@@ -237,7 +240,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   if(r.owners[role==='driver'?'spotter':'driver']===e.id)fail('Driver and Spotter must be different employees.',403);
   if(r.signatures[role]&&b.action!=='ready')fail('Your signed section is locked.',409);
   if(b.action==='answer'){
-   const item=items.find(x=>x.id===b.itemId&&x.role===role&&(x.type||'arrival')===r.type);if(!item||typeof b.value!=='boolean')fail('Invalid checklist answer');
+   const item=items.find(x=>items.applies(x,r)&&x.id===b.itemId&&x.role===role&&(x.type||'arrival')===r.type);if(!item||typeof b.value!=='boolean')fail('Invalid checklist answer');
    if(item.phase==='after'&&!r.dockedAt||item.phase==='pre'&&r.movingAt||item.phase==='movement'&&(!r.movingAt||r.dockedAt))fail('This checklist phase is locked.',409);
    if(!b.value){if(!b.evidence||typeof b.evidence.reason!=='string'||!b.evidence.reason.trim()||b.evidence.reason.length>2000||!b.evidence.photo)fail('Photo and reason are required for a NO answer.');r.evidence||={};r.evidence[role]||={};if(b.evidence.reportId!==undefined&&!/^[a-zA-Z0-9-]{1,80}$/.test(b.evidence.reportId))fail('Invalid problem report.');r.evidence[role][item.id]={reportId:b.evidence.reportId||crypto.randomUUID(),reason:b.evidence.reason.trim(),photo:b.evidence.photo,employeeId:e.id,name:e.name,at:stamp()};}
    else if(r.evidence?.[role]?.[item.id])r.evidence[role][item.id].resolvedAt=stamp();
@@ -247,7 +250,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   }else if(b.action==='ready'){
    if(r.movingAt)fail('Movement has started. Ready state is locked.',409);
    if(typeof b.value!=='boolean')fail('Select Ready or Not ready');
-   if(b.value&&items.some(x=>(x.type||'arrival')===r.type&&x.role===role&&x.phase==='pre'&&!r.answers[role][x.id]))fail('Complete pre-movement checks first.');
+   if(b.value&&items.some(x=>items.applies(x,r)&&(x.type||'arrival')===r.type&&x.role===role&&x.phase==='pre'&&!r.answers[role][x.id]))fail('Complete pre-movement checks first.');
    r.ready[role]=b.value;delete r.signatures[role];
   }else if(b.action==='move'){
    if(role!=='driver'||r.movingAt||r.ready.driver!==true||r.ready.spotter!==true)fail('Wait for both Ready confirmations.',409);
@@ -256,7 +259,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
    if(role!=='driver'||!r.movingAt||r.dockedAt)fail('Start movement first.',409);
    if(r.type!=='departure'&&r.answers.driver.floor!==true)fail('Confirm the bridge floor position before completing docking.',409);r.dockedAt=stamp();
   }else if(b.action==='sign'){
-   if(items.some(x=>(x.type||'arrival')===r.type&&x.role===role&&(role==='driver'||x.phase==='pre')&&!r.answers[role][x.id])||r.ready[role]!==true||role==='driver'&&!r.dockedAt)fail('Complete your checks before signing.');
+   if(items.some(x=>items.applies(x,r)&&(x.type||'arrival')===r.type&&x.role===role&&(role==='driver'||x.phase==='pre')&&!r.answers[role][x.id])||r.ready[role]!==true||role==='driver'&&!r.dockedAt)fail('Complete your checks before signing.');
    const strokes=b.strokes;if(!Array.isArray(strokes)||!strokes.length||strokes.length>100||strokes.some(s=>!Array.isArray(s)||s.length<2)||strokes.flat().length>10000||strokes.flat().some(p=>!Array.isArray(p)||p.length!==2||p.some(n=>!Number.isFinite(n)||n<0||n>1)))fail('Handwritten signature required.');
    if(role==='driver'){
     if(!require('../public/has-pbb-time').valid(b.blockTime))fail('Enter a valid '+(r.type==='departure'?'Push Back Time':'Block Time')+' in HH:MM format.');
@@ -272,9 +275,11 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  app.post('/has-pbb-api/records/:id',route(async(req,res)=>{if(req.body.action==='answer'&&req.body.value===false){authorized(req,req.params.id);const photo=req.body.evidence?.photo;if(typeof photo!=='string'||photo.length>1400000||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo))fail('A valid problem photo is required.');try{const bytes=await require('sharp')(Buffer.from(photo.split(',')[1],'base64'),{limitInputPixels:16000000}).rotate().resize({width:1280,height:1280,fit:'inside',withoutEnlargement:true}).jpeg({quality:78}).toBuffer();if(bytes.length>1024*1024)fail('Photo is too large.');req.body.evidence.photo='data:image/jpeg;base64,'+bytes.toString('base64');}catch{fail('Choose a valid problem photo.');}}let r=mutate(req);publish(r);if(req.body.action==='sign'&&req.body.role==='driver'){await syncTime(r.id);r=get(r.id);}res.json(r);if(req.body.action==='answer'&&req.body.value===false)void problemMail.tick().catch(()=>{});if(r.completedAt)void deliver(r.id);}));
  app.post('/has-pbb-api/records/:id/retry',route((req,res)=>{const r=authorized(req,req.params.id);if(!r.completedAt)fail('Checklist is not submitted.',409);void deliver(r.id);res.status(202).json(r);}));
  const sendPdf=async(req,res,r,authorize)=>{
+  if(r.completedAt&&!pdfAvailable(r,store.now()))fail('PDF downloads are retained for 90 days after checklist completion. This file has expired.',410);
   if(!r.completedAt)fail('Checklist is not submitted.',409);const generation=r.resetToken||'';
   if(!db.prepare('SELECT pdf FROM has_pbb_records WHERE id=?').get(r.id).pdf)await deliver(r.id);
   const latest=authorize();if(!latest.completedAt||(latest.resetToken||'')!==generation)fail('Checklist changed. Reload before downloading.',409);
+  if(!pdfAvailable(latest,store.now())){db.prepare('UPDATE has_pbb_records SET pdf=NULL WHERE id=?').run(r.id);fail('This PDF has expired after 90 days.',410);}
   const pdf=db.prepare('SELECT pdf FROM has_pbb_records WHERE id=?').get(r.id).pdf;if(!pdf)fail('PDF is not ready. Please retry.',409);
   res.type('pdf').set('Content-Disposition',require('../public/download-filename').disposition(latest.type,latest)).send(pdf);
  };
@@ -326,7 +331,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
     }
    }
   }
-  res.json({station:allowed?.station||station,account:allowed?.account||account,start,end,daily,scopes:allowed?[allowed]:scopes,byScope,...(req.pbbQa?{missing,canManageAccounts:dashboard(req.hasUser),accountVisibilityRevision:qaPolicy.revision}:{}),records:(req.pbbQa&&(station==='ALL'||account==='ALL')?[]:rows).map(({answers,signatures,evidence,...r})=>({...r,operators:Object.fromEntries(Object.entries(signatures).map(([role,s])=>[role,s.name]))}))});
+  res.json({station:allowed?.station||station,account:allowed?.account||account,start,end,daily,scopes:allowed?[allowed]:scopes,byScope,...(req.pbbQa?{missing,canManageAccounts:dashboard(req.hasUser),accountVisibilityRevision:qaPolicy.revision}:{}),records:(req.pbbQa&&(station==='ALL'||account==='ALL')?[]:rows).map(({answers,signatures,evidence,...r})=>({...r,pdfAvailable:pdfAvailable(r,store.now()),operators:Object.fromEntries(Object.entries(signatures).map(([role,s])=>[role,s.name]))}))});
  }));
  const timeJobs=new Map();
  function syncTime(id){

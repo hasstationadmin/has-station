@@ -27,5 +27,7 @@
  q('d11','driver','after','Turn the key to OFF and remove it.','off-key-removed-lax-v2.webp')
  ];
  for(const item of departure)data.push({...item,type:'departure'});
+ for(const type of ['arrival','departure'])data.push({...q('ek-clear-'+type,'spotter','pre','I have confirmed the jet bridge area is free of personnel, and I am the only individual present before operating the jet bridge (EK only).','ek-area-clear-neutral-v1.webp'),type,accountOnly:'EK'});
+ data.applies=(item,record)=>!item.accountOnly||String(record?.account||'').trim().toUpperCase()===item.accountOnly;
  if(typeof module==='object')module.exports=data;else root.HAS_PBB_ITEMS=data;
 })(typeof window==='object'?window:globalThis);
