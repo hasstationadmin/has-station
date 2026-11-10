@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261110T004456218103Z",
+  "capturedAtUTC": "20261110T004552142306Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -621,7 +621,7 @@
     "server/grant-user.js": "0f29a8b2e89bfdece2a70c1cd5c7a4fef1530077b577c558973716c6df32870a",
     "server/index.js": "2cdafbe538cc9152d45c6001813bed57c1fdf10fe947d74cfcd7d2f0e8214957",
     "server/migrate.js": "e9e902d75af1505d0b380ca614a0be585b642fb29265fa85cc6af429aa44ca0b",
-    "server/mufc-sso.cjs": "865f1d63e369608f6c4a33b1a29abd4b6692ac326fa6a2832a010572545aade2",
+    "server/mufc-sso.cjs": "60486490f9500365cff84ff2d879b402fcf3d4c700f66438796c3dfb8ed345c1",
     "server/passkey-routes.js": "ad277849a2fd19aa5e15f9cef48c9c289aabc35f3bf159b0908e8d7414a50e92",
     "server/passkey-store.js": "63162b074d3d57859e08ff316d67c1f7a7daf8b84e97470fcf1cdf0b6dc8e7b5",
     "server/role-permissions.js": "5eeb22760e3aa73472bbfff225d587208af183a8b310c0edcb61018ef3370cbd",
@@ -636,6 +636,7 @@
     "test/home-flight-config.test.js": "e3217d84b21005c89cfe704a07910f015f63ee258592589391dfc9e5880b7005",
     "test/home-mobile.test.js": "553e5ea1f6bedaf6e4d1abd63a70b5887534c1ef0d53bc80e9aea08cb393f9de",
     "test/main-account-scope.test.js": "3298f96e872c77a5193a04bfc13669b68461a58c9f54243e04245d1296fce9c9",
+    "test/mufc-sso-session.test.js": "922c2ce9b9f0b38a13351eedb38915d312a4868b6144cd5d29842fb7432b3fd2",
     "test/organization-main-account.test.js": "e2cdaf338829e46ff733104916b8423c4cd108569ab328c5b5bfc8cb385fbaba",
     "test/passkey.test.js": "fe3a3d87d4a1023727ca2faba288d00b3b9b4aa8c2fa5dca1df2383ddddd9df7",
     "test/pbb-driver-time.test.js": "034ffa0c35b8c013fb758d1277e0b8dbb7e99a2e8f606365f16e4ab2df44b23b",

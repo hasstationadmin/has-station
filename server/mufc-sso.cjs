@@ -60,11 +60,14 @@ function createMufcSso({firebase,employees,blocked,groups,fetch=global.fetch,now
  }
  async function authenticate(req){
   const token=cookie(req);if(!token)return null;
+  // Only MUFC-issued identities use the MUFC cookie. A native HAS sign-in
+  // can coexist with an old bridge cookie after expiry or a server restart.
+  const match=/^Bearer ([^\s]+)$/.exec(req.get('Authorization')||'');if(!match)throw failure('Sign in required.',401);
+  const verified=await firebase.verifyIdToken(match[1],true);
+  if(verified.mufcWorkspace!==true)return null;
   prune();const item=sessions.get(hash(token));if(!item)throw failure('Open this workspace again from MUFC.',401);
   const requestPath=new URL(req.originalUrl||req.url||req.path,'https://has-station.com').pathname;
   if(!permitted(requestPath,req.method))throw failure('This MUFC session only permits DA and Jet Bridge.');
-  const match=/^Bearer ([^\s]+)$/.exec(req.get('Authorization')||'');if(!match)throw failure('Sign in required.',401);
-  const verified=await firebase.verifyIdToken(match[1],true);
   if(verified.uid!==item.user.uid)throw failure('Sign-in identity changed.',401);
   if(now()-item.checked>=15000){await source(item.token);item.checked=now();}
   const person=employee(item.claims.email);
