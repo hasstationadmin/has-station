@@ -132,12 +132,14 @@ closers.push(require('./has/server/notificationCenter').registerNotificationCent
 closers.push(require('./has/server/staffSchedule').registerStaffSchedule(app, options));
 closers.push(require('./has/server/uniformRequests').registerUniform(app, options));
 require('./has/server/newAccessRequests').registerNewAccess(app, options);
-const reports = require('./has/server/hasReports').registerHasReports(app, options); closers.push(reports);
+const reports = require('./has/server/hasReports').registerHasReports(app, options); closers.push(reports); reports.startWheelchairMail();
 require('./has/server/incidentReports').registerIncidentReports(app, options);
 require('./has/server/expenseReports').registerExpenseReports(app, options);
 require('./has/server/terrificReports').registerTerrificReports(app, options);
 require('./has/server/employees').registerEmployees(app, { ...options, store: employees });
-closers.push(require('./has/server/hasPbb').registerHasPbb(app, { ...options, client:createPbbDiscordClient(), syncFlightTime: reports.syncFlightTime, store: { db: pbbDb, now: () => new Date() } }));
+const pbbService=require('./has/server/hasPbb').registerHasPbb(app, { ...options, client:createPbbDiscordClient(), syncFlightTime: reports.syncFlightTime, resolvePdfTime: reports.resolvePdfTime, store: { db: pbbDb, now: () => new Date() } }); closers.push(pbbService);
+reports.onDaChange((scope,month)=>pbbService.backfillPdfTimes(scope,month));
+void pbbService.backfillPdfTimes().then(result=>console.log('PBB PDF DA time backfill:',JSON.stringify(result))).catch(error=>console.error('PBB PDF DA time backfill:',error.message));
 const attendanceModule = require('./attendanceRequests');
 const attendanceStorage = attendanceModule.createSqliteStorage({ db: pbbDb });
 attendanceModule.registerAttendance(app, { ...options, db: pbbDb, storage: attendanceStorage });

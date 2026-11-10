@@ -6,7 +6,7 @@ const employeePositions=require('../public/employee-positions');
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const validDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!Number.isNaN(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
 const {pdfAvailable,pruneExpiredPdfs}=require('./hasPbbRetention');
-function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildPdf=require('./hasPbbPdf').buildHasPbbPdf,sendProblemEmail,syncFlightTime}){
+function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildPdf=require('./hasPbbPdf').buildHasPbbPdf,sendProblemEmail,syncFlightTime,resolvePdfTime}){
  const db=store.db,streams=new Set(),jobs=new Map(),gateEpoch=crypto.randomUUID();let gateRevision=0;
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_records(id TEXT PRIMARY KEY, station TEXT NOT NULL, account TEXT NOT NULL, date TEXT NOT NULL, flight TEXT NOT NULL, bridge TEXT NOT NULL, data TEXT NOT NULL, pdf BLOB, UNIQUE(station,account,date,flight,bridge))');
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_flights(station TEXT NOT NULL, account TEXT NOT NULL, flight TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(station,account,flight))');
@@ -69,6 +69,15 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  const stamp=()=>store.now().toISOString();
  const gateState=e=>({gateLocks:gateLocks(e),serverTime:stamp(),gateEpoch,gateRevision});
  function publishGates(e){gateRevision++;const state=gateState(e);for(const s of streams){try{const current=employee(s.user,s.scope);if(!same(current,s.scope)){s.res.end();continue;}if(same(current,e))s.res.write(`event: gates\ndata: ${JSON.stringify(state)}\n\n`);}catch{s.res.end();}}return state;}
+ async function ensurePdf(record){
+  const fallback=resolvePdfTime?await resolvePdfTime(record):null;
+  const source=fallback||null,cached=db.prepare('SELECT pdf FROM has_pbb_records WHERE id=?').get(record.id).pdf;
+  if(cached&&['time','field','cell','month','station','account'].every(key=>record.pdfDaTime?.[key]===source?.[key]))return cached;
+  const pdf=await buildPdf(fallback?{...record,blockTime:fallback.time,pdfDaTime:fallback}:record);
+  const latest=get(record.id);
+  if(!latest.completedAt||(latest.resetToken||'')!==(record.resetToken||'')||!pdfAvailable(latest,store.now()))throw Error('Checklist changed before PDF generation.');
+  latest.pdfDaTime=source;put(latest);db.prepare('UPDATE has_pbb_records SET pdf=? WHERE id=?').run(pdf,record.id);return pdf;
+ }
  async function deliver(id){
   const initial=get(id),generation=initial.resetToken||'',jobKey=id+':'+generation;
   if(!pdfAvailable(initial,store.now()))return;
@@ -77,8 +86,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const job=(async()=>{
    let r=get(id);const notifyDiscord=r.station==='LAX'&&r.account==='MU'&&!!client;if(!r.completedAt||r.delivery.status==='ready'&&(!notifyDiscord||r.discordDelivery?.status==='sent'))return;let pdf;
    try{
-    pdf=db.prepare('SELECT pdf FROM has_pbb_records WHERE id=?').get(id).pdf;
-    if(!pdf){pdf=await buildPdf(r);if(!current())return;db.prepare('UPDATE has_pbb_records SET pdf=? WHERE id=?').run(pdf,id);}
+    pdf=await ensurePdf(r);if(!current())return;r.pdfDaTime=get(id).pdfDaTime;
     r.delivery={status:'ready'};
    }catch(e){r.delivery={status:'failed',error:e.message};}
    if(!current())return;
@@ -334,6 +342,21 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   }
   res.json({station:allowed?.station||station,account:allowed?.account||account,start,end,daily,scopes:allowed?[allowed]:scopes,byScope,...(req.pbbQa?{missing,canManageAccounts:dashboard(req.hasUser),accountVisibilityRevision:qaPolicy.revision}:{}),records:(req.pbbQa&&(station==='ALL'||account==='ALL')?[]:rows).map(({answers,signatures,evidence,...r})=>({...r,pdfAvailable:pdfAvailable(r,store.now()),operators:Object.fromEntries(Object.entries(signatures).map(([role,s])=>[role,s.name]))}))});
  }));
+ let backfillQueue=Promise.resolve(),closed=false;
+ function backfillPdfTimes(scope,month){
+  const run=async()=>{
+   const result={checked:0,updated:0,missing:0,failed:0};
+   for(const row of db.prepare('SELECT id,data FROM has_pbb_records').all()){
+    if(closed)break;const r=JSON.parse(row.data);
+    if(!r.completedAt||r.blockTime||!pdfAvailable(r,store.now())||scope&&!same(scope,r)||month&&r.date.slice(0,7)!==month)continue;
+    result.checked++;
+    try{const before=r.pdfDaTime;await ensurePdf(r);const after=get(r.id).pdfDaTime;if(after){if(!before||before.time!==after.time||before.cell!==after.cell)result.updated++;}else result.missing++;}
+    catch(error){result.failed++;console.error('PBB PDF time backfill:',r.id,error.message);}
+   }
+   return result;
+  };
+  const job=backfillQueue.then(run);backfillQueue=job.catch(()=>{});return job;
+ }
  const timeJobs=new Map();
  function syncTime(id){
   if(!syncFlightTime)return Promise.resolve();if(timeJobs.has(id))return timeJobs.get(id);
@@ -344,6 +367,6 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  const retryTimes=()=>{for(const row of db.prepare('SELECT id,data FROM has_pbb_records').all()){const r=JSON.parse(row.data);if(r.blockTime&&r.signatures?.driver&&r.daTimeSync&&r.daTimeSync.status!=='saved')void syncTime(row.id);}};
  const timeTimer=setInterval(retryTimes,30000);timeTimer.unref();retryTimes();
  for(const row of db.prepare('SELECT id,data FROM has_pbb_records').all()){const r=JSON.parse(row.data);if(r.completedAt&&(r.delivery.status!=='ready'||r.station==='LAX'&&r.account==='MU'&&['pending','failed'].includes(r.discordDelivery?.status)))void deliver(row.id);}
- return {deliver,get,pruneIncomplete,flushProblemMail:problemMail.tick,close(){clearInterval(timeTimer);problemMail.close();clearInterval(cleanupTimer);for(const s of streams)s.res.end();}};
+ return {deliver,get,backfillPdfTimes,pruneIncomplete,flushProblemMail:problemMail.tick,close(){closed=true;clearInterval(timeTimer);problemMail.close();clearInterval(cleanupTimer);for(const s of streams)s.res.end();}};
 }
 module.exports={registerHasPbb};

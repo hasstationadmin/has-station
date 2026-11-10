@@ -37,6 +37,7 @@ test('EK workbook follows the six named CSV groups, exports the monthly summary 
 });
 test('EK daily screen provides all 24 hours per row and preserves typed remarks and totals',()=>{
  const {document,window}=parseHTML('<html><body></body></html>');let dirty=0;
+ vm.runInNewContext(fs.readFileSync('migration-runtime/has/public/has-recharge-details.js','utf8'),{window,document});
  vm.runInNewContext(fs.readFileSync('migration-runtime/has/public/has-recharge-ek.js','utf8'),{window,document,structuredClone,CustomEvent:window.CustomEvent});
  const result=window.hasRechargeEk.grid({state:{scope,month:'2026-11',roleLabels:ek.roles},entry:{day:9,lines:[{row:23,name:'CSA',role:'CSA',category:'ST',hours:4,reason:'Reason'}],fields:{}},editable:true,roles:ek.roles,cats:categories,onDirty:()=>dirty++,isBusy:()=>false});
  assert.equal(result.inputs.V23.value,'4');assert.equal(result.inputs.Z23.value,'Reason');assert.equal(result.table.querySelector('[data-form-cell="V60"]').textContent,'4.00');assert.equal(Object.keys(result.inputs).filter(a=>/^[B-Y]23$/.test(a)).length,24);

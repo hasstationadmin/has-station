@@ -64,7 +64,7 @@
   root=el('section');root.className='word-report';$('report-editor').after(root);message('Loading form…');
   try{
    const next=await window.hasReportRequest('/word/'+kind);if(version!==generation)return;state=next;
-   const header=el('div');header.className='word-report-header';header.append(el('h2',state.title));root.append(header);const toolbar=el('div');toolbar.className='word-report-actions';
+   const header=el('div');header.className='word-report-header';header.append(el('h2',state.kind==='cos'?state.title.replace(/ Form$/i,''):state.title));root.append(header);const toolbar=el('div');toolbar.className='word-report-actions';
    const save=el('button','Save form');save.type='button';save.onclick=()=>void flush().catch(()=>{});
    const clear=el('button','Clear form');clear.type='button';clear.onclick=async()=>{
     if(!confirm('Clear all filled fields in '+state.title+'? This also clears the saved form for this account.'))return;

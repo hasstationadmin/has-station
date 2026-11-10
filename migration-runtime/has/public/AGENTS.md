@@ -1,1 +1,0 @@
-All user-facing website interface text must be English. This includes labels, navigation, buttons, placeholders, validation messages, empty states, tooltips, and generated interface templates. Preserve user-entered content and employee names as entered.
