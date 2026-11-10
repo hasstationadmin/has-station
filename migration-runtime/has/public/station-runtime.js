@@ -6,3 +6,9 @@ function clean(){document.querySelectorAll('a[href]').forEach(a=>{if(a.matches('
 document.addEventListener('DOMContentLoaded',()=>{clean();new MutationObserver(clean).observe(document.body,{childList:true,subtree:true});});
 })();
 document.addEventListener('DOMContentLoaded',()=>{const css=document.createElement('link');css.rel='stylesheet';css.href='/mobile-navigation.css?v=20261109-global-v1';document.head.append(css);const script=document.createElement('script');script.src='/mobile-navigation.js?v=20261109-global-v1';document.head.append(script);});
+
+// Site-wide signed-in feedback entry point.
+document.addEventListener('DOMContentLoaded',()=>{
+ const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href='/site-feedback.css?v=20261110';document.head.append(stylesheet);
+ const script=document.createElement('script');script.src='/site-feedback.js?v=20261110';document.head.append(script);
+});

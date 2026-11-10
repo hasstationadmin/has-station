@@ -4183,7 +4183,7 @@ async function ds() {
 	let t = e.credentials.length <= 1 && !e.authenticator;
 	B("passkey-list").replaceChildren(...e.credentials.map((e) => {
 		let n = document.createElement("li"), r = document.createElement("span"), i = document.createElement("small"), a = document.createElement("button");
-		return r.textContent = e.name, i.textContent = "Added " + new Date(e.created).toLocaleDateString() + (e.lastUsed ? " · Last used " + new Date(e.lastUsed).toLocaleDateString() : " · Not used yet"), a.type = "button", a.textContent = "Remove", a.className = "login-link", a.disabled = t, a.onclick = () => {
+		return r.textContent = e.name, i.textContent = "Added " + new Date(e.created).toLocaleDateString('en-US') + (e.lastUsed ? " · Last used " + new Date(e.lastUsed).toLocaleDateString('en-US') : " · Not used yet"), a.type = "button", a.textContent = "Remove", a.className = "login-link", a.disabled = t, a.onclick = () => {
 			window.confirm("Remove this passkey? Other signed-in devices will need to verify again.") && Q(async () => {
 				await $("/credentials/remove", { id: e.id }), await ds(), Y("Passkey removed from HAS-Station. Saved copies on your devices will no longer sign in. Use another sign-in method to add a new passkey.");
 			});

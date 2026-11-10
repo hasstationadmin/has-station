@@ -125,6 +125,7 @@ app.post('/employee-admin-api/organization/permissions', (req, res) => res.statu
 const options = { employees, authenticate };
 const profiles = require('./has/server/employeeProfiles').registerProfiles(app, options);
 Object.assign(options, { profiles });
+closers.push(require('./has/server/siteFeedback').registerSiteFeedback(app, options));
 require('./has/server/workspacePagePermissions').registerWorkspacePagePermissions(app, options);
 const push = require('./has/server/approvalPush').registerPush(app, options); closers.push(push);
 closers.push(require('./has/server/notificationCenter').registerNotificationCenter(app, { ...options, push, intervalMs: 30000 }));

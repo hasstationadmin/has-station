@@ -74,7 +74,7 @@
  async function load(){
   const year=$('dashboard-year').value,request=++generation;if(!allowed)return;if(!/^\d{4}$/.test(year)||+year<2026){$('dashboard-status').textContent='Select a year from 2026 onward.';clear();return;}
   $('dashboard-refresh').disabled=true;clear(true);$('dashboard-status').textContent='Loading '+year+' dashboard…';
-  try{const next=await window.hasReportRequest('/dashboard/'+year);if(request!==generation||!allowed)return;data=next;summary();window.chargeDashboard?.($('dashboard-summary'),{replay:true});charts();table();$('dashboard-scope').textContent=data.scope.station+'/'+data.scope.account;$('dashboard-status').textContent='';$('dashboard-updated').textContent='Updated '+new Date(data.generatedAt).toLocaleTimeString();history.replaceState(null,'','?year='+year);}
+  try{const next=await window.hasReportRequest('/dashboard/'+year);if(request!==generation||!allowed)return;data=next;summary();window.chargeDashboard?.($('dashboard-summary'),{replay:true});charts();table();$('dashboard-scope').textContent=data.scope.station+'/'+data.scope.account;$('dashboard-status').textContent='';$('dashboard-updated').textContent='Updated '+new Date(data.generatedAt).toLocaleTimeString('en-US');history.replaceState(null,'','?year='+year);}
   catch(error){if(request!==generation)return;clear();$('dashboard-status').textContent=error.message;if([401,403].includes(error.status)){allowed=false;$('dashboard-controls').hidden=true;clear();}}
   finally{if(request===generation){$('dashboard-refresh').disabled=false;}}
  }

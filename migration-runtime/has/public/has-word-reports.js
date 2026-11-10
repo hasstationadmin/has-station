@@ -52,7 +52,7 @@
   const snapshot=values();pending=false;
   const task=saveQueue.catch(()=>{}).then(async()=>{
    if(version!==generation)throw Error('The form changed. Reload before saving.');
-   try{message('Saving form…');const saved=await window.hasReportRequest('/word/'+form.kind,{revision:form.revision,values:snapshot});if(version!==generation)return;Object.assign(form,saved);message('Saved by '+saved.updatedBy+' · '+new Date(saved.updatedAt).toLocaleString());}
+   try{message('Saving form…');const saved=await window.hasReportRequest('/word/'+form.kind,{revision:form.revision,values:snapshot});if(version!==generation)return;Object.assign(form,saved);message('Saved by '+saved.updatedBy+' · '+new Date(saved.updatedAt).toLocaleString('en-US'));}
    catch(error){if(version===generation){pending=true;message(error.message);}throw error;}
   });saveQueue=task;return task;
  }
@@ -81,7 +81,7 @@
    if(state.layout){form.className='word-template-scroll';const page=el('div');page.className='word-template word-template-'+kind;page.append(...state.layout.map(templateNode));form.append(page);}
    else for(const field of state.fields){const label=el('label'),input=inputFor(field);if(field.type==='textarea')label.className='word-report-narrative';if(field.type==='checkbox'){label.className='word-report-check';label.append(input,document.createTextNode(field.label));}else label.append(document.createTextNode(field.label+(field.key==='detail_0_0'?' (optional)':'')),input);form.append(label);}
    form.oninput=()=>{pending=true;message('Unsaved changes. Save form or Download Word to save.');};root.append(form);wordFormatting?.update();if(kind==='paf')mountPolicyPicker();
-   message(state.updatedAt?'Saved by '+state.updatedBy+' · '+new Date(state.updatedAt).toLocaleString():'New form · '+state.scope.station+'/'+state.scope.account);
+   message(state.updatedAt?'Saved by '+state.updatedBy+' · '+new Date(state.updatedAt).toLocaleString('en-US'):'New form · '+state.scope.station+'/'+state.scope.account);
   }catch(error){if(version===generation)message(error.message);}
  }
  function hide(){generation++;workspace?.remove();workspace=null;root?.remove();root=null;state=null;inputs={};pending=false;$('report-editor').hidden=false;$('report-export').hidden=false;document.querySelector('.report-hint').hidden=false;document.querySelector('.report-month-field').hidden=false;}
