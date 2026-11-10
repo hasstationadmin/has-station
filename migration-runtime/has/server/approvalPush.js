@@ -1,5 +1,6 @@
 const {isMobileDevice}=require('./pushDevice');
 const crypto=require('node:crypto');
+const {createWebPushTransport,validateSubscription}=require('./webPushTransport');
 const services=new WeakMap();
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 function createPushService({db,env=process.env,send}){
@@ -8,9 +9,11 @@ function createPushService({db,env=process.env,send}){
  CREATE TABLE IF NOT EXISTS approval_push_delivery(event_key TEXT NOT NULL,token_id TEXT NOT NULL,status TEXT NOT NULL,error TEXT,PRIMARY KEY(event_key,token_id));`);
  for(const device of db.prepare('SELECT token_id,platform,user_agent FROM notification_tokens WHERE enabled=1').all())if(!isMobileDevice(device))db.prepare('UPDATE notification_tokens SET enabled=0 WHERE token_id=?').run(device.token_id);
  const resolvers=new Map(),filters=new Map();let running=false,client;
- const configured=()=>Boolean(env.FCM_VAPID_PUBLIC_KEY&&env.FCM_VAPID_PUBLIC_KEY!=='PASTE_YOUR_FIREBASE_WEB_PUSH_PUBLIC_KEY_HERE');
+ const webPush=createWebPushTransport({env});
+ const configured=()=>webPush.configured()||Boolean(env.FCM_VAPID_PUBLIC_KEY&&env.FCM_VAPID_PUBLIC_KEY!=='PASTE_YOUR_FIREBASE_WEB_PUSH_PUBLIC_KEY_HERE');
  const transmit=send|| (async(token,data)=>{
-  if(!client){const {google}=require('googleapis');client=await new google.auth.GoogleAuth({credentials:{client_email:env.GOOGLE_CLIENT_EMAIL,private_key:env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g,'\n')},scopes:['https://www.googleapis.com/auth/firebase.messaging']}).getClient();}
+  if(token.startsWith('webpush:'))return webPush.send(token,data);
+  if(!client){const {google}=require('googleapis');client=await new google.auth.GoogleAuth({...(env.GOOGLE_CLIENT_EMAIL?{credentials:{client_email:env.GOOGLE_CLIENT_EMAIL,private_key:env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g,'\n')}}:{}),scopes:['https://www.googleapis.com/auth/firebase.messaging']}).getClient();}
   return client.request({url:'https://fcm.googleapis.com/v1/projects/'+encodeURIComponent(env.FIREBASE_PROJECT_ID||'china-eastern')+'/messages:send',method:'POST',data:{message:require('./pushMessage').messageForDevice(token,data)},timeout:15000,retry:false});
  });
  function enqueue(source,id,stage,uid,payload){db.prepare('INSERT OR IGNORE INTO approval_push_outbox(event_key,source,request_id,stage,uid,payload,created_at) VALUES(?,?,?,?,?,?,?)').run(hash(JSON.stringify([source,id,stage,uid])),source,id,stage,uid,JSON.stringify(payload),new Date().toISOString());}
@@ -27,18 +30,18 @@ function createPushService({db,env=process.env,send}){
     // Claim before sending: an ambiguous network response must never cause a duplicate.
     if(!db.prepare("INSERT OR IGNORE INTO approval_push_delivery VALUES(?,?,'sending',NULL)").run(job.event_key,device.token_id).changes)continue;
     try{await transmit(device.token,JSON.parse(job.payload));db.prepare("UPDATE approval_push_delivery SET status='sent' WHERE event_key=? AND token_id=?").run(job.event_key,device.token_id);}
-    catch(error){const code=error.response?.data?.error?.details?.find(d=>d.errorCode)?.errorCode;if(code==='UNREGISTERED')db.prepare('UPDATE notification_tokens SET enabled=0 WHERE token_id=?').run(device.token_id);const detail=String(code||error.response?.status||'send-failed');db.prepare("UPDATE approval_push_delivery SET status='failed',error=? WHERE event_key=? AND token_id=?").run(detail,job.event_key,device.token_id);}
+    catch(error){const code=error.response?.data?.error?.details?.find(d=>d.errorCode)?.errorCode;if(code==='UNREGISTERED'||[404,410].includes(error.statusCode))db.prepare('UPDATE notification_tokens SET enabled=0 WHERE token_id=?').run(device.token_id);const detail=String(code||error.statusCode||error.response?.status||'send-failed');db.prepare("UPDATE approval_push_delivery SET status='failed',error=? WHERE event_key=? AND token_id=?").run(detail,job.event_key,device.token_id);}
    }
    db.prepare("UPDATE approval_push_outbox SET status='processed' WHERE event_key=?").run(job.event_key);
   }
  }finally{running=false;}}
- const service={db,resolvers,filters,enqueue,flush,configured,close(){clearInterval(timer);services.delete(db);}};
+ const service={db,resolvers,filters,enqueue,flush,configured,webPush,close(){clearInterval(timer);services.delete(db);}};
  const timer=setInterval(()=>flush().catch(()=>console.error('Approval push processing failed')),5000);timer.unref();services.set(db,service);return service;
 }
 function registerPush(app,{employees,profiles,authenticate,env=process.env}){
  const service=createPushService({db:employees.db,env}),db=employees.db;
  app.use('/notification-api',require('express').json({limit:'8kb'}),async(req,res,next)=>{res.set('Cache-Control','private, no-store');try{req.pushUser=await authenticate(req);if(!profiles.linked(req.pushUser))return res.status(403).json({error:'Link your employee profile first.'});next();}catch{res.status(401).json({error:'Sign in required.'});}});
- app.get('/notification-api/config',(req,res)=>res.json({vapidKey:env.FCM_VAPID_PUBLIC_KEY||'',configured:service.configured()}));
+ app.get('/notification-api/config',(req,res)=>res.json({transport:service.webPush.configured()?'web-push':'fcm',vapidKey:service.webPush.publicKey||env.FCM_VAPID_PUBLIC_KEY||'',configured:service.configured()}));
  app.get('/notification-api/device',(req,res)=>{
   const deviceId=req.query.deviceId;
   if(typeof deviceId!=='string'||!/^[a-f0-9-]{36}$/i.test(deviceId))return res.status(400).json({error:'Invalid notification device.'});
@@ -46,7 +49,8 @@ function registerPush(app,{employees,profiles,authenticate,env=process.env}){
   res.json({registered:Boolean(row),enabled:row?.enabled===1});
  });
  app.post('/notification-api/device',(req,res)=>{
-  const {deviceId,token,enabled=true,platform,userAgent}=req.body||{};const agent=String(req.get('user-agent')||userAgent||'').slice(0,500);
+  const {deviceId,enabled=true,platform,userAgent}=req.body||{};let token=req.body?.token;
+  if(enabled!==false&&req.body?.subscription){try{token='webpush:'+JSON.stringify(validateSubscription(req.body.subscription));}catch{return res.status(400).json({error:'Invalid push subscription.'});}}const agent=String(req.get('user-agent')||userAgent||'').slice(0,500);
   if(typeof deviceId!=='string'||!/^[a-f0-9-]{36}$/i.test(deviceId)||(enabled!==false&&(typeof token!=='string'||token.length<20||token.length>4096)))return res.status(400).json({error:'Invalid notification device.'});
   if(enabled===false){db.prepare('UPDATE notification_tokens SET enabled=0,updated_at=? WHERE uid=? AND device_id=?').run(new Date().toISOString(),req.pushUser.uid,deviceId);return res.json({ok:true});}
   if(!isMobileDevice({platform,userAgent:agent})){db.prepare('UPDATE notification_tokens SET enabled=0,updated_at=? WHERE uid=? AND device_id=?').run(new Date().toISOString(),req.pushUser.uid,deviceId);return res.json({ok:true,enabled:false,mobileOnly:true});}

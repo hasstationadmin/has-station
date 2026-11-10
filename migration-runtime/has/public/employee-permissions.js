@@ -5,7 +5,6 @@
   {key:'home.pbb',label:'Home: Jet Bridge',description:'Show the Jet Bridge button on the mobile home screen',roles:positions.selectablePositions,scope:'Home quick access'},
   {key:'home.approvals',label:'Home: Approvals',description:'Show the Approvals button on the mobile home screen',roles:positions.selectablePositions,scope:'Home quick access'},
   {key:'home.reports',label:'Home: Reports',description:'Show the Reports button on the mobile home screen',roles:positions.selectablePositions,scope:'Home quick access'},
-  {key:'home.updates',label:'Home: Updates',description:'Show the Updates button on the mobile home screen',roles:positions.selectablePositions,scope:'Home quick access'},
   {key:'briefing.edit',label:'Briefing editing',description:'Assignments, reference information, contacts and reports',roles:above('Lead'),scope:'LAX / MU'},
   {key:'briefing.config',label:'Briefing configuration',description:'Cabin configuration settings',roles:above('Duty Manager'),scope:'LAX / MU'},
   {key:'schedule.edit',label:'Schedule editing',description:'Edit schedules and schedule settings',roles:above('Supervisor'),scope:'LAX / MU'},

@@ -128,7 +128,7 @@ const profiles = require('./has/server/employeeProfiles').registerProfiles(app, 
 Object.assign(options, { profiles });
 require('./has/server/workspacePagePermissions').registerWorkspacePagePermissions(app, options);
 const push = require('./has/server/approvalPush').registerPush(app, options); closers.push(push);
-closers.push(require('./has/server/notificationCenter').registerNotificationCenter(app, { ...options, push, intervalMs: 0 }));
+closers.push(require('./has/server/notificationCenter').registerNotificationCenter(app, { ...options, push, intervalMs: 30000 }));
 closers.push(require('./has/server/staffSchedule').registerStaffSchedule(app, options));
 closers.push(require('./has/server/uniformRequests').registerUniform(app, options));
 require('./has/server/newAccessRequests').registerNewAccess(app, options);
