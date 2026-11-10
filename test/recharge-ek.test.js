@@ -19,12 +19,12 @@ test('legacy EK entries and formatting migrate by role without losing hours',()=
  assert.deepEqual(saved.roleLabels,ek.roles);assert.deepEqual(saved.entries[0].lines.map(l=>l.role),['CSA','Manager']);assert.equal(saved.entries[0].formats.V23.bold,true);assert.equal(saved.entries[0].formats.Z23.italic,true);assert.equal(saved.entries[0].formats.C23.color,'#123456');assert.deepEqual(ek.normalize(saved),saved);
  const totals=ek.totals(saved.entries)[9];assert.equal(totals[20],2);assert.equal(totals[2],3);
 });
-test('EK workbook follows the six named CSV groups, links multiple daily sheets and totals every category',async()=>{
+test('EK workbook follows the six named CSV groups, exports one monthly sheet and totals every category',async()=>{
  const entries=[{day:9,lines:ek.roles.flatMap((role,g)=>categories.map((category,c)=>({row:23+g,name:role,role,category,hours:g+c+1}))),rows:[],fields:{},reason:'Test charge'},{day:9,lines:[{row:23,name:'Extra',role:'CSA',category:'ST',hours:2}],fields:{}}];
  const book=await recharge.workbook('2026-11',scope,entries),summary=book.worksheets[0];
  assert.equal(summary.getCell('B4').value,'EMIRATES - LAX');assert.equal(summary.getCell('B8').value,'MANAGER');assert.equal(summary.getCell('V8').value,'LOUNGE');assert.equal(summary.getCell('AA8').value,'CSA');assert.equal(summary.columnCount,30);
- for(let g=0;g<6;g++)for(let c=0;c<4;c++){const cell=summary.getCell(18,2+g*5+c);assert.ok(cell.formula.includes("'9'!"));assert.ok(cell.formula.includes("'9-2'!"));assert.equal(cell.result,g+c+1+(g===5&&c===0?2:0));}
- assert.equal(book.getWorksheet('9').getCell('V23').value,null);assert.equal(book.getWorksheet('9').getCell('V28').value,6);assert.equal(book.getWorksheet('9-2').getCell('V23').value,2);
+ assert.deepEqual(book.worksheets.map(sheet=>sheet.name),['Summary']);
+ for(let g=0;g<6;g++)for(let c=0;c<4;c++)assert.equal(summary.getCell(18,2+g*5+c).value,g+c+1+(g===5&&c===0?2:0));
  assert.equal(summary.getCell('AA42').result,8);assert.equal(summary.getCell('AD42').result,9);
  const bytes=await require('../migration-runtime/has/server/hasReportLayout').exportWorkbook(book,'Summary'),roundtrip=new Excel.Workbook();await roundtrip.xlsx.load(bytes);
  for(const sheet of roundtrip.worksheets)sheet.eachRow(row=>row.eachCell(cell=>{assert.ok(!JSON.stringify(cell.value).includes('#REF!'));}));

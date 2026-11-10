@@ -13,7 +13,7 @@ const col=n=>{let s='';while(n){n--;s=String.fromCharCode(65+n%26)+s;n=Math.floo
 const headingAddresses=roles.map((_,i)=>col(2+i*5)+'1');
 async function workbook(month,scope,entries,dayFlights,labels,scheduledTimes,dayScheduledTimes,summaryFormats){
  const Excel=require('exceljs'),book=new Excel.Workbook(),summary=book.addWorksheet('Summary');
- const {year,month:m,name}=require('./hasReportCalendar').reportMonth(month),last=new Date(Date.UTC(year,m,0)).getUTCDate(),daily=totals(entries),byDay=new Map();
+ const {year,month:m,name}=require('./hasReportCalendar').reportMonth(month),last=new Date(Date.UTC(year,m,0)).getUTCDate(),daily=totals(entries);
  labels=labels?.length===6?labels:roles;
  summary.mergeCells('A1:AD1');summary.getCell('A1').value='HALLMARK AVIATION SERVICES';summary.mergeCells('A2:AD2');summary.getCell('A2').value='MONTHLY CHARGE SUMMARY REPORT';summary.getCell('A4').value='ACCOUNT';summary.mergeCells('B4:K4');summary.getCell('B4').value='EMIRATES - '+scope.station;summary.getCell('A6').value='MONTH';summary.mergeCells('B6:K6');summary.getCell('B6').value=name.toUpperCase()+' / '+year;
  summary.getColumn(1).width=12;summary.getCell('A9').value='DATE';
@@ -21,27 +21,12 @@ async function workbook(month,scope,entries,dayFlights,labels,scheduledTimes,day
  for(let d=1;d<=31;d++){summary.getCell(d+9,1).value=d;summary.getRow(d+9).hidden=d>last;}
  summary.getCell('A42').value='TTL HRS';summary.mergeCells('A45:F45');summary.getCell('A45').value='HAS BUSINESS MNGR - NAME:';summary.mergeCells('H45:O45');summary.getCell('H45').value='SIGNATURE:';
  for(let day=1;day<=last;day++){
-  const found=entries.filter(e=>e.day===day),list=found.length?found:[{day,lines:[],fields:{}}];
-  for(let i=0;i<list.length;i++){
-   const e=list[i],sheet=book.addWorksheet(String(day)+(i?'-'+(i+1):''));byDay.set(day,[...(byDay.get(day)||[]),sheet.name]);
-   sheet.mergeCells('A1:Z1');sheet.getCell('A1').value='HALLMARK AVIATION SERVICES';sheet.mergeCells('A2:Z2');sheet.getCell('A2').value='EK DAILY LOG - RECHARGEABLE HOURS';sheet.getCell('A4').value='ACCOUNT';sheet.mergeCells('B4:H4');sheet.getCell('B4').value=scope.station+'/EK';sheet.getCell('K4').value='DATE';sheet.mergeCells('L4:Q4');sheet.getCell('L4').value=month+'-'+String(day).padStart(2,'0');
-   const fields={...scheduledTimes,...e.fields,...dayScheduledTimes?.[day]};
-   for(let leg=0;leg<4;leg++){
-    const top=6+leg*2,source=leg<2?9:12,right=leg%2===1;
-    const addresses=right?['M'+source,'P'+source,'S'+source,'M'+(source+1),'P'+(source+1),'S'+(source+1)]:['B'+source,'F'+source,'I'+source,'B'+(source+1),'F'+(source+1),'I'+(source+1)];
-    ['Flight','STA','STD','Delay code','ATA','ATD'].forEach((label,j)=>{const c=1+j*4;sheet.getCell(top,c).value=label;sheet.mergeCells(top+1,c,top+1,c+3);sheet.getCell(top+1,c).value=fields[addresses[j]]||(j===0?(e.flight||dayFlights?.[day]||''):'');});
+  for(let group=0;group<roles.length;group++){
+   for(let category=0;category<categories.length;category++){
+    summary.getCell(day+9,2+group*5+category).value=daily[day]?.[group*4+category]||0;
    }
-   sheet.mergeCells('A15:Z15');sheet.getCell('A15').value='Reason for Delay / Recharge';sheet.mergeCells('A16:Z19');sheet.getCell('A16').value=[e.reason,...['A17','A18','A19'].map(a=>fields[a])].filter(Boolean).join('\n');
-   sheet.getCell('A21').value='NAME';sheet.getCell('Z21').value='REMARKS';for(let g=0;g<6;g++){sheet.mergeCells(21,2+g*4,21,5+g*4);sheet.getCell(21,2+g*4).value=labels[g];for(let c=0;c<4;c++)sheet.getCell(22,2+g*4+c).value=categories[c];}
-   for(const row of e.rows||[]){sheet.getCell(row.row,1).value=row.name;sheet.getCell(row.row,26).value=row.reason;}
-   for(const l of e.lines){const r=l.row;sheet.getCell(r,1).value=l.name;sheet.getCell(r,2+roles.indexOf(role(l.role))*4+categories.indexOf(l.category)).value=l.hours;sheet.getCell(r,26).value=l.reason||e.rows?.find(x=>x.row===r)?.reason||'';}
-   sheet.getCell('A60').value='TOTAL';for(let c=2;c<=25;c++)sheet.getCell(60,c).value={formula:`SUM(${col(c)}23:${col(c)}59)`,result:e.lines.filter(l=>2+roles.indexOf(role(l.role))*4+categories.indexOf(l.category)===c).reduce((n,l)=>n+l.hours,0)};
-   sheet.mergeCells('A64:H64');sheet.getCell('A64').value='HAS BUSINESS MANAGER';sheet.mergeCells('J64:R64');sheet.getCell('J64').value='SIGNATURE';sheet.mergeCells('T64:Z64');sheet.getCell('T64').value='DATE';
-   sheet.getColumn(1).width=22;sheet.getColumn(26).width=30;for(let c=2;c<=25;c++)sheet.getColumn(c).width=8;
-   style(sheet,26,64);for(let r=23;r<=60;r++)for(let c=2;c<=25;c++)sheet.getCell(r,c).numFmt='0.00';require('./hasReportFormatting').apply(sheet,e.formats||{});sheet.pageSetup.printArea='A1:Z64';if(e.lines.length)sheet.properties.tabColor={argb:'FF00B050'};
   }
  }
- for(let d=1;d<=last;d++)for(let g=0;g<6;g++)for(let c=0;c<4;c++)summary.getCell(d+9,2+g*5+c).value={formula:'SUM('+byDay.get(d).map(s=>"'"+s+"'!"+col(2+g*4+c)+'60').join(',')+')',result:daily[d]?.[g*4+c]||0};
  for(let g=0;g<6;g++)for(let c=0;c<4;c++){const n=2+g*5+c;summary.getCell(42,n).value={formula:`SUM(${col(n)}10:${col(n)}40)`,result:Object.values(daily).reduce((s,a)=>s+a[g*4+c],0)};for(let r=10;r<=42;r++)summary.getCell(r,n).numFmt='0.00';}
  style(summary,30,45);summary.getRow(9).height=32;summary.pageSetup.printArea='A1:AD47';require('./hasReportFormatting').apply(summary,Object.fromEntries(Object.entries(summaryFormats||{}).filter(([a])=>headingAddresses.includes(a)).map(([a,f])=>[a.replace(/1$/,'8'),f])));book.calcProperties.fullCalcOnLoad=true;return book;
 }
