@@ -7,7 +7,7 @@ function templateChecks(r){
  const a=id=>{const q=items.find(q=>q.id===id);return r.answers?.[q?.role]?.[id]===true;},ready=role=>r.ready?.[role]===true,moving=Boolean(r.movingAt),docked=Boolean(r.dockedAt);
  // Unmapped/partially covered statements remain unchecked; no new operator questions are inferred.
  if(r.type==='departure')return [a('d1')&&a('d3'),moving&&ready('driver')&&ready('spotter'),a('d2'),ekAccount(r),a('d4'),a('d-cables')&&ready('spotter')&&moving,moving&&ready('driver')&&ready('spotter'),ready('spotter'),docked,a('d11'),a('d3'),r.finalConfirmation?.confirmed===true&&Boolean(r.signatures?.driver)];
- return [Boolean(r.gateConfirmedAt),a('serviceable'),a('controls'),false /* rollers are not explicitly covered by the existing roller-door check */,a('cables'),a('stand'),ready('driver')||ready('spotter'),ekAccount(r),ready('driver')&&ready('spotter'),a('stopped'),a('chocks'),a('path'),ready('spotter'),moving&&ready('spotter'),moving&&ready('driver'),a('floor'),a('crew'),a('shoe'),a('leveler'),a('canopy')];
+ return [Boolean(r.gateConfirmedAt),a('serviceable'),a('controls'),a('equipment-rollers'),a('cables'),a('stand'),ready('driver')||ready('spotter'),ekAccount(r),ready('driver')&&ready('spotter'),a('stopped'),a('chocks'),a('path'),ready('spotter'),moving&&ready('spotter'),moving&&ready('driver'),a('floor'),a('crew'),a('shoe'),a('leveler'),a('canopy')];
 }
 async function buildHasPbbPdf(r){
  const departure=r.type==='departure',template=departure?'departure':'arrival';

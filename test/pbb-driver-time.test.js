@@ -31,6 +31,13 @@ test('departure spotter position PDF mark follows Ready to go and its withdrawal
  r.ready.spotter=false;assert.equal(templateChecks(r)[7],false);
  delete r.ready.spotter;assert.equal(templateChecks(r)[7],false);
 });
+test('arrival equipment confirmation matches the full rollers statement and does not infer legacy answers',()=>{
+ const r={type:'arrival',answers:{driver:{equipment:true},spotter:{}},ready:{}};
+ assert.equal(templateChecks(r)[3],false);
+ r.answers.driver['equipment-rollers']=true;assert.equal(templateChecks(r)[3],true);
+ r.answers.driver['equipment-rollers']=false;assert.equal(templateChecks(r)[3],false);
+ const q=items.find(q=>q.id==='equipment-rollers');assert.equal(q.role,'driver');assert.equal(q.type,'arrival');assert.equal(q.phase,'pre');assert.match(q.text,/bumpers, rollers, safety shoe/);assert.equal(q.photo,'has-equipment-yellow-bumper-v4-has-v1.webp');
+});
 test('DA writer matches date, flight and account, retains unrelated edits and retries idempotently',async()=>{
  const db=new Database(':memory:');db.exec('CREATE TABLE has_reports(scope TEXT,kind TEXT,month TEXT,data TEXT,PRIMARY KEY(scope,kind,month))');
  const key=s=>JSON.stringify([s.station,s.account]),scope={station:'LAX',account:'MU'};

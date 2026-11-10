@@ -3,7 +3,7 @@
  const data=[
   q('serviceable','driver','pre','The jet bridge is operational and serviceable.','has-serviceable-user-v1.webp'),
   q('controls','driver','pre','The control panel is functioning properly.','control-console.jpg'),
-  q('equipment','driver','pre','The canopy, bumpers, roller door, safety shoe, and safety chain are serviceable.','has-equipment-yellow-bumper-v4-has-v1.webp'),
+  q('equipment-rollers','driver','pre','I have verified that the canopy, bumpers, rollers, safety shoe, and safety chain are serviceable.','has-equipment-yellow-bumper-v4-has-v1.webp'),
   q('cables','spotter','pre','Power cables are properly stowed and secured.','has-cables-stowed-v1.webp'),
   q('stand','spotter','pre','The aircraft stand is free of FOD and obstructions.','safe-area-check-lax-v2-has-v1.webp'),
   {...q('stopped','spotter','pre','The aircraft has come to a complete stop and aircraft chocks are in place.','aircraft-chocks-lax-v2-has-v1.webp'),linkedAnswers:['chocks'],pdfText:'The aircraft has come to a complete stop.'},
