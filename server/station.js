@@ -64,7 +64,7 @@ require('./has/server/pbbAuth').authenticate = authenticate;
 const app = express();
 app.set('trust proxy', 'loopback');
 app.disable('x-powered-by');
-app.use((req,res,next)=>{if(/^\/(?:has\/)?finance(?:[./-]|$)/i.test(req.path))return res.status(404).set('Cache-Control','no-store').send('Page not found');next();});
+
 app.use(helmet({ contentSecurityPolicy: {
   directives: {
     defaultSrc: ["'self'"],
@@ -123,6 +123,7 @@ const closers = [];
 rolePermissions.register(app, authenticate);
 app.post('/employee-admin-api/organization/permissions', (req, res) => res.status(410).json({ error: 'Individual permission overrides are disabled. Configure the employee role instead.' }));
 const options = { employees, authenticate };
+require('./has/server/financeDemo').registerFinanceDemo(app, options);
 const profiles = require('./has/server/employeeProfiles').registerProfiles(app, options);
 Object.assign(options, { profiles });
 closers.push(require('./has/server/siteFeedback').registerSiteFeedback(app, options));
@@ -151,6 +152,9 @@ app.get(['/report', '/reports', '/REPORT'], (req, res) => res.redirect('/has-rep
 app.get(['/request', '/REQUEST'], (req, res) => res.redirect('/has-form'));
 app.get('/checklist', (req, res) => res.redirect('/has-checklist'));
 app.use((req, res, next) => { if (/has-login(?:\.html)?$/.test(req.path) || req.path.startsWith('/station-assets/')) res.set('Cache-Control', 'no-store'); next(); });
+app.get(['/finance','/finance.html'],(req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(publicRoot,'finance.html')));
+app.get(['/finance/report-center','/finance/report-center/','/finance/report-center.html'],(req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(publicRoot,'finance-report-center.html')));
+app.get(['/finance-report-center','/finance-report-center.html'],(req,res)=>res.redirect('/finance/report-center'));
 app.use('/has', express.static(publicRoot, { extensions: ['html'], index: false }));
 app.use(express.static(publicRoot, { extensions: ['html'], index: false }));
 app.use((req, res) => res.status(404).send('Page not found'));
