@@ -51,6 +51,8 @@ function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseD
    if(typeof body.disabled!=='boolean')fail('Choose the account status.');if(body.revision!==current.revision)fail('Employee data changed. Reload before changing account status.',409);
    await accountStatus.change(current.employees.find(person=>person.id===row.id),body.disabled,req.employeeAdmin.email||req.employeeAdmin.uid);res.json(view(access));
   }catch(error){res.status(error.status||400).json({error:error.message});}});
+  const deletion=require('./employeeDeletion').createEmployeeDeletion({store,directory:firebaseDirectory||require('./firebaseDirectory').createFirebaseDirectory(),rows,onChange});
+  app.post('/employee-admin-api/organization/delete-employee',async(req,res)=>{try{const access=accessFor(req.employeeAdmin);await deletion.remove(req.body||{},req.employeeAdmin.email||req.employeeAdmin.uid,access);res.json(view(access));}catch(error){res.status(error.status||400).json({error:error.message});}});
   app.get('/employee-admin-api/organization',(req,res)=>res.json(view(req.employeeAccess)));
   const save=db.transaction(req=>{
     const current=store.get(),access=accessFor(req.employeeAdmin),all=rows(),body=req.body;

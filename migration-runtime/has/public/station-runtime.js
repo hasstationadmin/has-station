@@ -1,5 +1,6 @@
 (() => {
 window.MU_API_BASE=location.origin;
+const scrollbarStyle=document.createElement('link');scrollbarStyle.rel='stylesheet';scrollbarStyle.href='/ui-scrollbars.css?v=20261110-hidden-tracks-v1';document.head.append(scrollbarStyle);
 const baseFetch=window.fetch.bind(window);let redirecting=false;
 window.fetch=async(input,options)=>{const response=await baseFetch(input,options);try{const url=new URL(typeof input==='string'?input:input.url,location.href);if(response.status===401&&url.origin===location.origin&&/\/[a-z-]+-api(?:\/|$)/.test(url.pathname)&&!url.pathname.startsWith('/auth-api')&&!redirecting){redirecting=true;location.replace('/has-login.html?next='+encodeURIComponent(location.pathname+location.search));}}catch{}return response;};
 function clean(){document.querySelectorAll('a[href]').forEach(a=>{if(a.matches('header a.home-brand,header a.profile-brand,header a.has-brand,header a.flight-brand,header a.brand')){a.setAttribute('href','/home');a.hidden=false;return;}if(/^\/(?:briefing|schedule|read-sign|flights)(?:[.\/?#]|$)/i.test(a.getAttribute('href')||''))a.remove();});}

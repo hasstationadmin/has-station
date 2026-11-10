@@ -1,0 +1,12 @@
+/* Hide scrollbar tracks without changing scrolling or overflow behavior. */
+html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}
+*::-webkit-scrollbar{width:0!important;height:0!important;background:transparent!important}
+/* Style native select popups so their scrollbar can follow the site preference. */
+@supports(appearance:base-select){
+ select,select::picker(select){appearance:base-select}
+ select::picker(select){max-block-size:min(60vh,420px);overflow:auto;scrollbar-width:none!important;border:1px solid #c8d9ee;border-radius:10px;background:#f5f9ff;color:#284b75;padding:5px;box-shadow:0 8px 24px #325b8d24}
+ select::picker(select)::-webkit-scrollbar{width:0!important;height:0!important}
+ select option{padding:6px 10px;border-radius:5px;min-block-size:28px}
+ select option:checked{background:#e2edfc;color:#175b9d}
+ select option:hover{background:#d9e9fd}
+}

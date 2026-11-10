@@ -3,6 +3,7 @@ const normal=value=>String(value||'').trim().toLowerCase();
 function people(db){return exists(db,'pbb_employees')?JSON.parse(db.prepare('SELECT data FROM pbb_employees WHERE singleton=1').get().data).employees:[];}
 function targetId(db,id){if(!exists(db,'employee_profile_merges'))return id;const seen=new Set();let next;while(!seen.has(id)&&(next=db.prepare('SELECT target_employee_id FROM employee_profile_merges WHERE source_employee_id=?').get(id))){seen.add(id);id=next.target_employee_id;}return id;}
 function blocked(db,user){
+ if(exists(db,'employee_deleted_account_users')&&db.prepare('SELECT 1 FROM employee_deleted_account_users WHERE uid=?').get(user.uid))return true;
  const id=(exists(db,'employee_accounts')&&db.prepare('SELECT employee_id FROM employee_accounts WHERE uid=?').get(user.uid)?.employee_id)||(exists(db,'employee_account_status_users')&&db.prepare('SELECT employee_id FROM employee_account_status_users WHERE uid=?').get(user.uid)?.employee_id);
  return people(db).some(row=>(id&&row.id===targetId(db,id)||normal(user.email)&&[normal(row.loginId),normal(row.email)].includes(normal(user.email)))&&(row.accountDisabled||Number.isFinite(user.authTime)&&row.accountAuthAfter&&user.authTime<row.accountAuthAfter));
 }
