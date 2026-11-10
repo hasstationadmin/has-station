@@ -22,10 +22,10 @@ test('legacy EK entries and formatting migrate by role without losing hours',()=
 test('EK workbook follows the six named CSV groups, exports one monthly sheet and totals every category',async()=>{
  const entries=[{day:9,lines:ek.roles.flatMap((role,g)=>categories.map((category,c)=>({row:23+g,name:role,role,category,hours:g+c+1}))),rows:[],fields:{},reason:'Test charge'},{day:9,lines:[{row:23,name:'Extra',role:'CSA',category:'ST',hours:2}],fields:{}}];
  const book=await recharge.workbook('2026-11',scope,entries),summary=book.worksheets[0];
- assert.equal(summary.getCell('B4').value,'EMIRATES - LAX');assert.equal(summary.getCell('B8').value,'MANAGER');assert.equal(summary.getCell('V8').value,'LOUNGE');assert.equal(summary.getCell('AA8').value,'CSA');assert.equal(summary.columnCount,30);
+ assert.equal(summary.getCell('B4').value,'EMIRATES - LAX');assert.equal(summary.getCell('B8').value,'MANAGER');assert.equal(summary.getCell('V8').value,'LOUNGE');assert.equal(summary.getCell('AF8').value,'CSA');assert.equal(summary.getColumn('AA').hidden,true);assert.equal(summary.getCell('AA10').value,null);assert.equal(summary.pageSetup.printArea,'A1:AJ47');
  assert.deepEqual(book.worksheets.map(sheet=>sheet.name),['Summary']);
- for(let g=0;g<6;g++)for(let c=0;c<4;c++)assert.equal(summary.getCell(18,2+g*5+c).value,g+c+1+(g===5&&c===0?2:0));
- assert.equal(summary.getCell('AA42').result,8);assert.equal(summary.getCell('AD42').result,9);
+ for(let g=0;g<6;g++)for(let c=0;c<4;c++)assert.equal(summary.getCell(18,[2,7,12,17,22,32][g]+c).value,g+c+1+(g===5&&c===0?2:0));
+ assert.equal(summary.getCell('AF42').result,8);assert.equal(summary.getCell('AI42').result,9);
  const bytes=await require('../migration-runtime/has/server/hasReportLayout').exportWorkbook(book,'Summary'),roundtrip=new Excel.Workbook();await roundtrip.xlsx.load(bytes);
  for(const sheet of roundtrip.worksheets)sheet.eachRow(row=>row.eachCell(cell=>{assert.ok(!JSON.stringify(cell.value).includes('#REF!'));}));
  const ordinary=await recharge.workbook('2026-11',{station:'LAX',account:'MU'},[]);assert.equal(ordinary.worksheets[0].getCell('C10').value,'Agent');assert.equal(ordinary.worksheets[0].pageSetup.printArea,'A1:N45');

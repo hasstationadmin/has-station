@@ -10,7 +10,7 @@ export function createRolePermissions({ db, policy, positions, isAdmin, accounts
   const catalog=policy.catalog.filter(item=>!/^(briefing|schedule|readSign)\./.test(item.key)),keys=new Set(catalog.map(item=>item.key));
   const choices=()=>[...new Map(accounts().map(row=>{const scope={station:String(row.station).trim().toUpperCase(),account:String(row.account).trim().toUpperCase()};return [JSON.stringify(scope),scope];})).values()].sort((a,b)=>a.station.localeCompare(b.station)||a.account.localeCompare(b.account));
   const snapshot=()=>({revision:saved.revision,overrides,accountAccess});
-  const view=()=>({...snapshot(),catalog,accounts:choices(),roles:positions.selectablePositions.map(role=>({role,permissions:Object.fromEntries(catalog.map(item=>[item.key,policy.defaultAllowed({position:role},item.key)])),accountAccess:accountAccess[positions.normalize(role)]||{mode:'assigned',accounts:[]}}))});
+  const view=()=>({...snapshot(),catalog,accounts:choices(),roles:positions.selectablePositions.map(role=>({role,canViewForm:policy.defaultAllowed({position:role},'schedule.edit')||policy.defaultAllowed({position:role},'request.newAccess')||positions.normalize(role)==='Lead',permissions:Object.fromEntries(catalog.map(item=>[item.key,policy.defaultAllowed({position:role},item.key)])),accountAccess:accountAccess[positions.normalize(role)]||{mode:'assigned',accounts:[]}}))});
   const invalid=message=>Object.assign(Error(message),{status:400});
   const save=db.transaction(body=>{
     if(body.revision!==saved.revision)throw Object.assign(Error('Role permissions changed. Reload before saving.'),{status:409});
