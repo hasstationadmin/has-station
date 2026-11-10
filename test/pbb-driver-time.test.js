@@ -24,6 +24,13 @@ test('departure cable and final PDF marks require recorded confirmations',()=>{
  r.finalConfirmation={confirmed:true};assert.equal(templateChecks(r)[11],true);
  const q=items.find(q=>q.id==='d-cables');assert.equal(q.role,'spotter');assert.equal(q.type,'departure');assert.equal(q.photo,'has-cables-stowed-v1.webp');
 });
+test('departure spotter position PDF mark follows Ready to go and its withdrawal',()=>{
+ const r={type:'departure',account:'MU',answers:{driver:{},spotter:{}},ready:{driver:false,spotter:null}};
+ assert.equal(templateChecks(r)[7],false);
+ r.ready.spotter=true;assert.equal(templateChecks(r)[7],true);
+ r.ready.spotter=false;assert.equal(templateChecks(r)[7],false);
+ delete r.ready.spotter;assert.equal(templateChecks(r)[7],false);
+});
 test('DA writer matches date, flight and account, retains unrelated edits and retries idempotently',async()=>{
  const db=new Database(':memory:');db.exec('CREATE TABLE has_reports(scope TEXT,kind TEXT,month TEXT,data TEXT,PRIMARY KEY(scope,kind,month))');
  const key=s=>JSON.stringify([s.station,s.account]),scope={station:'LAX',account:'MU'};
