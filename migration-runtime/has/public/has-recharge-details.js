@@ -9,10 +9,11 @@
   for(const text of ['ST = Straight Time Hours','T5 = Overtime Hrs (factor 1.5)','DT = Doubletime Hrs (factor 2)','TRAIN = Training Hours'])key.append(make('span',text));
   masthead.append(key);root.append(masthead);
   function field(parent,label,address,type='text'){
-   const wrap=make('label');wrap.className='recharge-detail-field';wrap.dataset.formCell=address;wrap.append(make('span',label));
+   const wrap=make('label');wrap.className='recharge-detail-field';wrap.append(make('span',label));
    if(editable){const input=make(address==='A16'?'textarea':'input');if(input.tagName==='INPUT')input.type=type;input.value=values[address]??'';input.dataset.cellInput=address;input.dataset.rechargeCell=address;input.setAttribute('aria-label',label+' ('+address+')');
     if(address==='F7'){input.min=state.month+'-01';input.max=state.month+'-'+new Date(+state.month.slice(0,4),+state.month.slice(5),0).getDate();}
-    if(address==='A16'){input.rows=4;wrap.classList.add('recharge-detail-reason');}inputs[address]=input;wrap.append(input);
+    if(address==='A16'){input.rows=4;wrap.classList.add('recharge-detail-reason');}else input.dataset.defaultFill='#f6ff70';
+    const control=make('span');control.className='recharge-detail-control';control.dataset.formCell=address;control.append(input);inputs[address]=input;wrap.append(control);
    }else{const value=make('span',values[address]||'—');value.className='recharge-detail-value';if(address==='A16')wrap.classList.add('recharge-detail-reason');wrap.append(value);}
    parent.append(wrap);
   }
@@ -42,6 +43,9 @@
  .recharge-details-flights{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 48px;margin-bottom:28px}
  .recharge-details-flight{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:0 18px;min-width:0;padding:0;border:0;background:transparent}
  .recharge-detail-field{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;min-width:0;margin:0!important}
+ .recharge-details-flight>.recharge-detail-field{grid-template-columns:32px minmax(0,1fr)}
+ .recharge-details-flight>.recharge-detail-field:nth-child(3n+1){grid-template-columns:80px minmax(0,1fr)}
+ .recharge-detail-control{display:block;min-width:0;width:100%;position:relative}
  .recharge-detail-field>span:first-child{font-size:12px;white-space:nowrap;font-weight:600}
  .recharge-details .recharge-detail-field :is(input,textarea){box-sizing:border-box;width:100%;min-width:0;min-height:32px;height:32px;margin:0;padding:4px 6px;border:1px solid #92975c;border-radius:0;background:#f6ff70;color:#172c46;font:13px Arial,sans-serif}
  .recharge-details .recharge-detail-field :is(input,textarea):focus-visible{outline:2px solid #357bdd;outline-offset:-2px}
@@ -51,7 +55,7 @@
  .recharge-detail-value{min-height:32px;white-space:pre-wrap;overflow-wrap:anywhere}
  .recharge-hours-scroll{max-width:100%;overflow:auto}.recharge-hours-scroll>.recharge-form{margin:0}
  @media(max-width:900px){.recharge-details-flights{grid-template-columns:1fr;gap:20px}.recharge-details-meta{gap:16px 24px}.recharge-details-flight{column-gap:24px}}
- @media(max-width:480px){.recharge-details-masthead{align-items:flex-start;flex-direction:column;gap:14px}.recharge-details-key{align-self:stretch}.recharge-details-flight{grid-template-columns:1fr;gap:6px}.recharge-detail-field{grid-template-columns:85px minmax(0,1fr)}.recharge-details .recharge-detail-reason{grid-template-columns:1fr;gap:8px}.recharge-detail-reason>span:first-child{text-align:left}}
+ @media(max-width:480px){.recharge-details-masthead{align-items:flex-start;flex-direction:column;gap:14px}.recharge-details-key{align-self:stretch}.recharge-details-flight{grid-template-columns:1fr;gap:6px}.recharge-detail-field,.recharge-details-flight>.recharge-detail-field:nth-child(n){grid-template-columns:85px minmax(0,1fr)}.recharge-details .recharge-detail-reason{grid-template-columns:1fr;gap:8px}.recharge-detail-reason>span:first-child{text-align:left}}
  @media print{.recharge-details{max-width:none;font-size:9pt;break-inside:avoid;margin-bottom:10px}.recharge-details h3{font-size:12pt;margin-bottom:8px}.recharge-details-masthead{flex-direction:row;margin-bottom:10px}.recharge-details-meta{margin-bottom:12px}.recharge-details-flights{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;margin-bottom:16px}.recharge-details-flight{grid-template-columns:1.25fr 1fr 1fr;gap:0 8px}.recharge-detail-field>span:first-child{font-size:8pt}.recharge-detail-reason>.recharge-detail-value{min-height:40px}.recharge-hours-scroll{overflow:visible;max-width:none}.recharge-hours-scroll>.recharge-form{width:100%!important}.recharge-hours-scroll>.recharge-form col{width:auto!important}.recharge-details-key{font-size:7pt}}
 
  `;document.head.append(style);window.hasRechargeDetails={build,wrap};
