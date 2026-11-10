@@ -31,3 +31,24 @@
 .mu-pilot-status-table th:first-child{width:80px}.mu-pilot-status-table th:nth-child(2),.mu-pilot-status-table th:nth-child(3),.mu-pilot-status-table th:nth-child(4){width:50px}.mu-pilot-status-table th:last-child{text-align:left}
 .mu-pilot-status-table td.mu-pilot-details{text-align:left;font-size:10px;line-height:1.5;overflow-wrap:anywhere;color:#7b89a2}.mu-pilot-details .has-missing{color:#a67b48}.mu-pilot-details .is-complete{color:#15935b;font-weight:600}
 @media(max-width:600px){.mu-pilot-status-table th:first-child{width:66px}.mu-pilot-status-table th:nth-child(2),.mu-pilot-status-table th:nth-child(3),.mu-pilot-status-table th:nth-child(4){width:36px}.mu-pilot-status-table th{padding-left:2px;padding-right:2px}}
+
+/* Compact dashboard in its own right-hand lane. */
+.mu-pilot-dashboard{width:min(350px,100%);padding:12px 14px 14px;border-radius:16px;margin:16px 0 20px auto;max-height:calc(100dvh - 36px);overflow:auto}
+.mu-pilot-dashboard-heading{font-size:12px;gap:8px;margin-bottom:8px}.mu-pilot-badge{font-size:8px;padding:3px 5px}
+.mu-pilot-status-table{display:block;font-size:10px}.mu-pilot-status-table>tbody,.mu-pilot-status-table>thead{display:block}
+.mu-pilot-status-table tr{display:grid;grid-template-columns:86px repeat(3,minmax(0,1fr));align-items:center;border-top:1px solid #e3eaf4;padding:5px 0}
+.mu-pilot-status-table tr:first-child{border-top:0;padding-top:0}
+.mu-pilot-status-table th,.mu-pilot-status-table td{width:auto!important;min-width:0;border:0;padding:3px 2px!important}
+.mu-pilot-status-table th{font-size:9px}.mu-pilot-status-table th:last-child{display:none}.mu-pilot-status-table td small{font-size:9px;margin-top:2px}
+.mu-pilot-dashboard .mu-pilot-marker{margin:1px 4px 4px;gap:4px}.mu-pilot-dashboard .mu-pilot-check{width:24px;min-width:24px;height:24px;border-radius:8px!important}.mu-pilot-dashboard .mu-pilot-check svg{width:17px;height:17px}.mu-pilot-dashboard .mu-pilot-check svg.mu-pilot-lock{width:10px;height:10px}
+.mu-pilot-status-table td.mu-pilot-details{grid-column:1/-1;font-size:9px;line-height:1.5;padding:4px 2px 1px!important}.mu-pilot-details:empty{display:none}.mu-pilot-details>div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+body.mu-pilot-floating .app-frame{margin-right:382px}
+body.mu-pilot-floating .mu-pilot-dashboard{position:fixed;right:16px;top:clamp(150px,24vh,280px);width:350px;margin:0;z-index:35;max-height:calc(100dvh - clamp(150px,24vh,280px) - 18px);box-shadow:0 10px 30px #4776bb20;background:linear-gradient(135deg,#fffffffa,#f1f6fff5)}
+@media(max-width:1099px){.mu-pilot-dashboard{position:sticky;top:12px;z-index:30;background:linear-gradient(135deg,#fffffffa,#f1f6fff5)}}
+@media print{body.mu-pilot-floating .app-frame{margin-right:0!important}.mu-pilot-dashboard{display:none!important}}
+
+.mu-pilot-check svg.mu-pilot-lock,.mu-pilot-dashboard .mu-pilot-check svg.mu-pilot-lock{box-sizing:border-box;width:14px;height:17px;right:-4px;bottom:-3px;padding:0;background:none;border:0;border-radius:0;box-shadow:none;filter:drop-shadow(0 1px 1px #75613655)}
+
+.report-sheet col.mu-pilot-ui-col{width:44px!important}.report-sheet td.mu-pilot-ui-cell{box-sizing:border-box;width:44px;min-width:44px!important;max-width:44px;padding:4px 2px!important;text-align:center!important;vertical-align:middle!important;background:#f0f6ff!important;border:1px solid #bcc9d8!important;font-size:11px}
+.mu-pilot-ui-cell .mu-pilot-marker{margin:0 2px 4px;flex-direction:column;gap:5px}.report-sheet[data-kind="da"] td.mu-pilot-ui-cell{vertical-align:top!important;padding-top:4px!important}.mu-pilot-ui-cell .mu-pilot-timer{font-size:9px!important}
+@media print{.mu-pilot-ui-cell,.mu-pilot-ui-col{display:none!important}}
