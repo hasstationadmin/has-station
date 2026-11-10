@@ -31,8 +31,8 @@ function createNewAccessStore({employees,profiles,now=()=>new Date()}){
   const name=text(body.name,'employee name',100),eid=body.eid===undefined||body.eid===''?'':text(body.eid,'EID',12),email=text(body.email,'Hallmark email or preferred username',254);
   if(eid&&!/^\d{1,12}$/.test(eid))fail('Enter a valid EID.');
   if(email.includes('@')?!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email):!/^[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$/.test(email))fail('Enter a valid Hallmark email or preferred username.');
-  const scope=accounts.scope(e);
-  if(!body.station||!body.account||!accounts.same(body,scope))fail('Use your Main Account station and account.',403);
+  const scope={station:text(body.station,'station',20).toUpperCase(),account:text(body.account,'account',50).toUpperCase()};
+  if(!/^[A-Z0-9][A-Z0-9 ._-]{0,19}$/.test(scope.station)||!/^[A-Z0-9][A-Z0-9 &/_.+-]{0,49}$/.test(scope.account))fail('Enter a valid station and account.');
   const position=positions.normalize(body.position||'Agent');if(!['Duty Manager','Senior Supervisor','Supervisor','Lead','Agent'].includes(position))fail('Choose a requested title below Business Manager.',403);
   return {name,...(eid?{eid}:{}),...scope,email,position};
  };
@@ -43,8 +43,8 @@ function createNewAccessStore({employees,profiles,now=()=>new Date()}){
    const e=employee(user);if(!canCreate(e))fail('Only the Main Account Business Manager can request new access.',403);
    if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(body.requestId||''))fail('Invalid request reference.');
    const fields=cleanFields(body.fields||{},e),existing=db.prepare('SELECT data FROM new_access_requests WHERE id=?').get(body.requestId);
-   if(existing){const old=JSON.parse(existing.data);if(old.status==='deleted')fail('This request was deleted. Start a new request.',409);if(old.employee.id!==e.id)fail('Only the requester can edit this request.',403);if(old.status==='draft'){if(body.revision!==old.revision)fail('Request changed. Reload before resubmitting.',409);old.fields=fields;old.status='pending';old.revision++;delete old.returnedTo;delete old.reviewDraft;old.submittedAt=event(old,e,'submit','Resubmitted for approval');put(old);return view(old,user,e);}if(JSON.stringify({...old.fields,position:old.fields.position||'Agent'})!==JSON.stringify(fields))fail('Request reference already used.',409);return view(old,user,e);}
-   const scope=accounts.scope(e),r={id:body.requestId,title:scope.station+'/'+scope.account+' Request New Access',employee:{id:e.id,name:e.name,eid:e.eid||'',...scope},fields,status:'pending',revision:1,approvals:[],history:[]};
+   if(existing){const old=JSON.parse(existing.data);if(old.status==='deleted')fail('This request was deleted. Start a new request.',409);if(old.employee.id!==e.id)fail('Only the requester can edit this request.',403);if(old.status==='draft'){if(body.revision!==old.revision)fail('Request changed. Reload before resubmitting.',409);old.fields=fields;old.title=fields.station+'/'+fields.account+' Request New Access';old.status='pending';old.revision++;delete old.returnedTo;delete old.reviewDraft;old.submittedAt=event(old,e,'submit','Resubmitted for approval');put(old);return view(old,user,e);}if(JSON.stringify({...old.fields,position:old.fields.position||'Agent'})!==JSON.stringify(fields))fail('Request reference already used.',409);return view(old,user,e);}
+   const scope=accounts.scope(e),r={id:body.requestId,title:fields.station+'/'+fields.account+' Request New Access',employee:{id:e.id,name:e.name,eid:e.eid||'',...scope},fields,status:'pending',revision:1,approvals:[],history:[]};
    r.submittedAt=event(r,e,'submit','Submitted to System Admin for approval');put(r);return view(r,user,e);
   }),
   decide:db.transaction((user,id,body)=>{
