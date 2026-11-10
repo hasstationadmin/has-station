@@ -1,4 +1,5 @@
 import express from 'express';
+import {createPbbDiscordClient} from './pbb-discord-client.js';
 import rateLimit from 'express-rate-limit';
 import mufcSsoModule from './mufc-sso.cjs';
 import helmet from 'helmet';
@@ -134,7 +135,7 @@ require('./has/server/incidentReports').registerIncidentReports(app, options);
 require('./has/server/expenseReports').registerExpenseReports(app, options);
 require('./has/server/terrificReports').registerTerrificReports(app, options);
 require('./has/server/employees').registerEmployees(app, { ...options, store: employees });
-closers.push(require('./has/server/hasPbb').registerHasPbb(app, { ...options, syncFlightTime: reports.syncFlightTime, store: { db: pbbDb, now: () => new Date() } }));
+closers.push(require('./has/server/hasPbb').registerHasPbb(app, { ...options, client:createPbbDiscordClient(), syncFlightTime: reports.syncFlightTime, store: { db: pbbDb, now: () => new Date() } }));
 const attendanceModule = require('./attendanceRequests');
 const attendanceStorage = attendanceModule.createSqliteStorage({ db: pbbDb });
 attendanceModule.registerAttendance(app, { ...options, db: pbbDb, storage: attendanceStorage });
