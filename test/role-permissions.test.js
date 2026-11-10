@@ -27,6 +27,10 @@ test('a Role change applies uniformly and rejects stale writes',()=>{
  assert.throws(()=>service.save({revision:1,role:'Agent',permissions:{unknown:true}}),e=>e.status===400);
  db.close();policy.configureRoles({});
 });
+test('home button visibility can be saved per Role and defaults to visible',()=>{
+ const db=new Database(':memory:');const service=createRolePermissions({db,policy,positions,isAdmin:()=>true});
+ try{assert.equal(policy.allowed({position:'Agent'},'home.pbb'),true);service.save({revision:0,role:'Agent',permissions:{'home.pbb':false,'home.approvals':false,'home.reports':true,'home.updates':false}});assert.equal(policy.allowed({position:'Agent'},'home.pbb'),false);assert.equal(policy.allowed({position:'Agent'},'home.reports'),true);assert.equal(policy.allowed({position:'Supervisor'},'home.pbb'),true);assert.equal(policy.allowed({position:'Agent',isServerOwner:true},'home.pbb'),true);}finally{db.close();policy.configureRoles({});}
+});
 test('employee and account page allowlists no longer grant access',()=>{
  const db=new Database(':memory:');const page=pagePermissions(db,'has-report',()=>[]);
  db.prepare('INSERT INTO page_view_permissions VALUES(?,?,?,?,?)').run('has-report',1,JSON.stringify(['Supervisor']),JSON.stringify(['agent-id']),JSON.stringify([{station:'LAX',account:'MU'}]));

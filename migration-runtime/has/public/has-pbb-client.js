@@ -74,7 +74,7 @@
   return !failure;
  }
  const movementReferences=[['floor-level-lax-v2.webp','Bridge floor height'],['fuselage-gap-lax-v2.webp','Maintain distance from the fuselage']];
- const spotterReferences=[['departure-spotter-between.png','L1 position'],['departure-spotter-engine.png','L2 position'],['departure-spotter-box-v2.png','Bridge returned to box']];
+ const spotterReferences=[['departure-spotter-between-has-v1.webp','L1 position'],['departure-spotter-engine-has-v1.webp','L2 position'],['departure-spotter-box-v2.png','Bridge returned to box']];
  const references=()=>record?.type==='departure'?spotterReferences:movementReferences;
  function guide(moving=false){
  const movementReferences=references();slide%=movementReferences.length;
