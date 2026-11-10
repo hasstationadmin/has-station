@@ -90,3 +90,8 @@ body[data-workspace-page="has-report"] .profile-sidebar>.sidebar-caption{display
 
 /* Let the page carry vertical scrolling for the full worksheet. */
 .report-shell #report-editor.report-editor{height:auto;max-height:none;overflow-x:auto;overflow-y:hidden}
+
+/* Larger Report Center type while keeping the worksheet responsive. */
+.report-shell{font-size:15px}.report-shell .report-toolbar label,.report-shell .report-month-field{font-size:15px}.report-shell .report-toolbar :is(button,input,select){font-size:15px}.report-shell .report-grid-toolbar{font-size:14px}.report-shell :is(#report-status,#report-scope,.report-hint){font-size:14px}
+.report-sheet{font-size:14px}.report-sheet caption{font-size:17px}.report-sheet.report-sheet-compact-da{font-size:clamp(12px,.8vw,14px)}.report-sheet[data-kind="wwh"]{font-size:clamp(9px,1.15cqw,14px)}.report-sheet .report-add-row{font-size:13px}
+.report-shell .recharge-summary{font-size:14px}.report-shell :is(.word-report-fields,.word-template-scroll){font-size:15px}.report-category-sidebar nav button{font-size:14px}.report-category-group{font-size:12px}.report-shell .da-guide :is(p,button,details){font-size:14px}

@@ -55,3 +55,5 @@ body.mu-pilot-floating .mu-pilot-dashboard{position:fixed;right:16px;top:clamp(1
 
 /* One clean submission cell for each date or week. */
 .report-sheet td.mu-pilot-ui-cell{border:0!important;border-right:1px solid #bcc9d8!important;background:#f3f7fd!important}.report-sheet td.mu-pilot-ui-period{border-top:1px solid #bcc9d8!important;border-bottom:1px solid #bcc9d8!important}
+
+.mu-pilot-dashboard-heading{font-size:14px}.mu-pilot-badge{font-size:9px}.mu-pilot-status-table{font-size:12px}.mu-pilot-status-table th{font-size:11px}.mu-pilot-status-table td small{font-size:11px}.mu-pilot-status-table td.mu-pilot-details{font-size:11px;line-height:1.5}
