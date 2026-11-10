@@ -1,0 +1,33 @@
+#finance-account-preview .fa-shell{grid-template-columns:200px minmax(0,1fr)}
+#finance-account-preview .fa-sidebar{overflow:clip;min-width:0}
+#finance-account-preview .fa-rail{display:grid;width:100%;grid-template-columns:minmax(0,1fr);align-items:start;transform:none!important;transition:none}
+#finance-account-preview .fa-nav-pane{grid-area:1/1;min-width:0;transition:transform .28s ease,visibility .28s;transform:none}
+#finance-account-preview [data-report-pane]{transform:translateX(0);visibility:visible}
+#finance-account-preview [data-station-pane]{transform:translateX(100%);visibility:hidden}
+#finance-account-preview .stations-open [data-report-pane]{transform:translateX(-100%);visibility:hidden}
+#finance-account-preview .stations-open [data-station-pane]{transform:translateX(0);visibility:visible}
+#finance-account-preview .fa-nav-item[aria-pressed=true]{border-color:var(--fa-blue);background:var(--fa-active)}
+#finance-account-preview .fa-main{padding:30px;min-width:0}
+#finance-account-preview .fa-account-directory{margin:24px 0 30px}
+#finance-account-preview .fa-directory-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-bottom:15px}
+#finance-account-preview .fa-status-legend{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:var(--fa-muted);font-size:11px}
+#finance-account-preview .fa-account-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:12px;margin-bottom:13px}
+#finance-account-preview .fa-account-card{border:1px solid var(--fa-line);background:var(--fa-paper);border-radius:15px;padding:14px 12px 12px;min-width:0;text-align:left;box-shadow:0 2px 5px #193b6008}
+#finance-account-preview .fa-account-card:hover{background:var(--fa-soft)}
+#finance-account-preview .fa-account-card[aria-pressed=true]{background:var(--fa-active);border-color:var(--fa-blue);box-shadow:0 0 0 1px var(--fa-blue)}
+#finance-account-preview .fa-account-card>strong{font-size:18px;font-weight:700;letter-spacing:.3px}
+#finance-account-preview .fa-account-states{display:flex;justify-content:space-between;gap:7px;margin-top:15px}
+#finance-account-preview .fa-account-state{display:grid;justify-items:center;gap:5px;font-size:11px;color:var(--fa-muted);min-width:0}
+#finance-account-preview .fa-account-state-label{overflow-wrap:anywhere}
+#finance-account-preview .fa-state{display:inline-flex;justify-content:center;align-items:center;width:23px;height:23px;flex-shrink:0;border-radius:50%;font-size:15px;font-weight:650}
+#finance-account-preview .fa-state svg{width:16px;height:16px}
+#finance-account-preview .fa-state-submitted{background:#22bf4b;color:#fff}
+#finance-account-preview .fa-state-pending{color:#7b8595;border:2px solid #8993a3;background:transparent;font-size:17px}
+#finance-account-preview .fa-state-missing{color:#ec3636;background:#fff0f0;border:1px solid #ffb0b0;border-radius:7px}
+#finance-account-preview .fa-state-unknown{color:var(--fa-muted);border:1px dashed var(--fa-muted)}
+#finance-account-preview .fa-status-legend .fa-state{width:17px;height:17px;font-size:11px;margin-left:6px}
+#finance-account-preview .fa-nav-pane[inert]{pointer-events:none}
+@media(min-width:1550px){#finance-account-preview .fa-account-grid{grid-template-columns:repeat(10,minmax(0,1fr))}}
+@media(max-width:900px){#finance-account-preview .fa-shell{grid-template-columns:170px minmax(0,1fr)}#finance-account-preview .fa-main{padding:23px 18px}#finance-account-preview .fa-account-grid{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}}
+@media(max-width:620px){#finance-account-preview .fa-shell{grid-template-columns:minmax(0,1fr)}#finance-account-preview .fa-sidebar{border-right:0;border-bottom:1px solid var(--fa-line)}#finance-account-preview .fa-nav-list{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}#finance-account-preview .fa-nav-item{padding:10px}#finance-account-preview .fa-account-grid{grid-template-columns:repeat(auto-fill,minmax(85px,1fr));gap:9px}#finance-account-preview .fa-main{padding:22px 15px}#finance-account-preview .fa-account-card{padding:13px 10px}}
+@media(prefers-reduced-motion:reduce){#finance-account-preview .fa-nav-pane{transition:none}}

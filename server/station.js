@@ -1,4 +1,5 @@
 import express from 'express';
+import { financeOverview } from './finance-overview.js';
 import { registerFinanceAccess } from './finance-access.js';
 import {createPbbDiscordClient} from './pbb-discord-client.js';
 import rateLimit from 'express-rate-limit';
@@ -119,7 +120,7 @@ app.use((req, res, next) => {
   if (req.path.startsWith('/staff-schedule-api') && !req.path.startsWith('/staff-schedule-api/requests')) return res.status(404).json({ error: 'Staff Schedule has not been migrated.' });
   next();
 });
-registerFinanceAccess(app, { authenticate, isOwner: require('./has/server/serverOwners').isOwner });
+registerFinanceAccess(app, { authenticate, isOwner: require('./has/server/serverOwners').isOwner, overview: month => financeOverview(employees.db,month) });
 const closers = [];
 rolePermissions.register(app, authenticate);
 app.post('/employee-admin-api/organization/permissions', (req, res) => res.status(410).json({ error: 'Individual permission overrides are disabled. Configure the employee role instead.' }));
