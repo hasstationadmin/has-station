@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import Database from 'better-sqlite3';
+import express from 'express';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const require=createRequire(import.meta.url);
+const time=require('../migration-runtime/has/public/has-pbb-time');
+const items=require('../migration-runtime/has/public/has-pbb-data');
+const {templateChecks}=require('../migration-runtime/has/server/hasPbbPdf');
+const {createFlightTimeWriter}=require('../migration-runtime/has/server/hasPbbReportTime');
+
+test('time formatting accepts pasted digits and preserves leading zeros; invalid clock times fail',()=>{
+ for(const [input,expected] of [['1','1'],['12','12'],['123','12:3'],['1230','12:30'],['0804','08:04'],['08:04','08:04']])assert.equal(time.format(input),expected);
+ for(const input of ['00:00','23:59','08:04'])assert.equal(time.valid(input),true);
+ for(const input of ['24:00','12:60','1230','8:04','','12:'])assert.equal(time.valid(input),false);
+});
+test('departure cable and final PDF marks require recorded confirmations',()=>{
+ const r={type:'departure',account:'MU',answers:{driver:{},spotter:{}},ready:{driver:true,spotter:true},movingAt:'now',signatures:{driver:{}}};
+ assert.equal(templateChecks(r)[5],false);assert.equal(templateChecks(r)[11],false);
+ r.answers.spotter['d-cables']=true;assert.equal(templateChecks(r)[5],true);
+ r.ready.spotter=false;assert.equal(templateChecks(r)[5],false);
+ r.finalConfirmation={confirmed:true};assert.equal(templateChecks(r)[11],true);
+ const q=items.find(q=>q.id==='d-cables');assert.equal(q.role,'spotter');assert.equal(q.type,'departure');assert.equal(q.photo,'has-cables-stowed-v1.webp');
+});
+test('DA writer matches date, flight and account, retains unrelated edits and retries idempotently',async()=>{
+ const db=new Database(':memory:');db.exec('CREATE TABLE has_reports(scope TEXT,kind TEXT,month TEXT,data TEXT,PRIMARY KEY(scope,kind,month))');
+ const key=s=>JSON.stringify([s.station,s.account]),scope={station:'LAX',account:'MU'};
+ const read=(s,k,m)=>JSON.parse(db.prepare('SELECT data FROM has_reports WHERE scope=? AND kind=? AND month=?').get(key(s),k,m)?.data||'{"revision":0,"values":{}}');
+ const put=(s,data)=>db.prepare('INSERT OR REPLACE INTO has_reports VALUES(?,?,?,?)').run(key(s),'da','2026-11',JSON.stringify(data));
+ put(scope,{revision:2,layoutRevision:1,extraRows:{9:1},values:{C60:'MU583',C61:'MU586',J61:'Keep me'}});
+ let published=0;const writer=createFlightTimeWriter({database:()=>db,read,key,template:async()=>({days:[{day:8,start:54,end:58},{day:9,start:59,end:64}],cells:{}}),live:{publish:()=>published++}});
+ const r={id:'arrival',station:'LAX',account:'MU',date:'2026-11-09',flightNo:'MU583',type:'arrival',blockTime:'08:04',signatures:{driver:{name:'Driver',at:'now'}}};
+ try{await writer(r);assert.equal(read(scope,'da','2026-11').values.F60,'08:04');await writer(r);assert.equal(read(scope,'da','2026-11').revision,3);
+ await writer({...r,id:'departure',type:'departure',flightNo:'MU586',blockTime:'11:21'});const saved=read(scope,'da','2026-11');assert.equal(saved.values.H61,'11:21');assert.equal(saved.values.J61,'Keep me');assert.equal(saved.values.F60,'08:04');assert.equal(saved.layoutRevision,1);
+ await assert.rejects(writer({...r,flightNo:'UNKNOWN'}),/No matching flight/);await assert.rejects(writer({...r,account:'NZ'}),/No matching flight/);
+ await assert.rejects(writer({...r,id:'reset'},()=>false),/Checklist changed/);assert.equal(published,3);
+ }finally{db.close();}
+});
+test('driver screen formats digits, gates the signature, and saves the departure final check',()=>{
+ const source=fs.readFileSync('migration-runtime/has/public/has-pbb-client.js','utf8'),start=source.indexOf(' const driverTimes='),end=source.indexOf(' function driverMovementCard()',start);
+ let nodes={},sent,rendered=0;const record={id:'r',type:'departure',flightNo:'MU586',date:'2026-11-09',gate:'131',bridge:'L1'};
+ const ctx={record,role:'driver',context:{employee:{name:'Driver'}},esc:String,hasPbbTime:time,$:id=>nodes[id],render:()=>rendered++,strokes:[],busy:false,update:value=>sent=value};
+ vm.createContext(ctx);vm.runInContext(source.slice(start,end)+';globalThis.ui={signature,drawSignature};',ctx);
+ assert.match(ctx.ui.signature(),/Enter Push Back Time/);nodes={'has-time-form':{},'has-driver-time':{value:'1230',selectionStart:4,setSelectionRange(){}},'has-time-error':{hidden:true}};
+ ctx.ui.drawSignature();nodes['has-driver-time'].oninput();assert.equal(nodes['has-driver-time'].value,'12:30');nodes['has-time-form'].onsubmit({preventDefault(){}});assert.equal(rendered,1);
+ assert.match(ctx.ui.signature(),/has-final-confirm/);nodes={'has-final-confirm':{checked:false},sign:{},'clear-signature':{},'edit-driver-time':{},'has-signature':{getContext:()=>({clearRect(){}})}};
+ ctx.ui.drawSignature();assert.equal(nodes.sign.disabled,true);nodes['has-final-confirm'].onchange({target:{checked:true}});assert.equal(nodes.sign.disabled,false);nodes.sign.onclick();assert.equal(sent.blockTime,'12:30');assert.equal(sent.finalConfirmed,true);
+});
+test('server rejects missing departure cable answer, time or final confirmation before saving signatures',async()=>{
+ const db=new Database(':memory:'),now=new Date('2026-11-09T20:00:00Z');
+ const driver={id:'driver',name:'Driver',station:'LAX',account:'MU',position:'Agent',pbbId:'TEST',pbbExpiry:'2027-01-01'},spotter={...driver,id:'spotter',name:'Spotter'};
+ const app=express();app.use(express.json());const service=require('../migration-runtime/has/server/hasPbb').registerHasPbb(app,{store:{db,now:()=>now},employees:{get:()=>({accounts:[{station:'LAX',account:'MU'}],employees:[driver,spotter]})},profiles:{status(){},linked:u=>u.uid==='spotter'?spotter:driver},authenticate:async req=>({uid:req.headers['x-test-role']||'driver',email:'test@example.test'}),buildPdf:async()=>Buffer.from('test'),sendProblemEmail:async()=>{},syncFlightTime:async()=>({cell:'H61'})});
+ const server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});
+ const r={id:'r',station:'LAX',account:'MU',date:'2026-11-09',flightNo:'MU586',gate:'131',bridge:'L1',type:'departure',revision:1,createdAt:now.toISOString(),answers:{driver:{},spotter:{d6:true}},ready:{driver:true,spotter:false},owners:{},signatures:{},delivery:{status:'pending'},movingAt:'now',dockedAt:'now'};
+ for(const q of items.filter(q=>q.type==='departure'&&q.role==='driver'))r.answers.driver[q.id]=true;
+ const put=()=>db.prepare('INSERT OR REPLACE INTO has_pbb_records(id,station,account,date,flight,bridge,data) VALUES(?,?,?,?,?,?,?)').run(r.id,r.station,r.account,r.date,r.flightNo,r.bridge,JSON.stringify(r));put();
+ const post=async(body,role='driver')=>{const res=await fetch('http://127.0.0.1:'+server.address().port+'/has-pbb-api/records/r',{method:'POST',headers:{'Content-Type':'application/json','x-test-role':role},body:JSON.stringify({revision:1,role,...body})});return {status:res.status,data:await res.json()};};
+ const strokes=[[[.1,.1],[.2,.2]]];
+ try{let res=await post({action:'sign',strokes},'spotter');assert.equal(res.status,400);assert.match(res.data.error,/Complete your checks/);
+ res=await post({action:'sign',strokes,finalConfirmed:true});assert.equal(res.status,400);assert.match(res.data.error,/Push Back Time/);
+ res=await post({action:'sign',strokes,blockTime:'12:30'});assert.equal(res.status,400);assert.match(res.data.error,/Confirm all required/);
+ res=await post({action:'sign',strokes,blockTime:'12:30',finalConfirmed:true});assert.equal(res.status,200);assert.equal(res.data.blockTime,'12:30');assert.equal(res.data.finalConfirmation.confirmed,true);assert.equal(res.data.daTimeSync.status,'saved');
+ }finally{service.close();await new Promise(resolve=>server.close(resolve));db.close();}
+});

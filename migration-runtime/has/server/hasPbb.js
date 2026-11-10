@@ -5,7 +5,7 @@ const employeeAccounts=require('../public/employee-account-groups');
 const employeePositions=require('../public/employee-positions');
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const validDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!Number.isNaN(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
-function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildPdf=require('./hasPbbPdf').buildHasPbbPdf,sendProblemEmail}){
+function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildPdf=require('./hasPbbPdf').buildHasPbbPdf,sendProblemEmail,syncFlightTime}){
  const db=store.db,streams=new Set(),jobs=new Map(),gateEpoch=crypto.randomUUID();let gateRevision=0;
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_records(id TEXT PRIMARY KEY, station TEXT NOT NULL, account TEXT NOT NULL, date TEXT NOT NULL, flight TEXT NOT NULL, bridge TEXT NOT NULL, data TEXT NOT NULL, pdf BLOB, UNIQUE(station,account,date,flight,bridge))');
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_flights(station TEXT NOT NULL, account TEXT NOT NULL, flight TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(station,account,flight))');
@@ -94,7 +94,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
     }catch(error){r.discordDelivery={status:'failed',error:error.message};}
    }
    if(!current())return;
-   r.revision++;put(r);publish(r);
+   r.daTimeSync=get(id).daTimeSync;r.revision++;put(r);publish(r);
   })().finally(()=>jobs.delete(jobKey));jobs.set(jobKey,job);return job;
  }
  // Expiry is measured from this checklist generation, never extended by answers.
@@ -258,12 +258,18 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   }else if(b.action==='sign'){
    if(items.some(x=>(x.type||'arrival')===r.type&&x.role===role&&(role==='driver'||x.phase==='pre')&&!r.answers[role][x.id])||r.ready[role]!==true||role==='driver'&&!r.dockedAt)fail('Complete your checks before signing.');
    const strokes=b.strokes;if(!Array.isArray(strokes)||!strokes.length||strokes.length>100||strokes.some(s=>!Array.isArray(s)||s.length<2)||strokes.flat().length>10000||strokes.flat().some(p=>!Array.isArray(p)||p.length!==2||p.some(n=>!Number.isFinite(n)||n<0||n>1)))fail('Handwritten signature required.');
+   if(role==='driver'){
+    if(!require('../public/has-pbb-time').valid(b.blockTime))fail('Enter a valid '+(r.type==='departure'?'Push Back Time':'Block Time')+' in HH:MM format.');
+    if(r.type==='departure'&&b.finalConfirmed!==true)fail('Confirm all required departure checks before signing.');
+    if(r.type==='departure')r.finalConfirmation={confirmed:true,employeeId:e.id,name:e.name,at:stamp()};
+    r.blockTime=b.blockTime;r.daTimeSync={status:'pending'};
+   }
    r.signatures[role]={employeeId:e.id,name:e.name,uid:req.hasUser.uid,strokes,at:stamp(),...(role==='driver'?{pbbId:terminalLicense.forGate(e,r.gate).id,pbbExpiry:terminalLicense.forGate(e,r.gate).expiry,pbbTerminal:terminalLicense.forGate(e,r.gate).terminal}:{})};
    if(r.signatures.driver&&r.signatures.spotter){r.completedAt=stamp();if(r.station==='LAX'&&r.account==='MU')r.discordDelivery={status:'pending'};}
   }else fail('Unknown action');
   r.owners[role]=e.id;r.updatedAt=stamp();r.revision++;return put(r);
  });
- app.post('/has-pbb-api/records/:id',route(async(req,res)=>{if(req.body.action==='answer'&&req.body.value===false){authorized(req,req.params.id);const photo=req.body.evidence?.photo;if(typeof photo!=='string'||photo.length>1400000||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo))fail('A valid problem photo is required.');try{const bytes=await require('sharp')(Buffer.from(photo.split(',')[1],'base64'),{limitInputPixels:16000000}).rotate().resize({width:1280,height:1280,fit:'inside',withoutEnlargement:true}).jpeg({quality:78}).toBuffer();if(bytes.length>1024*1024)fail('Photo is too large.');req.body.evidence.photo='data:image/jpeg;base64,'+bytes.toString('base64');}catch{fail('Choose a valid problem photo.');}}const r=mutate(req);publish(r);res.json(r);if(req.body.action==='answer'&&req.body.value===false)void problemMail.tick().catch(()=>{});if(r.completedAt)void deliver(r.id);}));
+ app.post('/has-pbb-api/records/:id',route(async(req,res)=>{if(req.body.action==='answer'&&req.body.value===false){authorized(req,req.params.id);const photo=req.body.evidence?.photo;if(typeof photo!=='string'||photo.length>1400000||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo))fail('A valid problem photo is required.');try{const bytes=await require('sharp')(Buffer.from(photo.split(',')[1],'base64'),{limitInputPixels:16000000}).rotate().resize({width:1280,height:1280,fit:'inside',withoutEnlargement:true}).jpeg({quality:78}).toBuffer();if(bytes.length>1024*1024)fail('Photo is too large.');req.body.evidence.photo='data:image/jpeg;base64,'+bytes.toString('base64');}catch{fail('Choose a valid problem photo.');}}let r=mutate(req);publish(r);if(req.body.action==='sign'&&req.body.role==='driver'){await syncTime(r.id);r=get(r.id);}res.json(r);if(req.body.action==='answer'&&req.body.value===false)void problemMail.tick().catch(()=>{});if(r.completedAt)void deliver(r.id);}));
  app.post('/has-pbb-api/records/:id/retry',route((req,res)=>{const r=authorized(req,req.params.id);if(!r.completedAt)fail('Checklist is not submitted.',409);void deliver(r.id);res.status(202).json(r);}));
  const sendPdf=async(req,res,r,authorize)=>{
   if(!r.completedAt)fail('Checklist is not submitted.',409);const generation=r.resetToken||'';
@@ -322,7 +328,16 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   }
   res.json({station:allowed?.station||station,account:allowed?.account||account,start,end,daily,scopes:allowed?[allowed]:scopes,byScope,...(req.pbbQa?{missing,canManageAccounts:dashboard(req.hasUser),accountVisibilityRevision:qaPolicy.revision}:{}),records:(req.pbbQa&&(station==='ALL'||account==='ALL')?[]:rows).map(({answers,signatures,evidence,...r})=>({...r,operators:Object.fromEntries(Object.entries(signatures).map(([role,s])=>[role,s.name]))}))});
  }));
+ const timeJobs=new Map();
+ function syncTime(id){
+  if(!syncFlightTime)return Promise.resolve();if(timeJobs.has(id))return timeJobs.get(id);
+  const r=get(id);if(!r.signatures?.driver||!r.blockTime||r.daTimeSync?.status==='saved')return Promise.resolve();
+  const current=()=>{try{const latest=get(id);return latest.resetToken===r.resetToken&&latest.signatures?.driver?.at===r.signatures.driver.at&&latest.blockTime===r.blockTime;}catch{return false;}};
+  const job=(async()=>{try{const result=await syncFlightTime(r,current);if(current()){const latest=get(id);latest.daTimeSync={status:'saved',cell:result.cell,at:stamp()};put(latest);publish(latest);}}catch(error){if(current()){const latest=get(id);latest.daTimeSync={status:'failed',error:error.message};put(latest);publish(latest);}}finally{timeJobs.delete(id);}})();timeJobs.set(id,job);return job;
+ }
+ const retryTimes=()=>{for(const row of db.prepare('SELECT id,data FROM has_pbb_records').all()){const r=JSON.parse(row.data);if(r.blockTime&&r.signatures?.driver&&r.daTimeSync&&r.daTimeSync.status!=='saved')void syncTime(row.id);}};
+ const timeTimer=setInterval(retryTimes,30000);timeTimer.unref();retryTimes();
  for(const row of db.prepare('SELECT id,data FROM has_pbb_records').all()){const r=JSON.parse(row.data);if(r.completedAt&&(r.delivery.status!=='ready'||r.station==='LAX'&&r.account==='MU'&&['pending','failed'].includes(r.discordDelivery?.status)))void deliver(row.id);}
- return {deliver,get,pruneIncomplete,flushProblemMail:problemMail.tick,close(){problemMail.close();clearInterval(cleanupTimer);for(const s of streams)s.res.end();}};
+ return {deliver,get,pruneIncomplete,flushProblemMail:problemMail.tick,close(){clearInterval(timeTimer);problemMail.close();clearInterval(cleanupTimer);for(const s of streams)s.res.end();}};
 }
 module.exports={registerHasPbb};

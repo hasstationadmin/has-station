@@ -129,12 +129,12 @@ closers.push(require('./has/server/notificationCenter').registerNotificationCent
 closers.push(require('./has/server/staffSchedule').registerStaffSchedule(app, options));
 closers.push(require('./has/server/uniformRequests').registerUniform(app, options));
 require('./has/server/newAccessRequests').registerNewAccess(app, options);
-closers.push(require('./has/server/hasReports').registerHasReports(app, options));
+const reports = require('./has/server/hasReports').registerHasReports(app, options); closers.push(reports);
 require('./has/server/incidentReports').registerIncidentReports(app, options);
 require('./has/server/expenseReports').registerExpenseReports(app, options);
 require('./has/server/terrificReports').registerTerrificReports(app, options);
 require('./has/server/employees').registerEmployees(app, { ...options, store: employees });
-closers.push(require('./has/server/hasPbb').registerHasPbb(app, { ...options, store: { db: pbbDb, now: () => new Date() } }));
+closers.push(require('./has/server/hasPbb').registerHasPbb(app, { ...options, syncFlightTime: reports.syncFlightTime, store: { db: pbbDb, now: () => new Date() } }));
 const attendanceModule = require('./attendanceRequests');
 const attendanceStorage = attendanceModule.createSqliteStorage({ db: pbbDb });
 attendanceModule.registerAttendance(app, { ...options, db: pbbDb, storage: attendanceStorage });

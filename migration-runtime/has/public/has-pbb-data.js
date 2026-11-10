@@ -22,6 +22,7 @@
  q('d3','driver','pre','Pull the safety chain across the bridge opening and secure it.','safety-chain-lax-v2-neutral-v2.webp'),
  q('d4','driver','pre','Turn the key to OPERATE and retract the canopy.','operate-key-lax-v2.webp'),
  q('d6','spotter','pre','Double-check the area is safe.','safe-area-check-lax-v2-has-v1.webp'),
+ q('d-cables','spotter','pre','I have confirmed that all aircraft service cables have been disconnected and stowed securely.','has-cables-stowed-v1.webp'),
  q('d10','driver','after','Remove trash, water and debris.','safety-chain-lax-v2-neutral-v2.webp'),
  q('d11','driver','after','Turn the key to OFF and remove it.','off-key-removed-lax-v2.webp')
  ];
