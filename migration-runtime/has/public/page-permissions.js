@@ -1,4 +1,11 @@
 (()=>{
+ if (sessionStorage.getItem('has-role-preview') && document.body.dataset.workspacePage !== 'home') {
+  const style = document.createElement('link');
+  style.rel = 'stylesheet';
+  style.href = '/home-role-preview.css?v=2';
+  document.head.append(style);
+  import('/home-role-preview.js?v=2');
+ }
  const page=document.body.dataset.workspacePage,auth=window.firebase?.apps?.length&&firebase.auth();
  let button=document.querySelector('[data-page-permissions]');
  if(page&&!button){button=document.createElement('button');button.type='button';button.hidden=true;button.className='workspace-permission-button';button.textContent='Page permissions';button.dataset.pagePermissions='/has-page-api/'+page+'/permissions';document.body.append(button);}

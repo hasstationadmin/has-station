@@ -19,12 +19,17 @@ test('legacy EK entries and formatting migrate by role without losing hours',()=
  assert.deepEqual(saved.roleLabels,ek.roles);assert.deepEqual(saved.entries[0].lines.map(l=>l.role),['CSA','Manager']);assert.equal(saved.entries[0].formats.V23.bold,true);assert.equal(saved.entries[0].formats.Z23.italic,true);assert.equal(saved.entries[0].formats.C23.color,'#123456');assert.deepEqual(ek.normalize(saved),saved);
  const totals=ek.totals(saved.entries)[9];assert.equal(totals[20],2);assert.equal(totals[2],3);
 });
-test('EK workbook follows the six named CSV groups, exports one monthly sheet and totals every category',async()=>{
+test('EK workbook follows the six named CSV groups, exports the monthly summary and daily pages and totals every category',async()=>{
  const entries=[{day:9,lines:ek.roles.flatMap((role,g)=>categories.map((category,c)=>({row:23+g,name:role,role,category,hours:g+c+1}))),rows:[],fields:{},reason:'Test charge'},{day:9,lines:[{row:23,name:'Extra',role:'CSA',category:'ST',hours:2}],fields:{}}];
  const book=await recharge.workbook('2026-11',scope,entries),summary=book.worksheets[0];
  assert.equal(summary.getCell('B4').value,'EMIRATES - LAX');assert.equal(summary.getCell('B8').value,'MANAGER');assert.equal(summary.getCell('V8').value,'LOUNGE');assert.equal(summary.getCell('AF8').value,'CSA');assert.equal(summary.getColumn('AA').hidden,true);assert.equal(summary.getCell('AA10').value,null);assert.equal(summary.pageSetup.printArea,'A1:AJ47');
- assert.deepEqual(book.worksheets.map(sheet=>sheet.name),['Summary']);
- for(let g=0;g<6;g++)for(let c=0;c<4;c++)assert.equal(summary.getCell(18,[2,7,12,17,22,32][g]+c).value,g+c+1+(g===5&&c===0?2:0));
+ assert.deepEqual(book.worksheets.map(sheet=>sheet.name),['Summary',...Array.from({length:30},(_,i)=>String(i+1)),'9-2']);
+ assert.equal(book.getWorksheet('9').pageSetup.printArea,'A1:AI60');
+ assert.equal(book.getWorksheet('9').getCell('H4').value.toISOString(),'2026-11-09T00:00:00.000Z');
+ assert.equal(book.getWorksheet('9').getCell('AA23').value,6);
+ assert.equal(book.getWorksheet('9-2').getCell('AA18').value,2);
+ assert.equal(summary.getCell('AF18').formula,"SUM('9'!AA55,'9-2'!AA55)");
+ for(let g=0;g<6;g++)for(let c=0;c<4;c++)assert.equal(summary.getCell(18,[2,7,12,17,22,32][g]+c).result,g+c+1+(g===5&&c===0?2:0));
  assert.equal(summary.getCell('AF42').result,8);assert.equal(summary.getCell('AI42').result,9);
  const bytes=await require('../migration-runtime/has/server/hasReportLayout').exportWorkbook(book,'Summary'),roundtrip=new Excel.Workbook();await roundtrip.xlsx.load(bytes);
  for(const sheet of roundtrip.worksheets)sheet.eachRow(row=>row.eachCell(cell=>{assert.ok(!JSON.stringify(cell.value).includes('#REF!'));}));

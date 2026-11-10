@@ -2,3 +2,9 @@
 .home-role-preview-notice{position:fixed;top:55px;right:12px;z-index:41;margin:0;padding:7px 12px;border-radius:9px;background:#173f6c;color:#fff;font-size:12px}
 [data-home-role-preview~="home"] .app-frame,[data-home-role-preview~="account"] #home-flight-panel,[data-home-role-preview~="pbb"] [data-pbb-nav],[data-home-role-preview~="pbb"] [data-mobile-module="pbb"],[data-home-role-preview~="form"] .home-sidebar a[href="/has-form"],[data-home-role-preview~="approvals"] [data-mobile-module="approvals"],[data-home-role-preview~="updates"] .mobile-home-updates,[data-home-role-preview~="report"] .home-sidebar [data-report-access],[data-home-role-preview~="report"] .home-report-panel,[data-home-role-preview~="reports"] [data-mobile-module="reports"],[data-home-role-preview~="da"] .home-report-panel a[href$="kind=da"],[data-home-role-preview~="wwh"] .home-report-panel a[href$="kind=wwh"],[data-home-role-preview~="rechargeable"] .home-report-panel a[href$="kind=rechargeable"],[data-home-role-preview~="admin"] #profile-admin-nav,[data-home-role-preview~="admin"] [data-department="hr"],[data-home-role-preview~="admin"] #home-flight-panel{display:none!important}
 @media(max-width:760px){.home-role-preview{top:auto;bottom:calc(86px + env(safe-area-inset-bottom));right:12px}.home-role-preview-notice{top:auto;bottom:calc(128px + env(safe-area-inset-bottom))}}
+
+.home-role-preview-back{position:fixed;top:86px;right:12px;z-index:41;padding:7px 12px;border-radius:9px;background:#f6fbff;color:#173f6c;font-size:12px}
+[data-role-preview-active] :is(button,select,input,textarea,[contenteditable]):not(.home-role-preview){pointer-events:none}
+[data-role-preview-active] .workspace-permission-button{visibility:hidden}
+[data-role-preview-denied] > :not(.home-role-preview,.home-role-preview-notice,.home-role-preview-back){display:none!important}
+@media(max-width:760px){.home-role-preview-back{top:auto;bottom:calc(159px + env(safe-area-inset-bottom))}}
