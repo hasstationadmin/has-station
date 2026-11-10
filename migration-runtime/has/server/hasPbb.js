@@ -263,7 +263,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
    const strokes=b.strokes;if(!Array.isArray(strokes)||!strokes.length||strokes.length>100||strokes.some(s=>!Array.isArray(s)||s.length<2)||strokes.flat().length>10000||strokes.flat().some(p=>!Array.isArray(p)||p.length!==2||p.some(n=>!Number.isFinite(n)||n<0||n>1)))fail('Handwritten signature required.');
    if(role==='driver'){
     const blockTime=b.blockTime===undefined?'':b.blockTime;
-    if(!(r.type==='departure'&&blockTime==='')&&!require('../public/has-pbb-time').valid(blockTime))fail('Enter a valid '+(r.type==='departure'?'Push Back Time':'Block Time')+' in HH:MM format.');
+    if(blockTime!==''&&!require('../public/has-pbb-time').valid(blockTime))fail('Enter a valid '+(r.type==='departure'?'Push Back Time':'Block Time')+' in HH:MM format.');
     if(r.type==='departure'&&b.finalConfirmed!==true)fail('Confirm all required departure checks before signing.');
     if(r.type==='departure')r.finalConfirmation={confirmed:true,employeeId:e.id,name:e.name,at:stamp()};
     r.blockTime=blockTime;if(blockTime)r.daTimeSync={status:'pending'};else delete r.daTimeSync;
