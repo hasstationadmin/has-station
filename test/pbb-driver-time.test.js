@@ -77,8 +77,9 @@ test('driver screen formats digits, gates the signature, and saves the departure
  vm.createContext(ctx);vm.runInContext(source.slice(start,end)+';globalThis.ui={signature,drawSignature};',ctx);
  assert.match(ctx.ui.signature(),/Enter Push Back Time/);nodes={'has-time-form':{},'has-driver-time':{value:'1230',selectionStart:4,setSelectionRange(){}},'has-time-error':{hidden:true}};
  ctx.ui.drawSignature();nodes['has-driver-time'].oninput();assert.equal(nodes['has-driver-time'].value,'12:30');nodes['has-time-form'].onsubmit({preventDefault(){}});assert.equal(rendered,1);
- assert.match(ctx.ui.signature(),/has-final-confirm/);nodes={'has-final-confirm':{checked:false},sign:{},'clear-signature':{},'edit-driver-time':{},'has-signature':{getContext:()=>({clearRect(){}})}};
- ctx.ui.drawSignature();assert.equal(nodes.sign.disabled,true);nodes['has-final-confirm'].onchange({target:{checked:true}});assert.equal(nodes.sign.disabled,false);nodes.sign.onclick();assert.equal(sent.blockTime,'12:30');assert.equal(sent.finalConfirmed,true);
+ assert.match(ctx.ui.signature(),/Final departure confirmation/);nodes={'has-final-confirm':{checked:false},'confirm-departure-final':{disabled:true}};
+ ctx.ui.drawSignature();assert.equal(nodes['confirm-departure-final'].disabled,true);nodes['confirm-departure-final'].onclick();assert.equal(rendered,1);nodes['has-final-confirm'].onchange({target:{checked:true}});assert.equal(nodes['confirm-departure-final'].disabled,false);nodes['confirm-departure-final'].onclick();assert.equal(rendered,2);
+ assert.match(ctx.ui.signature(),/Driver signature/);nodes={sign:{},'clear-signature':{},'edit-driver-time':{},'has-signature':{getContext:()=>({clearRect(){}})}};ctx.ui.drawSignature();nodes.sign.onclick();assert.equal(sent.blockTime,'12:30');assert.equal(sent.finalConfirmed,true);
 });
 test('server rejects missing departure cable answer, time or final confirmation before saving signatures',async()=>{
  const db=new Database(':memory:'),now=new Date('2026-11-09T20:00:00Z');

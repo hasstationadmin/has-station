@@ -3,7 +3,7 @@
  const data=[
   q('serviceable','driver','pre','The jet bridge is operational and serviceable.','has-serviceable-user-v1.webp'),
   q('controls','driver','pre','The control panel is functioning properly.','control-console.jpg'),
-  q('equipment-rollers','driver','pre','I have verified that the canopy, bumpers, rollers, safety shoe, and safety chain are serviceable.','has-equipment-yellow-bumper-v4-has-v1.webp'),
+  q('equipment-rollers','driver','pre','The canopy, bumpers, rollers, safety shoe, and safety chain are serviceable.','has-equipment-yellow-bumper-v4-has-v1.webp'),
   q('cables','spotter','pre','Power cables are properly stowed and secured.','has-cables-stowed-v1.webp'),
   q('stand','spotter','pre','The aircraft stand is free of FOD and obstructions.','safe-area-check-lax-v2-has-v1.webp'),
   {...q('stopped','spotter','pre','The aircraft has come to a complete stop and aircraft chocks are in place.','aircraft-chocks-lax-v2-has-v1.webp'),linkedAnswers:['chocks'],pdfText:'The aircraft has come to a complete stop.'},
@@ -22,7 +22,7 @@
  q('d3','driver','pre','Pull the safety chain across the bridge opening and secure it.','safety-chain-lax-v2-neutral-v2.webp'),
  q('d4','driver','pre','Turn the key to OPERATE and retract the canopy.','operate-key-lax-v2.webp'),
  q('d6','spotter','pre','Double-check the area is safe.','safe-area-check-lax-v2-has-v1.webp'),
- q('d-cables','spotter','pre','I have confirmed that all aircraft service cables have been disconnected and stowed securely.','has-cables-stowed-v1.webp'),
+ q('d-cables','spotter','pre','All aircraft service cables have been disconnected and stowed securely.','has-cables-stowed-v1.webp'),
  q('d10','driver','after','Remove trash, water and debris.','safety-chain-lax-v2-neutral-v2.webp'),
  q('d11','driver','after','Turn the key to OFF and remove it.','off-key-removed-lax-v2.webp')
  ];
