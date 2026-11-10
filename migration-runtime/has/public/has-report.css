@@ -87,3 +87,6 @@ body[data-workspace-page="has-report"] .profile-sidebar :is(a[href="/has-report"
 .report-sheet[data-kind="da"] td.da-missing:focus-within{box-shadow:inset 0 0 0 2px #d2961d}
 
 body[data-workspace-page="has-report"] .profile-sidebar>.sidebar-caption{display:none!important}
+
+/* Let the page carry vertical scrolling for the full worksheet. */
+.report-shell #report-editor.report-editor{height:auto;max-height:none;overflow-x:auto;overflow-y:hidden}

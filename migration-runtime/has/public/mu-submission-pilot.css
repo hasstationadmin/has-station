@@ -52,3 +52,6 @@ body.mu-pilot-floating .mu-pilot-dashboard{position:fixed;right:16px;top:clamp(1
 .report-sheet col.mu-pilot-ui-col{width:44px!important}.report-sheet td.mu-pilot-ui-cell{box-sizing:border-box;width:44px;min-width:44px!important;max-width:44px;padding:4px 2px!important;text-align:center!important;vertical-align:middle!important;background:#f0f6ff!important;border:1px solid #bcc9d8!important;font-size:11px}
 .mu-pilot-ui-cell .mu-pilot-marker{margin:0 2px 4px;flex-direction:column;gap:5px}.report-sheet[data-kind="da"] td.mu-pilot-ui-cell{vertical-align:top!important;padding-top:4px!important}.mu-pilot-ui-cell .mu-pilot-timer{font-size:9px!important}
 @media print{.mu-pilot-ui-cell,.mu-pilot-ui-col{display:none!important}}
+
+/* One clean submission cell for each date or week. */
+.report-sheet td.mu-pilot-ui-cell{border:0!important;border-right:1px solid #bcc9d8!important;background:#f3f7fd!important}.report-sheet td.mu-pilot-ui-period{border-top:1px solid #bcc9d8!important;border-bottom:1px solid #bcc9d8!important}
