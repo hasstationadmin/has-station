@@ -1,4 +1,5 @@
 import express from 'express';
+import {createPbbDiscordClient} from './pbb-discord-client.js';
 import helmet from 'helmet';
 import crypto from 'node:crypto';
 import path from 'node:path';
@@ -111,7 +112,7 @@ require('./has/server/incidentReports').registerIncidentReports(app, options);
 require('./has/server/expenseReports').registerExpenseReports(app, options);
 require('./has/server/terrificReports').registerTerrificReports(app, options);
 require('./has/server/employees').registerEmployees(app, { ...options, store: employees });
-closers.push(require('./has/server/hasPbb').registerHasPbb(app, { ...options, store: { db: pbbDb, now: () => new Date() } }));
+closers.push(require('./has/server/hasPbb').registerHasPbb(app, { ...options, client:createPbbDiscordClient(), store: { db: pbbDb, now: () => new Date() } }));
 const attendanceModule = require('./attendanceRequests');
 const attendanceStorage = attendanceModule.createSqliteStorage({ db: pbbDb });
 attendanceModule.registerAttendance(app, { ...options, db: pbbDb, storage: attendanceStorage });
