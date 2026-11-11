@@ -1,38 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { createPasskeyStore } from '../server/passkey-store.js';
-import { decodeBase32, hotp, matchingStep } from '../server/totp.js';
-
-const user = { uid: 'employee-1', email: 'staff@example.com', authTime: 1_700_000_000 };
-let now = 1_700_000_000_000;
-
-test('SHA-1 HOTP matches the published test vector', () => {
-  assert.equal(hotp(Buffer.from('12345678901234567890'), 0), '755224');
-  assert.equal(fs.existsSync('server/email-otp-mail.js'), false);
-  assert.doesNotMatch(fs.readFileSync('server/passkey-routes.js', 'utf8'), /email-otp|emailOtp|EMAIL_OTP/);
-  assert.doesNotMatch(fs.readFileSync('src/portal-login.js', 'utf8'), /email-otp|emailOtp|EMAIL_OTP|sendEmailOtp/);
-  assert.doesNotMatch(fs.readFileSync('.env.example', 'utf8'), /EMAIL_OTP|HAS_EMAIL_OTP/);
-});
-
-test('initial Authenticator enrollment stays pending until confirmation and can authorize login alone', async () => {
-  const store = createPasskeyStore({ filename: ':memory:', origin: 'https://has-station.com', now: () => now });
-  const currentUser = () => ({ ...user, authTime: Math.floor(now / 1000) });
-  const codeFor = (secret, at = now) => hotp(decodeBase32(secret), Math.floor(at / 1000 / 30));
-  try {
-    const first = await store.beginTotp(currentUser());
-    const second = await store.beginTotp(currentUser());
-    assert.equal(second.secret, first.secret);
-    const secret = first.secret.replaceAll(' ', '');
-    const confirmed = store.confirmTotp(currentUser(), codeFor(secret));
-    assert.equal(store.validSession(currentUser(), confirmed.token), true);
-    now += 30000;
-    const stillActive = store.verifyTotp(currentUser(), codeFor(secret));
-    assert.equal(store.validSession(currentUser(), stillActive.token), true);
-    await assert.rejects(store.beginTotp(currentUser()), error => error.code === 'PASSKEY_REQUIRED');
-    for (let attempt = 0; attempt < 5; attempt += 1) assert.throws(() => store.verifyTotp(currentUser(), '000000'), error => error.code === 'TOTP_WRONG');
-    assert.throws(() => store.verifyTotp(currentUser(), '000000'), error => /Too many attempts/.test(error.message));
-    now += 300001;
-    assert.equal(store.verifyTotp(currentUser(), codeFor(secret)).token.length > 10, true);
-  } finally { store.close(); }
+import { hotp } from '../server/totp.js';
+test('retired OTP utility remains deterministic for historical compatibility only', () => {
+ assert.equal(hotp(Buffer.from('12345678901234567890'),0),'755224');
+ assert.doesNotMatch(fs.readFileSync('src/portal-login.js','utf8'),/Microsoft Authenticator|authenticator-panel|choose-authenticator|\/totp\//);
+ assert.doesNotMatch(fs.readFileSync('server/passkey-store.js','utf8'),/async beginTotp|verifyTotp\(|confirmTotp\(|importLegacyAuthenticators/);
 });

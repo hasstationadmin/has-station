@@ -17,7 +17,7 @@ blocked_dirs = {'node_modules', '.git', 'data', 'dist', 'private-migration', '__
 blocked_suffixes = {'.key', '.pem', '.p12', '.pfx', '.db', '.sqlite', '.sqlite3', '.log', '.gz', '.zip', '.csv', '.tsv', '.pyc'}
 secrets = re.compile(rb'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|AKIA[0-9A-Z]{16}|"private_key"\s*:')
 files = []
-for name in ['server', 'src', 'scripts', 'test', 'migration-runtime']:
+for name in ['server', 'src', 'scripts', 'test', 'migration-runtime', 'docs']:
     directory = root / name
     if not directory.is_dir():
         continue
@@ -30,7 +30,8 @@ for name in ['server', 'src', 'scripts', 'test', 'migration-runtime']:
         if any(parent.is_symlink() for parent in entry.parents if parent != root):
             continue
         lower = entry.name.lower()
-        if (lower.startswith('.env') or entry.suffix.lower() in blocked_suffixes
+        documentation_matrix = relative.as_posix() == 'docs/security-audit/CONTROL-MATRIX.csv'
+        if (lower.startswith('.env') or entry.suffix.lower() in blocked_suffixes and not documentation_matrix
                 or lower.endswith(('-wal', '-shm', '-journal'))
                 or ('service-account' in lower and entry.suffix.lower() == '.json')
                 or lower in {'credentials.json', 'firebase-users.json'}):

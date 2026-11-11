@@ -12,6 +12,8 @@ import { initializeApp, applicationDefault, cert } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import Database from 'better-sqlite3';
 import { createAuthenticator, createPasskeyAuthenticator } from './authentication.js';
+import { sensitiveOperation } from './security-policy.js';
+import { createSecurityMailer } from './security-mail.js';
 import { createPasskeyStore } from './passkey-store.js';
 import { passkeyRoutes, passkeyToken } from './passkey-routes.js';
 import { createRolePermissions } from './role-permissions.js';
@@ -51,11 +53,18 @@ async function verifyIdentity(req) {
     identityCache.set(cacheKey, cached);
   }
   if (cached.sessionHash && (crypto.createHash('sha256').update(passkeyToken(req) || '').digest('hex') !== cached.sessionHash || !passkeys.validSession(cached.user, passkeyToken(req)))) throw new Error('Passkey session expired');
-  if (accountStatus.blocked(employees.db, cached.user)) throw new Error('Account disabled');
+  if (accountStatus.blocked(employees.db, cached.user)) { if (passkeys.db.prepare('SELECT 1 FROM passkey_sessions WHERE uid=?').get(cached.user.uid)) passkeys.revokeSessions(cached.user.uid, 'account-status'); throw new Error('Account disabled'); }
   return cached.user;
 }
 const primaryAuthenticate = createAuthenticator(verifyIdentity);
-const passkeys = createPasskeyStore({ filename: path.join(data, 'passkeys.db'), origin });
+const isSecurityPrivileged = user => {
+  if (require('./has/server/employees').ADMIN_EMAILS.has(String(user.email || '').toLowerCase())) return true;
+  const id = employees.db.prepare('SELECT employee_id FROM employee_accounts WHERE uid=?').get(user.uid)?.employee_id;
+  const row = employees.get().employees.find(person => !person.mergedInto && (person.id === id || String(person.loginId || '').toLowerCase() === String(user.email || '').toLowerCase()));
+  return Boolean(row && !['Agent','Lead'].includes(require('./has/public/employee-positions').normalize(row.position)));
+};
+const passkeys = createPasskeyStore({ filename: path.join(data, 'passkeys.db'), origin, isPrivileged: isSecurityPrivileged });
+const securityMailer = createSecurityMailer({ store: passkeys, firebase });
 const passwordAuthenticate = createPasskeyAuthenticator(primaryAuthenticate, passkeys, passkeyToken);
 const mufcFirebase=getAuth(initializeApp({projectId:publicConfig.projectId,credential:cert(JSON.parse(fs.readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS,'utf8')))},'mufc-sso'));
 const mufcSso = mufcSsoModule.createMufcSso({firebase:mufcFirebase,employees,blocked:accountStatus.blocked,groups:require('./has/public/employee-account-groups')});
@@ -95,7 +104,7 @@ app.get('/api/ready', (req, res) => {
     employees.db.prepare('SELECT 1 FROM pbb_employees').get();
     pbbDb.prepare('SELECT 1 FROM has_pbb_records LIMIT 1').get();
     passkeys.db.prepare('SELECT 1 FROM passkey_credentials LIMIT 1').get();
-    res.json({ status: 'ready', authentication: 'email-password', secondFactor: 'passkey' });
+    res.json({ status: 'ready', authentication: 'passkey-first', secondFactor: 'user-verified-passkey', sessionPolicy: { overallHours: 8, ordinaryIdleMinutes: 30, privilegedIdleMinutes: 15 } });
   } catch { res.status(503).json({ status: 'unavailable' }); }
 });
 app.get('/__/firebase/init.json', (req, res) => res.set('Cache-Control', 'no-store').json(publicConfig));
@@ -112,7 +121,20 @@ app.use(async (req, res, next) => {
   if (!/^\/[a-z-]+-api(?:\/|$)/.test(req.path)) return next();
   res.set('Cache-Control', 'private, no-store');
   if (req.method !== 'GET' && req.get('Origin') && req.get('Origin') !== origin) return res.status(403).json({ error: 'Cross-site request rejected.' });
-  try { req.loginUser = await authenticate(req); next(); }
+  try {
+    req.loginUser = await authenticate(req);
+    // These routes can alter access or identity. A recent cryptographic MFA assertion is mandatory.
+    if (sensitiveOperation(req.path, req.method)) {
+      passkeys.recentPasskey(req.loginUser, passkeyToken(req));
+      res.once('finish', () => {
+        if (res.statusCode >= 400) return;
+        passkeys.recordSecurityEvent(req.loginUser.uid, 'sensitive_change:' + req.method + ':' + req.path);
+        const users = passkeys.db.prepare('SELECT DISTINCT uid,auth_time FROM passkey_sessions').all();
+        for (const user of users) if (accountStatus.blocked(employees.db, { uid:user.uid, authTime:user.auth_time })) passkeys.revokeSessions(user.uid, req.loginUser.uid);
+      });
+    }
+    next();
+  }
   catch (error) { res.status(error.status || 401).json({ error: error.status === 403 ? error.message : 'Please sign in to continue.', code: error.code || 'SIGN_IN_REQUIRED' }); }
 });
 employeePreview.register(app,baseAuthenticate);
@@ -170,6 +192,7 @@ app.use((error, req, res, next) => {
 const server = app.listen(Number(process.env.PORT || 3000), process.env.HOST || '127.0.0.1', () => console.log('HAS-STATION ready; email, password and passkey verification are required'));
 function shutdown() {
   mufcSso.close();
+  securityMailer.close();
   for (const service of closers) service?.close?.();
   server.close(() => { passkeys.close(); employees.close(); pbbDb.close(); process.exit(0); });
   setTimeout(() => process.exit(1), 10000).unref();

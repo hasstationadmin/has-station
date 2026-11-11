@@ -50,18 +50,24 @@ export function passkeyRoutes({ primaryAuthenticate, store, origin, issueLoginTo
     } catch (error) { res.status(error.status || 401).json({ error: error.status === 403 ? error.message : 'Please sign in again.', code: error.code || 'SIGN_IN_REQUIRED' }); }
   });
   const handle = fn => async (req, res) => {
-    try { const result = await fn(req); if (result?.token) res.cookie(cookieName, result.token, { ...cookieOptions, maxAge: 8*3600000 }); const { token, ...body } = result || { ok: true }; res.json(body); }
-    catch (error) { res.status(error.status || 500).json({ error: error.status ? error.message : 'Authentication temporarily unavailable.', code: error.code || 'PASSKEY_ERROR' }); }
+    let result;
+    try {
+      result = await fn(req);
+      // Passwordless Firebase identities are cryptographically bound to this exact local cookie.
+      if (result?.token && req.loginUser.provider === 'passkey' && issueLoginToken) result.customToken = await issueLoginToken(req.loginUser.uid, crypto.createHash('sha256').update(result.token).digest('hex'));
+      if (result?.token) res.cookie(cookieName, result.token, { ...cookieOptions, maxAge: 8*3600000 });
+      const { token, ...body } = result || { ok: true }; res.json(body);
+    }
+    catch (error) { if (result?.token) store.logout(result.token); res.status(error.status || 500).json({ error: error.status ? error.message : 'Authentication temporarily unavailable.', code: error.code || 'PASSKEY_ERROR' }); }
   };
   router.get('/status', handle(req => store.status(req.loginUser, passkeyToken(req))));
+  // Only explicit foreground interaction calls this endpoint. Other requests never renew idle time.
+  router.post('/activity', handle(req => store.activity(req.loginUser, passkeyToken(req))));
   router.post('/register/options', handle(req => store.registrationOptions(req.loginUser, req.passkeyFlow, passkeyToken(req))));
   router.post('/register/verify', handle(req => store.register(req.loginUser, req.passkeyFlow, passkeyToken(req), req.body || {})));
   router.post('/authenticate/options', handle(req => store.authenticationOptions(req.loginUser, req.passkeyFlow)));
   router.post('/authenticate/verify', handle(req => store.authenticate(req.loginUser, req.passkeyFlow, req.body || {})));
-  router.post('/totp/enroll', handle(req => store.beginTotp(req.loginUser, passkeyToken(req))));
-  router.post('/totp/confirm', handle(req => store.confirmTotp(req.loginUser, req.body?.code, passkeyToken(req))));
-  router.post('/totp/verify', handle(req => store.verifyTotp(req.loginUser, req.body?.code)));
-  router.post('/totp/reset', handle(req => store.resetTotp(req.loginUser, passkeyToken(req))));
+  router.post(['/totp/enroll','/totp/confirm','/totp/verify','/totp/reset'], (_req,res) => res.status(410).json({ error: 'Authenticator has been retired. Sign in with a passkey or complete first-time passkey setup.', code: 'AUTHENTICATOR_RETIRED' }));
   router.post('/recovery', handle(req => store.recover(req.loginUser, req.body?.code)));
   router.get('/credentials', handle(req => store.list(req.loginUser, passkeyToken(req))));
   router.post('/credentials/remove', handle(req => { store.remove(req.loginUser, passkeyToken(req), req.body?.id); return { ok: true }; }));
