@@ -59,7 +59,9 @@ const passkeys = createPasskeyStore({ filename: path.join(data, 'passkeys.db'), 
 const passwordAuthenticate = createPasskeyAuthenticator(primaryAuthenticate, passkeys, passkeyToken);
 const mufcFirebase=getAuth(initializeApp({projectId:publicConfig.projectId,credential:cert(JSON.parse(fs.readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS,'utf8')))},'mufc-sso'));
 const mufcSso = mufcSsoModule.createMufcSso({firebase:mufcFirebase,employees,blocked:accountStatus.blocked,groups:require('./has/public/employee-account-groups')});
-const authenticate = async req => await mufcSso.authenticate(req) || passwordAuthenticate(req);
+const baseAuthenticate = async req => await mufcSso.authenticate(req) || passwordAuthenticate(req);
+const employeePreview = require('./has/server/employeePreview').createEmployeePreview({employees,isOwner:user=>require('./has/server/serverOwners').isOwner(user)});
+const authenticate = async req => employeePreview.apply(req,await baseAuthenticate(req));
 require('./has/server/pbbAuth').authenticate = authenticate;
 const app = express();
 app.set('trust proxy', 'loopback');
@@ -113,6 +115,7 @@ app.use(async (req, res, next) => {
   try { req.loginUser = await authenticate(req); next(); }
   catch (error) { res.status(error.status || 401).json({ error: error.status === 403 ? error.message : 'Please sign in to continue.', code: error.code || 'SIGN_IN_REQUIRED' }); }
 });
+employeePreview.register(app,baseAuthenticate);
 // Staff Schedule and Briefing are excluded; the requests list retains its existing route.
 app.use((req, res, next) => {
   if (/^\/(?:has\/)?(?:briefing|schedule|read-sign)(?:[./-]|$)/i.test(req.path) && !req.path.endsWith('.js') && !req.path.endsWith('.css') || /^\/(?:briefing(?:-[a-z]+)?|read-sign)-api(?:\/|$)/.test(req.path)) return res.status(404).json({ error: 'This module is not available on HAS-STATION.' });

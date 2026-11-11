@@ -95,3 +95,5 @@ body[data-workspace-page="has-report"] .profile-sidebar>.sidebar-caption{display
 .report-shell{font-size:15px}.report-shell .report-toolbar label,.report-shell .report-month-field{font-size:15px}.report-shell .report-toolbar :is(button,input,select){font-size:15px}.report-shell .report-grid-toolbar{font-size:14px}.report-shell :is(#report-status,#report-scope,.report-hint){font-size:14px}
 .report-sheet{font-size:14px}.report-sheet caption{font-size:17px}.report-sheet.report-sheet-compact-da{font-size:clamp(12px,.8vw,14px)}.report-sheet[data-kind="wwh"]{font-size:clamp(9px,1.15cqw,14px)}.report-sheet .report-add-row{font-size:13px}
 .report-shell .recharge-summary{font-size:14px}.report-shell :is(.word-report-fields,.word-template-scroll){font-size:15px}.report-category-sidebar nav button{font-size:14px}.report-category-group{font-size:12px}.report-shell .da-guide :is(p,button,details){font-size:14px}
+
+.report-sheet.report-sheet-compact-da.mu-pilot-has-column col:nth-child(2){width:48px!important}.report-sheet[data-kind="da"] td[data-cell="A5"]{white-space:nowrap!important;overflow-wrap:normal!important}

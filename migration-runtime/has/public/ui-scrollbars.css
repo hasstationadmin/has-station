@@ -10,3 +10,16 @@ html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}
  select option:checked{background:#e2edfc;color:#175b9d}
  select option:hover{background:#d9e9fd}
 }
+@supports(appearance:base-select){
+ .workspace-account select{display:inline-flex!important;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap;min-width:96px;max-width:none;height:40px;line-height:1.2}
+ .workspace-account select::picker-icon{flex:none;align-self:center;margin-left:6px;font-size:11px;line-height:1}
+}
+
+@media(min-width:761px){:is(.profile-topbar,.home-topbar) .top-nav{flex-shrink:0}:is(.profile-topbar,.home-topbar)>:is(#flight-account,.workspace-account,.workspace-bell,.workspace-date,.topbar-date,.topbar-right){flex-shrink:0}:is(.profile-topbar,.home-topbar).is-nav-collapsed :is(.top-nav,.workspace-features){display:none!important}:is(.profile-topbar,.home-topbar).is-nav-collapsed{gap:14px}:is(.profile-topbar,.home-topbar).is-nav-collapsed .home-brand{margin-right:auto}}
+
+@media(min-width:1700px){body.workspace-glass .app-frame{max-width:1820px}}
+@media(min-width:1100px){body.mu-pilot-floating .app-frame{box-sizing:border-box;width:calc(100% - 390px);max-width:1820px;margin:14px 0 14px max(8px,calc((100% - 382px - 1820px)/2))}}
+@supports(appearance:base-select){
+ select{display:inline-flex!important;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap}
+ select::picker-icon{flex:none;align-self:center;margin-inline-start:auto;line-height:1;position:static}
+}

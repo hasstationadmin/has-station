@@ -1,6 +1,8 @@
 (() => {
 window.MU_API_BASE=location.origin;
 const scrollbarStyle=document.createElement('link');scrollbarStyle.rel='stylesheet';scrollbarStyle.href='/ui-scrollbars.css?v=20261110-hidden-tracks-v1';document.head.append(scrollbarStyle);
+const initialFetch=window.fetch.bind(window);
+window.fetch=(input,options={})=>{const id=sessionStorage.getItem('has-employee-preview');try{const url=new URL(typeof input==='string'?input:input.url,location.href);if(id&&url.origin===location.origin&&/\/[a-z-]+-api(?:\/|$)/.test(url.pathname)&&!/^\/(?:auth-api|employee-preview-api|role-permissions-api|has-page-api)(?:\/|$)/.test(url.pathname)){const headers=new Headers(input instanceof Request?input.headers:undefined);new Headers(options.headers||{}).forEach((value,key)=>headers.set(key,value));if(!headers.has('X-HAS-Employee-Preview'))headers.set('X-HAS-Employee-Preview',id);return initialFetch(input,{...options,headers})}}catch{}return initialFetch(input,options)};
 const baseFetch=window.fetch.bind(window);let redirecting=false;
 window.fetch=async(input,options)=>{const response=await baseFetch(input,options);try{const url=new URL(typeof input==='string'?input:input.url,location.href);if(response.status===401&&url.origin===location.origin&&/\/[a-z-]+-api(?:\/|$)/.test(url.pathname)&&!url.pathname.startsWith('/auth-api')&&!redirecting){redirecting=true;location.replace('/has-login.html?next='+encodeURIComponent(location.pathname+location.search));}}catch{}return response;};
 function clean(){document.querySelectorAll('a[href]').forEach(a=>{if(a.matches('header a.home-brand,header a.profile-brand,header a.has-brand,header a.flight-brand,header a.brand')){a.setAttribute('href','/home');a.hidden=false;return;}if(/^\/(?:briefing|schedule|read-sign|flights)(?:[.\/?#]|$)/i.test(a.getAttribute('href')||''))a.remove();});}
@@ -12,4 +14,13 @@ document.addEventListener('DOMContentLoaded',()=>{const css=document.createEleme
 document.addEventListener('DOMContentLoaded',()=>{
  const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href='/site-feedback.css?v=20261110';document.head.append(stylesheet);
  const script=document.createElement('script');script.src='/site-feedback.js?v=20261110';document.head.append(script);
+});
+
+// Keep identity controls visible before allowing top navigation to overflow.
+document.addEventListener('DOMContentLoaded',()=>{
+ const watched=new WeakSet();let scheduled=false;
+ const fit=()=>{scheduled=false;for(const header of document.querySelectorAll('.profile-topbar,.home-topbar')){header.classList.remove('is-nav-collapsed');if(window.innerWidth<=760)continue;const rect=header.getBoundingClientRect(),style=getComputedStyle(header),right=rect.right-parseFloat(style.paddingRight||0);const identity=header.querySelector('#flight-account,.topbar-right');const clipped=header.scrollWidth>header.clientWidth+2||identity&&identity.getBoundingClientRect().right>right+2;header.classList.toggle('is-nav-collapsed',Boolean(clipped))}};
+ const queue=()=>{if(!scheduled){scheduled=true;requestAnimationFrame(fit)}};
+ const resize=new ResizeObserver(queue),watch=()=>{for(const header of document.querySelectorAll('.profile-topbar,.home-topbar'))if(!watched.has(header)){watched.add(header);resize.observe(header);new MutationObserver(queue).observe(header,{childList:true,subtree:true,characterData:true})}queue()};
+ watch();new MutationObserver(watch).observe(document.body,{childList:true});window.addEventListener('resize',queue);
 });
