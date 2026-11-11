@@ -62,3 +62,7 @@
 .finance-page .finance-status-mark.status-reviewed,.finance-page .finance-badge.badge-reviewed{background:#eee8ff;color:#7652c5}
 .finance-page .finance-reviewed-toggle.is-reviewed{border-color:#cabbef;background:#eee8ff;color:#7652c5}
 .finance-page .finance-account-row.is-reviewed{background:linear-gradient(100deg,#eee8ffd9,#f8f5ffb8 60%,#ffffff45)}.finance-page .finance-account-row.is-reviewed:before{background:#9371d4}.finance-page .finance-account-row.is-reviewed:hover{background:linear-gradient(100deg,#eee8ff,#ffffffd9)}
+
+/* Keep the account code compact and align report checks with their headings. */
+.finance-page .finance-account-columns,.finance-page .finance-account-row{grid-template-columns:minmax(54px,1fr) 26px 26px 26px minmax(90px,1.4fr);padding-inline:8px;gap:3px}
+.finance-page .finance-account-columns{width:100%;box-sizing:border-box;margin-inline:0;border:1px solid transparent}
