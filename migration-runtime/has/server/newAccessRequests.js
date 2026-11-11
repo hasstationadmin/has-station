@@ -28,13 +28,13 @@ function createNewAccessStore({employees,profiles,now=()=>new Date()}){
  });
  const cleanFields=(body,e)=>{
   const text=(value,label,max)=>{if(typeof value!=='string'||!value.trim()||value.trim().length>max||/[\x00-\x1f\x7f]/.test(value))fail('Enter a valid '+label+'.');return value.trim();};
-  const name=text(body.name,'employee name',100),eid=body.eid===undefined||body.eid===''?'':text(body.eid,'EID',12),email=text(body.email,'Hallmark email or preferred username',254);
-  if(eid&&!/^\d{1,12}$/.test(eid))fail('Enter a valid EID.');
+  const name=text(body.name,'employee name',100),eid=text(body.eid,'EID',12),email=text(body.email,'Hallmark email or preferred username',254);
+  if(!/^\d{1,12}$/.test(eid))fail('Enter a valid EID.');
   if(email.includes('@')?!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email):!/^[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$/.test(email))fail('Enter a valid Hallmark email or preferred username.');
   const scope={station:text(body.station,'station',20).toUpperCase(),account:text(body.account,'account',50).toUpperCase()};
   if(!/^[A-Z0-9][A-Z0-9 ._-]{0,19}$/.test(scope.station)||!/^[A-Z0-9][A-Z0-9 &/_.+-]{0,49}$/.test(scope.account))fail('Enter a valid station and account.');
   const position=positions.normalize(body.position||'Agent');if(!['Duty Manager','Senior Supervisor','Supervisor','Lead','Agent'].includes(position))fail('Choose a requested title below Business Manager.',403);
-  return {name,...(eid?{eid}:{}),...scope,email,position};
+  return {name,eid,...scope,email,position};
  };
  return {db,get,read,autoComplete,
   transferOptions(user,id){const e=employee(user),r=get(id);if(r.status!=='pending'||!reviewer(r,user,e))fail('Only the current reviewer can transfer this request.',403);return {revision:r.revision,people:employees.get().employees.filter(person=>person.name&&!person.accountDisabled&&person.id!==e.id&&person.id!==r.employee.id).map(person=>({id:person.id,name:person.name,position:person.position,station:accounts.isHeadquarter(person)?'HQ':person.station,account:accounts.isHeadquarter(person)?'HQ':person.account,...require('./requestPerson')(person,employees)}))};},
@@ -43,7 +43,7 @@ function createNewAccessStore({employees,profiles,now=()=>new Date()}){
    const e=employee(user);if(!canCreate(e))fail('Only the Main Account Business Manager can request new access.',403);
    if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(body.requestId||''))fail('Invalid request reference.');
    const fields=cleanFields(body.fields||{},e),existing=db.prepare('SELECT data FROM new_access_requests WHERE id=?').get(body.requestId);
-   if(existing){const old=JSON.parse(existing.data);if(old.status==='deleted')fail('This request was deleted. Start a new request.',409);if(old.employee.id!==e.id)fail('Only the requester can edit this request.',403);if(old.status==='draft'){if(body.revision!==old.revision)fail('Request changed. Reload before resubmitting.',409);old.fields=fields;old.title=fields.station+'/'+fields.account+' Request New Access';old.status='pending';old.revision++;delete old.returnedTo;delete old.reviewDraft;old.submittedAt=event(old,e,'submit','Resubmitted for approval');put(old);return view(old,user,e);}if(JSON.stringify({...old.fields,position:old.fields.position||'Agent'})!==JSON.stringify(fields))fail('Request reference already used.',409);return view(old,user,e);}
+   if(existing){const old=JSON.parse(existing.data);if(old.status==='deleted')fail('This request was deleted. Start a new request.',409);if(old.employee.id!==e.id)fail('Only the requester can edit this request.',403);if(old.status==='draft'){if(body.revision!==old.revision)fail('Request changed. Reload before resubmitting.',409);old.fields=fields;old.title=fields.station+'/'+fields.account+' Request New Access';old.status='pending';old.revision++;delete old.returnedTo;delete old.reviewDraft;delete old.profileReview;old.submittedAt=event(old,e,'submit','Resubmitted for approval');put(old);return view(old,user,e);}if(JSON.stringify({...old.fields,position:old.fields.position||'Agent'})!==JSON.stringify(fields))fail('Request reference already used.',409);return view(old,user,e);}
    const scope=accounts.scope(e),r={id:body.requestId,title:fields.station+'/'+fields.account+' Request New Access',employee:{id:e.id,name:e.name,eid:e.eid||'',...scope},fields,status:'pending',revision:1,approvals:[],history:[]};
    r.submittedAt=event(r,e,'submit','Submitted to System Admin for approval');put(r);return view(r,user,e);
   }),
@@ -51,7 +51,17 @@ function createNewAccessStore({employees,profiles,now=()=>new Date()}){
    autoComplete();const e=employee(user),r=get(id);if(!reviewer(r,user,e))fail('Only the current reviewer can review this new access request.',403);
    if(body.revision!==r.revision)fail('Request changed. Refresh before reviewing.',409);
    if(r.status!=='pending')fail('This request is no longer awaiting approval.',409);
-   if(!['approve','reject','return','transfer'].includes(body.action))fail('Choose approve, reject, return or transfer.');
+   if(!['review-profile','approve','reject','return','transfer'].includes(body.action))fail('Choose a request action.');
+   if(body.action==='review-profile'){
+    if(r.profileReview)fail('Employee profile review is already recorded.',409);
+    if(!/^\d{1,12}$/.test(r.fields?.eid||''))fail('Return this request for revision so the requester can enter an EID.',409);
+    event(r,e,'review-profile','Employee profile reviewed','Employee name and EID checked against employee records. Requested sign-in ID reviewed.');
+    r.profileReview=r.history.at(-1);
+    r.revision++;
+    put(r);
+    return view(r,user,e);
+   }
+   if(body.action==='approve'&&!r.profileReview)fail('Review the employee profile before approving this request.',409);
    const note=String(body.note||'').trim()||(body.action==='approve'?'Approve':'');if(note.length>2000||['reject','return'].includes(body.action)&&!note)fail('Enter a reason for rejection or return (up to 2,000 characters).');
    if(body.action==='transfer'){
     const target=employees.get().employees.find(person=>person.id===body.employeeId&&person.name&&!person.accountDisabled);
@@ -59,7 +69,7 @@ function createNewAccessStore({employees,profiles,now=()=>new Date()}){
     event(r,e,'transfer','Transferred to '+target.name,note);Object.assign(r.history.at(-1),{targetId:target.id,targetName:target.name,position:e.position});
     r.reviewerId=target.id;r.reviewerName=target.name;r.reviewerPosition=target.position;delete r.reviewDraft;r.revision++;put(r);return view(r,user,e);
    }
-   if(body.action==='return'){event(r,e,'return','Returned to requester for revision',note);r.status='draft';r.returnedTo=r.employee.id;r.approvals=[];delete r.approvedAt;delete r.reviewDraft;r.revision++;put(r);return view(r,user,e);}
+   if(body.action==='return'){event(r,e,'return','Returned to requester for revision',note);r.status='draft';r.returnedTo=r.employee.id;r.approvals=[];delete r.approvedAt;delete r.profileReview;delete r.reviewDraft;r.revision++;put(r);return view(r,user,e);}
    const at=event(r,e,body.action,body.action==='approve'?'Approved — awaiting requester completion':'Rejected',note);
    delete r.reviewDraft;delete r.autoCompleted;r.approvals.push({employeeId:e.id,name:e.name,position:e.position,action:body.action,note,at});r.status=body.action==='approve'?'approved':'rejected';if(r.status==='approved')r.approvedAt=at;r.revision++;
    put(r);return view(r,user,e);
