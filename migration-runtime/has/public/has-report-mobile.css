@@ -11,3 +11,33 @@
 }
 @media print{.report-mobile-top,.report-mobile-days,.report-mobile-notes{display:none!important}}
 @media(max-width:760px){.report-shell.report-mobile-active{padding-bottom:110px!important}}
+
+
+@media (max-width: 760px) {
+  .report-grid-toolbar {
+    flex-wrap: nowrap;
+    gap: 2px;
+    min-width: 0;
+    padding: 4px;
+    overflow-x: auto;
+  }
+  .report-grid-toolbar .report-alignment-toolbar {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 2px;
+    padding-inline-start: 3px;
+  }
+  .report-grid-toolbar .report-history-button,
+  .report-grid-toolbar .report-alignment-toolbar :is(button, .report-color-control) {
+    flex: 0 0 26px;
+    width: 26px;
+    height: 30px;
+    min-height: 30px;
+    padding: 2px;
+    border-radius: 6px;
+  }
+  .report-grid-toolbar .report-tool-icon {
+    width: 20px;
+    height: 20px;
+  }
+}

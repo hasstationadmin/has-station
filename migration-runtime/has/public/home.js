@@ -63,7 +63,8 @@
     const login = document.createElement('a'); login.href = '/login.html'; login.className = 'home-sign-in'; login.textContent = 'Sign in'; document.getElementById('flight-account').append(login);
   }
   window.addEventListener('workspace-profile', ({detail: {profile, user}}) => {
-    renderHomeTasks(window.RequestInbox?.data);
+    void updateTaskAccess(profile, user);
+    updateReportVisibility();
     const eligible = Boolean(user && profile && (profile.canViewOperations ?? (profile.station === 'LAX' && profile.account === 'MU')));
     const excluded = ![profile?.loginId, profile?.email, profile?.companyEmail, user?.email].some(v => String(v || '').toLowerCase() === 'test@hm.com') && [profile?.name, profile?.nickname].some(v => ['DEMOHAS', 'HASOPSRAMP'].includes(String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '')));
     document.querySelectorAll('[data-home-operations]').forEach(link => { link.hidden = !eligible || excluded; });
@@ -72,16 +73,33 @@
     if (briefing) briefing.querySelector('svg')?.classList.add('briefing-icon');
   });
   const reportPanel = document.querySelector('.home-report-panel');
-  const reportEmpty = document.getElementById('home-report-empty');
-  const updateReportEmpty = () => {
-    const available = [...reportPanel.querySelectorAll('.home-report-links a')].some(link => !link.hidden);
-    if (reportEmpty.hidden !== available) reportEmpty.hidden = available;
-    reportEmpty.textContent = window.workspaceProfile?.user ? 'Report access is unavailable for your account.' : 'Sign in to view available reports.';
-  };
-  new MutationObserver(updateReportEmpty).observe(reportPanel, {subtree: true, attributes: true, attributeFilter: ['hidden']});
-  updateReportEmpty();
+  function updateReportVisibility() {
+    const permitted = window.workspaceProfile?.profile?.homeModules?.reports !== false;
+    const available = permitted && [...reportPanel.querySelectorAll('[data-report-access]')].some(link => !link.hidden);
+    if (reportPanel.hidden === available) reportPanel.hidden = !available;
+  }
+  new MutationObserver(updateReportVisibility).observe(reportPanel, {subtree: true, attributes: true, attributeFilter: ['hidden']});
+  updateReportVisibility();
   if (new URLSearchParams(location.search).get('preview') === '1') {
     document.querySelectorAll('a[href="/home"],a[href="/admin"],a[href="/has-checklist"],a[href="/info"]').forEach(link => link.href += '?preview=1');
+  }
+  const tasksPanel = document.querySelector('.home-tasks-panel');
+  let taskAccess = false, taskAccessGeneration = 0;
+  async function updateTaskAccess(profile, user) {
+    const run = ++taskAccessGeneration;
+    taskAccess = false;
+    renderHomeTasks(window.RequestInbox?.data);
+    if (!user || !profile?.canViewForm || profile.homeModules?.approvals === false) return;
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch('/has-page-api/has-form/access', {
+        cache: 'no-store', headers: {Authorization: 'Bearer ' + token}, signal: AbortSignal.timeout(15000)
+      });
+      const access = response.ok ? await response.json() : null;
+      if (run !== taskAccessGeneration || window.workspaceProfile?.user !== user) return;
+      taskAccess = access?.canAccess === true;
+      renderHomeTasks(window.RequestInbox?.data);
+    } catch {}
   }
   const taskTabs = [...document.querySelectorAll('.home-task-tabs [role="tab"]')];
   function selectTaskTab(index, focus = false) {
@@ -98,6 +116,8 @@
     badge.textContent = count > 0 ? String(count) : '';
   }
   function renderHomeTasks(data) {
+    tasksPanel.hidden = !taskAccess;
+    if (tasksPanel.hidden) return;
     const approvePanel = document.getElementById('home-approve-panel'), signPanel = document.getElementById('home-sign-panel');
     approvePanel.replaceChildren(); signPanel.replaceChildren();
     const note = (host, text) => { const p = document.createElement('p'); p.className = 'home-task-empty'; p.textContent = text; p.setAttribute('role', 'status'); host.append(p); };
@@ -130,5 +150,5 @@
     rows(signPanel, memos, 'No documents awaiting your signature.', data.readSignError, '/read-sign');
   }
   window.addEventListener('request-inbox-updated', ({detail}) => renderHomeTasks(detail));
-  renderHomeTasks(window.RequestInbox?.data);
+  void updateTaskAccess(window.workspaceProfile?.profile, window.workspaceProfile?.user);
 })();

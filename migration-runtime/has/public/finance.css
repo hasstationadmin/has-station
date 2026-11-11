@@ -66,3 +66,70 @@
 /* Keep the account code compact and align report checks with their headings. */
 .finance-page .finance-account-columns,.finance-page .finance-account-row{grid-template-columns:minmax(54px,1fr) 26px 26px 26px minmax(90px,1.4fr);padding-inline:8px;gap:3px}
 .finance-page .finance-account-columns{width:100%;box-sizing:border-box;margin-inline:0;border:1px solid transparent}
+
+
+.finance-page #finance-week-range {
+  color: #504196;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.finance-page #finance-week-range:not(:empty) { margin-inline-start: 4px; }
+.finance-page .finance-status-mark:is(.status-reviewed, .status-submitted, .status-pending) {
+  box-sizing: border-box;
+  width: 23px;
+  height: 23px;
+  border: 1px solid var(--mark-edge);
+  background: radial-gradient(ellipse at 35% 8%, #ffffffb3, transparent 56%),
+    linear-gradient(160deg, var(--mark-light), var(--mark-mid) 58%, var(--mark-dark));
+  color: white;
+  box-shadow: inset 0 1px 1px #ffffffdc, inset 0 -2px 2px #250d5133, 0 2px 5px var(--mark-shadow);
+}
+.finance-page .finance-status-mark.status-reviewed {
+  --mark-edge: #9d73e8;
+  --mark-light: #be96ff;
+  --mark-mid: #8d4bf0;
+  --mark-dark: #622ac7;
+  --mark-shadow: #793ce66b;
+}
+.finance-page .finance-status-mark.status-submitted {
+  --mark-edge: #45a879;
+  --mark-light: #80e7b2;
+  --mark-mid: #23ad6c;
+  --mark-dark: #087846;
+  --mark-shadow: #1eab6b55;
+}
+.finance-page .finance-status-mark.status-pending {
+  --mark-edge: #ffbd59;
+  --mark-light: #fff2c4;
+  --mark-mid: #ffbb4a;
+  --mark-dark: #e87d00;
+  --mark-shadow: #d8882659;
+  color: #833b00;
+}
+.finance-page .finance-status-mark:is(.status-reviewed, .status-submitted, .status-pending) svg {
+  width: 15px;
+  height: 15px;
+  filter: drop-shadow(0 1px 1px #33245655);
+}
+.finance-page .finance-status-mark.status-pending svg {
+  background: #fff5df;
+  border-radius: 50%;
+  stroke-width: 2;
+}
+.finance-page .finance-report-tabs .finance-status-mark {
+  width: 19px;
+  height: 19px;
+}
+.finance-page .finance-report-tabs .finance-status-mark svg {
+  width: 13px;
+  height: 13px;
+}
+.finance-page .finance-badge.badge-reviewed { background: linear-gradient(#f0eaff, #e4d8ff); color: #5923b2; }
+.finance-page .finance-badge.badge-submitted { background: linear-gradient(#edf9f0, #daf0e0); color: #146a3b; }
+.finance-page .finance-badge.badge-pending { background: linear-gradient(#fff3dc, #ffe8bf); color: #8a4508; }
+
+
+.finance-page .finance-report-content > .finance-attachments { margin-top: 0; }
+.finance-page .finance-file-actions { display: inline-flex; align-items: center; gap: 8px; }
+.finance-page .finance-downloaded { color: #176544; font-size: 11px; font-weight: 650; white-space: nowrap; }
+.finance-page .finance-downloaded[hidden] { display: none; }
