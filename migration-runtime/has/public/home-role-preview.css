@@ -19,3 +19,6 @@
 @media(max-width:760px){.home-preview-toolbar{top:12px;bottom:auto;right:156px}.home-preview-menu{max-height:70dvh;overflow:auto}}
 
 .home-preview-toolbar[hidden],.home-preview-toolbar [hidden]{display:none!important}
+
+@media(max-width:760px){.home-preview-toolbar .home-preview-toggle,.home-preview-toolbar .home-preview-menu{display:none!important}}
+
