@@ -46,6 +46,9 @@ async function template(kind,month,scope,extraRows={}){
  return {kind,month,rows,columns:wheelchair?16:columns,cells,days:kind==='da'?days(sheet):[],extraRows,merges:wheelchair?[...sheet.model.merges,'O4:P4']:sheet.model.merges,widths:Array.from({length:columns},(_,i)=>sheet.getColumn(i+1).width||12).concat(wheelchair?[12,12]:[]),hiddenColumns:Array.from({length:columns},(_,i)=>sheet.getColumn(i+1).hidden?i+1:0).filter(Boolean),heights:Array.from({length:rows},(_,i)=>sheet.getRow(i+1).height||20),sheetName:name,workbook};
 }
 function registerHasReports(app,{employees,profiles,authenticate,reportDb,liveHeartbeatMs}){
+ const {createReportTemplateCache,dataOnly}=require('./reportTemplateCache');
+ const templateCache=createReportTemplateCache({load:template,version:kind=>{const stat=fs.statSync(path.join(templateDir,kind+'-2026.xlsx'));return stat.mtimeMs+':'+stat.size;}});
+ const readTemplate=async(kind,...args)=>['da','wwh'].includes(kind)?templateCache.read(kind,...args):dataOnly(await template(kind,...args));
  let db,ownsDatabase=false;
  function database(){
   if(db)return db;
@@ -68,10 +71,10 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,liveHe
  const daListeners=new Set(),publishReport=live.publish.bind(live);
  live.publish=(scope,kind,month)=>{publishReport(scope,kind,month);if(kind==='da')for(const listener of daListeners)Promise.resolve().then(()=>listener(scope,month)).catch(error=>console.error('DA PDF time update:',error.message));};
  const handler=fn=>async(req,res)=>{try{await fn(req,res);}catch(e){const infrastructure=['ENOENT','EACCES','EPERM','ENOTDIR'].includes(e.code)||String(e.code||'').startsWith('SQLITE_');if(infrastructure)console.error('HAS report request:',e);const status=infrastructure?503:e.status||400;if(status===503)res.set('Retry-After','30');res.status(status).json({error:infrastructure?'Reports are temporarily unavailable. Please retry later.':e.message});}};
- const build=async req=>{const ctx=authorize(req);reportMonth(req.params.month);const saved=read(ctx.scope,req.params.kind,req.params.month),model=await scopedTemplate(req.params.kind,req.params.month,ctx.scope,saved.extraRows);return {ctx,model,saved};};
+ const build=async(req,forExport=false)=>{const ctx=authorize(req);reportMonth(req.params.month);const saved=read(ctx.scope,req.params.kind,req.params.month),model=await (forExport?exportTemplate:scopedTemplate)(req.params.kind,req.params.month,ctx.scope,saved.extraRows);return {ctx,model,saved};};
  const apply=(model,values,stored=false)=>{if(!values||typeof values!=='object'||Array.isArray(values))fail('Invalid report values.');for(const [address,value] of Object.entries(values)){const cell=model.cells[address];if(!cell?.editable){if(stored)continue;fail('This template cell cannot be edited: '+address);}if(!['string','number'].includes(typeof value)||String(value).length>4000||typeof value==='number'&&!Number.isFinite(value))fail('Invalid cell value.');if(!stored&&cell.maxLength&&String(value).length>cell.maxLength)fail('Issued By must be 50 characters or fewer.');if(!stored&&cell.choices&&value!==''&&!cell.choices.includes(value))fail('Choose Compliment or Manager Direction.');if(cell.webOnly&&value!==''&&(!Number.isSafeInteger(Number(value))||Number(value)<0))fail('Wheelchair counts must be non-negative whole numbers.');setInput(cell,value);}return model;};
  const {createHoursTemplate,hoursValues}=require('./hasReportHours');
- const scopedTemplate=createHoursTemplate({template,read,apply});
+ const scopedTemplate=createHoursTemplate({template:readTemplate,read,apply}),exportTemplate=createHoursTemplate({template,historyTemplate:readTemplate,read,apply});
  app.get('/has-report-api/context',handler(async(req,res)=>{const {employee,scope,permissions}=context(req.reportUser),supervisor=canHrSafety(employee);res.json({scope,permissions:{...permissions,rechargeable:recharge.allowed(employee),...Object.fromEntries(wordForms.kinds.map(kind=>[kind,supervisor]))},canChecklist:require('./hasChecklists').allowed(employee),canDashboard:canDashboard(employee),canAdmin:['Supervisor','Business Manager'].includes(positions.normalize(employee.position))||require('./employees').ADMIN_EMAILS.has(String(req.reportUser.email||'').trim().toLowerCase())});}));
  wordForms.register(app,{context,database,read,key,handler,allowed:canHrSafety});
  require('./hasChecklists').register(app,{context,handler,supervisor:canChecklistManage,database,read,key,employees});
@@ -79,7 +82,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,liveHe
   if(model.kind!=='wwh')return null;
   for(let r=5;r<=10;r++)for(const c of ['I','N','T','U','V','W','X'])if(model.cells[c+r]&&!model.cells[c+r].formula&&model.cells[c+r].value==='')model.cells[c+r].value=0;
   recharge.link(model,read(scope,'rechargeable',model.month));
-  const saved=read(scope,'da',model.month),source=await template('da',model.month,scope,saved.extraRows);apply(source,saved.values,true);const sourceResults=calculate(source.cells);
+  const saved=read(scope,'da',model.month),source=await readTemplate('da',model.month,scope,saved.extraRows);apply(source,saved.values,true);const sourceResults=calculate(source.cells);
   for(let r=5;r<=10;r++){
    const range=String(model.cells['B'+r]?.value||'').match(/^(\d+)(?:\s*-\s*(\d+))?/);if(!range)continue;
    const from=+range[1],to=+(range[2]||range[1]);
@@ -118,7 +121,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,liveHe
   const latest=context(req.reportUser);if(!canDashboard(latest.employee)||key(latest.scope)!==key(ctx.scope))fail('Your account access changed. Reload the page.',403);
   res.json({year,scope:ctx.scope,months,generatedAt:new Date().toISOString(),basis:'budgetHours + rechargeHours - actualHours'});
  }));
- recharge.register(app,{context,database,read,key,handler,template,live});
+ recharge.register(app,{context,database,read,key,handler,template:readTemplate,live});
  app.get('/has-report-api/:kind/:month',handler(async(req,res)=>{const {ctx,model,saved}=await build(req);apply(model,saved.values,true);await linkDA(model,ctx.scope);const {workbook,...view}=model;res.json({...view,...saved,scope:ctx.scope,...(model.kind==='terrific'?{defaults:{issuedBy:require('./hasReportDefaults').issuedBy(employees.get().employees,ctx.scope),message:'Thank you! Keep up the great work!'}}:{}),calculated:calculate(model.cells),...(model.kind==='da'?{completion:require('../public/has-da-guide').assess(model)}:{})});}));
  const write=(ctx,model,user,body,action='Edited')=>{const saved=database().transaction(()=>{
   const latest=read(ctx.scope,model.kind,model.month);if((body.layoutRevision||0)!==(latest.layoutRevision||0))fail('Daily rows changed. Reload the report before continuing.',409);apply(model,latest.values,true);
@@ -171,7 +174,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,liveHe
   res.json(write(ctx,model,req.reportUser,{revision:req.body.revision,layoutRevision:req.body.layoutRevision||0,values},'Imported Excel'));
  }));
  app.get('/has-report-api/:kind/:month/export',handler(async(req,res)=>{
-  const {ctx,model}=await build(req),year=model.month.slice(0,4),filename=`${model.kind.toUpperCase()}_${ctx.scope.station}_${ctx.scope.account}_${model.month}`;
+  const {ctx,model}=await build(req,true),year=model.month.slice(0,4),filename=`${model.kind.toUpperCase()}_${ctx.scope.station}_${ctx.scope.account}_${model.month}`;
   if(forms.kinds.includes(model.kind)){apply(model,read(ctx.scope,model.kind,model.month).values,true);model.formats=read(ctx.scope,model.kind,model.month).formats||{};return res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').attachment(model.kind+'_'+ctx.scope.station+'_'+ctx.scope.account+'_'+model.month+'.xlsx').send(await forms.exportForm(model));}
   // The originals are annual workbooks. Populate every monthly tab from this
   // Main Account's shared records, including the selected month's live totals.
@@ -191,7 +194,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,liveHe
   model.workbook.calcProperties.fullCalcOnLoad=true;
   res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').attachment(filename+'.xlsx').send(await exportWorkbook(model.workbook,model.sheetName));
  }));
- const wheelchairMailer=require('./hasWheelchairMail').createMailer({database,read,template});
- return {context,financeSource:require('./financeSource').createFinanceSource({database,read,template,scopedTemplate,apply,linkDA}),onDaChange(listener){daListeners.add(listener);return ()=>daListeners.delete(listener);},resolvePdfTime:require('./hasPbbReportTime').createPdfTimeReader({read,template}),syncFlightTime:require('./hasPbbReportTime').createFlightTimeWriter({database,read,key,template,live}),startWheelchairMail:()=>wheelchairMailer.start(),close(){daListeners.clear();wheelchairMailer.close();live.close();if(ownsDatabase&&db?.open)db.close();db=undefined;ownsDatabase=false;}};
+ const wheelchairMailer=require('./hasWheelchairMail').createMailer({database,read,template:readTemplate});
+ return {context,financeSource:require('./financeSource').createFinanceSource({database,read,template:readTemplate,scopedTemplate,exportTemplate,apply,linkDA}),onDaChange(listener){daListeners.add(listener);return ()=>daListeners.delete(listener);},resolvePdfTime:require('./hasPbbReportTime').createPdfTimeReader({read,template:readTemplate}),syncFlightTime:require('./hasPbbReportTime').createFlightTimeWriter({database,read,key,template:readTemplate,live}),startWheelchairMail:()=>wheelchairMailer.start(),close(){templateCache.close();daListeners.clear();wheelchairMailer.close();live.close();if(ownsDatabase&&db?.open)db.close();db=undefined;ownsDatabase=false;}};
 }
 module.exports={access,template,registerHasReports};

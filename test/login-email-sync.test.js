@@ -89,3 +89,9 @@ test('changing the login email while moving Main account retains the updated cre
  assert.equal(response.status,200,JSON.stringify(response.body));
  const row=x.store.get().employees.find(row=>row.id==='person');assert.equal(row.account,'SQ');assert.equal(row.loginId,'new@example.com');assert.equal(x.remote.email,'new@example.com');
 });
+test('an existing website alias must still synchronize when the Firebase login email is different',async t=>{
+ const x=await setup(t),data=x.store.get();data.employees.find(row=>row.id==='person').username='new@example.com';x.store.save(data,{email:'lake@mu.com'});
+ const result=await x.post({username:'new@example.com'});
+ assert.equal(result.status,200,JSON.stringify(result.body));
+ assert.equal(x.remote.email,'new@example.com');assert.equal(x.store.get().employees.find(row=>row.id==='person').loginId,'new@example.com');assert.equal(x.calls.length,1);
+});

@@ -258,7 +258,7 @@
     saving=true;assignments.setBusy(true);$('#save-person').disabled=true;$('#person-status').textContent='Saving changes…';
     try{
       if(assignmentId){const sourceId=assignmentId;if(preview){const plan=model.assignmentPlan(row.id,sourceId,access,data.employees),result={...data,employees:plan.employees,revision:data.revision+1};localStorage.setItem(storageKey,JSON.stringify(result));data=result;}else data=await api({method:'POST',body:JSON.stringify({id:row.id,employeeId:sourceId,revision:data.revision})},'/assign');showPerson(sourceId);$('#person-status').textContent='Employee assigned. Their existing profile and PBB details have been retained.';return;}
-      if(data.access?.isServerOwner&&!form.elements.username.disabled&&form.elements.username.value.trim().toLowerCase()!==(row.username||'').toLowerCase())changes.username=form.elements.username.value.trim();
+      if(data.access?.isServerOwner&&!form.elements.username.disabled)changes.username=form.elements.username.value.trim();
       const moving=changes.station&&(!model.sameScope(changes,row));
       if(moving)changes.additionalAccounts=changes.additionalAccounts.filter(value=>!model.sameScope(value,changes));
       if(changes.additionalAccounts){const keys=[form.elements.scope.value,...changes.additionalAccounts.map(key)];if(new Set(keys).size!==keys.length)throw Error('Choose distinct Main, 2nd and 3rd accounts.');}

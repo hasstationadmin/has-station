@@ -12,7 +12,7 @@ function createLoginEmailSync({store,directory,save}){
   const id=req.body?.id,changes=req.body?.changes;
   const row=store.get().employees.find(person=>person.id===id&&!person.mergedInto);
   if(!changes||!Object.hasOwn(changes,'username'))return save(req);
-  const email=normal(changes.username),previous=normal(row?.username||row?.loginId);
+  const email=normal(changes.username),previous=normal(row?.loginId);
   // Existing aliases can remain until explicitly changed.
   if(email===previous)return save(req);
   if(!require('./serverOwners').isOwner(req.employeeAdmin))fail('Only the system owner can change login emails.',403);
