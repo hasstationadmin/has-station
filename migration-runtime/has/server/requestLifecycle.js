@@ -1,9 +1,10 @@
 const isRequestAdmin=(user={},employee={})=>Boolean(employee?.isServerOwner||employee?.requestAdministrator||require('./employees').ADMIN_EMAILS.has(String(user?.email||'').trim().toLowerCase())||require('./employees').ADMIN_EMAILS.has(String(employee?.loginId||'').trim().toLowerCase()));
 // Shared owner actions retain a tombstone so stale submissions cannot recreate deleted requests.
-function requestLifecycle({db,employee,get,put,view,now}){
+function requestLifecycle({db,employee,get,put,view,now,permissionFeature}){
  const fail=(message,status)=>{throw Object.assign(Error(message),{status});};
  return db.transaction((user,id,body)=>{
   const e=employee(user),r=get(id);
+  if(permissionFeature&&!require('./personalAccess').recordAllowed(e,permissionFeature,r))fail('Resource account access denied.',403);
   if(r.employee.id!==e.id&&!(body.action==='delete'&&isRequestAdmin(user,e)))fail('Only the requester can withdraw; the requester or a System Admin can delete.',403);
   if(body.revision!==r.revision)fail('Request changed. Refresh before continuing.',409);
   if(!['withdraw','delete'].includes(body.action))fail('Choose withdraw or delete.',400);

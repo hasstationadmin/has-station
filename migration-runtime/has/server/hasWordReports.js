@@ -38,7 +38,7 @@ async function exportWord(kind,values={}){
  zip.file('word/document.xml',xml);return zip.generateAsync({type:'nodebuffer'});
 }
 function register(app,{context,database,read,key,handler,allowed}){
- const auth=req=>{const ctx=context(req.reportUser);if(!allowed(ctx.employee))fail('Word reports require Supervisor or above in your Main Account.',403);definition(req.params.form);return ctx;};
+ const auth=req=>{const ctx=context(req.reportUser);if(!allowed(ctx.employee,req.params.form))fail('Word reports require Supervisor or above in your Main Account.',403);definition(req.params.form);return ctx;};
  // Drafts belong to the authenticated primary Main Account, like other reports.
  const storage=form=>'word-'+form;
  const visibleValues=(kind,values)=>Object.fromEntries(Object.entries(values).filter(([key])=>!definition(kind).fields.find(field=>field.key===key)?.printOnly));

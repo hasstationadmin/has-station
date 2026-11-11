@@ -7,7 +7,7 @@ function pagePermissions(db,page,directory){
  const read=()=>{const row=db.prepare('SELECT revision,roles FROM page_view_permissions WHERE page=?').get(page);return row?{restricted:row.roles!=='null',revision:row.revision,roles:JSON.parse(row.roles)||[],members:[],accounts:[]}:{restricted:false,revision:0,roles:[],members:[],accounts:[]};};
  return {
   restricted:()=>read().restricted,
-  allows(user,employee,defaultAccess){if(isOwner(user))return defaultAccess;const policy=read();if(!policy.restricted)return defaultAccess;return Boolean(employee&&!employee.accountDisabled&&policy.roles.includes(positions.normalize(employee.position)));},
+  allows(user,employee,defaultAccess){if(isOwner(user))return defaultAccess;const personal=require('./personalAccess'),features={'has-report':['report.da','report.wwh','report.recharge','report.dashboard','report.expense','report.terrific','report.incident','report.investigation','report.cos','report.paf','report.discussion'],'has-form':['request.newAccess','request.review'],hr:['admin.access'],admin:['admin.access'],'has-pbb-dashboard':['pbb.dashboard'],qa:['qa.access']}[page];if(features&&personal.configured(employee))return features.some(key=>personal.scopes(employee,key)?.length>0);const policy=read();if(!policy.restricted)return defaultAccess;return Boolean(employee&&!employee.accountDisabled&&policy.roles.includes(positions.normalize(employee.position)));},
   register(app,path,authenticatedUser){
    const handle=(req,res)=>{if(!canManage(authenticatedUser(req)))return res.status(403).json({error:'Administrator access required.'});try{
     if(req.method==='POST'){

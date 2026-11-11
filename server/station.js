@@ -152,6 +152,7 @@ const options = { employees, authenticate };
 // Finance is registered after the existing report service.
 const profiles = require('./has/server/employeeProfiles').registerProfiles(app, options);
 Object.assign(options, { profiles });
+require('./has/server/personalAccess').registerPersonalAccess(app, options);
 closers.push(require('./has/server/siteFeedback').registerSiteFeedback(app, options));
 require('./has/server/workspacePagePermissions').registerWorkspacePagePermissions(app, options);
 const push = require('./has/server/approvalPush').registerPush(app, options); closers.push(push);
@@ -161,7 +162,7 @@ closers.push(require('./has/server/uniformRequests').registerUniform(app, option
 require('./has/server/newAccessRequests').registerNewAccess(app, options);
 const reports = require('./has/server/hasReports').registerHasReports(app, options); closers.push(reports); reports.startWheelchairMail();
 require('./has/server/finance').registerFinance(app, {...options,reports});
-closers.push(require('./has/server/muReportSubmission').registerMuSubmissionPilot(app,{reports}));
+closers.push(require('./has/server/muReportSubmission').registerMuSubmissionPilot(app,{reports,employees}));
 require('./has/server/incidentReports').registerIncidentReports(app, options);
 require('./has/server/expenseReports').registerExpenseReports(app, options);
 require('./has/server/terrificReports').registerTerrificReports(app, options);

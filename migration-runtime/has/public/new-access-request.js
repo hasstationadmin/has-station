@@ -8,7 +8,7 @@
  const requestedTitles=['Duty Manager','Senior Supervisor','Supervisor','Lead','Agent'];
  async function api(path='',body){
   const user=firebase.auth().currentUser;if(!user)throw Error('Sign in required.');
-  const response=await fetch((window.MU_API_BASE||'https://has-station.com').replace(/\/$/,'')+'/new-access-api'+path,{method:body?'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(30000),headers:{Authorization:'Bearer '+await user.getIdToken(),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+  const response=await fetch((window.MU_API_BASE||'https://has-station.com').replace(/\/$/,'')+'/new-access-api'+path,{method:body?'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(30000),headers:{...(window.workspaceHeaders?.()||{}),Authorization:'Bearer '+await user.getIdToken(),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
   if(firebase.auth().currentUser!==user)throw Error('Your sign-in changed. Reload the page.');
   const result=await response.json();if(!response.ok)throw Error(result.error||'Unable to load access requests.');return result;
  }

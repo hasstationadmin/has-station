@@ -118,9 +118,9 @@
       for (const [kind, key] of [['da','da'], ['wwh','wwh'], ['rechargeable','recharge']]) {
         if (!report || !permissions['report.' + key]) hidden.add(kind);
       }
-      if (!report || !['da','wwh','recharge','dashboard','hrSafety'].some(key => permissions['report.' + key])) hidden.add('report');
+      if (!report || !['da','wwh','recharge','dashboard','hrSafety','expense','terrific','incident','investigation','cos','paf','discussion'].some(key => permissions['report.' + key])) hidden.add('report');
       if (hidden.has('report') || permissions['home.reports'] === false) hidden.add('reports');
-      if (!['Supervisor', 'Business Manager'].includes(role)) hidden.add('admin');
+      if (permissions['admin.access']===false || permissions['admin.access']!==true&&!['Supervisor', 'Business Manager'].includes(role)) hidden.add('admin');
       notice.textContent = 'Preview as ' + displayName + (hidden.has('home') ? ' · Home access restricted' : hidden.has('account') ? ' · Account unavailable for this role' : ' · Read-only page preview');
     }
     setActive(Boolean(preview));

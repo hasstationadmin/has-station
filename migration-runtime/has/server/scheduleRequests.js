@@ -47,7 +47,7 @@ function createScheduleRequests({db,employees,roster,read,put,roles,colors,getCo
  const canReviewOff=access=>{const row=employees.get().employees.find(p=>p.id===access.employeeId);return !!row&&(require('../public/employee-positions').canPublishReadSign(row.position)||require('./serverOwners').isOwner(row.loginId));};
  const isTimesheetNotice=r=>r.type==='timesheet'&&r.status==='notified';
  const noticeRecipient=id=>roster().some(p=>p.id===id&&require('../public/employee-positions').canPublishReadSign(p.position));
- const canReview=(r,access)=>['off','timesheet'].includes(r.type)?canReviewOff(access):access.canEdit;
+ const canReview=(r,access)=>require('./personalAccess').permitted(employees.get().employees.find(row=>row.id===access.employeeId),'request.review',true,{station:'LAX',account:'MU'})&&(['off','timesheet'].includes(r.type)?canReviewOff(access):access.canEdit);
  const visible=(r,access)=>r.type==='timesheet'?r.employeeId===access.employeeId||canReviewOff(access):r.type==='off'&&canReviewOff(access)||access.canEdit||[r.employeeId,r.partnerId].includes(access.employeeId);
  function completion(r){
   if(!['approved','declined'].includes(r.status))return {};

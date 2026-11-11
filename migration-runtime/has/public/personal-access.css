@@ -1,0 +1,54 @@
+.personal-access-dialog{box-sizing:border-box;width:min(1080px,calc(100vw - 28px));max-width:none;height:min(880px,calc(100dvh - 28px));max-height:calc(100dvh - 28px);inset:0;margin:auto;padding:0;border:1px solid #fff;border-radius:22px;background:#f1f6fd;color:#23486f;box-shadow:0 20px 80px #163c6d44;font:14px/1.5 Inter,"Segoe UI",Arial,sans-serif;overflow:hidden}
+.personal-access-dialog *{box-sizing:border-box;min-width:0}
+.personal-access-dialog::backdrop{background:#15345670;backdrop-filter:blur(5px)}
+.personal-access-dialog[open]{display:flex;flex-direction:column}
+.personal-access-dialog [hidden]{display:none!important}
+.personal-access-dialog h2,.personal-access-dialog h3,.personal-access-dialog p{margin:0}
+.personal-access-dialog h2{font-size:22px;font-weight:650}
+.personal-access-dialog h3{font-size:15px;font-weight:650}
+.personal-access-dialog button,.personal-access-dialog select,.personal-access-dialog input{font:inherit;border:1px solid #c2d5eb;border-radius:9px;background:white;color:#23486f;padding:9px 12px;min-height:40px;max-width:100%}
+.personal-access-dialog button{cursor:pointer}
+.personal-access-dialog button:disabled{opacity:.5;cursor:default}
+.personal-access-dialog :focus-visible{outline:3px solid #1584d7;outline-offset:2px}
+.personal-access-dialog .pa-header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex:none;padding:18px 24px;border-bottom:1px solid #d0dfef;background:#f7fbff}
+.personal-access-dialog .pa-header>button{font-size:25px;padding:0;width:44px;height:44px;flex:none}
+.personal-access-dialog .pa-eyebrow{font-size:11px;letter-spacing:1.4px;color:#58769a}
+.personal-access-dialog .pa-body{overflow-y:auto;overscroll-behavior:contain;min-height:0;flex:1;padding:20px 24px}
+.personal-access-dialog label{display:grid;gap:5px;font-size:12px;color:#48698d}
+.personal-access-dialog .pa-person-picker{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px 14px;margin-bottom:16px}
+.personal-access-dialog [data-person-info]{grid-column:1/-1;font-size:12px;color:#547498;overflow-wrap:anywhere}
+.personal-access-dialog .pa-warning{padding:12px;border:1px solid #e4c78f;background:#fff6df;color:#71521e;border-radius:9px;margin:12px 0}
+.personal-access-dialog .pa-scope-panel{background:#fff;border:1px solid #d0dfef;border-radius:13px;padding:16px;margin-bottom:20px}
+.personal-access-dialog .pa-scope-panel>p,.personal-access-dialog .pa-library>p,.personal-access-dialog .pa-review>p{font-size:12px;color:#567596;margin:6px 0 12px}
+.personal-access-dialog .pa-scope-tabs{display:flex;flex-wrap:wrap;gap:7px}
+.personal-access-dialog .pa-scope-tabs button[aria-pressed=true]{background:#126bb8;border-color:#126bb8;color:#fff}
+.personal-access-dialog .pa-add-account{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:12px}
+.personal-access-dialog .pa-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.personal-access-dialog .pa-library details{margin:12px 0;border-top:1px solid #d0dfef;padding-top:10px}
+.personal-access-dialog .pa-library summary{font-weight:650;cursor:pointer;padding:6px 0;min-height:36px}
+.personal-access-dialog .pa-library details>button{padding:5px 9px;min-height:32px;font-size:12px;margin:5px 0;background:#e3effc}
+.personal-access-dialog .pa-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:6px}
+.personal-access-dialog .pa-chips button{font-size:12px;padding:7px 10px;cursor:grab}
+.personal-access-dialog .pa-chips button:disabled{cursor:default}
+.personal-access-dialog .pa-granted-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.personal-access-dialog [data-remove-account]{font-size:12px;padding:5px 8px;min-height:32px}
+.personal-access-dialog .pa-drop{background:#fff;border:1px dashed #a8c4e1;border-radius:13px;min-height:220px;padding:13px}
+.personal-access-dialog .pa-drop.is-dragging{border-color:#126bb8;background:#e6f2ff}
+.personal-access-dialog .pa-drop>p,.personal-access-dialog .pa-drop [data-granted]>p{font-size:12px;color:#567596;margin-bottom:10px}
+.personal-access-dialog .pa-grant-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #d8e5f1}
+.personal-access-dialog .pa-grant-row>div{flex:1;min-width:90px;overflow-wrap:anywhere}
+.personal-access-dialog .pa-grant-row strong{display:block;font-size:13px;font-weight:600}
+.personal-access-dialog .pa-grant-row small{display:block;font-size:11px;color:#567596}
+.personal-access-dialog .pa-grant-row button{font-size:11px;padding:5px 7px;min-height:32px}
+.personal-access-dialog .pa-blocked{color:#9b3341}
+.personal-access-dialog .pa-hint{font-size:11px;color:#567596;margin-top:12px}
+.personal-access-dialog .pa-audit{margin-top:20px;border-top:1px solid #d0dfef;padding-top:12px}
+.personal-access-dialog .pa-audit summary{cursor:pointer;padding:8px 0}
+.personal-access-dialog .pa-audit p{font-size:12px;padding:6px 0;color:#567596;overflow-wrap:anywhere}
+.personal-access-dialog .pa-review ul{padding-left:22px;margin:12px 0}
+.personal-access-dialog .pa-review li{padding:5px 0;overflow-wrap:anywhere}
+.personal-access-dialog .pa-status{flex:none;padding:8px 24px;min-height:36px;font-size:12px;overflow-wrap:anywhere}
+.personal-access-dialog .pa-footer{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px;padding:14px 24px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid #d0dfef;background:#f7fbff}
+.personal-access-dialog [data-save],.personal-access-dialog [data-review-button]{background:#126bb8;border-color:#126bb8;color:#fff}
+@media(max-width:760px){.flight-account .login-menu .workspace-permission-button{position:static;width:100%;border-radius:0;box-shadow:none;min-height:44px;text-align:left}}
+@media(max-width:700px){.personal-access-dialog{width:calc(100vw - 12px);height:calc(100dvh - 12px);max-height:calc(100dvh - 12px);border-radius:16px}.personal-access-dialog .pa-header{padding:12px 14px}.personal-access-dialog h2{font-size:19px}.personal-access-dialog .pa-body{padding:14px}.personal-access-dialog .pa-person-picker{grid-template-columns:1fr}.personal-access-dialog .pa-columns{grid-template-columns:1fr;gap:18px}.personal-access-dialog .pa-granted{order:-1}.personal-access-dialog .pa-drop{min-height:120px}.personal-access-dialog .pa-add-account{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.personal-access-dialog [data-add-account]{grid-column:1/-1}.personal-access-dialog input,.personal-access-dialog select{font-size:16px;min-height:44px}.personal-access-dialog button,.personal-access-dialog .pa-chips button,.personal-access-dialog .pa-grant-row button,.personal-access-dialog [data-remove-account],.personal-access-dialog .pa-library details>button{min-height:44px}.personal-access-dialog .pa-status{padding:8px 14px}.personal-access-dialog .pa-footer{padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px))}.personal-access-dialog .pa-footer>button{flex:1}.personal-access-dialog [data-save]{flex-basis:100%}.personal-access-dialog .pa-scope-panel{padding:12px}}
