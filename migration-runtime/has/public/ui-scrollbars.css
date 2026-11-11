@@ -17,9 +17,14 @@ html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}
 
 @media(min-width:761px){:is(.profile-topbar,.home-topbar) .top-nav{flex-shrink:0}:is(.profile-topbar,.home-topbar)>:is(#flight-account,.workspace-account,.workspace-bell,.workspace-date,.topbar-date,.topbar-right){flex-shrink:0}:is(.profile-topbar,.home-topbar).is-nav-collapsed :is(.top-nav,.workspace-features){display:none!important}:is(.profile-topbar,.home-topbar).is-nav-collapsed{gap:14px}:is(.profile-topbar,.home-topbar).is-nav-collapsed .home-brand{margin-right:auto}}
 
-@media(min-width:1700px){body.workspace-glass .app-frame{max-width:1820px}}
-@media(min-width:1100px){body.mu-pilot-floating .app-frame{box-sizing:border-box;width:calc(100% - 390px);max-width:1820px;margin:14px 0 14px max(8px,calc((100% - 382px - 1820px)/2))}}
+
+
 @supports(appearance:base-select){
  select{display:inline-flex!important;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap}
  select::picker-icon{flex:none;align-self:center;margin-inline-start:auto;line-height:1;position:static}
 }
+
+/* HOME and report workspaces share the same centered outer boundaries. */
+@media(min-width:761px){body.workspace-glass .app-frame,body.home-page .app-frame{box-sizing:border-box;width:min(1920px,calc(100% - 28px));max-width:1920px;margin-left:auto;margin-right:auto}}
+@media(min-width:1100px){body.workspace-glass.mu-pilot-floating .app-frame{width:min(1920px,calc(100% - 28px));max-width:1920px;margin-left:auto;margin-right:auto}body.workspace-glass.mu-pilot-floating .mu-pilot-dashboard{right:max(14px,calc((100vw - 1920px)/2 - 366px))}}
+@media print{body.workspace-glass .app-frame,body.workspace-glass.mu-pilot-floating .app-frame{width:100%!important;max-width:none!important;margin:0!important}}
