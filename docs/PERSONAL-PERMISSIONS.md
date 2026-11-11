@@ -55,3 +55,34 @@ protection and narrow widths. A physical-phone acceptance check is still useful.
 Deploy through `DEPLOYMENT.md` with code and SQLite backups. On rollback, restore the
 changed source set atomically and restart the process; retain the new tables and audit
 data. The previous release ignores those tables. Do not drop permission or audit rows.
+
+
+## Role defaults and department actions (v2)
+
+The editor has Employee and Role defaults targets. Role defaults are stored in
+`personal_role_defaults` and audited in `personal_role_audit`. Registered feature
+defaults are evaluated on every request for every matching employee; they are not
+copied into individual records. Personal allow/deny rules remain authoritative
+exceptions in their exact account scopes. A role template applies to employee
+memberships, never automatically to extra stations added to a personal account list.
+Individual edits also check the role revision to reject a stale review screen.
+
+QA, Admin and Finance expose View (`*.access`) and Operate (`*.operate`). Operate
+depends on View in the same account. View authorizes safe reads; mutations require
+Operate at the stored resource's scope. QA account visibility edits preserve settings
+outside the operator's scope. Admin operations retain hierarchy, identity and title
+bounds. Finance operations include review markers and requirements. Department
+navigation is hidden without effective View; direct APIs still deny access.
+
+The All button enumerates current group features. It is a shortcut, not a permission.
+The legacy Role permissions button opens the unified Role defaults editor. Legacy
+role writes reject roles already governed by the new templates instead of silently
+updating an ignored source.
+
+V1 personal rows are interpreted on read without bulk updates. QA view does not grant
+operations. Existing explicit Admin management grants retain bounded operations.
+Finance grants that formerly allowed only part of the operation set remain View
+until an administrator explicitly assigns Operate; old full Finance requirement
+grants retain operations. New role templates and personal grants are never created
+automatically during release. New catalog capabilities require explicit role or
+personal selection; an explicit new role grant intentionally reaches its members.

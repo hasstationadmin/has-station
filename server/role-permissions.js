@@ -10,7 +10,7 @@ export function createRolePermissions({ db, policy, positions, isAdmin, accounts
   const catalog=policy.catalog.filter(item=>!/^(briefing|schedule|readSign)\./.test(item.key)),keys=new Set(catalog.map(item=>item.key));
   const choices=()=>[...new Map(accounts().map(row=>{const scope={station:String(row.station).trim().toUpperCase(),account:String(row.account).trim().toUpperCase()};return [JSON.stringify(scope),scope];})).values()].sort((a,b)=>a.station.localeCompare(b.station)||a.account.localeCompare(b.account));
   const snapshot=()=>({revision:saved.revision,overrides,accountAccess});
-  const view=()=>({...snapshot(),catalog,accounts:choices(),roles:positions.selectablePositions.map(role=>({role,canViewForm:policy.defaultAllowed({position:role},'schedule.edit')||policy.defaultAllowed({position:role},'request.newAccess')||positions.normalize(role)==='Lead',permissions:Object.fromEntries(catalog.map(item=>[item.key,policy.defaultAllowed({position:role},item.key)])),accountAccess:accountAccess[positions.normalize(role)]||{mode:'assigned',accounts:[]}}))});
+  const view=()=>({...snapshot(),catalog,accounts:choices(),roles:positions.selectablePositions.map(role=>({role,canViewForm:policy.defaultAllowed({position:role},'schedule.edit')||policy.defaultAllowed({position:role},'request.newAccess')||positions.normalize(role)==='Lead',permissions:Object.fromEntries(catalog.map(item=>[item.key,require('../migration-runtime/has/server/personalAccess').roleDefault({position:role},item.key)])),accountAccess:accountAccess[positions.normalize(role)]||{mode:'assigned',accounts:[]}}))});
   const invalid=message=>Object.assign(Error(message),{status:400});
   const save=db.transaction(body=>{
     if(body.revision!==saved.revision)throw Object.assign(Error('Role permissions changed. Reload before saving.'),{status:409});
@@ -30,6 +30,6 @@ export function createRolePermissions({ db, policy, positions, isAdmin, accounts
   return {snapshot,save,view,register(app,authenticate){
     app.use('/role-permissions-api',async(req,res,next)=>{res.set('Cache-Control','private, no-store');try{const user=await authenticate(req);if(!isAdmin(user))return res.status(403).json({error:'Administrator access is required to configure roles.'});next();}catch{res.status(401).json({error:'Sign in required.'});}});
     app.get('/role-permissions-api',(_req,res)=>res.json(view()));
-    app.post('/role-permissions-api',(req,res)=>{try{res.json(save(req.body));}catch(error){res.status(error.status||500).json({error:error.status?error.message:'Unable to save role permissions.'});}});
+    app.post('/role-permissions-api',(req,res)=>{try{if(require('../migration-runtime/has/server/personalAccess').roleConfigured(req.body.role))return res.status(409).json({error:'This role uses Role defaults. Open Employee permissions → Role defaults to update it.'});res.json(save(req.body));}catch(error){res.status(error.status||500).json({error:error.status?error.message:'Unable to save role permissions.'});}});
   }};
 }

@@ -18,15 +18,18 @@ function registerFinance(app,{employees,profiles,authenticate,reports}){
  }
  const user=req=>String(req.financeUser?.email||req.reportUser?.email||'').trim().toLowerCase();
  function authorization(user){
-  if(owners.isOwner(user))return {canAccess:true,canManage:true,stations:null};
+  if(owners.isOwner(user))return {canAccess:true,canManage:true,stations:null,operationScopes:null};
   const employee=profiles?.linked(user);
   if(!employee||employee.accountDisabled||!(require('./personalAccess').configured(employee)?require('./personalAccess').scopes(employee,'finance.access')?.length:financeLeadership.has(normalize(employee.position))))return {canAccess:false,canManage:false,stations:[]};
   const known=catalogFrom(employees).flatMap(station=>station.accounts.map(account=>({station:station.code,account:account.code})));
   const stations=[...new Set(accountAccess(employee,known).map(scope=>scope.station))].sort();
   const personalScopes=require('./personalAccess').scopes(employee,'finance.access');
-  return {canAccess:true,canManage:!!personalScopes?.length,stations,accounts:personalScopes};
+  const operationScopes=require('./personalAccess').scopes(employee,'finance.operate')||[];
+  return {canAccess:true,canManage:operationScopes.length>0,stations,accounts:personalScopes,operationScopes};
  }
- const directory=req=>catalogFrom(employees).filter(station=>req.financeAccess.stations===null||req.financeAccess.stations.includes(station.code)).map(station=>({...station,accounts:station.accounts.filter(account=>!req.financeAccess.accounts||req.financeAccess.accounts.some(scope=>scope.station===station.code&&scope.account===account.code))})).filter(station=>station.accounts.length);
+ const canOperate=(req,scope)=>req.financeAccess.operationScopes===null||req.financeAccess.operationScopes?.some(value=>value.station===scope.station&&value.account===scope.account)===true;
+ const requireOperate=(req,scope)=>{if(!canOperate(req,scope))fail('Finance Operate permission is required for this account.',403);};
+ const directory=req=>catalogFrom(employees).filter(station=>req.financeAccess.stations===null||req.financeAccess.stations.includes(station.code)).map(station=>({...station,accounts:station.accounts.filter(account=>!req.financeAccess.accounts||req.financeAccess.accounts.some(scope=>scope.station===station.code&&scope.account===account.code)).map(account=>({...account,canOperate:canOperate(req,{station:station.code,account:account.code})}))})).filter(station=>station.accounts.length);
  function submissionToken(stations,accounts){
   if(accounts){if(!accounts.length)return '0:0';const filter=accounts.map(()=>'(station=? AND account=?)').join(' OR '),row=db.prepare('SELECT COUNT(*) AS count,MAX(rowid) AS last FROM finance_submissions WHERE '+filter).get(...accounts.flatMap(scope=>[scope.station,scope.account]));return String(row.count)+':'+String(row.last||0);}
   if(stations?.length===0)return '0:0';
@@ -45,7 +48,7 @@ function registerFinance(app,{employees,profiles,authenticate,reports}){
 
  const accountReports=(s,m,p)=>Object.fromEntries(TYPES.map(k=>[k,filterReport(store.report(s,m,k),p)]));
  app.use('/finance-api',async(req,res,next)=>{res.set('Cache-Control','private, no-store');try{req.financeUser=req.loginUser||await authenticate(req);req.financeAccess=authorization(req.financeUser);next();}catch{res.status(401).json({error:'Please sign in to continue.'});}});
- app.get('/finance-api/access',(req,res)=>res.json({canAccess:req.financeAccess.canAccess,canManage:req.financeAccess.canManage,mode:'live',phase:2}));
+ app.get('/finance-api/access',(req,res)=>res.json({canAccess:req.financeAccess.canAccess,canManage:req.financeAccess.canManage,operationScopes:req.financeAccess.operationScopes,mode:'live',phase:2}));
  // Existing shared navigation continues to use the original access-check URL.
  app.get('/finance-demo-api/access',handle(async(req,res)=>{const login=req.loginUser||await authenticate(req).catch(()=>null);if(!login)return res.status(401).json({error:'Please sign in to continue.'});res.json({canAccess:authorization(login).canAccess,mode:'live',phase:2});}));
  app.use('/finance-api',(req,res,next)=>{
@@ -76,13 +79,13 @@ function registerFinance(app,{employees,profiles,authenticate,reports}){
    else res.status(error.status||500).json({error:'The attachment could not be downloaded.'});
   });
  }));
- app.post('/finance-api/versions/:id/reviewed',handle(async(req,res)=>{submission(req,req.params.id);if(typeof req.body.reviewed!=='boolean')fail('Choose the reviewed marker.');res.json(store.review(req.params.id,req.body.reviewed?'reviewed':'pending','',user(req),req.body.expectedEvent));}));
- app.post('/finance-api/requirements',handle(async(req,res)=>{const s=scope(req),m=month(req);if(!owners.isOwner(req.financeUser)&&!require('./personalAccess').permitted(profiles.linked(req.financeUser),'finance.configure',false,s))fail('Finance requirements permission is required.',403);store.configure(s,m,req.body.rules,user(req));res.json({ok:true});}));
+ app.post('/finance-api/versions/:id/reviewed',handle(async(req,res)=>{const target=submission(req,req.params.id);requireOperate(req,target);if(typeof req.body.reviewed!=='boolean')fail('Choose the reviewed marker.');res.json(store.review(req.params.id,req.body.reviewed?'reviewed':'pending','',user(req),req.body.expectedEvent));}));
+ app.post('/finance-api/requirements',handle(async(req,res)=>{const s=scope(req),m=month(req);requireOperate(req,s);store.configure(s,m,req.body.rules,user(req));res.json({ok:true});}));
 
  app.get('/finance-api/versions/:id/sheets',handle(async(req,res)=>{const row=submission(req,req.params.id);if(row.kind!=='rechargeable')fail('Worksheet tabs are available for Rechargeable Hours.',400);const files=store.version(row).files,file=files.find(f=>f.category==='original')||files.find(f=>f.category==='generated');if(!file)fail('The submitted workbook is unavailable.',404);const pages=await require('./financeWorkbook').workbookPages(store.file(file.id));req.financeAccess=authorization(req.financeUser);submission(req,req.params.id);res.json({fileId:file.id,sheets:pages.map(({index,name,width,height})=>({index,name,width,height}))});}));
  app.get('/finance-api/versions/:id/sheets/:index',handle(async(req,res)=>{const row=submission(req,req.params.id);if(row.kind!=='rechargeable')fail('Worksheet tabs are available for Rechargeable Hours.',400);const files=store.version(row).files,file=files.find(f=>f.category==='original')||files.find(f=>f.category==='generated');if(!file)fail('The submitted workbook is unavailable.',404);if(!/^\d+$/.test(req.params.index))fail('Worksheet not found.',404);const pages=await require('./financeWorkbook').workbookPages(store.file(file.id)),page=pages[Number(req.params.index)];req.financeAccess=authorization(req.financeUser);submission(req,req.params.id);if(!page)fail('Worksheet not found.',404);res.json(page);}));
 
- app.get('/finance-api/events',handle(async(req,res)=>{res.set({'Content-Type':'text/event-stream','Connection':'keep-alive','X-Accel-Buffering':'no'});res.flushHeaders();const accessKey=JSON.stringify([req.financeAccess.stations,req.financeAccess.accounts]),token=()=>submissionToken(req.financeAccess.stations,req.financeAccess.accounts);let last=token();res.write('event: ready\ndata: '+JSON.stringify({token:last})+'\n\n');const timer=setInterval(()=>{try{const access=authorization(req.financeUser);if(!access.canAccess||JSON.stringify([access.stations,access.accounts])!==accessKey){res.end();return}const current=token();if(current!==last){last=current;res.write('event: submissions\ndata: '+JSON.stringify({token:last})+'\n\n')}else res.write(': keepalive\n\n')}catch{res.end()}},5000);timer.unref();const expiry=setTimeout(()=>res.end(),45*60000);expiry.unref();res.on('close',()=>{clearInterval(timer);clearTimeout(expiry)}); }));
+ app.get('/finance-api/events',handle(async(req,res)=>{res.set({'Content-Type':'text/event-stream','Connection':'keep-alive','X-Accel-Buffering':'no'});res.flushHeaders();const accessKey=JSON.stringify([req.financeAccess.stations,req.financeAccess.accounts,req.financeAccess.operationScopes]),token=()=>submissionToken(req.financeAccess.stations,req.financeAccess.accounts);let last=token();res.write('event: ready\ndata: '+JSON.stringify({token:last})+'\n\n');const timer=setInterval(()=>{try{const access=authorization(req.financeUser);if(!access.canAccess||JSON.stringify([access.stations,access.accounts,access.operationScopes])!==accessKey){res.end();return}const current=token();if(current!==last){last=current;res.write('event: submissions\ndata: '+JSON.stringify({token:last})+'\n\n')}else res.write(': keepalive\n\n')}catch{res.end()}},5000);timer.unref();const expiry=setTimeout(()=>res.end(),45*60000);expiry.unref();res.on('close',()=>{clearInterval(timer);clearTimeout(expiry)}); }));
  return {store};
 }
 module.exports={registerFinance,uploadedFiles};

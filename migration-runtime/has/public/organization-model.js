@@ -25,7 +25,7 @@
   function reportingManagers(row,rows){return isGroup(row.reportsTo)?rows.filter(manager=>!manager.unassigned&&normalize(manager.position)==='Supervisor'&&supervisorGroup(manager)===row.reportsTo):rows.filter(manager=>manager.id===row.reportsTo);}
   function descendants(id,rows){const found=new Set(),queue=[id];while(queue.length){const parent=queue.shift();for(const row of rows)if(reportingManagers(row,rows).some(manager=>manager.id===parent)&&!found.has(row.id)&&row.id!==id){found.add(row.id);queue.push(row.id);}}return found;}
   function canEdit(row,access,rows){
-    if(!row||!access||row.id===access.employeeId&&!access.isServerOwner||access.mode!=='admin'&&row.isAdministrator)return false;
+    if(!row||!access||access.readOnly||access.operationScopes&&!access.operationScopes.some(scope=>scope.station===row.station&&scope.account===row.account)||row.id===access.employeeId&&!access.isServerOwner||access.mode!=='admin'&&row.isAdministrator)return false;
     if(access.mode==='admin')return true;
     const me=rows.find(r=>r.id===access.employeeId);
     return !!me&&descendants(me.id,rows).has(row.id)&&(access.editablePositions||[]).includes(normalize(row.position))&&row.station===access.station&&row.account===access.account;

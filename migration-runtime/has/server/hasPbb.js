@@ -21,13 +21,14 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   return [...new Map([...schedule().pairs,...(roster.accounts||[]),...roster.employees,...db.prepare('SELECT DISTINCT station,account FROM has_pbb_records').all(),...(stored?JSON.parse(stored.hidden):[])].filter(scope=>!employeeAccounts.isHeadquarter(scope)).map(scope=>[employeeAccounts.key(scope),employeeAccounts.scope(scope)])).values()].sort((a,b)=>a.station.localeCompare(b.station)||a.account.localeCompare(b.account));
  };
  const qaAccountPolicy=()=>{const row=db.prepare('SELECT revision,hidden FROM has_pbb_qa_accounts WHERE singleton=1').get();return row?{revision:row.revision,hidden:JSON.parse(row.hidden)}:{revision:0,hidden:qaAccountOptions().filter(scope=>scope.account==='CBS')};};
- const saveQaAccounts=db.transaction(body=>{
+ const saveQaAccounts=db.transaction((body,permittedScopes=null)=>{
   const current=qaAccountPolicy();if(body?.revision!==current.revision)fail('Account display settings changed. Reopen the dialog and try again.',409);
-  const known=new Set(qaAccountOptions().map(employeeAccounts.key));
+  const allowed=scope=>!permittedScopes||permittedScopes.some(value=>employeeAccounts.same(value,scope));
+  const known=new Set(qaAccountOptions().filter(allowed).map(employeeAccounts.key));
   if(!Array.isArray(body.hidden)||body.hidden.length>known.size||body.hidden.some(scope=>!scope||typeof scope.station!=='string'||typeof scope.account!=='string'||!known.has(employeeAccounts.key(scope))))fail('Choose valid station and account pairs.');
-  const hidden=[...new Map(body.hidden.map(scope=>[employeeAccounts.key(scope),employeeAccounts.scope(scope)])).values()];
+  const hidden=[...new Map([...current.hidden.filter(scope=>!allowed(scope)),...body.hidden].map(scope=>[employeeAccounts.key(scope),employeeAccounts.scope(scope)])).values()];
   db.prepare('INSERT INTO has_pbb_qa_accounts VALUES(1,?,?) ON CONFLICT(singleton) DO UPDATE SET revision=excluded.revision,hidden=excluded.hidden').run(current.revision+1,JSON.stringify(hidden));
-  return {...qaAccountPolicy(),accounts:qaAccountOptions()};
+  return {...qaAccountPolicy(),hidden:qaAccountPolicy().hidden.filter(allowed),accounts:qaAccountOptions().filter(allowed)};
  });
  const gateLocks=e=>{db.prepare('DELETE FROM has_pbb_gates WHERE expires<=?').run(store.now().toISOString());return db.prepare('SELECT data FROM has_pbb_gates WHERE station=? AND account=?').all(e.station,e.account).map(row=>JSON.parse(row.data));};
  const defaultFlights=e=>db.prepare('SELECT flight FROM has_pbb_flights WHERE station=? AND account=? ORDER BY flight').all(e.station,e.account).map(r=>r.flight);
@@ -54,6 +55,8 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const row=profiles.linked(user);
   return require('./personalAccess').scopes(row,'qa.access')?.length>0||!require('./personalAccess').configured(row)&&qaPermissions.allows(user,row,globalDashboard(user)||employeePositions.normalize(row?.position)==='Quality Assurance Manager & Project Coordinator');
  };
+ const qaOperationScopes=user=>dashboard(user)?null:require('./personalAccess').scopes(profiles.linked(user),'qa.operate')||[];
+ const qaOperator=user=>dashboard(user)||qaOperationScopes(user).length>0;
  const dashboardViewer=user=>{
   const row=profiles.linked(user);
   return !!row&&!employeeAccounts.isHeadquarter(row)&&(require('./personalAccess').scopes(row,'pbb.dashboard')?.length>0||!require('./personalAccess').configured(row)&&dashboardPermissions.allows(user,row,globalDashboard(user)||businessManager(user)));
@@ -131,7 +134,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
     if((read&&['/dashboard/qa-access','/dashboard/access'].includes(req.path))||['/dashboard/qa-permissions','/dashboard/page-permissions'].includes(req.path))return next();
     const report=read&&(req.path==='/dashboard'||/^\/dashboard\/records\/[^/]+\/pdf$/.test(req.path));
     req.pbbQa=report&&req.query.qa==='1';
-    const allowed=req.pbbQa?qaViewer(user):report?dashboardViewer(user):dashboard(user)||req.path==='/dashboard/config'&&configEditor(user);
+    const allowed=req.path==='/dashboard/qa-accounts'?qaOperator(user):req.pbbQa?qaViewer(user):report?dashboardViewer(user):dashboard(user)||req.path==='/dashboard/config'&&configEditor(user);
     if(!allowed)fail('Dashboard access denied.',403);
    }else {req.hasEmployee=employee(user,req.query.station!==undefined||req.query.account!==undefined?req.query:selectedHeader(req)||req.query);if(!require('./personalAccess').permitted(req.hasEmployee,'pbb.access',true))fail('PBB access denied.',403);}
    pruneIncomplete();
@@ -142,9 +145,9 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  qaPermissions.register(app,'/has-pbb-api/dashboard/qa-permissions',req=>req.hasUser);
  dashboardPermissions.register(app,'/has-pbb-api/dashboard/page-permissions',req=>req.hasUser);
  app.get('/has-pbb-api/dashboard/access',route((req,res)=>res.json({canAccess:dashboardViewer(req.hasUser)})));
- app.get('/has-pbb-api/dashboard/qa-accounts',route((req,res)=>res.json({...qaAccountPolicy(),accounts:qaAccountOptions()})));
- app.post('/has-pbb-api/dashboard/qa-accounts',route((req,res)=>res.json(saveQaAccounts(req.body))));
- app.get('/has-pbb-api/dashboard/qa-access',route((req,res)=>res.json({canAccess:qaViewer(req.hasUser)})));
+ app.get('/has-pbb-api/dashboard/qa-accounts',route((req,res)=>res.json({...qaAccountPolicy(),hidden:qaAccountPolicy().hidden.filter(scope=>!qaOperationScopes(req.hasUser)||qaOperationScopes(req.hasUser).some(value=>same(value,scope))),accounts:qaAccountOptions().filter(scope=>!qaOperationScopes(req.hasUser)||qaOperationScopes(req.hasUser).some(value=>same(value,scope)))})));
+ app.post('/has-pbb-api/dashboard/qa-accounts',route((req,res)=>res.json(saveQaAccounts(req.body,qaOperationScopes(req.hasUser)))));
+ app.get('/has-pbb-api/dashboard/qa-access',route((req,res)=>res.json({canAccess:qaViewer(req.hasUser),canView:qaViewer(req.hasUser),canOperate:qaOperator(req.hasUser)})));
  const configScopes=user=>require('./personalAccess').scopes(profiles.linked(user),'pbb.configure')||(employeePositions.normalize(profiles.linked(user)?.position)==='Business Manager'?[employeeAccounts.scope(employee(user))]:accounts(employee(user)));
  const requestedConfigScopes=(user,query={})=>{
   if(query.station===undefined&&query.account===undefined)return dashboard(user)?null:configScopes(user);
@@ -341,7 +344,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
     }
    }
   }
-  res.json({station:allowed?.station||station,account:allowed?.account||account,start,end,daily,scopes:allowed?[allowed]:scopes,byScope,...(req.pbbQa?{missing,canManageAccounts:dashboard(req.hasUser),accountVisibilityRevision:qaPolicy.revision}:{}),records:(req.pbbQa&&(station==='ALL'||account==='ALL')?[]:rows).map(({answers,signatures,evidence,...r})=>({...r,pdfAvailable:pdfAvailable(r,store.now()),operators:Object.fromEntries(Object.entries(signatures).map(([role,s])=>[role,s.name]))}))});
+  res.json({station:allowed?.station||station,account:allowed?.account||account,start,end,daily,scopes:allowed?[allowed]:scopes,byScope,...(req.pbbQa?{missing,canManageAccounts:qaOperator(req.hasUser),accountVisibilityRevision:qaPolicy.revision}:{}),records:(req.pbbQa&&(station==='ALL'||account==='ALL')?[]:rows).map(({answers,signatures,evidence,...r})=>({...r,pdfAvailable:pdfAvailable(r,store.now()),operators:Object.fromEntries(Object.entries(signatures).map(([role,s])=>[role,s.name]))}))});
  }));
  let backfillQueue=Promise.resolve(),closed=false;
  function backfillPdfTimes(scope,month){

@@ -1,22 +1,2 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import vm from 'node:vm';
-import {parseHTML} from 'linkedom';
-test('Role dialog shows account choices and saves the checked range for the selected role',async()=>{
- const {window,document}=parseHTML('<html><head></head><body><button id="hr-permissions">Role permissions</button></body></html>');
- Object.defineProperty(window.HTMLElement.prototype,'elements',{configurable:true,get(){return Object.fromEntries([...this.querySelectorAll('[name]')].map(node=>[node.getAttribute('name'),node]));}});
- Object.defineProperty(window.HTMLSelectElement.prototype,'value',{configurable:true,get(){return this.querySelector('option[selected]')?.getAttribute('value')||this.querySelector('option')?.getAttribute('value')||'';},set(value){for(const option of this.querySelectorAll('option')){if(option.getAttribute('value')===value)option.setAttribute('selected','');else option.removeAttribute('selected');}}});
- const create=document.createElement.bind(document);document.createElement=name=>{const node=create(name);if(name==='dialog'){node.showModal=()=>node.setAttribute('open','');node.close=()=>node.removeAttribute('open');}return node;};
- const choices=[{station:'LAX',account:'MU'},{station:'LAX',account:'NZ'},{station:'SEA',account:'AS'}];
- const state={revision:0,overrides:{},catalog:[{key:'report.da',label:'Daily Flight Activity',scope:'Selected account'}],accounts:choices,roles:[{role:'Business Manager',permissions:{'report.da':true},accountAccess:{mode:'selected',accounts:[choices[1]]}},{role:'Agent',permissions:{'report.da':false},accountAccess:{mode:'assigned',accounts:[]}}]};
- const submissions=[];const auth={currentUser:{getIdToken:async()=>'fixture-token'},onAuthStateChanged(){}};
- Object.defineProperty(window.HTMLInputElement.prototype,'checked',{configurable:true,get(){return this.hasAttribute('checked');},set(value){if(value)this.setAttribute('checked','');else this.removeAttribute('checked');}});
- const context={window:{firebase:{apps:[{}]},dispatchEvent:()=>true},document,firebase:{auth:()=>auth},Option:function(text,value){const option=create('option');option.textContent=text;option.setAttribute('value',value);return option;},CustomEvent:window.CustomEvent,fetch:async(_url,options)=>{if(options.method==='POST')submissions.push(JSON.parse(options.body));return {ok:true,json:async()=>state};}};
- vm.runInNewContext(fs.readFileSync('migration-runtime/has/public/role-permissions.js','utf8'),context);
- document.getElementById('hr-permissions').click();await new Promise(resolve=>setImmediate(resolve));
- const dialog=document.querySelector('dialog'),form=dialog.querySelector('form');assert(dialog.hasAttribute('open'));assert.equal(form.elements.accountAccessMode.value,'selected');assert.equal(dialog.querySelectorAll('[data-role-scope]').length,3);assert.equal(dialog.querySelector('[data-role-scope]').closest('fieldset').querySelector('legend').textContent,'LAX');
- for(const check of dialog.querySelectorAll('[data-role-scope]'))check.checked=JSON.parse(check.dataset.roleScope).station==='SEA';
- await form.onsubmit({preventDefault(){}});assert.deepEqual(submissions[0].accountAccess,{mode:'selected',accounts:[choices[2]]});assert.equal(submissions[0].role,'Business Manager');
- form.elements.role.value='Agent';form.elements.role.onchange();assert.equal(form.elements.accountAccessMode.value,'assigned');assert.equal(dialog.querySelector('.role-scope-selection').hidden,true);
-});
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import {parseHTML} from 'linkedom';
+test('legacy Role permissions entry opens the unified Role defaults editor',()=>{const {window,document}=parseHTML('<html><head></head><body><button id="hr-permissions">Role permissions</button></body></html>');Object.defineProperty(window.HTMLElement.prototype,'elements',{configurable:true,get(){return Object.fromEntries([...this.querySelectorAll('[name]')].map(node=>[node.getAttribute('name'),node]));}});const events=[];vm.runInNewContext(fs.readFileSync('migration-runtime/has/public/role-permissions.js','utf8'),{window:{firebase:{apps:[{}]},personalAccessStarted:true,dispatchEvent:event=>events.push(event)},document,firebase:{auth:()=>({onAuthStateChanged(){}})},CustomEvent:window.CustomEvent});document.getElementById('hr-permissions').click();assert.equal(events.length,1);assert.equal(events[0].type,'personal-access-open');assert.equal(events[0].detail.mode,'role');assert(!document.querySelector('dialog').hasAttribute('open'));});
