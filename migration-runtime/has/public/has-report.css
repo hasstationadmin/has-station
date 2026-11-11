@@ -83,8 +83,6 @@ body[data-workspace-page="has-report"] .profile-sidebar :is(a[href="/has-report"
 @media(prefers-reduced-motion:reduce){.workspace-glass.profile-page .report-category-sidebar #report-category-navigation>button{transition:none;transform:none}}
 
 /* Missing DA fields are marked without moving focus or dimming other cells. */
-.report-sheet[data-kind="da"] td.da-missing{background:#fff3cd!important;box-shadow:inset 0 0 0 2px #e3ac36}
-.report-sheet[data-kind="da"] td.da-missing:focus-within{box-shadow:inset 0 0 0 2px #d2961d}
 
 body[data-workspace-page="has-report"] .profile-sidebar>.sidebar-caption{display:none!important}
 

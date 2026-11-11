@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261111T011552731949Z",
+  "capturedAtUTC": "20261111T011924705753Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -339,9 +339,9 @@
     "migration-runtime/has/public/has-report-math.js": "7aac758a4f093e72f0980cc56d5c966c7cf6b3484eed37f998463c657eac08fc",
     "migration-runtime/has/public/has-report-mobile.css": "3441f9131f1179783805ae1a69d698db304c64a493dcb61117c7aeeedeb1898f",
     "migration-runtime/has/public/has-report-mobile.js": "8ff919a1c884acb90712fef70b16f775c947e23e53be5704309cc40c127df234",
-    "migration-runtime/has/public/has-report.css": "b216743eaba14118b019068a3beb97fcd2b26a40a95c8f9a7322182b3d326fb2",
-    "migration-runtime/has/public/has-report.html": "45de48063fde9161c4105a18790dc49a23e408a12672b1447d29bab141866a69",
-    "migration-runtime/has/public/has-report.js": "72da7df6d1c3b14e3bfcbadd66040dfbe1f9378f56d881fd1028cbf510b9d7d8",
+    "migration-runtime/has/public/has-report.css": "90eb7dd68ec72c10310549b207393e73f99e5b6db2341d84775d252eb8af75e8",
+    "migration-runtime/has/public/has-report.html": "7d3fb0dd4e99409f7facf40592d29414ea4cdb3eebc71d387010dabd563f2998",
+    "migration-runtime/has/public/has-report.js": "837aa788d2e013fa68c58af2af5ea937e4bd00fb7e9b967375069c70e51b1330",
     "migration-runtime/has/public/has-word-reports.css": "9b33f75b976a93a374bca5608d7fa2702f668728d424f04e63b4e8ff8de52e4a",
     "migration-runtime/has/public/has-word-reports.js": "3472d168ebcc2353302944f3c4949dbe2902515104f77f773c4ea4ae43a47f0b",
     "migration-runtime/has/public/home-auth.js": "12af18a694098c37e8b6c3acf571ca1b79307c0d0283d4e5eb96a0ca9ff582df",
