@@ -1,7 +1,8 @@
 (() => {
  window.watchHasReport=({path,onRevision,onError})=>{
-  let stopped=false,controller,reconnect,poll,watchdog,backoff=1000;
-  const check=async()=>{try{const state=await window.hasReportRequest(path+'/updates');if(!stopped)onRevision(state);}catch(error){if(!stopped)onError?.(error);}};
+  let stopped=false,controller,reconnect,poll,watchdog,backoff=1000,lastSignature,checking=false;
+  const deliver=state=>{const signature=JSON.stringify(state);if(stopped||signature===lastSignature)return;lastSignature=signature;onRevision(state)};
+  const check=async()=>{if(stopped||checking)return;checking=true;try{deliver(await window.hasReportRequest(path+'/updates'));}catch(error){if(!stopped)onError?.(error);}finally{checking=false}};
   function fallback(){if(!poll){void check();poll=setInterval(check,10000);}}
   async function connect(){
    if(stopped)return;controller=new AbortController();
@@ -13,7 +14,7 @@
     clearInterval(poll);poll=null;backoff=1000;
     const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
     while(!stopped){const {done,value}=await reader.read();if(done)throw Error('Live connection ended.');wake();buffer=(buffer+decoder.decode(value,{stream:true})).replace(/\r\n/g,'\n');if(buffer.length>65536)throw Error('Invalid live update.');let boundary;
-     while((boundary=buffer.indexOf('\n\n'))>=0){const frame=buffer.slice(0,boundary);buffer=buffer.slice(boundary+2);const lines=frame.split('\n');if(lines.some(line=>line==='event: revision')){const data=lines.filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trim()).join('\n');if(data)onRevision(JSON.parse(data));}}
+     while((boundary=buffer.indexOf('\n\n'))>=0){const frame=buffer.slice(0,boundary);buffer=buffer.slice(boundary+2);const lines=frame.split('\n');if(lines.some(line=>line==='event: revision')){const data=lines.filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trim()).join('\n');if(data)deliver(JSON.parse(data));}}
     }
    }catch(error){if(!stopped){onError?.(error);if(!stopped){fallback();reconnect=setTimeout(connect,backoff);backoff=Math.min(backoff*2,30000);}}}
    finally{clearTimeout(watchdog);controller?.abort();}
