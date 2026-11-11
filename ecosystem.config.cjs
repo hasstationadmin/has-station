@@ -8,7 +8,7 @@ module.exports = {
     exec_mode: 'fork',
     env: { NODE_ENV: 'production' },
     // Workbook processing needs RSS headroom above the bounded V8 heap.
-    max_memory_restart: '1536M',
+    max_memory_restart: '10G',
     restart_delay: 3000,
     time: true,
   }],

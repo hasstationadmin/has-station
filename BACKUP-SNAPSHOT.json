@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261111T042436636798Z",
+  "capturedAtUTC": "20261111T043437344425Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -13,7 +13,7 @@
     "docs/security-audit/EVIDENCE-AND-GAPS.md": "49a96004a82f5173a3891efc120e17b6172a0ac27817b93eaa9ee62e9b312a1d",
     "docs/security-audit/POLICY.md": "5294bb5331cc9f2a8b79b86618bffcb6a7bc4fdcdc3348c0e1a725a4cf7b968b",
     "docs/security-audit/README.zh-CN.md": "2a61469cae4d3039540e2325952b32b061e77fae5ea8ea5336352936e569570d",
-    "ecosystem.config.cjs": "1e678a7b1d4e6ad951ad39777981bac8d4f3187c4084582afea19f3cea55f04d",
+    "ecosystem.config.cjs": "88ba858bf9731c53ecb000adec485ce48adedb42f9834e6ed1aca7e47d0a512a",
     "migration-runtime/assets/has-pbb/templates/arrival-2026.pdf": "ed89f145f33b85fe5db3d11d9fe033dd592e2b4c6bf038dbeb240e1ddd2c6842",
     "migration-runtime/assets/has-pbb/templates/departure-2026.pdf": "5f30c0b2a11174a16cd9d8b6e706dfb705a64c2436eb0b41cc50b70c9b20398f",
     "migration-runtime/assets/has-pbb/templates/hallmark-logo.jpg": "7b205192459199818025f456e4e81cd558d60868a6de4311ce6c104d4cd3e38b",
