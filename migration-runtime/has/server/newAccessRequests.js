@@ -37,6 +37,7 @@ function createNewAccessStore({employees,profiles,now=()=>new Date()}){
   return {name,eid,...scope,email,position};
  };
  return {db,get,read,autoComplete,
+  canCheckAccount(user){const e=employee(user);if(!canCreate(e)&&!administrator(user,e))fail('Only request creators and administrators can check sign-in accounts.',403);},
   transferOptions(user,id){const e=employee(user),r=get(id);if(r.status!=='pending'||!reviewer(r,user,e))fail('Only the current reviewer can transfer this request.',403);return {revision:r.revision,people:employees.get().employees.filter(person=>person.name&&!person.accountDisabled&&person.id!==e.id&&person.id!==r.employee.id).map(person=>({id:person.id,name:person.name,position:person.position,station:accounts.isHeadquarter(person)?'HQ':person.station,account:accounts.isHeadquarter(person)?'HQ':person.account,...require('./requestPerson')(person,employees)}))};},
   list(user){autoComplete();const e=employee(user);return {employee:{id:e.id,name:e.name,...require('./requestPerson')(e,employees),position:e.position,...accounts.scope(e)},canCreate:canCreate(e),canManageRequests:Boolean(administrator(user,e)),requests:db.prepare('SELECT data FROM new_access_requests ORDER BY rowid DESC').all().map(row=>JSON.parse(row.data)).filter(r=>visible(r,user,e)).map(r=>view(r,user,e))};},
   create:db.transaction((user,body)=>{
@@ -96,12 +97,13 @@ function createNewAccessStore({employees,profiles,now=()=>new Date()}){
   })
  };
 }
-function registerNewAccess(app,{employees,profiles,authenticate,now}){
+function registerNewAccess(app,{employees,profiles,authenticate,now,firebaseDirectory}){
  const store=createNewAccessStore({employees,profiles,now});
  require('./approvalPush').attachPush(store,{db:employees.db,source:'new_access',read:(user,id)=>store.read(user,id),name:'New Access Request'});
  app.use('/new-access-api',require('express').json({limit:'16kb'}),async(req,res,next)=>{res.set('Cache-Control','private, no-store');try{req.newAccessUser=await authenticate(req);next();}catch{res.status(401).json({error:'Sign in required.'});}});
- const handle=fn=>(req,res)=>{try{res.json(fn(req));}catch(e){res.status(e.status||400).json({error:e.message});}};
+ const handle=fn=>async(req,res)=>{try{res.json(await fn(req));}catch(e){res.status(e.status||400).json({error:e.message});}};
  app.get('/new-access-api',handle(req=>store.list(req.newAccessUser)));
+ app.post('/new-access-api/check-account',handle(async req=>{store.canCheckAccount(req.newAccessUser);const identifier=normalize(req.body?.identifier);if(!identifier||identifier.length>254||/[\s<>\x00-\x1f]/.test(identifier))fail('Enter a valid sign-in ID.');const local=(employees.getAll?.()||employees.get()).employees.some(row=>[normalize(row.loginId),normalize(row.username)].includes(identifier));let user=null;if(identifier.includes('@')){firebaseDirectory||=require('./firebaseDirectory').createFirebaseDirectory();user=await firebaseDirectory.getByEmail(identifier);}return {exists:local||Boolean(user),disabled:Boolean(user?.disabled)};}));
  app.post('/new-access-api',handle(req=>store.create(req.newAccessUser,req.body)));
  app.get('/new-access-api/:id',handle(req=>store.read(req.newAccessUser,req.params.id)));
  app.get('/new-access-api/:id/transfer-options',handle(req=>store.transferOptions(req.newAccessUser,req.params.id)));
