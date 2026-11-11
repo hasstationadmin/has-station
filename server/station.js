@@ -15,6 +15,7 @@ import { createAuthenticator, createPasskeyAuthenticator } from './authenticatio
 import { sensitiveOperation } from './security-policy.js';
 import { createSecurityMailer } from './security-mail.js';
 import { createPasskeyStore } from './passkey-store.js';
+import { createEmployeeEnrollmentPolicy } from './employee-enrollment-policy.js';
 import { passkeyRoutes, passkeyToken } from './passkey-routes.js';
 import { createRolePermissions } from './role-permissions.js';
 
@@ -63,7 +64,7 @@ const isSecurityPrivileged = user => {
   const row = employees.get().employees.find(person => !person.mergedInto && (person.id === id || String(person.loginId || '').toLowerCase() === String(user.email || '').toLowerCase()));
   return Boolean(row && !['Agent','Lead'].includes(require('./has/public/employee-positions').normalize(row.position)));
 };
-const passkeys = createPasskeyStore({ filename: path.join(data, 'passkeys.db'), origin, isPrivileged: isSecurityPrivileged });
+const passkeys = createPasskeyStore({ filename: path.join(data, 'passkeys.db'), origin, isPrivileged: isSecurityPrivileged, allowInitialEnrollment: createEmployeeEnrollmentPolicy({ employees, accountStatus, isOwner: require('./has/server/serverOwners').isOwner }) });
 const securityMailer = createSecurityMailer({ store: passkeys, firebase });
 const passwordAuthenticate = createPasskeyAuthenticator(primaryAuthenticate, passkeys, passkeyToken);
 const mufcFirebase=getAuth(initializeApp({projectId:publicConfig.projectId,credential:cert(JSON.parse(fs.readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS,'utf8')))},'mufc-sso'));

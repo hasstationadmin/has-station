@@ -96,10 +96,10 @@ function device() {
     },
   };
 }
-function fixture(privileged = false) {
+function fixture(privileged = false, allowInitialEnrollment = () => false) {
   let now = Date.now();
   const user = { uid: 'user-a', email: 'staff@example.invalid', emailVerified: true, authTime: Math.floor(now/1000) };
-  const store = createPasskeyStore({ filename: ':memory:', origin, now: () => now, isPrivileged: () => privileged });
+  const store = createPasskeyStore({ filename: ':memory:', origin, now: () => now, isPrivileged: () => privileged, allowInitialEnrollment });
   const flow = 'browser-a';
   const enrollAuthenticator = async () => {
     store.authorizeEnrollment(user.uid,'hr-operator','In-person verification; ticket TEST-LEGACY-MIGRATION');
@@ -350,3 +350,10 @@ test('HTTP routes enforce primary auth, CSRF, cookie flags and second step on bu
   const recovery=f.store.recover(f.user,first.recoveryCodes[0]);
   assert.equal((await fetch(base+'/business-api',{headers:{...headers,Cookie:'__Host-has_passkey='+recovery.token}})).status,401);
 });
+
+test('managed employee can create a first passkey without a separate grant and creation still completes real WebAuthn verification',async t=>{const f=fixture(false,()=>true);t.after(()=>f.store.close());f.user.provider='password';assert.equal(f.store.status(f.user,'').enrollmentApproved,true);const d=device(),request=await f.store.registrationOptions(f.user,f.flow,'');const result=await f.store.register(f.user,f.flow,'',{requestId:request.requestId,response:d.register(request.options),name:'Employee phone'});assert.equal(f.store.validSession(f.user,result.token),true);assert.equal(f.store.db.prepare('SELECT COUNT(*) AS n FROM passkey_enrollment_grants').get().n,0);assert.equal(f.store.db.prepare("SELECT COUNT(*) AS n FROM passkey_audit WHERE action='employee_account_first_enrollment'").get().n,1);await assert.rejects(f.store.registrationOptions(f.user,f.flow,''),{code:'PASSKEY_REAUTH_REQUIRED'});});
+
+test('initial enrollment policy rejects unverified, stale, unknown, prior-enrolled and reset accounts',async t=>{const f=fixture(false,()=>true);t.after(()=>f.store.close());f.user.provider='password';f.user.emailVerified=false;assert.equal(f.store.status(f.user,'').enrollmentApproved,false);await assert.rejects(f.store.registrationOptions(f.user,f.flow,''),{code:'ENROLLMENT_APPROVAL_REQUIRED'});f.user.emailVerified=true;f.advance(301000);await assert.rejects(f.store.registrationOptions(f.user,f.flow,''),{code:'REAUTH_REQUIRED'});f.user.authTime+=302;f.store.db.prepare("INSERT INTO passkey_audit(uid,action,actor,at) VALUES(?,'passkey_registered',?,?)").run(f.user.uid,f.user.uid,Date.now());assert.equal(f.store.status(f.user,'').enrollmentApproved,false);await assert.rejects(f.store.registrationOptions(f.user,f.flow,''),{code:'ENROLLMENT_APPROVAL_REQUIRED'});f.store.db.prepare('DELETE FROM passkey_audit').run();f.store.db.prepare('INSERT INTO passkey_accounts(uid,epoch,reset_after) VALUES(?,1,1)').run(f.user.uid);assert.equal(f.store.status(f.user,'').enrollmentApproved,false);});
+
+test('employee eligibility is rechecked after enrollment begins',async t=>{let eligible=true;const f=fixture(false,()=>eligible);t.after(()=>f.store.close());f.user.provider='password';const d=device(),request=await f.store.registrationOptions(f.user,f.flow,'');eligible=false;await assert.rejects(f.store.register(f.user,f.flow,'',{requestId:request.requestId,response:d.register(request.options),name:'Phone'}),{code:'ENROLLMENT_APPROVAL_REQUIRED'});assert.equal(f.store.status(f.user,'').enrolled,false);f.user.enrollmentApproved=true;assert.equal(f.store.status(f.user,'').enrollmentApproved,false);});
+

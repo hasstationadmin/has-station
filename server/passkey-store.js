@@ -7,7 +7,7 @@ export const reject = (message, status = 400, code = 'PASSKEY_ERROR') => { throw
 
 const hash = value => crypto.createHash('sha256').update(String(value)).digest('hex');
 const random = () => crypto.randomBytes(32).toString('base64url');
-export function createPasskeyStore({ filename, origin, now = Date.now, isPrivileged = () => false }) {
+export function createPasskeyStore({ filename, origin, now = Date.now, isPrivileged = () => false, allowInitialEnrollment = () => false }) {
   const rpID = new URL(origin).hostname;
   const db = new Database(filename);
   if (filename !== ':memory:') fs.chmodSync(filename, 0o600);
@@ -119,6 +119,11 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
     checkEpoch(user, row);
     return row;
   }
+  function initialEnrollmentAllowed(user) {
+    return user.provider === 'password' && user.emailVerified === true && resetAfter(user.uid) === 0 &&
+      !credentials(user.uid).length && !db.prepare("SELECT 1 FROM passkey_audit WHERE uid=? AND action='passkey_registered' LIMIT 1").get(user.uid) &&
+      allowInitialEnrollment(user) === true;
+  }
   function registrationAccess(user, token) {
     allowed(user);
     const row = session(user, token);
@@ -126,7 +131,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
     if (credentials(user.uid).length) return recentFactor(user, token);
     fresh(user);
     const grant = db.prepare('SELECT 1 FROM passkey_enrollment_grants WHERE uid=? AND expires>?').get(user.uid, now());
-    if (!grant) reject('Your administrator must verify your employee identity and authorize first-time passkey setup. No phone number is needed.', 403, 'ENROLLMENT_APPROVAL_REQUIRED');
+    if (!grant && !initialEnrollmentAllowed(user)) reject('Your administrator must verify your employee identity and authorize first-time passkey setup. No phone number is needed.', 403, 'ENROLLMENT_APPROVAL_REQUIRED');
   }
   return {
     db, close: () => db.close(),
@@ -158,7 +163,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
       const row = session(user, token);
       const enrolled = credentials(user.uid).length > 0;
       const authenticator = false;
-      return { enrolled, authenticator, enrollmentApproved: Boolean(db.prepare('SELECT 1 FROM passkey_enrollment_grants WHERE uid=? AND expires>?').get(user.uid,now())), recentPasskey: Boolean(row?.factor === 'passkey' && row.verified_at + 300000 > now()), credentialIds: credentials(user.uid).map(item => item.id), verified: ['full', 'passwordless'].includes(row?.kind) && row.factor === 'passkey', recovery: row?.kind === 'recovery', needsReauthentication: !row && (user.provider === 'passkey' || !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300), emailVerified: user.emailVerified === true };
+      return { enrolled, authenticator, enrollmentApproved: Boolean(db.prepare('SELECT 1 FROM passkey_enrollment_grants WHERE uid=? AND expires>?').get(user.uid,now())) || initialEnrollmentAllowed(user), recentPasskey: Boolean(row?.factor === 'passkey' && row.verified_at + 300000 > now()), credentialIds: credentials(user.uid).map(item => item.id), verified: ['full', 'passwordless'].includes(row?.kind) && row.factor === 'passkey', recovery: row?.kind === 'recovery', needsReauthentication: !row && (user.provider === 'passkey' || !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300), emailVerified: user.emailVerified === true };
     },
     async loginOptions(flow) {
       const options = await generateAuthenticationOptions({ rpID, userVerification: 'required', timeout: 60000 });
@@ -214,10 +219,12 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
         const previous = session(user, token);
         // A recovery assertion authorizes replacement, never continued use of lost keys.
         if (previous?.kind === 'recovery') db.prepare('DELETE FROM passkey_credentials WHERE uid=?').run(user.uid);
+        const initialEnrollmentAllowedBeforeInsert = !hadCredentials && initialEnrollmentAllowed(user);
         const { credential } = result.registrationInfo;
         if (db.prepare('SELECT 1 FROM passkey_credentials WHERE id=?').get(credential.id)) reject('This passkey is already registered.');
         db.prepare('INSERT INTO passkey_credentials(id,uid,public_key,counter,transports,name,created,last_used) VALUES(?,?,?,?,?,?,?,NULL)').run(credential.id, user.uid, Buffer.from(credential.publicKey), credential.counter, JSON.stringify(credential.transports || []), String(body.name || 'Passkey').trim().slice(0,80) || 'Passkey', now());
         db.prepare('UPDATE passkey_credentials SET device_type=?,backed_up=?,user_verified=1 WHERE id=?').run(result.registrationInfo.credentialDeviceType || 'unknown', result.registrationInfo.credentialBackedUp ? 1 : 0, credential.id);
+        if (!hadCredentials && initialEnrollmentAllowedBeforeInsert) audit(user.uid, 'employee_account_first_enrollment');
         audit(user.uid, 'passkey_registered');
         let recoveryCodes = hadCredentials ? undefined : rotate(user);
         db.prepare('UPDATE passkey_enrollment_history SET used_at=? WHERE uid=? AND expires=(SELECT expires FROM passkey_enrollment_grants WHERE uid=?) AND used_at IS NULL').run(now(),user.uid,user.uid);
