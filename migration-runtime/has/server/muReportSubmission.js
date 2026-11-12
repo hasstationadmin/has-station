@@ -29,9 +29,15 @@ function createPilot({source,scope={station:'LAX',account:'MU'},db=source.databa
  const reviewed=j=>Boolean(j?.status==='submitted'&&db.prepare('SELECT status FROM finance_review_events WHERE submission_id=? ORDER BY id DESC LIMIT 1').get(j.submission_id)?.status==='reviewed');
  function revisionRequest(job){
   if(!job||['processing','scheduled'].includes(job.status))return null;
-  if(job.status==='submitted')return db.prepare("SELECT id,notes,reviewer,at,status FROM finance_review_events WHERE submission_id=? ORDER BY id DESC LIMIT 1").get(job.submission_id);
-  if(!db.prepare("SELECT 1 FROM sqlite_master WHERE name='finance_revision_requests'").get())return null;
-  return db.prepare("SELECT e.id,e.notes,e.reviewer,e.at,e.status FROM finance_revision_requests r JOIN finance_submissions s ON s.id=r.submission_id JOIN finance_review_events e ON e.submission_id=s.id WHERE r.resolved_by IS NULL AND s.station=? AND s.account=? AND s.month=? AND s.kind=? AND (s.kind='rechargeable' OR json_extract(s.snapshot,'$.reportingPeriod.week')=?) ORDER BY e.id DESC LIMIT 1").get(scope.station,scope.account,job.month,job.kind,job.period);
+  const hasRequests=Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE name='finance_revision_requests'").get());
+  let revision;
+  if(job.status==='submitted')revision=db.prepare("SELECT id,notes,reviewer,at,status FROM finance_review_events WHERE submission_id=? ORDER BY id DESC LIMIT 1").get(job.submission_id);
+  else if(hasRequests)revision=db.prepare("SELECT e.id,e.notes,e.reviewer,e.at,e.status FROM finance_revision_requests r JOIN finance_submissions s ON s.id=r.submission_id JOIN finance_review_events e ON e.submission_id=s.id WHERE r.resolved_by IS NULL AND s.station=? AND s.account=? AND s.month=? AND s.kind=? AND (s.kind='rechargeable' OR json_extract(s.snapshot,'$.reportingPeriod.week')=?) ORDER BY e.id DESC LIMIT 1").get(scope.station,scope.account,job.month,job.kind,job.period);
+  if(revision?.status==='revision-requested'&&hasRequests&&db.prepare("SELECT 1 FROM sqlite_master WHERE name='finance_revision_targets'").get()){
+   const request=db.prepare("SELECT t.targets FROM finance_revision_requests r LEFT JOIN finance_revision_targets t ON t.request_id=r.id JOIN finance_submissions s ON s.id=r.submission_id WHERE r.resolved_by IS NULL AND s.station=? AND s.account=? AND s.month=? AND s.kind=? AND (s.kind='rechargeable' OR json_extract(s.snapshot,'$.reportingPeriod.week')=?) ORDER BY r.at DESC,r.event_count DESC LIMIT 1").get(scope.station,scope.account,job.month,job.kind,job.period);
+   revision.targets=JSON.parse(request?.targets||'[]');
+  }
+  return revision;
  }
  const needsRevision=j=>revisionRequest(j)?.status==='revision-requested';
  const locked=j=>j&&(reviewed(j)||j.status==='processing'||j.status==='scheduled'&&Date.parse(j.due_at)<=now().getTime());

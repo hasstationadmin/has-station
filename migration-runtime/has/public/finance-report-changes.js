@@ -16,6 +16,13 @@
   else root.append(el('p','These edits predate detailed change tracking; their exact authors and edit times were not recorded.','finance-live-copy'));
   return root;
  }
- function highlight(root,selected){for(const change of selected?.changesAfterReview?.net||[]){const address=/^cells\.([A-Z]+\d+)$/.exec(change.field)?.[1];if(!address)continue;const cell=root.querySelector('[data-cell="'+address+'"]');if(cell){cell.classList.add('finance-changed-cell');cell.title='Changed after review: '+value(change.before)+' → '+value(change.after);}}}
+ function highlight(root,selected){for(const change of selected?.changesAfterReview?.net||[]){const address=/^cells\.([A-Z]+\d+)$/.exec(change.field)?.[1];if(!address)continue;const cell=root.querySelector('[data-cell="'+address+'"]');if(cell){cell.classList.add('finance-changed-cell');cell.title='Changed after review: '+value(change.before)+' → '+value(change.after);}}
+  for(const change of selected?.revisionCorrections||[]){
+   const cell=root.querySelector('[data-source-cell="'+change.address+'"],[data-cell="'+change.address+'"]');if(!cell)continue;
+   cell.classList.add(change.changed?'finance-corrected-cell':'finance-revision-unchanged-cell');
+   cell.title=(change.changed?'Corrected after revision':'Resubmitted · Value unchanged')+'\n'+change.label+'\n'+value(change.before)+' → '+value(change.after)+'\n'+change.reason;
+   cell.setAttribute('aria-description',cell.title);
+  }
+ }
  window.FinanceReportChanges={render,highlight};
 })();

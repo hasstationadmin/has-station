@@ -28,7 +28,40 @@ let current,data,panel,panelRail,table,message,stopWatch,clock,pending=false,inv
   if(current.kind==='wwh')for(const period of data.weeks){const cell=current.host?.querySelector('[data-cell="A'+(period.week+4)+'"]');if(cell){const job={...period.wwh,kind:'wwh'};placeMarker(cell,checkbox(job,'Submit WWH Week '+period.week,()=>mark({kind:'wwh',week:period.week,checked:!checked(job)}),{allowed:job.allowed}))}}
   if(current.kind==='da')for(const period of data.weeks)for(const day of period.da.days){const block=current.model?.days.find(d=>d.day===day.day),cell=block&&current.host?.querySelector('[data-cell="A'+block.start+'"]');if(cell){const job={...period.da,kind:'da'};placeMarker(cell,checkbox(job,'Confirm DA day '+day.day,()=>mark({kind:'da',day:day.day,checked:!day.checked}),{allowed:job.allowed,value:!job.revisionRequested&&day.checked,showTimer:false}))}}
   if(current.kind==='rechargeable'){const download=[...current.host.querySelectorAll(':scope > button')].find(b=>['Download','Download Excel'].includes(b.textContent)),wrap=checkbox({...data.rechargeable,kind:'rechargeable'},'Monthly Submit',monthly,{allowed:data.rechargeable.allowed});wrap.classList.add('mu-pilot-monthly');wrap.classList.toggle('is-completed',data.rechargeable.status==='submitted');wrap.querySelector('button').append(el('span',data.rechargeable.revisionRequested?'Resubmit':data.rechargeable.reviewed?'Reviewed':data.rechargeable.status==='submitted'?'Sent':'Monthly Submit'));if(download)download.after(wrap)}
-  window.hasReportMobile?.enhance(current);window.muReportAttachments?.attach(panel,route(current),()=>refresh());layout();tickLabels();revisionNotice();
+  window.hasReportMobile?.enhance(current);window.muReportAttachments?.attach(panel,route(current),()=>refresh());layout();tickLabels();paintRevisionTargets();revisionNotice();
+ }
+ function clearRevisionTargets(){
+  for(const marker of document.querySelectorAll('[data-revision-cell-hint]'))marker.remove();
+  for(const cell of document.querySelectorAll('.mu-cell-needs-fix'))cell.classList.remove('mu-cell-needs-fix');
+ }
+ function paintRevisionTargets(){
+  clearRevisionTargets();
+  if(!data||!current?.host||!['da','wwh'].includes(current.kind))return;
+  for(const period of data.weeks){
+   const job=period[current.kind];
+   if(!job?.revisionRequested)continue;
+   for(const target of job.revisionRequest?.targets||[]){
+    let address=target.address;
+    if(current.kind==='da'&&target.day!=null){
+     const day=current.model?.days.find(day=>day.day===target.day);
+     if(!day||day.start+target.dayOffset>day.end)continue;
+     address=target.column+(day.start+target.dayOffset);
+    }
+    const cell=current.host.querySelector('[data-cell="'+(current.kind==='wwh'&&address==='B54'?'A54':address)+'"]');
+    if(!cell)continue;
+    cell.classList.add('mu-cell-needs-fix');
+    const hint=el('button','!','mu-cell-fix-hint');hint.type='button';hint.dataset.revisionCellHint='true';
+    hint.setAttribute('aria-label','Need to fix · '+target.label);hint.title='Need to fix · '+target.label+'\n'+job.revisionRequest.notes;
+    hint.onclick=()=>{
+     const dialog=el('dialog',undefined,'mu-revision-dialog mu-revision-cell-dialog');
+     dialog.append(el('h2','Need to fix'),el('p',target.label,'mu-revision-help'));
+     const detail=el('section');detail.append(el('strong','Value flagged by Finance: '+target.value),el('p',job.revisionRequest.notes),el('small',job.revisionRequest.reviewer));dialog.append(detail);
+     const close=el('button','Continue editing');close.type='button';close.onclick=()=>dialog.close();dialog.append(close);
+     dialog.addEventListener('close',()=>{dialog.remove();cell.querySelector('input,textarea,select')?.focus()},{once:true});document.body.append(dialog);dialog.showModal();
+    };
+    cell.append(hint);
+   }
+  }
  }
  function tickLabels(){}
 
@@ -36,8 +69,8 @@ let current,data,panel,panelRail,table,message,stopWatch,clock,pending=false,inv
  async function mark(body){if(data){const job=body.kind==='rechargeable'?data.rechargeable:data.weeks.find(p=>body.day!==undefined?body.day>=p.from&&body.day<=p.to:p.week===body.week)?.[body.kind];if(job?.revisionRequested){body={...body,checked:true};if(body.day!==undefined){body.week=data.weeks.find(p=>body.day>=p.from&&body.day<=p.to).week;delete body.day;}}}if(pending||!current||!data)return;const selected=current;pending=true;notice('');paint();try{if(body.checked)await selected.beforeMark?.();if(current!==selected||!data)throw Error('The selected report changed. Confirm the check in the current report.');await window.hasReportRequest(route(selected)+'/mark',{...body,revision:data.revision});if(current===selected)await refresh()}catch(error){if(current===selected){notice(error.message);await refresh()}}finally{pending=false;paint()}}
  function monthly(){if(window.hasStationMobileReports)return;return mark({kind:'rechargeable',checked:!checked(data.rechargeable)})}
  function attach(options){if(!supports(options.scope)||!['wwh','da','rechargeable'].includes(options.kind)){hide();return}if(current&&current.scope.account!==options.scope.account)hide();const changed=!current||current.month!==options.month,viewChanged=changed||current?.kind!==options.kind||current?.host!==options.host||current?.model!==options.model;if(changed||current?.kind!==options.kind||current?.host!==options.host)clearColumn();current=options;ensurePanel();if(changed){data=null;lastStateSignature=null;lastToken=null;stopWatch?.();stopWatch=window.watchHasReport?.({path:route(options)+'/live',onRevision:state=>{if(lastToken===state.revision||data?.liveRevision===state.revision){lastToken=state.revision;return}lastToken=state.revision;clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>void refresh(),100)},onError:error=>{if(error.status===403)hide()}})}if(changed||!data)void refresh();else if(viewChanged)paint();if(!clock)clock=setInterval(tickLabels,1000)}
- function hide(){window.hasReportMobile?.hide();mobileTab?.remove();mobileShade?.remove();mobileTab=null;mobileShade=null;mobileOpen=false;document.body.classList.remove('mu-pilot-mobile','mu-pilot-mobile-open');window.muReportAttachments?.hide();document.body.classList.remove('mu-pilot-side');clearColumn();++requestGeneration;current=null;data=null;lastStateSignature=null;refreshInFlight=null;stopWatch?.();stopWatch=null;clearInterval(clock);clock=null;clearTimeout(refreshTimer);clearTimeout(editTimer);panelObserver?.disconnect();panelRail?.remove();panelRail=null;panel=null;document.querySelector('.report-shell')?.classList.remove('mu-pilot-enabled');for(const marker of document.querySelectorAll('[data-mu-pilot-marker]'))marker.remove()}
- function edited(event){if(!current||!data||invalidating||!event.target.closest?.('#report-editor,.recharge-panel,.recharge-dialog'))return;const active=waiting(data.rechargeable)||data.weeks.some(p=>waiting(p.wwh)||waiting(p.da)||p.da.status!=='submitted'&&p.da.days.some(d=>d.checked));if(!active)return;const selected=current;invalidating=true;void(async()=>{try{await window.hasReportRequest(route(selected)+'/invalidate',{kind:selected.kind});if(current===selected)await refresh()}catch(error){if(current===selected)notice(error.message)}finally{invalidating=false}})()}
+ function hide(){clearRevisionTargets();document.querySelectorAll('.mu-revision-cell-dialog').forEach(dialog=>dialog.remove());window.hasReportMobile?.hide();mobileTab?.remove();mobileShade?.remove();mobileTab=null;mobileShade=null;mobileOpen=false;document.body.classList.remove('mu-pilot-mobile','mu-pilot-mobile-open');window.muReportAttachments?.hide();document.body.classList.remove('mu-pilot-side');clearColumn();++requestGeneration;current=null;data=null;lastStateSignature=null;refreshInFlight=null;stopWatch?.();stopWatch=null;clearInterval(clock);clock=null;clearTimeout(refreshTimer);clearTimeout(editTimer);panelObserver?.disconnect();panelRail?.remove();panelRail=null;panel=null;document.querySelector('.report-shell')?.classList.remove('mu-pilot-enabled');for(const marker of document.querySelectorAll('[data-mu-pilot-marker]'))marker.remove()}
+ function edited(event){if(!current||!data||invalidating||!event.target.closest?.('#report-editor,.recharge-panel,.recharge-dialog'))return;if(data.weeks.some(period=>period[current.kind]?.revisionRequested))requestAnimationFrame(paintRevisionTargets);const active=waiting(data.rechargeable)||data.weeks.some(p=>waiting(p.wwh)||waiting(p.da)||p.da.status!=='submitted'&&p.da.days.some(d=>d.checked));if(!active)return;const selected=current;invalidating=true;void(async()=>{try{await window.hasReportRequest(route(selected)+'/invalidate',{kind:selected.kind});if(current===selected)await refresh()}catch(error){if(current===selected)notice(error.message)}finally{invalidating=false}})()}
  document.addEventListener('input',edited);document.addEventListener('change',edited);
  window.addEventListener('has-report-context',event=>{if(event.detail.error||!supports(event.detail.scope)||current&&current.scope.account!==event.detail.scope.account)hide()});window.addEventListener('keydown',event=>{if(event.key==='Escape'&&mobileOpen){mobileOpen=false;layout();mobileTab?.focus()}});window.addEventListener('resize',layout);window.addEventListener('pagehide',hide);
  window.muSubmissionPilot={supports,attach,hide,refresh};
