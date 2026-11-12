@@ -90,8 +90,8 @@ body.mu-pilot-side .mu-pilot-dashboard {
 .mu-pilot-details .is-complete{display:inline-block;margin-right:14px}.mu-pilot-details .is-complete:last-child{margin-right:0}
 
 /* Submission actions, submitted checks and Finance-reviewed checks are distinct. */
-.mu-pilot-marker .mu-pilot-check.is-send{border-color:#d82027!important;background:#e32329!important;color:#fff!important;border-radius:5px!important;box-shadow:0 2px 3px #a81e2526!important}
+.mu-pilot-marker .mu-pilot-check.is-send{border-color:#b7d2ed!important;background:linear-gradient(180deg,#ffffff 0%,#edf5fd 50%,#dcebf9 100%)!important;color:#397ebd!important;border-radius:8px!important;box-shadow:inset 0 1px 2px #ffffff,0 2px 0 #b8d0e5,0 4px 7px #487eab20!important}
 .mu-pilot-marker .mu-pilot-check.is-send svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
 .mu-pilot-marker .mu-pilot-check.is-reviewed{border-color:#9c63eb!important;border-radius:50%!important;background:linear-gradient(180deg,#ead7ff 0%,#b275f2 42%,#8738db 100%)!important;color:#fff!important;box-shadow:inset 0 2px 2px #ffffffb3,inset 0 -2px 2px #6423b266,0 2px 0 #7431bc,0 4px 8px #8849c94d!important}
-.mu-pilot-monthly .mu-pilot-check.is-send{background:#e32329!important;border-color:#d82027!important;box-shadow:0 2px 3px #a81e2526!important}
+.mu-pilot-monthly .mu-pilot-check.is-send{background:linear-gradient(180deg,#ffffff,#edf5fd 50%,#dcebf9)!important;border-color:#b7d2ed!important;color:#397ebd!important;box-shadow:inset 0 1px 2px #ffffff,0 2px 0 #b8d0e5,0 4px 7px #487eab20!important}
 .mu-pilot-monthly .mu-pilot-check.is-reviewed{border-radius:10px!important}

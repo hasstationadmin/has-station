@@ -39,7 +39,7 @@ function createFinanceLiveUpdates({db,source,store}){
   const args=accounts?accounts.flatMap(s=>[s.station,s.account]):stations||[];
   const changes=db.prepare('SELECT COALESCE(MAX(c.id),0) AS n FROM finance_report_changes c JOIN finance_submissions s ON c.scope=json_array(s.station,s.account) AND (c.month=s.month OR c.kind=\'wwh\' AND c.month<s.month) WHERE 1=1'+filter).get(...args).n;
   const reviews=db.prepare('SELECT COALESCE(MAX(e.id),0) AS n FROM finance_review_events e JOIN finance_submissions s ON s.id=e.submission_id WHERE 1=1'+filter).get(...args).n;
-  return changes+':'+reviews;
+  const withdrawn=db.prepare('SELECT COALESCE(MAX(w.id),0) AS n FROM finance_submission_withdrawals w JOIN finance_submissions s ON s.id=w.submission_id WHERE 1=1'+filter).get(...args).n;return changes+':'+reviews+':'+withdrawn;
  }
  function baseline(row,event){return db.prepare('SELECT * FROM finance_review_baselines WHERE submission_id=? AND review_event=?').get(row.id,event.id);}
  function changes(row,current){const event=activeReview(row);if(event?.status!=='reviewed')return null;const saved=baseline(row,event),original=JSON.parse(saved?.snapshot||row.snapshot),net=difference(visible(original),visible(current));
