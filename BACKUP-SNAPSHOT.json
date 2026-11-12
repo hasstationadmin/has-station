@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261112T193813882224Z",
+  "capturedAtUTC": "20261112T194207097861Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -281,8 +281,9 @@
     "migration-runtime/has/public/employee-account-groups.js": "c50bec7d46c59943377b7975e90b0fa3a1f852095eaab177bdde94fad049a722",
     "migration-runtime/has/public/employee-assignment-panel.js": "137bb979731f58fae495dfe71bb5845ddb497e6396b67d2cf831985a3faac619",
     "migration-runtime/has/public/employee-directory-accounts.js": "b8f00fcc77f204b5ac310d068dc9c0dea9868fdb002fb8bbea62c2eeb2f4fb95",
-    "migration-runtime/has/public/employee-directory.css": "df95652133629fe7b4d8f02d7a161fd061c66ecbe2760c64b2519b84d121c397",
-    "migration-runtime/has/public/employee-directory.js": "a436695df818feca19dfe7b659029ff132325a3b515f97e1fe1b7646849e78af",
+    "migration-runtime/has/public/employee-directory-tour.js": "075911a0f87ddcb046614a73cf1190b2d595c81d2066b4ddae03cb9f1a6bde19",
+    "migration-runtime/has/public/employee-directory.css": "285a05c51398687dd4c70d844a60f02fae19f91629f2a4db9f77a11a9cc68e87",
+    "migration-runtime/has/public/employee-directory.js": "69acef31fbe32f24d4e653909ab2d5022133e696a779bd765814ae47bdbd9ace",
     "migration-runtime/has/public/employee-pending.css": "b9abb4438cbb57755832ce6900fe8ae4bcb1d6b7f0539512c3dfdf1ab49d90e7",
     "migration-runtime/has/public/employee-pending.js": "24b53ba67893000f3561cf8f03a4b4627fedc615d650898928c6d53b25993eb7",
     "migration-runtime/has/public/employee-permissions.js": "7c84104ecb108f6c39591dea599f95927d7024dfc14a8264600b9dc4dbb24f9e",
@@ -293,7 +294,7 @@
     "migration-runtime/has/public/employee-profile-api.js": "e174652028160b1f6aae1c9fdde5c7ab2209606340800559320ca390aac66894",
     "migration-runtime/has/public/employee-sidebar-art.css": "d07def389eaef33a59e83ec31c4be0421a39d6394a7e7a1b20da2827ae15e34f",
     "migration-runtime/has/public/employee-sidebar-art.js": "bc70933817a23ca62d8a6c6c0a435c2bb93004f2cb770e4d689b96a9e1151d45",
-    "migration-runtime/has/public/employee.html": "7eff485f6ba523ce0620d86b307dd4aefce7d38d2deb5940c19a33b1caec580a",
+    "migration-runtime/has/public/employee.html": "c17374f9ebf690e3393bc6443be124f4a98dd2855d2e7fe0b37d404fdb6bb91e",
     "migration-runtime/has/public/existing-account-assignment.css": "b8322515ef234129590d2f2457a481002910f0c35cf9701e70380560a8516e44",
     "migration-runtime/has/public/existing-account-assignment.js": "3be55a72df0c3193b8954fa036d6a2a3c94fd65b060fea7ace6fdde801e4ef42",
     "migration-runtime/has/public/expense-definition.js": "b36669bc07684ac341e2802935636ee7b3722d30d46175527ae3fbaad52c25a5",
