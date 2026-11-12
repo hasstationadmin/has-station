@@ -13,7 +13,7 @@
  const badge=state=>{const b=el('span',undefined,'finance-badge badge-'+state);b.append(icon(state==='submitted'||state==='reviewed'?'check':state==='incomplete'?'warning':'clock'),el('span',state==='reviewed'?'Reviewed':state==='submitted'?'Submitted':state==='incomplete'?'Incomplete':'Pending'));return b};
  const reportStatus=report=>report?.version?.reviewed?'reviewed':report?.state||'pending';
  const accountStatus=a=>a?.reviewed?'reviewed':a?.overall||'pending';
- const submissionRank=a=>a.overall==='submitted'?0:TYPES.some(k=>a.reports[k]?.version)?1:2;
+ const submissionRank=a=>a.reviewed?2:TYPES.some(k=>a.reports[k]?.version)?0:1;
  const params=extra=>new URLSearchParams({station,account,month,week,kind:type,...extra});
  const notice=text=>{$('finance-demo-status').textContent=text;let message=$('finance-live-message');if(!message){message=el('p',undefined,'finance-access-notice');message.id='finance-live-message';$('finance-workspace').prepend(message)}message.textContent=text};
  const date=value=>value?new Date(value).toLocaleString('en-US',{timeZone:'America/Los_Angeles'}):'—';
@@ -31,7 +31,7 @@
   $('finance-station-title').textContent=station+' Accounts';$('finance-account-count').textContent=String(accounts.length);$('finance-month').value=month;
   const counts={all:accounts.length,pending:0,reviewed:0};accounts.forEach(a=>{if(a.overall==='pending')counts.pending++;if(a.reviewed)counts.reviewed++});
   for(const b of document.querySelectorAll('[data-finance-filter]')){const active=filter===b.dataset.financeFilter;b.classList.toggle('is-active',active);b.setAttribute('aria-pressed',String(active));b.querySelector('span').textContent=String(counts[b.dataset.financeFilter])}
-  const visible=accounts.filter(a=>(filter==='all'||filter==='reviewed'?filter==='all'||a.reviewed:a.overall===filter)&&a.code.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>submissionRank(a)-submissionRank(b));if(!visible.some(a=>a.code===account)){account=visible[0]?.code||'';versionId=null}
+  const visible=accounts.filter(a=>(filter==='all'||filter==='reviewed'?filter==='all'||a.reviewed:a.overall===filter)&&a.code.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>submissionRank(a)-submissionRank(b)||a.code.localeCompare(b.code,'en',{numeric:true}));if(!visible.some(a=>a.code===account)){account=visible[0]?.code||'';versionId=null}
   const list=$('finance-accounts');list.replaceChildren();for(const a of visible){const row=button('',async()=>{account=a.code;versionId=null;drawAccounts();await workspace();url()},'finance-account-row is-'+accountStatus(a)+(a.code===account?' is-selected':''));row.setAttribute('aria-label',a.code+', '+accountStatus(a));row.setAttribute('aria-pressed',String(a.code===account));const identity=el('span',undefined,'finance-account-identity');identity.append(el('strong',a.code));row.append(identity);for(const k of TYPES)row.append(mark(reportStatus(a.reports[k])));row.append(badge(accountStatus(a)));list.append(row)}
   if(!visible.length)list.append(el('p','No accounts match these filters.','finance-empty-list'));$('finance-account-footer').textContent=visible.length+' of '+accounts.length+' configured accounts';
  }
