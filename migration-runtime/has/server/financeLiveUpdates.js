@@ -1,5 +1,6 @@
 const {createHash}=require('node:crypto');
 const {fail}=require('./financeStore');
+const {cumulative,inputWithinPeriod}=require('./financeCumulative');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function flatten(value,prefix='',out={}){
  if(value&&typeof value==='object'){
@@ -24,9 +25,9 @@ function createFinanceLiveUpdates({db,source,store}){
  BEGIN INSERT INTO finance_report_changes(scope,kind,month,before_data,after_data,actor,at) VALUES(NEW.scope,NEW.kind,NEW.month,OLD.data,NEW.data,COALESCE(json_extract(NEW.data,'$.updatedBy'),'Not recorded'),COALESCE(json_extract(NEW.data,'$.updatedAt'),strftime('%Y-%m-%dT%H:%M:%fZ','now'))); END;`);
  const cache=new Map();
  async function capture(row,exportFile=false){
-  const scope={station:row.station,account:row.account},revisions=source.revisions(scope,row.month),key=JSON.stringify([scope,row.kind,row.month,revisions,exportFile]);
+  const scope={station:row.station,account:row.account},revisions=source.revisions(scope,row.month),throughDay=row.kind==='rechargeable'?undefined:JSON.parse(row.snapshot).reportingPeriod?.to,key=JSON.stringify([scope,row.kind,row.month,revisions,exportFile,throughDay]);
   if(!cache.has(key)){
-   const pending=source.capture(scope,row.kind,row.month,{exportFile,allowEmpty:true});cache.set(key,pending);while(cache.size>(exportFile?4:8))cache.delete(cache.keys().next().value);
+   const pending=source.capture(scope,row.kind,row.month,{exportFile,allowEmpty:true,throughDay});cache.set(key,pending);while(cache.size>(exportFile?4:8))cache.delete(cache.keys().next().value);
    pending.catch(()=>{if(cache.get(key)===pending)cache.delete(key)});
   }
   const result=await cache.get(key);if(!same(revisions,source.revisions(scope,row.month)))fail('The report changed while loading. Refresh and try again.',409);
@@ -42,8 +43,8 @@ function createFinanceLiveUpdates({db,source,store}){
   const withdrawn=db.prepare('SELECT COALESCE(MAX(w.id),0) AS n FROM finance_submission_withdrawals w JOIN finance_submissions s ON s.id=w.submission_id WHERE 1=1'+filter).get(...args).n;return changes+':'+reviews+':'+withdrawn;
  }
  function baseline(row,event){return db.prepare('SELECT * FROM finance_review_baselines WHERE submission_id=? AND review_event=?').get(row.id,event.id);}
- function changes(row,current){const event=activeReview(row);if(event?.status!=='reviewed')return null;const saved=baseline(row,event),original=JSON.parse(saved?.snapshot||row.snapshot),net=difference(visible(original),visible(current));
-  const scope=JSON.stringify([row.station,row.account]),events=db.prepare('SELECT * FROM finance_report_changes WHERE scope=? AND (month=? OR kind=\'wwh\' AND month<?) AND id>? ORDER BY id').all(scope,row.month,row.month,saved?.change_id||0).filter(e=>saved||e.at>event.at).map(e=>({id:e.id,kind:e.kind,month:e.month,at:e.at,actor:e.actor,changes:difference(inputs(JSON.parse(e.before_data)),inputs(JSON.parse(e.after_data)))})).filter(e=>e.changes.length);
+ function changes(row,current){const event=activeReview(row);if(event?.status!=='reviewed')return null;const saved=baseline(row,event),original=cumulative(JSON.parse(saved?.snapshot||row.snapshot),current.financeThroughDay),net=difference(visible(original),visible(current));
+  const scope=JSON.stringify([row.station,row.account]),events=db.prepare('SELECT * FROM finance_report_changes WHERE scope=? AND (month=? OR kind=\'wwh\' AND month<?) AND id>? ORDER BY id').all(scope,row.month,row.month,saved?.change_id||0).filter(e=>saved||e.at>event.at).map(e=>({id:e.id,kind:e.kind,month:e.month,at:e.at,actor:e.actor,changes:difference(inputs(inputWithinPeriod({...JSON.parse(e.before_data),_periods:current.financePeriods},e.kind,current.financeThroughDay,current.financeDaDays)),inputs(inputWithinPeriod({...JSON.parse(e.after_data),_periods:current.financePeriods},e.kind,current.financeThroughDay,current.financeDaDays)))})).filter(e=>e.changes.length);
   return {reviewedAt:event.at,baselineSource:saved?'reviewed':'submitted',changed:net.length>0||events.length>0,net,events};
  }
  async function view(row){const current=await capture(row);return {snapshot:current?.snapshot||JSON.parse(row.snapshot),sourceRevisions:current?.sourceRevisions||null,live:Boolean(current),updatedAt:current?.updatedAt||null,updatedBy:current?.updatedBy||null,changesAfterReview:changes(row,current?.snapshot||JSON.parse(row.snapshot))};}
