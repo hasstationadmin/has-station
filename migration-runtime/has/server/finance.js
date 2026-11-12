@@ -10,6 +10,11 @@ function registerFinance(app,{employees,profiles,authenticate,reports,revisionSe
  const revisions=require('./financeRevisions').createFinanceRevisions({db,store,employees,send:revisionSend,intervalMs:revisionIntervalMs});
  const {createAttachments,submissionAccounts,submissionAccount}=require('./muReportAttachments');
  const supportingByAccount=new Map(submissionAccounts.map(account=>[account,createAttachments({db,account})]));
+ function supportingFor(scope){
+  const account=submissionAccount(scope);if(!account)return null;
+  if(!supportingByAccount.has(account))supportingByAccount.set(account,createAttachments({db,account}));
+  return supportingByAccount.get(account);
+ }
  const handle=fn=>async(req,res)=>{try{await fn(req,res);}catch(error){if(!error.status)console.error('Finance:',error.message);res.status(error.status||500).json({error:error.status?error.message:'Finance is temporarily unavailable. Please retry.'});}};
  function recordCompletedDownload(req,res,record){
   if(req.method!=='GET'||req.financeUser?.previewEmployeeId)return;
@@ -68,10 +73,10 @@ function registerFinance(app,{employees,profiles,authenticate,reports,revisionSe
  app.get('/finance-api/versions/:id',handle(async(req,res)=>{const row=submission(req,req.params.id),live=await updates.view(row);req.financeAccess=authorization(req.financeUser);submission(req,row.id);res.json({...store.version(row),scope:{station:row.station,account:row.account},month:row.month,kind:row.kind,...live,revisionCorrections:revisions.corrections(row,live.snapshot)});}));
  app.get('/finance-api/files/:id',handle(async(req,res)=>{let file=store.file(req.params.id);if(!file)fail('File not found.',404);const row=submission(req,file.submission_id);file=await updates.file(row,file);req.financeAccess=authorization(req.financeUser);submission(req,row.id);res.set('X-Content-Type-Options','nosniff').type(file.mime).attachment(file.name);if(req.query.preview==='1'&&['application/pdf','image/png','image/jpeg','text/plain'].includes(file.mime)){res.set('Content-Disposition','inline');res.set('Content-Security-Policy',"sandbox; default-src 'none'");}if(req.query.preview!=='1')recordCompletedDownload(req,res,()=>store.recordDownload(file.id));res.send(file.content);}));
  app.post('/finance-api/versions/:id/review',handle(async()=>{fail('Review is no longer used. Submission status is automatic.',410)}));
- app.get('/finance-api/supporting',handle(async(req,res)=>{const s=scope(req),m=month(req);res.json({files:supportingByAccount.get(submissionAccount(s))?.list(m).files||[]})}));
+ app.get('/finance-api/supporting',handle(async(req,res)=>{const s=scope(req),m=month(req);res.json({files:supportingFor(s)?.list(m).files||[]})}));
  app.get('/finance-api/supporting/:slot',handle(async(req,res)=>{
   const s=scope(req),m=month(req);
-  const supporting=supportingByAccount.get(submissionAccount(s));
+  const supporting=supportingFor(s);
   if(!supporting)fail('Attachment not found.',404);
   const file=supporting.get(m,req.params.slot);
   if(req.query.id&&file.id!==req.query.id)fail('This attachment was replaced. Refresh and try again.',409);

@@ -18,6 +18,27 @@
   tour.start({kind:'recharge',key,steps:[{target:()=>[...recharge.root.querySelectorAll('[data-recharge-day="1"],[data-recharge-mobile-day="1"]')].find(button=>button.getClientRects().length),title:'Open the first day',text:'Tap the first date to open the daily Recharge form. This walkthrough will not save or delete charges.',done:()=>!!one('.recharge-dialog[open]')},{target:'.recharge-dialog .recharge-dialog-actions button[type=submit]',title:'Save the charge',text:'When your daily entry is ready, use Save charge here. This tutorial only shows the button and does not save.',interactive:false},{target:()=>[...document.querySelectorAll('.recharge-dialog .recharge-dialog-actions button')].find(button=>button.textContent.includes('Print')),title:'Print for signature',text:'Use Print for signature to open the printable daily form. Finish to close this tutorial preview.',interactive:false}]});
  }
  function rechargeReady(detail){if(recharge&&detail.root!==recharge.root&&tour.active('recharge'))tour.stop('interrupted');recharge=detail;const button=document.createElement('button');button.type='button';button.className='guided-tour-replay';button.textContent='Tutorial';button.onclick=()=>beginRecharge(true);detail.root.querySelector('[data-recharge-tutorial]')?.remove();button.dataset.rechargeTutorial='';detail.root.querySelector('h2')?.after(button);clearTimeout(offerTimer);offerTimer=setTimeout(()=>beginRecharge(),600);}
+ let submission=null,submissionOffer;
+ function beginSubmission(replay=false){
+  if(!submission?.panel?.isConnected||one('dialog[open]')||tour.active())return;
+  const uid=window.firebase?.auth?.().currentUser?.uid;if(!uid)return;
+  const key='submission-open-testing-v1:'+uid;if(!replay&&tour.seen(key))return;
+  const steps=[];
+  if(submission.mobileTab&&!submission.mobileTab.hidden)steps.push({target:()=>submission.mobileTab,title:'Open submission dashboard',text:'Tap Submission to open the dashboard for your current account.',done:()=>submission.mobileTab.getAttribute('aria-expanded')==='true'});
+  steps.push({target:()=>submission.panel.querySelector('.mu-pilot-testing-note'),title:'Open testing',text:'This dashboard is open for testing. Please continue to send report emails using the existing Submit process.',interactive:false});
+  steps.push({target:()=>submission.panel.querySelector('.mu-pilot-status-table'),title:'Submission and review status',text:'The blue send icon submits a report to the Report Center. Green means Sent. The purple check with a lock means Finance has Reviewed it. A revision icon means Finance has requested corrections. Update the marked data, then use the revision icon to resubmit.',interactive:false});
+  steps.push({target:()=>submission.panel.querySelector('.mu-pilot-testing-note'),title:'Continue your email submissions',text:'Use the existing Submit workflow to email each required report during testing. Keep following your account’s usual email submission process.',interactive:false});
+  tour.start({kind:'submission',key,steps});
+ }
+ function submissionReady(detail){
+  if(submission?.panel!==detail?.panel&&tour.active('submission'))tour.stop('interrupted');
+  submission=detail;if(!detail?.panel?.isConnected)return;
+  let replay=detail.panel.querySelector('[data-submission-tutorial]');
+  if(!replay){replay=document.createElement('button');replay.type='button';replay.className='guided-tour-replay';replay.dataset.submissionTutorial='';replay.textContent='Tutorial';replay.onclick=()=>beginSubmission(true);detail.panel.querySelector('.mu-pilot-testing-note').append(replay);}
+  clearTimeout(submissionOffer);submissionOffer=setTimeout(()=>beginSubmission(),700);
+ }
+ window.addEventListener('has-submission-dashboard-ready',event=>submissionReady(event.detail));
+ if(window.hasSubmissionTourContext)submissionReady(window.hasSubmissionTourContext);
  function dashboardReady(){if(!one('#dashboard-panel:not([hidden])')||tour.active())return;const uid=window.firebase?.auth?.().currentUser?.uid;if(!uid)return;const key='pbb-report-v1:'+uid;let replay=one('#pbb-report-tutorial');if(!replay){replay=document.createElement('button');replay.id='pbb-report-tutorial';replay.type='button';replay.className='guided-tour-replay';replay.textContent='Tutorial';one('.has-page-intro')?.append(replay);}const start=()=>{if(tour.active())return;tour.start({kind:'pbb-report',key,steps:[{target:'.has-month-navigation',title:'Choose the report month',text:'Use the month selector or arrows to find the report period.'},{target:()=>one('[data-download-pdf]')||one('.has-checklist-details'),title:'Download the report',text:()=>one('[data-download-pdf]')?'Find the completed checklist under Checklist details and use Download PDF. Finish this tutorial, then click the button to download.':'Completed checklists appear under Checklist details with a Download PDF button. There are no downloadable checklists in this date range yet.',interactive:false}]});};replay.onclick=start;if(!tour.seen(key))setTimeout(start,600);}
  window.addEventListener('has-pbb-dashboard-ready',dashboardReady);if(one('#dashboard-panel:not([hidden])'))dashboardReady();
  window.addEventListener('has-pbb-rendered',event=>pbbReady(event.detail));window.addEventListener('has-recharge-ready',event=>rechargeReady(event.detail));window.addEventListener('has-report-context',event=>{if(event.detail.error&&tour.active('recharge'))tour.stop('interrupted');});

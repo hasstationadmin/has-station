@@ -76,13 +76,30 @@ function createPilot({source,scope={station:'LAX',account:'MU'},db=source.databa
  return {state,mark,invalidate,tick,token,stream,start,close(){closed=true;clearInterval(timer);for(const sub of streams)sub.end();streams.clear();snapshotCache.clear();rangeCache.clear()},jobs,revision};
 }
 function registerMuSubmissionPilot(app,{reports,employees,autoStart=true,now,delayMs}){
- const services=new Map(submissionAccounts.map(account=>[account,createPilot({source:reports.financeSource,scope:{station:'LAX',account},now,delayMs,authorizeActor:(actor,kind)=>{if(!employees)return true;if(require('./serverOwners').isOwner(actor))return true;const row=employees.get().employees.find(row=>String(row.loginId||'').toLowerCase()===String(actor).toLowerCase());if(!row)return false;const scope={station:'LAX',account},key=kind==='rechargeable'?'report.recharge':'report.'+kind;return require('./roleAccountAccess').allows(row,scope,employees.get().accounts)&&require('../public/employee-permissions').allowed({...row,...scope},key);}})]));
+ const services=new Map();
+ function serviceFor(scope){
+  const account=submissionAccount(scope);if(!account)return null;
+  if(!services.has(account)){
+   const service=createPilot({source:reports.financeSource,scope,now,delayMs,authorizeActor:(actor,kind)=>{
+    if(!employees)return true;
+    if(require('./serverOwners').isOwner(actor))return true;
+    const row=employees.get().employees.find(row=>String(row.loginId||'').toLowerCase()===String(actor).toLowerCase());
+    if(!row)return false;
+    const key=kind==='rechargeable'?'report.recharge':'report.'+kind;
+    return require('./roleAccountAccess').allows(row,scope,employees.get().accounts)&&require('../public/employee-permissions').allowed({...row,...scope},key);
+   }});
+   services.set(account,service);if(autoStart)service.start();
+  }
+  return services.get(account);
+ }
+ for(const account of submissionAccounts)serviceFor({station:'LAX',account});
+ for(const scope of employees?.get().accounts||[])serviceFor({station:scope.station,account:scope.account});
  const auth=req=>{
   const ctx=reports.context(req.reportUser),account=submissionAccount(ctx.scope);
   if(!account||account!==(req.params.account||'MU'))fail('Submission dashboard is unavailable for this account.',403);
   const allowed={wwh:Boolean(ctx.permissions.wwh),da:Boolean(ctx.permissions.da),rechargeable:require('./hasRecharge').allowed(ctx.employee)};
   if(!Object.values(allowed).some(Boolean))fail('Report access denied.',403);
-  return {ctx,allowed,service:services.get(account)};
+  return {ctx,allowed,service:serviceFor(ctx.scope)};
  };
  const handle=fn=>async(req,res)=>{try{await fn(req,res,auth(req))}catch(error){if(!res.headersSent)res.status(error.status||503).json({error:error.message});else res.end()}};
  const base='/has-report-api/submission-pilot';
@@ -101,8 +118,8 @@ function registerMuSubmissionPilot(app,{reports,employees,autoStart=true,now,del
   reportMonth(req.params.month);res.json({revision:service.token(req.params.month)});
  }));
  app.get(paths('/live/stream'),handle(async(req,res,{service})=>service.stream(req,res,req.params.month,()=>auth(req))));
- const attachments=registerAttachments(app,{db:reports.financeSource.database(),authorize:req=>{const result=auth(req);if(!require('./personalAccess').permitted(result.ctx.employee,'report.attachments',true))fail('Supporting attachment access denied.',403);return result;},accounts:submissionAccounts,onChange:(month,user,account)=>services.get(account).invalidate(month,user),autoStart,now});
- if(autoStart)for(const service of services.values())service.start();
+ const attachments=registerAttachments(app,{db:reports.financeSource.database(),authorize:req=>{const result=auth(req);if(!require('./personalAccess').permitted(result.ctx.employee,'report.attachments',true))fail('Supporting attachment access denied.',403);return result;},accounts:[...services.keys()],onChange:(month,user,account)=>services.get(account).invalidate(month,user),autoStart,now});
+
  return {...services.get('MU'),close(){attachments.close();for(const service of services.values())service.close()}};
 }
 module.exports={createPilot,registerMuSubmissionPilot,wwhMissing,daMissing};

@@ -4,14 +4,18 @@ const AWAITING_FINANCE_DOWNLOAD='9999-12-31T23:59:59.999Z';
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 function expiry(date){const next=new Date(date),day=next.getUTCDate();next.setUTCDate(1);next.setUTCMonth(next.getUTCMonth()+RETENTION_MONTHS);next.setUTCDate(Math.min(day,new Date(Date.UTC(next.getUTCFullYear(),next.getUTCMonth()+1,0)).getUTCDate()));return next.toISOString();}
 const submissionAccounts=Object.freeze(['MU','CI','YP','OPS','CBS']);
-function submissionAccount(scope){return scope?.station==='LAX'&&submissionAccounts.includes(scope.account)?scope.account:null}
+function submissionAccount(scope){
+ if(!scope||scope.station==='HQ'||![scope.station,scope.account].every(value=>typeof value==='string'&&/^[A-Z0-9_-]{1,32}$/.test(value)))return null;
+ if(scope.station==='LAX'&&submissionAccounts.includes(scope.account))return scope.account;
+ return 's_'+Buffer.from(JSON.stringify([scope.station,scope.account])).toString('hex');
+}
 function attachmentTable(account){
- if(!submissionAccounts.includes(account))fail('Submission dashboard is unavailable for this account.',403);
+ if(!submissionAccounts.includes(account)&&!/^s_[0-9a-f]+$/.test(account))fail('Submission dashboard is unavailable for this account.',403);
  return account.toLowerCase()+'_report_attachments';
 }
 function createAttachments({db,account='MU',root=process.env.HAS_REPORT_ATTACHMENTS_DIR||path.join(process.env.HAS_DATA_DIR||path.dirname(db.name),'report-attachments'),now=()=>new Date(),onChange=async()=>{}}){
  const table=attachmentTable(account);
- root=account==='MU'?path.resolve(root):path.resolve(root,'LAX-'+account);const busy=new Set();let timer;
+ root=account==='MU'?path.resolve(root):path.resolve(root,account.startsWith('s_')?account:'LAX-'+account);const busy=new Set();let timer;
  db.exec(`CREATE TABLE IF NOT EXISTS ${table}(month TEXT NOT NULL,slot INTEGER NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL,size INTEGER NOT NULL,uploaded_at TEXT NOT NULL,expires_at TEXT NOT NULL,uploaded_by TEXT NOT NULL,PRIMARY KEY(month,slot))`);
  // Keep the existing non-null expiry column so legacy attachment listings still work.
  db.transaction(()=>{
@@ -49,11 +53,19 @@ function createAttachments({db,account='MU',root=process.env.HAS_REPORT_ATTACHME
  return {list,get,recordFinanceDownload,upload,remove,clean,start,close(){clearInterval(timer)}};
 }
 function registerAttachments(app,{db,authorize,onChange,autoStart=true,root,now,accounts=['MU']}){
- const stores=new Map(accounts.map(account=>[account,createAttachments({db,account,root,now,onChange:(month,actor)=>onChange?.(month,actor,account)})]));
+ const stores=new Map();
+ const storeFor=account=>{
+  if(!stores.has(account)){
+   const store=createAttachments({db,account,root,now,onChange:(month,actor)=>onChange?.(month,actor,account)});
+   stores.set(account,store);if(autoStart)store.start();
+  }
+  return stores.get(account);
+ };
+ for(const account of accounts)storeFor(account);
  const wrap=handler=>async(req,res)=>{
   try{
-   const auth=authorize(req),account=auth?.ctx?.scope?.account||'MU';
-   const store=stores.get(account);
+   const auth=authorize(req),account=submissionAccount(auth?.ctx?.scope);
+   const store=account?storeFor(account):null;
    if(!store)fail('Submission dashboard is unavailable for this account.',403);
    await handler(req,res,store);
   }catch(error){
@@ -66,7 +78,7 @@ function registerAttachments(app,{db,authorize,onChange,autoStart=true,root,now,
  app.put(paths('/:slot'),wrap(async(req,res,store)=>{if(!req.is('application/octet-stream'))fail('Upload the original file as binary data.',415);let name;try{name=decodeURIComponent(req.get('X-Attachment-Name')||'')}catch{fail('Invalid file name.')}const result=await store.upload(req.params.month,req.params.slot,name,req,{length:req.get('Content-Length')===undefined?undefined:Number(req.get('Content-Length')),actor:String(req.reportUser.email||req.reportUser.uid),validate:()=>authorize(req)});res.json(result)}));
  app.get(paths('/:slot'),wrap(async(req,res,store)=>{const record=store.get(req.params.month,req.params.slot);res.type('application/octet-stream').attachment(record.name).set('X-Content-Type-Options','nosniff').set('Cache-Control','private, no-store');res.sendFile(record.path)}));
  app.delete(paths('/:slot'),wrap(async(req,res,store)=>res.json(await store.remove(req.params.month,req.params.slot,String(req.reportUser.email||req.reportUser.uid)))));
- if(autoStart)for(const store of stores.values())store.start();
+
  return {...stores.get('MU'),close(){for(const store of stores.values())store.close()}};
 
 }
