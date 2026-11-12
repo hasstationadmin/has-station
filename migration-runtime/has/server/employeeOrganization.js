@@ -20,11 +20,6 @@ function organizationRows(store){
   isServerOwner:require('./serverOwners').isOwner(row.loginId),
   isAdministrator:require('./employees').ADMIN_EMAILS.has(String(row.loginId||'').toLowerCase())
  }));
- for(const row of all){
-  const manager=all.find(person=>person.id===row.reportsTo);
-  if(positions.normalize(row.position)==='Agent'&&manager?.position==='Supervisor'&&row.station===manager.station&&row.account===manager.account)row.reportsTo=model.supervisorGroup(row);
-  if(positions.normalize(row.position)==='Agent'&&!row.reportsTo&&!row.unassigned&&all.some(manager=>manager.id!==row.id&&!manager.unassigned&&positions.normalize(manager.position)==='Supervisor'&&manager.station===row.station&&manager.account===row.account))row.reportsTo=model.supervisorGroup(row);
- }
  return model.applyDefaultReporting(all);
 }
 function saveMainAccountMove({store,current,original,next,access,all,user}){
@@ -108,7 +103,7 @@ function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseD
     }
     const nextRows=all.map(row=>row.id===next.id?next:row);
     const managerId=model.validateLine(next,String(next.reportsTo||''),nextRows);
-    if(access.mode!=='admin'&&(!managerId||!model.managersFor(next,access,all).some(r=>r.id===managerId)))fail('Choose a manager within your reporting team.',403);
+    if(access.mode!=='admin'&&managerId!==String(original.reportsTo||'')&&(!managerId||!model.managersFor(next,access,all).some(r=>r.id===managerId)))fail('Choose a manager within your reporting team.',403);
     for(const child of all.filter(r=>model.reportingManagers(r,all).some(manager=>manager.id===next.id)))model.validateLine(child,child.reportsTo,nextRows);
     store.save({revision:current.revision,employees:current.employees.map(row=>row.id===next.id?{...row,...Object.fromEntries(allowed.filter(key=>key!=='reportsTo').map(key=>[key,next[key]])),...(loginEmail?{loginId:loginEmail}:{})}:row)},req.employeeAdmin);
     if(managerId)db.prepare('INSERT OR REPLACE INTO employee_reporting VALUES(?,?)').run(next.id,managerId);else db.prepare('DELETE FROM employee_reporting WHERE employee_id=?').run(next.id);
@@ -128,7 +123,7 @@ function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseD
     const projected=model.forWorkspace(all,normalized),row=projected.find(value=>value.id===employee.id);
     if(!model.canEdit(row,scopedAccess,projected))fail('You can only edit reporting lines within your account.',403);
     if(typeof body.reportsTo!=='string')fail('Choose a reporting manager.');const manager=model.validateLine(row,body.reportsTo,projected);
-    if(access.mode!=='admin'&&(!manager||!model.managersFor(row,scopedAccess,projected).some(value=>value.id===manager)))fail('Choose a manager within your reporting team.',403);
+    if(access.mode!=='admin'&&manager!==String(row.reportsTo||'')&&(!manager||!model.managersFor(row,scopedAccess,projected).some(value=>value.id===manager)))fail('Choose a manager within your reporting team.',403);
     store.save({revision:current.revision,employees:current.employees},req.employeeAdmin);
     db.prepare('INSERT OR REPLACE INTO employee_membership_reporting VALUES(?,?,?,?,?)').run(employee.id,normalized.station,normalized.account,manager,Number(!manager));
     return view(accessFor(req.employeeAdmin));

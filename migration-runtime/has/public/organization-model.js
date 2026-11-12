@@ -1,4 +1,4 @@
-/* Shared policy for the editor and API. Reporting lines are explicit, never inferred from titles. */
+/* Shared reporting policy and defaults for the editor and API. */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./employee-positions'));else root.organizationModel=factory(root.employeePositions);})(typeof globalThis==='object'?globalThis:this,function(positions){
   const stationTitles=positions.groups[0].positions;
   const normalize=positions.normalize;
@@ -12,17 +12,27 @@
     const saved=(row.membershipReporting||[]).find(value=>sameScope(value,scope)),supervisors=rows.filter(person=>normalize(person.position)==='Supervisor'&&membershipIndex(person,scope)>=0&&!(sameScope(person,scope)?person.unassigned:(person.membershipReporting||[]).find(value=>sameScope(value,scope))?.unassigned));
     return {...row,mainScope:{station:row.station,account:row.account},station:scope.station,account:scope.account,membershipSlot:slot,reportsTo:saved?.reportsTo??(normalize(row.position)==='Agent'&&supervisors.length?supervisorGroup(scope):''),unassigned:saved?.unassigned??false,isInserted:false};
   }
-  const forWorkspace=(rows,scope)=>rows.map(row=>membershipView(row,rows,scope));
-  function applyDefaultReporting(rows){return rows.map(row=>{
-    if(row.reportsTo||row.unassigned||normalize(row.position)!=='Business Manager')return row;
-    const eligible=rows.filter(manager=>manager.id!==row.id&&!manager.unassigned&&normalize(manager.position)==='General Manager'&&!descendants(row.id,rows).has(manager.id));
+  const forWorkspace=(rows,scope)=>applyDefaultReporting(rows.map(row=>membershipView(row,rows,scope)));
+  function applyDefaultReporting(rows){
+    const agents=rows.map(row=>{
+      if(row.reportsTo||row.unassigned||normalize(row.position)!=='Agent')return row;
+      try{validateLine(row,supervisorGroup(row),rows);return {...row,reportsTo:supervisorGroup(row)};}catch{return row;}
+    });
+    const defaults=agents.map(row=>{
+      if(row.reportsTo||row.unassigned||normalize(row.position)!=='Supervisor')return row;
+      const managers=agents.filter(manager=>manager.id!==row.id&&!manager.accountDisabled&&!manager.unassigned&&normalize(manager.position)==='Business Manager'&&sameScope(manager,row)&&!descendants(row.id,agents).has(manager.id));
+      return managers.length===1?{...row,reportsTo:managers[0].id}:row;
+    });
+    return defaults.map(row=>{
+      if(row.reportsTo||row.unassigned||normalize(row.position)!=='Business Manager')return row;
+    const eligible=defaults.filter(manager=>manager.id!==row.id&&!manager.unassigned&&normalize(manager.position)==='General Manager'&&!descendants(row.id,defaults).has(manager.id));
     const local=eligible.filter(manager=>manager.station===row.station),headquarters=eligible.filter(manager=>['HQ','HEADQUARTER','HEADQUARTERS'].includes(manager.station));
     const managers=local.length?local:headquarters;
     const sameAccount=managers.filter(manager=>manager.account===row.account||(manager.additionalAccounts||[]).some(scope=>scope.station===row.station&&scope.account===row.account));
     const matches=sameAccount.length?sameAccount:managers;
     return matches.length===1?{...row,reportsTo:matches[0].id}:row;
   });}
-  function reportingManagers(row,rows){return isGroup(row.reportsTo)?rows.filter(manager=>!manager.unassigned&&normalize(manager.position)==='Supervisor'&&supervisorGroup(manager)===row.reportsTo):rows.filter(manager=>manager.id===row.reportsTo);}
+  function reportingManagers(row,rows){return isGroup(row.reportsTo)?rows.filter(manager=>!manager.unassigned&&!manager.accountDisabled&&normalize(manager.position)==='Supervisor'&&supervisorGroup(manager)===row.reportsTo):rows.filter(manager=>manager.id===row.reportsTo);}
   function descendants(id,rows){const found=new Set(),queue=[id];while(queue.length){const parent=queue.shift();for(const row of rows)if(reportingManagers(row,rows).some(manager=>manager.id===parent)&&!found.has(row.id)&&row.id!==id){found.add(row.id);queue.push(row.id);}}return found;}
   function canEdit(row,access,rows){
     if(!row||!access||access.readOnly||access.operationScopes&&!access.operationScopes.some(scope=>scope.station===row.station&&scope.account===row.account)||row.id===access.employeeId&&!access.isServerOwner||access.mode!=='admin'&&row.isAdministrator)return false;
@@ -39,7 +49,6 @@
   }
   function validateLine(row,managerId,rows){
     if(!managerId)return '';
-    if(row.membershipSlot>0&&normalize(row.position)==='Agent'&&reportingManagers({...row,reportsTo:supervisorGroup(row)},rows).some(manager=>!manager.accountDisabled)&&managerId!==supervisorGroup(row))throw Error('Choose the Supervisor team for this account.');
     if(isGroup(managerId)){
       if(managerId!==supervisorGroup(row)||!['Lead','Agent'].includes(normalize(row.position)))throw Error('Choose the Supervisor team in this employee’s account.');
       const managers=reportingManagers({...row,reportsTo:managerId},rows).filter(manager=>!manager.accountDisabled);if(!managers.length)throw Error('Add a Supervisor to this account first.');
@@ -47,15 +56,13 @@
       return managerId;
     }
     if(managerId===row.id||descendants(row.id,rows).has(managerId))throw Error('A person cannot report to themselves or someone below them.');
-    const manager=rows.find(r=>r.id===managerId);if(!manager)throw Error('Choose an existing manager.');if(row.membershipSlot>0&&!sameScope(row,manager)&&manager.station!=='HQ')throw Error('Choose a manager in this reporting account.');
-    if(normalize(row.position)==='Lead'&&normalize(manager.position)==='Supervisor'&&(row.station!==manager.station||row.account!==manager.account))throw Error('Choose a Supervisor from this employee’s Main Account.');
-    if(normalize(row.position)==='Agent'&&normalize(manager.position)==='Supervisor')throw Error('Choose the Supervisor team so all Supervisors can manage this employee.');
+    const manager=rows.find(r=>r.id===managerId);if(!manager||manager.accountDisabled)throw Error('Choose an existing manager.');
     if(rank(manager.position)>=0&&rank(row.position)>=0&&rank(manager.position)>=rank(row.position))throw Error('The reporting manager must hold a higher title.');
     return managerId;
   }
-  function managersFor(row,access,rows){const managers=rows.filter(manager=>{if(manager.accountDisabled)return false;if(normalize(row.position)==='Agent'&&normalize(manager.position)==='Supervisor')return false;if(access.mode!=='admin'&&manager.id!==access.employeeId&&!canEdit(manager,access,rows))return false;try{validateLine(row,manager.id,rows);return true;}catch{return false;}});
+  function managersFor(row,access,rows){const managers=rows.filter(manager=>{if(manager.accountDisabled)return false;if(access.mode!=='admin'&&(!sameScope(row,manager)||manager.id!==access.employeeId&&!canEdit(manager,access,rows)))return false;try{validateLine(row,manager.id,rows);return true;}catch{return false;}});
     if(['Agent','Lead'].includes(normalize(row.position))){const id=supervisorGroup(row);try{validateLine(row,id,rows);const members=reportingManagers({...row,reportsTo:id},rows);if(access.mode==='admin'||members.some(manager=>manager.id===access.employeeId||canEdit(manager,access,rows)))managers.unshift({id,name:'All Supervisors · '+members.map(member=>member.name).join(', '),position:'Supervisor team',station:row.station,account:row.account});}catch{}}
-    return row.membershipSlot>0&&normalize(row.position)==='Agent'&&reportingManagers({...row,reportsTo:supervisorGroup(row)},rows).some(manager=>!manager.accountDisabled)?managers.filter(manager=>manager.id===supervisorGroup(row)):managers;
+    return managers;
   }
   function insertionPlan(targetId,position,name,access,rows){
     const targets=isGroup(targetId)?rows.filter(row=>normalize(row.position)==='Supervisor'&&supervisorGroup(row)===targetId):rows.filter(row=>row.id===targetId);
