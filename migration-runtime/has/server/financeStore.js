@@ -21,7 +21,8 @@ function openFinanceStore(db,{now=()=>new Date()}={}){
  required INTEGER, due_date TEXT, updated_by TEXT NOT NULL, updated_at TEXT NOT NULL,
  PRIMARY KEY(station,account,month,kind));`);
  const args=(s,m,k)=>[s.station,s.account,m,k];
- const fileMeta=id=>db.prepare('SELECT f.id,f.category,f.name,f.mime,f.bytes,f.sha256,d.downloaded_at AS downloadedAt FROM finance_files f LEFT JOIN finance_file_downloads d ON d.file_id=f.id WHERE f.submission_id=? ORDER BY f.rowid').all(id);
+ const generatedName=(file,id)=>{if(!file||file.category!=='generated')return file;const source=db.prepare('SELECT station,account,month,kind FROM finance_submissions WHERE id=?').get(id||file.submission_id);return source?{...file,name:require('../public/report-filename')(source,source.kind,source.month)||file.name}:file;};
+ const fileMeta=id=>db.prepare('SELECT f.id,f.category,f.name,f.mime,f.bytes,f.sha256,d.downloaded_at AS downloadedAt FROM finance_files f LEFT JOIN finance_file_downloads d ON d.file_id=f.id WHERE f.submission_id=? ORDER BY f.rowid').all(id).map(file=>generatedName(file,id));
  function version(row){if(!row)return null;const history=db.prepare('SELECT status,reviewer,at,notes FROM finance_review_events WHERE submission_id=? ORDER BY id').all(row.id),review=history.at(-1);return {id:row.id,number:row.version,reportingPeriod:JSON.parse(row.snapshot).reportingPeriod||null,submittedBy:row.submitted_by,submittedAt:row.submitted_at,sourceRevision:row.source_revision,status:review?.status||'pending',reviewed:review?.status==='reviewed',reviewedBy:review?.reviewer||'',reviewedAt:review?.at||null,notes:review?.notes||'',history,files:fileMeta(row.id)};}
  function requirement(s,m,k){const row=db.prepare('SELECT required,due_date FROM finance_requirements WHERE station=? AND account=? AND month=? AND kind=?').get(...args(s,m,k));return {required:row?row.required===null?null:Boolean(row.required):k==='rechargeable'?null:true,dueDate:row?.due_date||null,configured:Boolean(row)};}
  function report(s,m,k){const rows=db.prepare('SELECT * FROM finance_submissions WHERE station=? AND account=? AND month=? AND kind=? ORDER BY version').all(...args(s,m,k));return {kind:k,month:m,...requirement(s,m,k),versions:rows.map(version)};}
@@ -31,7 +32,7 @@ function openFinanceStore(db,{now=()=>new Date()}={}){
   const latest=db.prepare('SELECT version FROM finance_submissions WHERE station=? AND account=? AND month=? AND kind=? ORDER BY version DESC LIMIT 1').get(...args(s,m,k));
   const id=randomUUID(),at=now().toISOString(),number=(latest?.version||0)+1;
   db.prepare('INSERT INTO finance_submissions VALUES(?,?,?,?,?,?,?,?,?,?)').run(id,s.station,s.account,m,k,number,user,at,capture.revision,JSON.stringify(capture.snapshot));
-  const all=[{category:'generated',name:`${k.toUpperCase()}_${s.station}_${s.account}_${m}_v${number}.xlsx`,mime:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',content:capture.file},...files];
+  const all=[{category:'generated',name:require('../public/report-filename')(s,k,m),mime:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',content:capture.file},...files];
   for(const file of all){const bytes=Buffer.from(file.content);db.prepare('INSERT INTO finance_files VALUES(?,?,?,?,?,?,?,?)').run(randomUUID(),id,file.category,file.name,file.mime,bytes.length,createHash('sha256').update(bytes).digest('hex'),bytes);}
   return version(db.prepare('SELECT * FROM finance_submissions WHERE id=?').get(id));
  })();}
@@ -40,6 +41,6 @@ function openFinanceStore(db,{now=()=>new Date()}={}){
  function recordDownload(id){
   db.prepare('INSERT OR IGNORE INTO finance_file_downloads(file_id,downloaded_at) VALUES(?,?)').run(id,now().toISOString());
  }
- return {recordDownload,report,status,overall,add,review,configure,requirement,version,submission:id=>db.prepare('SELECT * FROM finance_submissions WHERE id=?').get(id),file:id=>db.prepare('SELECT * FROM finance_files WHERE id=?').get(id)};
+ return {recordDownload,report,status,overall,add,review,configure,requirement,version,submission:id=>db.prepare('SELECT * FROM finance_submissions WHERE id=?').get(id),file:id=>generatedName(db.prepare('SELECT * FROM finance_files WHERE id=?').get(id))};
 }
 module.exports={openFinanceStore,TYPES,fail};

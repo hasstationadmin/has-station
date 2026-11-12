@@ -1,6 +1,6 @@
 const crypto=require('node:crypto');
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
-function registerEmployeePasskeyAdmin(app,{employees,passkeys,directory,authenticate,readToken,isOwner=require('./serverOwners').isOwner}){
+function registerEmployeePasskeyAdmin(app,{employees,passkeys,directory,authenticate,readToken,profiles,sendPasswordReset,now=Date.now,isOwner=require('./serverOwners').isOwner}){
  const people=()=>((employees.getAll||employees.get).call(employees).employees||[]),normalize=value=>String(value||'').trim().toLowerCase();
  const actor=async req=>{const user=req.loginUser||await authenticate(req);if(user.previewEmployeeId||!isOwner(user))fail('Only the system security owner may reset passkey authorization.',403);return user;};
  async function target(id,user){const row=people().find(person=>person.id===id&&!person.mergedInto);if(!row)fail('Employee not found.',404);if(row.accountDisabled||row.accountStatusPending)fail('Enable the employee account before authorizing passkey setup.',409);if(isOwner(row.loginId)||require('./employees').ADMIN_EMAILS.has(normalize(row.loginId)))fail('Protected administrator accounts require the operator recovery process.',403);
@@ -14,6 +14,24 @@ function registerEmployeePasskeyAdmin(app,{employees,passkeys,directory,authenti
  }
  function state({row,remote}){const db=passkeys.db,keys=db.prepare('SELECT id,created FROM passkey_credentials WHERE uid=? ORDER BY id').all(remote.uid),account=db.prepare('SELECT epoch,reset_after FROM passkey_accounts WHERE uid=?').get(remote.uid)||null,grant=db.prepare('SELECT expires FROM passkey_enrollment_grants WHERE uid=?').get(remote.uid)||null;return {employeeId:row.id,name:row.name,email:remote.email,credentialCount:keys.length,expires:grant?.expires||null,version:crypto.createHash('sha256').update(JSON.stringify([row.id,remote.uid,remote.email,row.loginId,row.username,row.name,keys,account,grant])).digest('hex')};}
  const handle=fn=>async(req,res)=>{res.set('Cache-Control','private, no-store');try{res.json(await fn(req));}catch(error){res.status(error.status||503).json({error:error.status?error.message:'Security reset is temporarily unavailable. Retry after refreshing the employee profile.',code:error.code||'SECURITY_RESET_ERROR'});}};
+ const personal=require('./personalAccess'),groups=require('../public/employee-account-groups'),positions=require('../public/employee-positions');
+ const protectedRow=row=>!row||row.accountDisabled||row.accountStatusPending||isOwner(row.loginId)||require('./employees').ADMIN_EMAILS.has(normalize(row.loginId));
+ function passwordAllowed(user,row){
+  if(user.previewEmployeeId||protectedRow(row))return false;if(isOwner(user))return true;
+  const me=profiles?.linked(user),titles=positions.groups[0].positions,a=titles.indexOf(positions.normalize(me?.position)),b=titles.indexOf(positions.normalize(row.position));
+  if(!me||me.accountDisabled||me.accountStatusPending||me.id===row.id||a<0||b<0||a>=b)return false;
+  return groups.memberships(row).some(scope=>{const assigned=groups.memberships(me).some(value=>groups.same(value,scope));return personal.permitted(me,'admin.access',assigned&&['Business Manager','Supervisor'].includes(positions.normalize(me.position)),scope)&&personal.permitted(me,'security.resetPassword',assigned&&positions.normalize(me.position)==='Business Manager',scope);});
+ }
+ const identity=async req=>req.loginUser||await authenticate(req);
+ employees.db.exec("CREATE TABLE IF NOT EXISTS employee_password_reset_audit(id INTEGER PRIMARY KEY,employee_id TEXT NOT NULL,actor_uid TEXT NOT NULL,at INTEGER NOT NULL,status TEXT NOT NULL)");
+ app.get('/employee-security-api/capabilities/:id',handle(async req=>{const user=await identity(req),row=people().find(row=>row.id===req.params.id&&!row.mergedInto);const me=profiles?.linked(user);return {resetPassword:passwordAllowed(user,row),resetPasskey:!user.previewEmployeeId&&isOwner(user)&&!protectedRow(row)&&row.id!==me?.id};}));
+ app.post('/employee-security-api/password-reset/:id',handle(async req=>{
+  const user=await identity(req),row=people().find(row=>row.id===req.params.id&&!row.mergedInto);if(!passwordAllowed(user,row))fail('Reset password permission is required for a lower-ranked employee in this account.',403);passkeys.recentPasskey(user,readToken(req));
+  const person=await target(row.id,user);if(!passwordAllowed(user,people().find(row=>row.id===person.row.id)))fail('Employee access changed. Reopen the profile.',409);
+  if(!sendPasswordReset)fail('Password reset email is not configured.',503);
+  const at=now(),db=employees.db;const audit=db.transaction(()=>{if(db.prepare('SELECT 1 FROM employee_password_reset_audit WHERE employee_id=? AND at>?').get(row.id,at-60000)||db.prepare('SELECT COUNT(*) AS count FROM employee_password_reset_audit WHERE actor_uid=? AND at>?').get(user.uid,at-3600000).count>=10)fail('A reset was requested recently. Wait before sending another link.',429);return db.prepare("INSERT INTO employee_password_reset_audit(employee_id,actor_uid,at,status) VALUES(?,?,?,'sending')").run(row.id,user.uid,at).lastInsertRowid;})();
+  try{await sendPasswordReset(person.remote.email);db.prepare("UPDATE employee_password_reset_audit SET status='sent' WHERE id=?").run(audit);passkeys.recordSecurityEvent?.(user.uid,'employee_password_reset_sent');return {sent:true,email:person.remote.email};}catch(error){db.prepare("UPDATE employee_password_reset_audit SET status='failed' WHERE id=?").run(audit);fail('Unable to send the reset email. Try again later.',503);}
+ }));
  const path='/employee-admin-api/organization/passkey-authorization/:id';
  app.get(path,handle(async req=>{const user=await actor(req);return state(await target(req.params.id,user));}));
  app.post(path,handle(async req=>{const user=await actor(req);passkeys.recentPasskey(user,readToken(req));const body=req.body||{};if(body.identityVerified!==true)fail('Confirm that the employee identity was independently verified.');const reason=String(body.reason||'').trim();if(reason.length<10||reason.length>300||/[\x00-\x1f\x7f]/.test(reason))fail('Record how the employee identity was verified (10–300 characters).');const person=await target(req.params.id,user);

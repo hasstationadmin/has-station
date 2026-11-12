@@ -1,12 +1,13 @@
+const airline=require('./hasRechargeAirline');
 const recharge=require('./hasRecharge'),ek=require('./hasRechargeEk'),sq=require('./hasRechargeSq'),{calculate}=require('../public/has-report-math'),{exportWorkbook}=require('./hasReportLayout');
 function createFinanceSource({database,read,template,scopedTemplate,exportTemplate=scopedTemplate,apply,linkDA}){
  const revisions=(scope,month)=>{const result=Object.fromEntries(['wwh','da','rechargeable'].map(kind=>[kind,read(scope,kind,month).revision]));for(let yearMonth=month;yearMonth>'2026-01';){const d=new Date(yearMonth+'-15T12:00:00Z');d.setUTCMonth(d.getUTCMonth()-1);yearMonth=d.toISOString().slice(0,7);result['wwh:'+yearMonth]=read(scope,'wwh',yearMonth).revision}return result;};
  async function capture(scope,kind,month,{exportFile=false,allowEmpty=false}={}){
   const sourceRevisions=revisions(scope,month),raw=read(scope,kind,month);if(!raw.revision&&!(allowEmpty&&kind==='rechargeable'))return null;
-  let saved=kind==='rechargeable'?sq.isSQ(scope)?sq.normalize(raw):ek.isEK(scope)?ek.normalize(raw):raw:raw;
+  let saved=kind==='rechargeable'?airline.config(scope)?airline.normalize(raw,scope):sq.isSQ(scope)?sq.normalize(raw):ek.isEK(scope)?ek.normalize(raw):raw:raw;
   let snapshot,file;
   if(kind==='rechargeable'){
-   const roles=sq.isSQ(scope)?sq.roles:ek.isEK(scope)?ek.roles:['Agent','Supervisor','Duty Manager'];
+   const roles=airline.config(scope)?.roles||(sq.isSQ(scope)?sq.roles:ek.isEK(scope)?ek.roles:['Agent','Supervisor','Duty Manager']);
    const roleLabels=sq.isSQ(scope)?sq.labels:saved.roleLabels?.length===roles.length?saved.roleLabels:roles;
    snapshot={kind,month,scope,periods:recharge.periods(await template('wwh',month,scope)),entries:(saved.entries||[]).map(e=>recharge.withScheduledTimes(e,recharge.sharedScheduledTimes(saved),saved.dayScheduledTimes||{})),roles,roleLabels,totals:recharge.totals(saved.entries||[],scope),dayFlights:saved.dayFlights||{},scheduledTimes:recharge.sharedScheduledTimes(saved),dayScheduledTimes:saved.dayScheduledTimes||{},summaryFormats:saved.summaryFormats||{}};
    if(exportFile){if(sq.isSQ(scope))file=await sq.exportWorkbook(month,snapshot.entries,snapshot.dayFlights,recharge.detailFields,snapshot.scheduledTimes,snapshot.dayScheduledTimes);else{const book=await recharge.workbook(month,scope,snapshot.entries,snapshot.dayFlights,roleLabels,snapshot.scheduledTimes,snapshot.dayScheduledTimes,snapshot.summaryFormats);file=await exportWorkbook(book,book.worksheets[0].name);}}

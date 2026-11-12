@@ -167,7 +167,10 @@ require('./has/server/incidentReports').registerIncidentReports(app, options);
 require('./has/server/expenseReports').registerExpenseReports(app, options);
 require('./has/server/terrificReports').registerTerrificReports(app, options);
 require('./has/server/employees').registerEmployees(app, { ...options, store: employees });
-require('./has/server/employeePasskeyAdmin').registerEmployeePasskeyAdmin(app,{employees,passkeys,directory:require('./has/server/firebaseDirectory').createFirebaseDirectory(),authenticate,readToken:passkeyToken});
+require('./has/server/employeePasskeyAdmin').registerEmployeePasskeyAdmin(app,{employees,passkeys,directory:require('./has/server/firebaseDirectory').createFirebaseDirectory(),authenticate,readToken:passkeyToken,profiles,sendPasswordReset:async email=>{
+ const response=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key='+encodeURIComponent(publicConfig.apiKey),{method:'POST',headers:{'Content-Type':'application/json','Referer':origin+'/'},body:JSON.stringify({requestType:'PASSWORD_RESET',email}),signal:AbortSignal.timeout(15000)});
+ if(!response.ok)throw Error('Firebase reset email request failed');
+}});
 const pbbService=require('./has/server/hasPbb').registerHasPbb(app, { ...options, client:createPbbDiscordClient(), syncFlightTime: reports.syncFlightTime, resolvePdfTime: reports.resolvePdfTime, store: { db: pbbDb, now: () => new Date() } }); closers.push(pbbService);
 reports.onDaChange((scope,month)=>pbbService.backfillPdfTimes(scope,month));
 void pbbService.backfillPdfTimes().then(result=>console.log('PBB PDF DA time backfill:',JSON.stringify(result))).catch(error=>console.error('PBB PDF DA time backfill:',error.message));

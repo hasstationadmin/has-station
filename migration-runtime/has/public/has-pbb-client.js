@@ -147,7 +147,7 @@
   badge.append(photo);
  }
  window.addEventListener('workspace-profile',event=>updateGateAvatar(event.detail.profile));
- function render(){
+ function render(){queueMicrotask(()=>{if(!context)return;window.hasPbbTourContext={employeeId:context.employee.id,station:context.employee.station,account:context.employee.account,canConfigure:!!context.canConfigure,canViewEmployees:!!context.canViewEmployees,recordActive:!!record};window.dispatchEvent(new CustomEvent('has-pbb-rendered',{detail:window.hasPbbTourContext}));});
   clearInterval(slidesTimer);slidesTimer=null;
   const e=context.employee;let html='';
   renderAccountHeader();

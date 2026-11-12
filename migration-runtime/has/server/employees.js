@@ -111,6 +111,7 @@ function registerEmployees(app,{store,authenticate,profiles,onChange=()=>{},fire
  const editableBy=(row,access)=>{
   if(access.readOnly||!legacyEditableBy(row,access))return false;
   const actor=store.get().employees.find(person=>person.id===access.employeeId);
+  if(!require('./employeeProfilePermission').allowed(actor,row))return false;
   if(!require('./personalAccess').configured(actor))return true;
   const model=require('../public/organization-model'),rows=require('./employeeOrganization').organizationRows(store);
   return (access.scopes||[access]).some(scope=>{const scoped=model.forWorkspace(rows,scope),target=scoped.find(person=>person.id===row.id);return model.canEdit(target,{...access,...scope},scoped);});

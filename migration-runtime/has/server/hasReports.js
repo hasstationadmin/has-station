@@ -176,7 +176,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,liveHe
   res.json(write(ctx,model,req.reportUser,{revision:req.body.revision,layoutRevision:req.body.layoutRevision||0,values},'Imported Excel'));
  }));
  app.get('/has-report-api/:kind/:month/export',handler(async(req,res)=>{
-  const {ctx,model}=await build(req,true),year=model.month.slice(0,4),filename=`${model.kind.toUpperCase()}_${ctx.scope.station}_${ctx.scope.account}_${model.month}`;
+  const {ctx,model}=await build(req,true),year=model.month.slice(0,4),filename=(require('../public/report-filename')(ctx.scope,model.kind,model.month)||`${model.kind.toUpperCase()}_${ctx.scope.station}_${ctx.scope.account}_${model.month}.xlsx`).replace(/\.xlsx$/,'');
   if(forms.kinds.includes(model.kind)){apply(model,read(ctx.scope,model.kind,model.month).values,true);model.formats=read(ctx.scope,model.kind,model.month).formats||{};const bytes=await forms.exportForm(model),latest=authorize(req);if(key(latest.scope)!==key(ctx.scope))fail('Account access changed.',403);return res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').attachment(model.kind+'_'+ctx.scope.station+'_'+ctx.scope.account+'_'+model.month+'.xlsx').send(bytes);}
   // The originals are annual workbooks. Populate every monthly tab from this
   // Main Account's shared records, including the selected month's live totals.

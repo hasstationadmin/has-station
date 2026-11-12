@@ -125,6 +125,7 @@
   });
   fitChart(d);
   window.chargeDashboard?.(results);
+  window.dispatchEvent(new CustomEvent('has-pbb-dashboard-ready'));
   $('has-status').textContent='Updated '+new Date().toLocaleTimeString('en-US')+' · Refreshes every 30 seconds';
  }catch(e){if(version!==requestVersion)return;if(e.status===403){$('dashboard-results').replaceChildren();$('dashboard-panel').hidden=true;dashboardRecords=[];chartObserver?.disconnect();}$('has-status').textContent=e.message;}}
  let coverageFilter='all';

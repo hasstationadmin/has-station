@@ -6,9 +6,12 @@ const rolePolicy=require('../public/employee-permissions');
 const roleAccounts=require('./roleAccountAccess');
 const crypto=require('node:crypto');
 const fs=require('node:fs'),path=require('node:path');
-const VERSION='20261111-personal-v2-role-departments';
+const VERSION='20261112-security-actions';
 const feature=(key,label,group,legacyKey,description='View and edit in the selected account')=>({key,label,group,legacyKey,description});
 const registry=[
+ {...feature('admin.profileEdit','Edit profile','Admin',null,'Edit profiles within existing title and reporting-line restrictions'),requires:['admin.access','admin.operate']},
+ {...feature('security.resetPassword','Reset password','Security',null,'Send a Firebase password reset email for a lower-ranked employee in the authorized account'),requires:['admin.access']},
+ {...feature('security.resetPasskey','Reset passkey','Security',null,'System owner only; cannot be delegated through roles or personal grants'),ownerOnly:true},
  feature('report.da','DA','Report','report.da'),
  feature('report.wwh','WWH','Report','report.wwh'),
  feature('report.recharge','Rechargeable Hours','Report','report.recharge'),
@@ -43,6 +46,9 @@ const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});}
 const admin=row=>require('./employees').ADMIN_EMAILS.has(String(row?.loginId||'').trim().toLowerCase());
 function legacyDefault(row,key){
  const definition=byKey.get(key);if(!definition)return false;
+ if(key==='admin.profileEdit')return ['Business Manager','Supervisor'].includes(positions.normalize(row?.position));
+ if(key==='security.resetPassword')return positions.normalize(row?.position)==='Business Manager';
+ if(key==='security.resetPasskey')return false;
  if(definition.legacyKey)return rolePolicy.defaultAllowed(row,definition.legacyKey);
  if(key==='report.attachments')return ['report.da','report.wwh','report.recharge'].some(key=>rolePolicy.defaultAllowed(row,key));
  const role=positions.normalize(row?.position),demo=String(row?.loginId||'').toLowerCase()==='demo@hm.com';
@@ -53,13 +59,13 @@ function createPersonalAccess({employees,now=()=>new Date()}){
  const db=employees.db;
  db.exec('CREATE TABLE IF NOT EXISTS personal_access_settings(employee_id TEXT PRIMARY KEY,revision INTEGER NOT NULL,data TEXT NOT NULL,updated_by TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS personal_access_audit(id INTEGER PRIMARY KEY,employee_id TEXT NOT NULL,revision INTEGER NOT NULL,actor_uid TEXT NOT NULL,actor_email TEXT NOT NULL,before_data TEXT NOT NULL,after_data TEXT NOT NULL,at TEXT NOT NULL)');
  db.exec('CREATE TABLE IF NOT EXISTS personal_role_defaults(role TEXT PRIMARY KEY,revision INTEGER NOT NULL,data TEXT NOT NULL,updated_by TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS personal_role_audit(id INTEGER PRIMARY KEY,role TEXT NOT NULL,revision INTEGER NOT NULL,actor_uid TEXT NOT NULL,actor_email TEXT NOT NULL,before_data TEXT NOT NULL,after_data TEXT NOT NULL,at TEXT NOT NULL)');
- const readRole=role=>{const row=db.prepare('SELECT revision,data,updated_by,updated_at FROM personal_role_defaults WHERE role=?').get(positions.normalize(role));return row?{revision:row.revision,...JSON.parse(row.data),updatedBy:row.updated_by,updatedAt:row.updated_at}:null;};
+ const readRole=role=>{const row=db.prepare('SELECT revision,data,updated_by,updated_at FROM personal_role_defaults WHERE role=?').get(positions.normalize(role));if(!row)return null;const data=JSON.parse(row.data);if(!Object.hasOwn(data.permissions,'admin.profileEdit'))data.permissions['admin.profileEdit']=['Business Manager','Supervisor'].includes(positions.normalize(role));if(!Object.hasOwn(data.permissions,'security.resetPassword'))data.permissions['security.resetPassword']=positions.normalize(role)==='Business Manager';return {revision:row.revision,...data,updatedBy:row.updated_by,updatedAt:row.updated_at};};
  const roleDefault=(employee,key)=>{if(!byKey.has(key))return rolePolicy.defaultAllowed(employee,key);const row=readRole(employee?.position);return row?row.permissions[key]===true:legacyDefault(employee,key);};
  const people=()=>((employees.getAll||employees.get).call(employees).employees||[]).filter(row=>!row.mergedInto);
  const directory=()=>employees.get().accounts.map(groups.scope);
  const read=id=>{
   const value=db.prepare('SELECT revision,data,updated_by,updated_at FROM personal_access_settings WHERE employee_id=?').get(id);if(!value)return null;
-  let saved=JSON.parse(value.data);
+  let saved=JSON.parse(value.data);saved.featureKeys=[...new Set([...(saved.featureKeys||[]),'security.resetPassword','admin.profileEdit'])];
   if(saved.schemaVersion===1){
    const employee=people().find(row=>row.id===id),old=saved;
    const oldAllowed=(key,scope)=>{if(!old.featureKeys.includes(key))return false;const rule=old.rules.find(rule=>rule.feature===key&&groups.same(rule,scope));return rule?rule.effect==='allow':!!employee&&groups.memberships(employee).some(value=>groups.same(value,scope))&&legacyDefault(employee,key);};
@@ -80,7 +86,7 @@ function createPersonalAccess({employees,now=()=>new Date()}){
   const original=employee?.id&&find(employee.id);return {original,saved:employee?.id?read(employee.id):null,defaults:original?readRole(original.position):null};
  }
  function decision(employee,key,scope=employee,snapshot){
-  if(!byKey.has(key))return false;if(!employee?.id)return undefined;
+  if(!byKey.has(key))return false;if(byKey.get(key).ownerOnly)return require('./serverOwners').isOwner(employee?.loginId)?undefined:false;if(!employee?.id)return undefined;
   const state=snapshot||snapshotFor(employee),{original,saved,defaults}=state;
   if(!saved&&!defaults)return undefined;
   if(!original||original.accountDisabled||original.accountStatusPending)return false;
@@ -122,6 +128,7 @@ function createPersonalAccess({employees,now=()=>new Date()}){
   if(!Array.isArray(body.accounts)||body.accounts.length>2000||!Array.isArray(body.rules)||body.rules.length>20000)fail('Choose valid accounts and permission rules.');
   const known=directory(),seen=new Set(),accounts=[];
   for(const input of body.accounts){if(!input||typeof input.station!=='string'||typeof input.account!=='string')fail('Choose existing Station / Account pairs.');const scope=groups.scope(input),key=scopeKey(scope);if(!known.some(value=>groups.same(value,scope)))fail('Choose existing Station / Account pairs.');if(!seen.has(key)){seen.add(key);accounts.push(scope);}}
+  if(body.rules.some(rule=>byKey.get(rule.feature)?.ownerOnly&&rule.effect==='allow'))fail('Reset passkey is reserved to the system owner and cannot be delegated.',403);
   const rules=[],ruleKeys=new Set();
   for(const input of body.rules){if(!input||!byKey.has(input.feature)||!['allow','deny'].includes(input.effect)||typeof input.station!=='string'||typeof input.account!=='string')fail('Choose registered permissions and a valid allow or deny setting.');const scope=groups.scope(input);if(!seen.has(scopeKey(scope)))fail('Permission rules must use an account in this employee’s access list.');const key=JSON.stringify([input.feature,scope.station,scope.account]);if(ruleKeys.has(key))fail('Choose one permission setting per feature and account.');ruleKeys.add(key);rules.push({...scope,feature:input.feature,effect:input.effect});}
   const inputAllowed=(key,scope)=>{const rule=rules.find(rule=>rule.feature===key&&groups.same(rule,scope));return rule?rule.effect==='allow':groups.memberships(row).some(account=>groups.same(account,scope))&&roleDefault(row,key);};
@@ -143,6 +150,7 @@ function createPersonalAccess({employees,now=()=>new Date()}){
   const role=positions.normalize(body.role);if(!positions.selectablePositions.includes(role))fail('Choose a valid role.');
   const before=readRole(role);if(!Number.isSafeInteger(body.revision)||body.revision!==(before?.revision||0))fail('Role defaults changed. Reload before saving.',409);
   if(!body.permissions||Array.isArray(body.permissions)||typeof body.permissions!=='object'||Object.entries(body.permissions).some(([key,value])=>!byKey.has(key)||typeof value!=='boolean'))fail('Choose registered role permissions.');
+  if(body.permissions['security.resetPasskey']===true)fail('Reset passkey cannot be assigned to a role.',403);
   const permissions=Object.fromEntries(registry.map(feature=>[feature.key,Object.hasOwn(body.permissions,feature.key)?body.permissions[feature.key]:before?before.permissions[feature.key]===true:legacyDefault({position:role},feature.key)]));
   for(const feature of registry)if(permissions[feature.key])for(const dependency of feature.requires||[])if(!permissions[dependency])fail(feature.group+' Operate also requires View.');
   const data={schemaVersion:1,permissions},revision=(before?.revision||0)+1,stamp=now().toISOString(),text=JSON.stringify(data);

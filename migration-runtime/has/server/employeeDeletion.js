@@ -8,7 +8,7 @@ function createEmployeeDeletion({store,directory,rows,onChange=()=>{}}){
  const status=createAccountStatus({store,directory,onChange});
  async function remove(body,actor,access){
   const all=rows(),row=all.find(person=>person.id===body.id),current=store.get();
-  if(access?.mode!=='admin'||!row||row.isServerOwner||row.id===access.employeeId||!model.canEdit(row,access,all))fail('Only an administrator can delete another employee. Server owners cannot be deleted.',403);
+  if(!require('./serverOwners').isOwner(actor)||access?.mode!=='admin'||!row||row.isServerOwner||row.id===access.employeeId||!model.canEdit(row,access,all))fail('Only an administrator can delete another employee. Server owners cannot be deleted.',403);
   if(body.revision!==current.revision)fail('Employee data changed. Reload before deleting.',409);
   if(body.confirmation!==row.name)fail('Confirm the employee name before deleting.');
   if(busy.has(row.id))fail('This employee is already being deleted.',409);busy.add(row.id);
