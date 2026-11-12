@@ -1,5 +1,9 @@
 (() => {
  const $=id=>document.getElementById(id),status=$('report-status'),editor=$('report-editor'),math=window.hasReportMath;
+ const mobileReportsOnly=Boolean(window.matchMedia('(max-width:760px)').matches||navigator.userAgentData?.mobile||/Android.*Mobile|iPhone|iPod/i.test(navigator.userAgent));
+ const phoneKinds=new Set(['da','wwh']);
+ window.hasStationMobileReports=mobileReportsOnly;
+ const availableOnDevice=kind=>!mobileReportsOnly||phoneKinds.has(kind);
  let dashboardAllowed=false,model=null,busy=false,dirty=false,baseline={},saveTimer,paused=false,saveConflict=false,stopLive,liveKey='',pendingRevision,computed={},grid,formatChanges={};const invalid=new Set();
  const col=n=>{let s='';while(n){n--;s=String.fromCharCode(65+n%26)+s;n=Math.floor(n/26);}return s;};
  const coord=a=>{const [,c,r]=a.match(/^([A-Z]+)(\d+)$/);return {r:+r,c:[...c].reduce((n,x)=>n*26+x.charCodeAt(0)-64,0)};};
@@ -126,7 +130,7 @@
   }table.append(head,body);if(model.kind==='terrific'){const footer=document.createElement('tfoot'),row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=model.columns;cell.className='report-form-row-actions';for(const delta of [1,-1]){const button=document.createElement('button');button.type='button';button.className='report-add-row';button.dataset.terrificRow=String(delta);button.textContent=delta>0?'+ row':'− row';button.setAttribute('aria-label',delta>0?'Add Terrific Ten row':'Remove last Terrific Ten row');button.disabled=delta>0?model.rows>=202:model.rows<=3;button.onclick=()=>changeTerrificRows(delta);cell.append(button);}row.append(cell);footer.append(row);table.append(footer);}editor.append(table);window.hasReportAlignment?.paint(editor,model.formats);window.muSubmissionPilot?.attach({kind:model.kind,scope:model.scope,month:model.month,model,host:editor,beforeMark:async()=>{if(busy)throw Error('Wait for the current operation to finish.');if(dirty)await save();}});if(!window.muSubmissionPilot?.supports(model.scope))window.hasReportMobile?.enhance({kind:model.kind,scope:model.scope,month:model.month,model,host:editor});requestAnimationFrame(()=>editor.querySelectorAll('textarea').forEach(fitTextarea));
  }
  async function load(manual=false){
-  if(busy)return;window.muSubmissionPilot?.hide();window.muSubmissionPilot?.hide();setBusy(true);try{await window.hasWordReports.flush();}catch(error){status.textContent=error.message;$('report-kind').value=window.hasWordReports.currentKind()||model?.kind||$('report-kind').value;return;}finally{setBusy(false);}const target={kind:$('report-kind').value,month:$('report-month').value};clearTimeout(saveTimer);if(window.hasWordReports.kinds.includes(target.kind)){try{if(dirty)await save();stopUpdates();window.hasRecharge.hide();window.hasWordReports.hide();model=null;grid.reset();$('report-history').replaceChildren();setBusy(true);await window.hasWordReports.open(target.kind);}catch(error){saveError(error);}finally{setBusy(false);}return;}window.hasWordReports.hide();if(target.kind==='rechargeable'){try{if(dirty)await save();stopUpdates();model=null;grid.reset();$('report-history').replaceChildren();await window.hasRecharge.open(target.month);}catch(error){saveError(error);if(model)$('report-kind').value=model.kind;}return;}window.hasRecharge.hide();setBusy(true);editor.inert=true;
+  if(busy||!$('report-kind').value||!availableOnDevice($('report-kind').value))return;window.muSubmissionPilot?.hide();window.muSubmissionPilot?.hide();setBusy(true);try{await window.hasWordReports.flush();}catch(error){status.textContent=error.message;$('report-kind').value=window.hasWordReports.currentKind()||model?.kind||$('report-kind').value;return;}finally{setBusy(false);}const target={kind:$('report-kind').value,month:$('report-month').value};clearTimeout(saveTimer);if(window.hasWordReports.kinds.includes(target.kind)){try{if(dirty)await save();stopUpdates();window.hasRecharge.hide();window.hasWordReports.hide();model=null;grid.reset();$('report-history').replaceChildren();setBusy(true);await window.hasWordReports.open(target.kind);}catch(error){saveError(error);}finally{setBusy(false);}return;}window.hasWordReports.hide();if(target.kind==='rechargeable'){try{if(dirty)await save();stopUpdates();model=null;grid.reset();$('report-history').replaceChildren();await window.hasRecharge.open(target.month);}catch(error){saveError(error);if(model)$('report-kind').value=model.kind;}return;}window.hasRecharge.hide();setBusy(true);editor.inert=true;
   try{
    if(dirty){if((saveConflict||invalid.size)&&manual&&confirm('Discard local edits and reload the shared report?')){dirty=false;invalid.clear();}else await save();}
    status.textContent='Loading report…';const next=await window.hasReportRequest('/'+target.kind+'/'+target.month),changed=!model||model.kind!==next.kind||model.month!==next.month;model=next;render();if(changed){editor.scrollTop=0;editor.scrollLeft=0;}baseline=editableValues();history(model.history);dirty=false;paused=false;saveConflict=false;pendingRevision=null;startUpdates();status.textContent=model.updatedAt?'Saved by '+model.updatedBy+' · '+new Date(model.updatedAt).toLocaleString('en-US'):'Shared report · Changes save automatically.';
@@ -159,10 +163,42 @@
  };
  $('report-instructions').onclick=()=>$('report-instructions-dialog').showModal();$('report-instructions-close').onclick=()=>$('report-instructions-dialog').close();
  $('report-export').onclick=async()=>{if(busy||!model)return;setBusy(true);editor.inert=true;try{if(dirty)await save();const blob=await window.hasReportRequest('/'+model.kind+'/'+model.month+'/export'),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=window.hasReportFilename(model.scope,model.kind,model.month)||model.kind.toUpperCase()+'_'+model.scope.station+'_'+model.scope.account+'_'+model.month+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);status.textContent='';}catch(error){status.textContent=error.message;}finally{editor.inert=false;setBusy(false);if(dirty&&!paused)scheduleSave(5000);}};
- window.addEventListener('mu-pilot-navigate',async event=>{const {kind,day}=event.detail;if(busy)return;try{if(dirty)await save();$('report-kind').value=kind;await load();if(kind==='da'&&day&&model?.kind==='da'){const block=model.days.find(d=>d.day===day);requestAnimationFrame(()=>{const cell=editor.querySelector('[data-cell="A'+block?.start+'"]');cell?.scrollIntoView({block:'center'});cell?.querySelector('.mu-pilot-check')?.focus();});}}catch(error){status.textContent=error.message;}});
+ window.addEventListener('mu-pilot-navigate',async event=>{const {kind,day}=event.detail;if(busy||!availableOnDevice(kind))return;try{if(dirty)await save();$('report-kind').value=kind;await load();if(kind==='da'&&day&&model?.kind==='da'){const block=model.days.find(d=>d.day===day);requestAnimationFrame(()=>{const cell=editor.querySelector('[data-cell="A'+block?.start+'"]');cell?.scrollIntoView({block:'center'});cell?.querySelector('.mu-pilot-check')?.focus();});}}catch(error){status.textContent=error.message;}});
  function accessError(message){window.dispatchEvent(new CustomEvent('has-report-context',{detail:{error:message}}));}
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)flushRevision();});window.addEventListener('pagehide',stopUpdates);window.addEventListener('pageshow',event=>{if(event.persisted&&model)startUpdates();});window.addEventListener('online',()=>{if(dirty&&!saveConflict){paused=false;scheduleSave(0);}});window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
- window.addEventListener('has-report-context',event=>{const ctx=event.detail;dashboardAllowed=Boolean(ctx.canDashboard)&&!ctx.error;updateDashboard();if(ctx.error){stopUpdates();status.textContent=ctx.error;editor.replaceChildren();$('report-controls').hidden=true;document.getElementById('report-category-navigation')?.replaceChildren();model=null;grid.reset();dirty=false;clearTimeout(saveTimer);return;}const kinds=Object.entries(ctx.permissions).filter(([,allowed])=>allowed).map(([kind])=>kind);if(!kinds.length){accessError('Report access is unavailable for this account.');return;}$('report-controls').hidden=false;$('report-scope').textContent=ctx.scope.station+'/'+ctx.scope.account;const reportGroups=[['Weekly & Monthly',[['da','DA - Daily Flight Activity'],['wwh','WWH - Weekly Worked Hours'],['rechargeable','Rechargeable hours']]],['General',[['terrific','Terrific Ten Distribution Form'],['expense','Expense report']]],['Safety',[['investigation','Incident Investigation Report']]],['HR',[['cos','COS'],['paf','PAF'],['discussion','Record of Discussion']]]];$('report-kind').replaceChildren(...reportGroups.flatMap(([label,items])=>{const options=items.filter(([kind])=>kinds.includes(kind));if(!options.length)return [];const group=document.createElement('optgroup');group.label=label;group.append(...options.map(([kind,title])=>new Option(title,kind)));return [group];}));const requestedKind=new URLSearchParams(location.search).get("kind");if(kinds.includes(requestedKind))$("report-kind").value=requestedKind;renderReportCategories();load();});
+ window.addEventListener('has-report-context',event=>{
+  const ctx=event.detail;
+  dashboardAllowed=Boolean(ctx.canDashboard)&&!ctx.error;updateDashboard();
+  $('report-device-note')?.remove();
+  if(ctx.error){
+   stopUpdates();status.textContent=ctx.error;editor.replaceChildren();$('report-controls').hidden=true;
+   document.getElementById('report-category-navigation')?.replaceChildren();model=null;grid.reset();dirty=false;clearTimeout(saveTimer);return;
+  }
+  const permitted=Object.keys(ctx.permissions).filter(kind=>ctx.permissions[kind]);
+  const kinds=permitted.filter(availableOnDevice);
+  if(!kinds.length){
+   const message=mobileReportsOnly&&permitted.length
+    ?'DA and WWH are unavailable for this account. Open HAS Station on a computer to use your other reports.'
+    :'Report access is unavailable for this account.';
+   accessError(message);return;
+  }
+  $('report-controls').hidden=false;$('report-scope').textContent=ctx.scope.station+'/'+ctx.scope.account;
+  const reportGroups=[['Weekly & Monthly',[['da','DA - Daily Flight Activity'],['wwh','WWH - Weekly Worked Hours'],['rechargeable','Rechargeable hours']]],['General',[['terrific','Terrific Ten Distribution Form'],['expense','Expense report']]],['Safety',[['investigation','Incident Investigation Report']]],['HR',[['cos','COS'],['paf','PAF'],['discussion','Record of Discussion']]]];
+  $('report-kind').replaceChildren(...reportGroups.flatMap(([label,items])=>{
+   const options=items.filter(([kind])=>kinds.includes(kind));
+   if(!options.length)return [];
+   const group=document.createElement('optgroup');group.label=label;
+   group.append(...options.map(([kind,title])=>new Option(title,kind)));return [group];
+  }));
+  const requestedKind=new URLSearchParams(location.search).get('kind');
+  if(kinds.includes(requestedKind))$('report-kind').value=requestedKind;
+  else if(requestedKind&&!availableOnDevice(requestedKind)){
+   const note=document.createElement('p');note.id='report-device-note';note.className='info-note';
+   note.textContent='This report opens on the desktop website. You can use DA and WWH on your phone.';
+   $('report-controls').before(note);
+  }
+  renderReportCategories();load();
+ });
  grid=window.hasReportGrid.attach({editor,getModel:()=>model,applyValues:applyGridValues,onFormats:changes=>{if(!model||busy)return;model.formats={...model.formats,...changes};Object.assign(formatChanges,changes);window.hasReportAlignment?.paint(editor,model.formats);dirty=true;scheduleSave();},format:address=>{const cell=model.cells[address];return cell?.formula?computed[address]:cell?.value??'';},isBusy:()=>busy,onNotice:message=>status.textContent=message});
  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit'}).formatToParts(new Date()),part=type=>parts.find(p=>p.type===type).value;const requestedMonth=new URLSearchParams(location.search).get('month');setReportMonth(/^20\d{2}-(0[1-9]|1[0-2])$/.test(requestedMonth||'')&&+requestedMonth.slice(0,4)>=2026?requestedMonth:Number(part('year'))>=2026?part('year')+'-'+part('month'):'2026-01');if(window.hasReportContext)window.dispatchEvent(new CustomEvent('has-report-context',{detail:window.hasReportContext}));
 })();
