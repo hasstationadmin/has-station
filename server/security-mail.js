@@ -9,7 +9,7 @@ export function createSecurityMailer({ store, firebase, now = Date.now, send, re
     if (send) return send(message);
     const { gmail, userId, sender } = getClient();
     const raw = [`From: HAS-Station Security <${sender}>`, `To: ${message.to}`, 'Subject: HAS-Station account security notification', `Message-ID: <has-security-${message.id}@has-station.com>`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', Buffer.from(message.text).toString('base64')].join('\r\n');
-    const response = await gmail.users.messages.send({ userId, requestBody: { raw: Buffer.from(raw).toString('base64url') } }, { timeout: 30000, retry: false });
+    const response = await gmail.users.messages.send({ userId, requestBody: { raw: Buffer.from(require('../migration-runtime/has/server/emailTemplate').brandMime(raw)).toString('base64url') } }, { timeout: 30000, retry: false });
     if (!response.data.id) throw Error('No delivery acknowledgement');
     return response.data.id;
   }

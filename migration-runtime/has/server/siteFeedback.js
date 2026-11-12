@@ -52,7 +52,7 @@ function createSender(getClient = () => require('./hasPbbGmail').getClient()) {
       const subject = String(headers.subject || '').replace(/=\?UTF-8\?B\?([^?]+)\?=/gi, (_, value) => Buffer.from(value,'base64').toString());
       if (subject === subjectFor(feedback) && String(headers.to || '').toLowerCase().includes(recipient)) return item.id;
     }
-    const result = await gmail.users.messages.send({userId, requestBody:{raw:Buffer.from(mime(feedback)).toString('base64url')}}, {timeout:15000,retry:false});
+    const result = await gmail.users.messages.send({userId, requestBody:{raw:Buffer.from(require('./emailTemplate').brandMime(mime(feedback))).toString('base64url')}}, {timeout:15000,retry:false});
     if (!result.data.id) throw Error('Gmail did not acknowledge the message.');
     return result.data.id;
   };

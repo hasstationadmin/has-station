@@ -10,3 +10,5 @@
 .new-access-progress .profile-panel-title h2{font-size:23px}.new-access-progress .oa-track{padding:0}.new-access-progress .oa-track li{background:#f6f9fd}.new-access-progress .oa-track .oa-current{background:#edf5ff}.new-access-progress .request-review-controls{margin-top:14px}
 
 @media(max-width:700px){.new-access-progress .request-node-workbench .oa-track li{display:block}.new-access-progress .oa-track strong{margin-right:0}.new-access-progress .oa-track .oa-badge{margin-top:0;margin-bottom:10px}}
+
+.new-access-remark{grid-column:1/-1}.new-access-remark small{font-size:11px;color:#819bbb}.new-access-report .new-access-remark textarea{height:94px;min-height:94px;max-height:94px;resize:none;overflow:auto;border-radius:12px;line-height:1.5}.new-access-report .new-access-remark textarea[readonly]{background:#f6f9fd}

@@ -161,12 +161,13 @@ closers.push(require('./has/server/staffSchedule').registerStaffSchedule(app, op
 closers.push(require('./has/server/uniformRequests').registerUniform(app, options));
 require('./has/server/newAccessRequests').registerNewAccess(app, options);
 const reports = require('./has/server/hasReports').registerHasReports(app, options); closers.push(reports); reports.startWheelchairMail();
-require('./has/server/finance').registerFinance(app, {...options,reports});
+closers.push(require('./has/server/finance').registerFinance(app, {...options,reports}));
 closers.push(require('./has/server/muReportSubmission').registerMuSubmissionPilot(app,{reports,employees}));
 require('./has/server/incidentReports').registerIncidentReports(app, options);
 require('./has/server/expenseReports').registerExpenseReports(app, options);
 require('./has/server/terrificReports').registerTerrificReports(app, options);
 require('./has/server/employees').registerEmployees(app, { ...options, store: employees });
+require('./has/server/employeeDirectory').registerEmployeeDirectory(app, options);
 require('./has/server/employeePasskeyAdmin').registerEmployeePasskeyAdmin(app,{employees,passkeys,directory:require('./has/server/firebaseDirectory').createFirebaseDirectory(),authenticate,readToken:passkeyToken,profiles,sendPasswordReset:async email=>{
  const response=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key='+encodeURIComponent(publicConfig.apiKey),{method:'POST',headers:{'Content-Type':'application/json','Referer':origin+'/'},body:JSON.stringify({requestType:'PASSWORD_RESET',email}),signal:AbortSignal.timeout(15000)});
  if(!response.ok)throw Error('Firebase reset email request failed');
@@ -180,6 +181,7 @@ attendanceModule.registerAttendance(app, { ...options, db: pbbDb, storage: atten
 app.get('/', (req, res) => res.redirect('/has-login.html'));
 app.get(['/login', '/login.html'], (req, res) => res.redirect('/has-login.html'));
 app.get(['/admin', '/admin.html', '/hr', '/hr.html'], (req, res) => res.sendFile(path.join(publicRoot, 'hr.html')));
+app.get(['/employee','/employee.html'], (req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(publicRoot,'employee.html')));
 app.get(['/QA', '/qa'], (req, res) => res.sendFile(path.join(publicRoot, 'qa.html')));
 app.get(['/report', '/reports', '/REPORT'], (req, res) => res.redirect('/has-report'));
 app.get(['/request', '/REQUEST'], (req, res) => res.redirect('/has-form'));

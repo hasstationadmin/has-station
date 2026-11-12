@@ -45,12 +45,12 @@ async function sendApprovalEmail(record,reviewer){
  const origin=process.env.PUBLIC_APP_URL||'https://www.mufcapp.net';const link=new URL('/has-form.html?request='+encodeURIComponent(record.id),origin).href;
  const text=`A uniform request is awaiting your ${record.stages[record.step]} approval.\n\nEmployee: ${record.employee.name} (${record.employee.eid})\nSubmitted: ${record.date}\n\nReview the request: ${link}\n\nSign in with your linked employee account to approve or reject it.`;
  const raw=[`To: ${reviewer.companyEmail}`,`Subject: Uniform approval required - ${record.employee.eid}`,'MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',Buffer.from(text).toString('base64')].join('\r\n');
- const sent=await gmail.users.messages.send({userId,requestBody:{raw:Buffer.from(raw).toString('base64url')}},{timeout:30000,retry:false});if(!sent.data.id)throw Error('No Gmail delivery acknowledgement.');
+ const sent=await gmail.users.messages.send({userId,requestBody:{raw:Buffer.from(require('./emailTemplate').brandMime(raw)).toString('base64url')}},{timeout:30000,retry:false});if(!sent.data.id)throw Error('No Gmail delivery acknowledgement.');
 }
 async function sendUniformEmail(record,pdf){
  const {gmail,userId}=require('../../googleDrive').getNextDayInfoGmailClient(),boundary='uniform_'+record.id;
  const raw=[`To: ${record.manager.email}`,'Subject: Approved Uniform Request - '+record.employee.eid,'MIME-Version: 1.0',`Content-Type: multipart/mixed; boundary="${boundary}"`,'',`--${boundary}`,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',Buffer.from(`Uniform request for ${record.employee.name} (${record.employee.eid}) has been approved. The completed original form is attached.`).toString('base64'),`--${boundary}`,'Content-Type: application/pdf',`Content-Disposition: attachment; filename="Uniform-${record.employee.eid}-${record.date}.pdf"`,'Content-Transfer-Encoding: base64','',pdf.toString('base64').match(/.{1,76}/g).join('\r\n'),`--${boundary}--`].join('\r\n');
- const sent=await gmail.users.messages.send({userId,requestBody:{raw:Buffer.from(raw).toString('base64url')}},{timeout:30000,retry:false});if(!sent.data.id)throw Error('No Gmail delivery acknowledgement.');
+ const sent=await gmail.users.messages.send({userId,requestBody:{raw:Buffer.from(require('./emailTemplate').brandMime(raw)).toString('base64url')}},{timeout:30000,retry:false});if(!sent.data.id)throw Error('No Gmail delivery acknowledgement.');
 }
 function registerUniform(app,{employees,profiles,authenticate,send=sendUniformEmail,notify=sendApprovalEmail,buildPdf=require('./uniformPdf').buildUniformPdf,now}){
  const store=createUniformStore({employees,profiles,now}),active=new Map(),notifying=new Map();

@@ -1,4 +1,5 @@
 const path=require('node:path'),fs=require('node:fs');
+const {dailyActivityApplies}=require('./reportApplicability');
 const groups=require('../public/employee-account-groups'),positions=require('../public/employee-positions');
 const {calculate,setInput,isError}=require('../public/has-report-math');
 const {field,exportWorkbook}=require('./hasReportLayout');
@@ -16,7 +17,7 @@ const DA_ROLES=['Lead','Supervisor','Senior Supervisor','Duty Manager','Business
 const permissionPolicy=require('../public/employee-permissions');
 function stationReport(employee){return Boolean(employee&&(employee.reportAdmin||employee.isServerOwner||require('./serverOwners').isOwner(employee.loginId)||!groups.isHeadquarter(employee)));}
 function roleAllows(employee,key){return Boolean(employee?.reportAdmin||permissionPolicy.allowed(employee,key));}
-function access(employee){const main=stationReport(employee);return {da:Boolean(main&&roleAllows(employee,'report.da')),wwh:Boolean(main&&roleAllows(employee,'report.wwh'))};}
+function access(employee){const main=stationReport(employee);return {da:Boolean(main&&dailyActivityApplies(employee)&&roleAllows(employee,'report.da')),wwh:Boolean(main&&roleAllows(employee,'report.wwh'))};}
 function canDashboard(employee){return Boolean(stationReport(employee)&&roleAllows(employee,'report.dashboard'));}
 function canHrSafety(employee,kind){return Boolean(stationReport(employee)&&require('./personalAccess').permitted(employee,'report.'+kind,roleAllows(employee,'report.hrSafety')));}
 function canReportForm(employee,kind){return Boolean(stationReport(employee)&&require('./personalAccess').permitted(employee,'report.'+kind,roleAllows(employee,'report.dashboard')));}
@@ -83,6 +84,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,liveHe
   if(model.kind!=='wwh')return null;
   for(let r=5;r<=10;r++)for(const c of ['I','N','T','U','V','W','X'])if(model.cells[c+r]&&!model.cells[c+r].formula&&model.cells[c+r].value==='')model.cells[c+r].value=0;
   recharge.link(model,read(scope,'rechargeable',model.month));
+  if(!dailyActivityApplies(scope))return null;
   const saved=read(scope,'da',model.month),source=await readTemplate('da',model.month,scope,saved.extraRows);apply(source,saved.values,true);const sourceResults=calculate(source.cells);
   for(let r=5;r<=10;r++){
    const range=String(model.cells['B'+r]?.value||'').match(/^(\d+)(?:\s*-\s*(\d+))?/);if(!range)continue;
@@ -102,7 +104,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,liveHe
   const year=+req.params.year,months=[],hoursCache=new Map();
   for(let m=1;m<=12;m++){
    const month=year+'-'+String(m).padStart(2,'0'),wwh=read(ctx.scope,'wwh',month),da=read(ctx.scope,'da',month);
-   const row={month,hasDA:da.revision>0,hasWWH:wwh.revision>0||recharge.isLinked(read(ctx.scope,'rechargeable',month)),updatedAt:[da.updatedAt,wwh.updatedAt].filter(Boolean).sort().at(-1)||null};
+   const row={month,hasDA:dailyActivityApplies(ctx.scope)&&da.revision>0,hasWWH:wwh.revision>0||recharge.isLinked(read(ctx.scope,'rechargeable',month)),updatedAt:[da.updatedAt,wwh.updatedAt].filter(Boolean).sort().at(-1)||null};
    const metrics=['budgetHours','actualHours','rechargeHours','balanceHours','netActualHours','flights','pax'];for(const metric of metrics)row[metric]=null;
    row.rechargeBreakdown=null;row.flightDelays=null;row.state='not-started';row.errors=[];
    if(!row.hasDA&&!row.hasWWH){months.push(row);continue;}

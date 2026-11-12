@@ -189,7 +189,7 @@ function mailContent(memo, recipient) {
   const boundary='read_sign_'+memo.id,encode=value=>Buffer.from(value).toString('base64').match(/.{1,76}/g).join('\r\n');
   return [`To: ${recipient}`,`Subject: ${subject}`,'MIME-Version: 1.0',`Content-Type: multipart/alternative; boundary="${boundary}"`,'',`--${boundary}`,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',encode(text),`--${boundary}`,'Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',encode(emailHTML(memo)),`--${boundary}--`].join('\r\n');
 }
-async function sendReadSignEmail(memo,recipient){const {gmail,userId}=require('../../googleDrive').getNextDayInfoGmailClient();const response=await gmail.users.messages.send({userId,requestBody:{raw:Buffer.from(mailContent(memo,recipient)).toString('base64url')}},{timeout:30000,retry:false});if(!response.data.id)throw Error('No Gmail delivery acknowledgement.');}
+async function sendReadSignEmail(memo,recipient){const {gmail,userId}=require('../../googleDrive').getNextDayInfoGmailClient();const response=await gmail.users.messages.send({userId,requestBody:{raw:Buffer.from(require('./emailTemplate').brandMime(mailContent(memo,recipient))).toString('base64url')}},{timeout:30000,retry:false});if(!response.data.id)throw Error('No Gmail delivery acknowledgement.');}
 function registerReadSign(app,{employees,profiles,authenticate,now,send=sendReadSignEmail}){
   const store=createReadSignStore({employees,profiles,now});require('./approvalPush').attachPush(store,{db:employees.db,source:'read_sign',read:(user,id)=>store.read(user,id),methods:['publish','addRecipients'],kind:'read_sign'});let running=false;
   async function retry(){if(running)return;running=true;try{

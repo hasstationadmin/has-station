@@ -139,7 +139,12 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
     req.pbbQa=report&&req.query.qa==='1';
     const allowed=req.path==='/dashboard/qa-accounts'?qaOperator(user):req.pbbQa?qaViewer(user):report?dashboardViewer(user):dashboard(user)||req.path==='/dashboard/config'&&configEditor(user);
     if(!allowed)fail('Dashboard access denied.',403);
-   }else {req.hasEmployee=employee(user,req.query.station!==undefined||req.query.account!==undefined?req.query:selectedHeader(req)||req.query);if(!require('./personalAccess').permitted(req.hasEmployee,'pbb.access',true))fail('PBB access denied.',403);}
+   }else {
+    const explicitScope=req.query.station!==undefined||req.query.account!==undefined?req.query:selectedHeader(req);
+    req.hasEmployee=employee(user,explicitScope);
+    if(!require('./personalAccess').permitted(req.hasEmployee,'pbb.access',true))fail('PBB access denied.',403);
+    if(req.method==='POST'&&isOps(profiles.linked(user)||{})&&(!explicitScope||isOps(req.hasEmployee)))fail('Select the account receiving this Jet Bridge report before continuing.',400);
+   }
    pruneIncomplete();
    next();
   }catch(e){res.status(e.status||401).json({error:e.message});}
@@ -280,7 +285,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
     if(blockTime!==''&&!require('../public/has-pbb-time').valid(blockTime))fail('Enter a valid '+(r.type==='departure'?'Push Back Time':'Block Time')+' in HH:MM format.');
     if(r.type==='departure'&&b.finalConfirmed!==true)fail('Confirm all required departure checks before signing.');
     if(r.type==='departure')r.finalConfirmation={confirmed:true,employeeId:e.id,name:e.name,at:stamp()};
-    r.blockTime=blockTime;if(blockTime)r.daTimeSync={status:'pending'};else delete r.daTimeSync;
+    r.blockTime=blockTime;if(blockTime&&require('./reportApplicability').dailyActivityApplies(r))r.daTimeSync={status:'pending'};else delete r.daTimeSync;
    }
    r.signatures[role]={employeeId:e.id,name:e.name,uid:req.hasUser.uid,strokes,at:stamp(),...(role==='driver'?{pbbId:terminalLicense.forGate(e,r.gate).id,pbbExpiry:terminalLicense.forGate(e,r.gate).expiry,pbbTerminal:terminalLicense.forGate(e,r.gate).terminal}:{})};
    if(r.signatures.driver&&r.signatures.spotter){r.completedAt=stamp();if(r.station==='LAX'&&r.account==='MU')r.discordDelivery={status:'pending'};}

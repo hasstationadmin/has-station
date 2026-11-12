@@ -28,7 +28,8 @@
     if(!row||!access||access.readOnly||access.operationScopes&&!access.operationScopes.some(scope=>scope.station===row.station&&scope.account===row.account)||row.id===access.employeeId&&!access.isServerOwner||access.mode!=='admin'&&row.isAdministrator)return false;
     if(access.mode==='admin')return true;
     const me=rows.find(r=>r.id===access.employeeId);
-    return !!me&&descendants(me.id,rows).has(row.id)&&(access.editablePositions||[]).includes(normalize(row.position))&&row.station===access.station&&row.account===access.account;
+    const unattachedSecondary=row.membershipSlot>0&&!row.reportsTo&&normalize(me?.position)==='Business Manager'&&sameScope(me,row);
+    return !!me&&(unattachedSecondary||descendants(me.id,rows).has(row.id))&&(access.editablePositions||[]).includes(normalize(row.position))&&row.station===access.station&&row.account===access.account;
   }
   function titlesFor(row,access,rows){
     if(!canEdit(row,access,rows))return [normalize(row.position)];
@@ -38,15 +39,15 @@
   }
   function validateLine(row,managerId,rows){
     if(!managerId)return '';
-    if(row.membershipSlot>0&&normalize(row.position)==='Agent'&&managerId!==supervisorGroup(row))throw Error('Choose the Supervisor team for this account.');
+    if(row.membershipSlot>0&&normalize(row.position)==='Agent'&&reportingManagers({...row,reportsTo:supervisorGroup(row)},rows).some(manager=>!manager.accountDisabled)&&managerId!==supervisorGroup(row))throw Error('Choose the Supervisor team for this account.');
     if(isGroup(managerId)){
       if(managerId!==supervisorGroup(row)||!['Lead','Agent'].includes(normalize(row.position)))throw Error('Choose the Supervisor team in this employee’s account.');
-      const managers=reportingManagers({...row,reportsTo:managerId},rows);if(!managers.length)throw Error('Add a Supervisor to this account first.');
+      const managers=reportingManagers({...row,reportsTo:managerId},rows).filter(manager=>!manager.accountDisabled);if(!managers.length)throw Error('Add a Supervisor to this account first.');
       if(managers.some(manager=>manager.id===row.id||descendants(row.id,rows).has(manager.id)))throw Error('A reporting line cannot create a cycle.');
       return managerId;
     }
     if(managerId===row.id||descendants(row.id,rows).has(managerId))throw Error('A person cannot report to themselves or someone below them.');
-    const manager=rows.find(r=>r.id===managerId);if(!manager)throw Error('Choose an existing manager.');
+    const manager=rows.find(r=>r.id===managerId);if(!manager)throw Error('Choose an existing manager.');if(row.membershipSlot>0&&!sameScope(row,manager)&&manager.station!=='HQ')throw Error('Choose a manager in this reporting account.');
     if(normalize(row.position)==='Lead'&&normalize(manager.position)==='Supervisor'&&(row.station!==manager.station||row.account!==manager.account))throw Error('Choose a Supervisor from this employee’s Main Account.');
     if(normalize(row.position)==='Agent'&&normalize(manager.position)==='Supervisor')throw Error('Choose the Supervisor team so all Supervisors can manage this employee.');
     if(rank(manager.position)>=0&&rank(row.position)>=0&&rank(manager.position)>=rank(row.position))throw Error('The reporting manager must hold a higher title.');
@@ -54,7 +55,7 @@
   }
   function managersFor(row,access,rows){const managers=rows.filter(manager=>{if(manager.accountDisabled)return false;if(normalize(row.position)==='Agent'&&normalize(manager.position)==='Supervisor')return false;if(access.mode!=='admin'&&manager.id!==access.employeeId&&!canEdit(manager,access,rows))return false;try{validateLine(row,manager.id,rows);return true;}catch{return false;}});
     if(['Agent','Lead'].includes(normalize(row.position))){const id=supervisorGroup(row);try{validateLine(row,id,rows);const members=reportingManagers({...row,reportsTo:id},rows);if(access.mode==='admin'||members.some(manager=>manager.id===access.employeeId||canEdit(manager,access,rows)))managers.unshift({id,name:'All Supervisors · '+members.map(member=>member.name).join(', '),position:'Supervisor team',station:row.station,account:row.account});}catch{}}
-    return row.membershipSlot>0&&normalize(row.position)==='Agent'?managers.filter(manager=>manager.id===supervisorGroup(row)):managers;
+    return row.membershipSlot>0&&normalize(row.position)==='Agent'&&reportingManagers({...row,reportsTo:supervisorGroup(row)},rows).some(manager=>!manager.accountDisabled)?managers.filter(manager=>manager.id===supervisorGroup(row)):managers;
   }
   function insertionPlan(targetId,position,name,access,rows){
     const targets=isGroup(targetId)?rows.filter(row=>normalize(row.position)==='Supervisor'&&supervisorGroup(row)===targetId):rows.filter(row=>row.id===targetId);

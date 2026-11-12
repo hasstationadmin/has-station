@@ -3,7 +3,7 @@ const MAX_BYTES=50*1024*1024,MAX_FILES=5,RETENTION_MONTHS=2;
 const AWAITING_FINANCE_DOWNLOAD='9999-12-31T23:59:59.999Z';
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 function expiry(date){const next=new Date(date),day=next.getUTCDate();next.setUTCDate(1);next.setUTCMonth(next.getUTCMonth()+RETENTION_MONTHS);next.setUTCDate(Math.min(day,new Date(Date.UTC(next.getUTCFullYear(),next.getUTCMonth()+1,0)).getUTCDate()));return next.toISOString();}
-const submissionAccounts=Object.freeze(['MU','CI','YP']);
+const submissionAccounts=Object.freeze(['MU','CI','YP','OPS','CBS']);
 function submissionAccount(scope){return scope?.station==='LAX'&&submissionAccounts.includes(scope.account)?scope.account:null}
 function attachmentTable(account){
  if(!submissionAccounts.includes(account))fail('Submission dashboard is unavailable for this account.',403);

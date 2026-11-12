@@ -32,7 +32,7 @@ function createSender(getClient){return async(message,key)=>{
   if(headers.subject===message.subject&&String(headers.to||'').toLowerCase().includes(TO)&&String(headers.cc||'').toLowerCase().includes(CC))return candidate.id;
  }
  const raw=['From: LAXHMMU PAX BOT <'+(sender||(userId==='me'?'laxhmmu@gmail.com':userId))+'>','To: '+TO,'Cc: '+CC,'Message-ID: '+id,'Subject: =?UTF-8?B?'+Buffer.from(message.subject).toString('base64')+'?=','MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',Buffer.from(message.text).toString('base64')].join('\r\n');
- const result=await gmail.users.messages.send({userId,requestBody:{raw:Buffer.from(raw).toString('base64url')}},{timeout:30000,retry:false});
+ const result=await gmail.users.messages.send({userId,requestBody:{raw:Buffer.from(require('./emailTemplate').brandMime(raw)).toString('base64url')}},{timeout:30000,retry:false});
  if(!result.data.id)throw Error('No Gmail delivery acknowledgement');return result.data.id;
 };}
 const send=createSender(()=>require('./hasPbbGmail').getClient());

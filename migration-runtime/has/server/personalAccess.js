@@ -6,9 +6,10 @@ const rolePolicy=require('../public/employee-permissions');
 const roleAccounts=require('./roleAccountAccess');
 const crypto=require('node:crypto');
 const fs=require('node:fs'),path=require('node:path');
-const VERSION='20261112-security-actions';
+const VERSION='20261112-employee-directory';
 const feature=(key,label,group,legacyKey,description='View and edit in the selected account')=>({key,label,group,legacyKey,description});
 const registry=[
+ feature('employee.access','Employee','Employee',null,'Search your own profile and strictly lower-ranked employees across accounts; edit lower-ranked profile details and PBB settings. No permission management.'),
  {...feature('admin.profileEdit','Edit profile','Admin',null,'Edit profiles within existing title and reporting-line restrictions'),requires:['admin.access','admin.operate']},
  {...feature('security.resetPassword','Reset password','Security',null,'Send a Firebase password reset email for a lower-ranked employee in the authorized account'),requires:['admin.access']},
  {...feature('security.resetPasskey','Reset passkey','Security',null,'System owner only; cannot be delegated through roles or personal grants'),ownerOnly:true},
@@ -158,8 +159,17 @@ function createPersonalAccess({employees,now=()=>new Date()}){
   db.prepare('INSERT INTO personal_role_audit(role,revision,actor_uid,actor_email,before_data,after_data,at) VALUES(?,?,?,?,?,?,?)').run(role,revision,String(actor.uid||''),String(actor.email||''),JSON.stringify(before?.permissions||null),text,stamp);
   return roleState(role);
  });
+ // Preserve the employee’s permission choices when an authorized assignment adds a membership.
+ function addMembershipScopes(before,after,added,actor){
+  const saved=read(before.id);if(!saved||saved.employeeVersion!==fingerprint(before)||!added.length)return;
+  const accounts=[...new Map([...saved.accounts,...added].map(scope=>[groups.key(scope),groups.scope(scope)])).values()];
+  const data={schemaVersion:2,employeeVersion:fingerprint(after),featureKeys:saved.featureKeys,accounts,rules:saved.rules};
+  const revision=saved.revision+1,stamp=now().toISOString(),email=String(actor.email||'');
+  db.prepare('UPDATE personal_access_settings SET revision=?,data=?,updated_by=?,updated_at=? WHERE employee_id=?').run(revision,JSON.stringify(data),email,stamp,before.id);
+  db.prepare('INSERT INTO personal_access_audit(employee_id,revision,actor_uid,actor_email,before_data,after_data,at) VALUES(?,?,?,?,?,?,?)').run(before.id,revision,String(actor.uid||''),email,JSON.stringify({accounts:saved.accounts,rules:saved.rules}),JSON.stringify(data),stamp);
+ }
  const roleAudit=role=>db.prepare('SELECT revision,actor_email AS actor,at FROM personal_role_audit WHERE role=? ORDER BY id DESC LIMIT 50').all(role);
- const service={decision,permitted,hasConfiguration,scopes,read,state,view,save,audit,readRole,roleDefault,roleState,saveRole,roleAudit,accountSettings};
+ const service={decision,permitted,hasConfiguration,scopes,read,state,view,save,audit,readRole,roleDefault,roleState,saveRole,roleAudit,accountSettings,addMembershipScopes};
  return service;
 }
 function permitted(employee,key,fallback,scope=employee){return byKey.has(key)&&(active?active.permitted(employee,key,fallback,scope):!!fallback);}
@@ -196,4 +206,4 @@ function registerPersonalAccess(app,{employees,profiles,authenticate}){
 }
 function roleDefault(employee,key){return active?active.roleDefault(employee,key):byKey.has(key)?legacyDefault(employee,key):rolePolicy.defaultAllowed(employee,key);}
 function roleConfigured(role){return !!active?.readRole(role);}
-module.exports={roleDefault,roleConfigured,VERSION,registry,legacyDefault,createPersonalAccess,registerPersonalAccess,permitted,decision,configured,scopes,recordAllowed,moduleAllowed};
+module.exports={addMembershipScopes:(...args)=>active?.addMembershipScopes(...args),roleDefault,roleConfigured,VERSION,registry,legacyDefault,createPersonalAccess,registerPersonalAccess,permitted,decision,configured,scopes,recordAllowed,moduleAllowed};

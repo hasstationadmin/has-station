@@ -27,7 +27,7 @@ function createSender(getClient=()=>require('./hasPbbGmail').getClient()){
    const recipients=String(headers.to||'').toLowerCase().split(',').map(value=>value.match(/<([^>]+)>/)?.[1]||value.trim());
    if(decodedSubject(headers.subject)===message.subject&&recipients.includes(message.to.toLowerCase()))return candidate.id;
   }
-  const response=await gmail.users.messages.send({userId,requestBody:{raw:Buffer.from(mime(message,key,userId)).toString('base64url')}},{timeout:30000,retry:false});
+  const response=await gmail.users.messages.send({userId,requestBody:{raw:Buffer.from(require('./emailTemplate').brandMime(mime(message,key,userId))).toString('base64url')}},{timeout:30000,retry:false});
   if(!response.data.id)throw Error('No Gmail delivery acknowledgement.');return response.data.id;
  };
 }
