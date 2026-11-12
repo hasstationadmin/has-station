@@ -56,6 +56,37 @@
  .recharge-hours-scroll{box-sizing:border-box;width:100%;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;touch-action:pan-x pan-y}.recharge-dialog form,.recharge-dialog form>div{min-width:0;max-width:100%}.recharge-hours-nav{display:flex;align-items:center;gap:10px;margin:8px 0;min-width:0}.recharge-hours-nav[hidden]{display:none!important}.recharge-hours-nav>span{font-size:12px;flex:none}.recharge-hours-nav>input[type=range]{flex:1;min-width:40px;width:auto;max-width:100%;accent-color:#1675d1}.recharge-hours-nav>button{flex:none;min-width:36px;min-height:36px;margin:0;padding:5px 10px}.recharge-dialog .recharge-hours-nav>input{padding:0}@media(max-width:600px){.recharge-hours-nav{flex-wrap:wrap}.recharge-hours-nav>span{width:100%}}.recharge-hours-scroll>.recharge-form{margin:0}
  @media(max-width:900px){.recharge-details-flights{grid-template-columns:1fr;gap:20px}.recharge-details-meta{gap:16px 24px}.recharge-details-flight{column-gap:24px}}
  @media(max-width:480px){.recharge-details-masthead{align-items:flex-start;flex-direction:column;gap:14px}.recharge-details-key{align-self:stretch}.recharge-details-flight{grid-template-columns:1fr;gap:6px}.recharge-detail-field,.recharge-details-flight>.recharge-detail-field:nth-child(n){grid-template-columns:85px minmax(0,1fr)}.recharge-details .recharge-detail-reason{grid-template-columns:1fr;gap:8px}.recharge-detail-reason>span:first-child{text-align:left}}
+
+ .recharge-mobile-role{display:none}
+ .recharge-dialog-fullscreen .recharge-wide-table>tr:nth-of-type(2) td{white-space:nowrap;font-size:9px}
+ .recharge-dialog-fullscreen{box-sizing:border-box!important;inset:0!important;margin:0!important;width:100vw!important;max-width:none!important;height:100dvh!important;max-height:100dvh!important;border:0!important;border-radius:0!important;padding:16px 24px!important;overflow-y:auto!important;overflow-x:hidden!important}
+ .recharge-dialog-fullscreen .recharge-dialog-header{top:-16px;padding:14px 0;z-index:6;background:#fff}
+ .recharge-dialog-fullscreen .recharge-dialog-header h2{font-size:18px}
+ .recharge-dialog-fullscreen .recharge-details{max-width:none}
+ .recharge-dialog-fullscreen .recharge-hours-nav{display:none!important}
+ .recharge-dialog-fullscreen .recharge-hours-scroll{overflow:visible}
+ .recharge-dialog-fullscreen .recharge-wide-table{width:100%!important;min-width:0!important;font-size:clamp(10px,.8vw,13px)!important}
+ .recharge-dialog-fullscreen .recharge-wide-table td{padding:3px 1px!important;min-width:0;overflow-wrap:anywhere}
+ .recharge-dialog-fullscreen .recharge-wide-table input{font-size:inherit!important;padding:4px 0!important;min-height:28px;appearance:textfield}
+ .recharge-dialog-fullscreen .recharge-wide-table input::-webkit-inner-spin-button,.recharge-dialog-fullscreen .recharge-wide-table input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+ .recharge-dialog-fullscreen .recharge-wide-table [data-charge-column=name] input,.recharge-dialog-fullscreen .recharge-wide-table [data-charge-column=remark] input{text-align:left!important;padding-left:4px!important}
+ @media(max-width:900px){
+  .recharge-dialog-fullscreen{padding:10px!important}
+  .recharge-dialog-fullscreen .recharge-dialog-header{top:-10px;gap:8px}
+  .recharge-dialog-fullscreen .recharge-dialog-header h2{flex-basis:100%;font-size:16px}
+  .recharge-dialog-fullscreen .report-grid-toolbar{position:static}
+  .recharge-dialog-fullscreen .recharge-wide-table{display:block!important;font-size:14px!important}
+  .recharge-dialog-fullscreen .recharge-wide-table colgroup,.recharge-dialog-fullscreen .recharge-wide-table>tr:not([data-charge-row]):not(.recharge-hours-total){display:none}
+  .recharge-dialog-fullscreen .recharge-wide-table tr[data-charge-row]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 16px;border:1px solid #a4b9d3;border-radius:10px;padding:10px;gap:5px;background:#fff}
+  .recharge-dialog-fullscreen .recharge-wide-table td{display:block;border:0!important;padding:0!important;min-width:0}
+  .recharge-dialog-fullscreen .recharge-wide-table .recharge-mobile-role{display:block;grid-column:1/-1;text-align:left!important;font-weight:700;color:#20466f;padding-top:8px!important;font-size:13px}
+  .recharge-dialog-fullscreen .recharge-wide-table [data-charge-column=name],.recharge-dialog-fullscreen .recharge-wide-table [data-charge-column=remark]{grid-column:1/-1}
+  .recharge-dialog-fullscreen .recharge-wide-table [data-charge-column=name]:before{content:'Name';display:block;text-align:left;font-size:12px}
+  .recharge-dialog-fullscreen .recharge-wide-table [data-charge-column=remark]:before{content:'Remarks';display:block;text-align:left;font-size:12px;margin-top:8px}
+  .recharge-dialog-fullscreen .recharge-wide-table [data-category]:before{content:attr(data-category);display:block;font-size:11px;color:#55708e}
+  .recharge-dialog-fullscreen .recharge-wide-table input{box-sizing:border-box;font-size:16px!important;min-height:40px;border:1px solid #b4c9e0!important;border-radius:5px;background:#f7fbff!important}
+  .recharge-dialog-fullscreen .recharge-hours-total{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.recharge-dialog-fullscreen .recharge-hours-total td:first-child{grid-column:1/-1}.recharge-dialog-fullscreen [data-total-label]:before{content:attr(data-total-label);display:block;font-size:10px;color:#55708e}
+ }
  @media print{.recharge-hours-nav{display:none!important}.recharge-details{max-width:none;font-size:9pt;break-inside:avoid;margin-bottom:10px}.recharge-details h3{font-size:12pt;margin-bottom:8px}.recharge-details-masthead{flex-direction:row;margin-bottom:10px}.recharge-details-meta{margin-bottom:12px}.recharge-details-flights{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;margin-bottom:16px}.recharge-details-flight{grid-template-columns:1.25fr 1fr 1fr;gap:0 8px}.recharge-detail-field>span:first-child{font-size:8pt}.recharge-detail-reason>.recharge-detail-value{min-height:40px}.recharge-hours-scroll{overflow:visible;max-width:none}.recharge-hours-scroll>.recharge-form{width:100%!important}.recharge-hours-scroll>.recharge-form col{width:auto!important}.recharge-details-key{font-size:7pt}}
 
  `;document.head.append(style);window.hasRechargeDetails={build,wrap};

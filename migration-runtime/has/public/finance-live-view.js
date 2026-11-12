@@ -3,14 +3,15 @@
  const col=n=>{let s='';while(n){n--;s=String.fromCharCode(65+n%26)+s;n=Math.floor(n/26)}return s};
  const coord=a=>{const m=/^([A-Z]+)(\d+)$/.exec(a);return {r:+m[2],c:[...m[1]].reduce((n,c)=>n*26+c.charCodeAt(0)-64,0)}};
  function daPreview(source){
+  const hideWheelchair=source.scope?.station==='LAX'&&source.scope?.account==='MU',rowColumns=hideWheelchair?'CDEFGHIJK':'CDEFGHIJKOP';
   const calculated={...(source.calculated||window.hasReportMath.calculate(source.cells))},cells={...source.cells},visible=new Set(Array.from({length:source.rows},(_,i)=>i+1)),present=cell=>cell&&(cell.value!=null&&String(cell.value).trim()!==''||cell.formula&&cell.editable);
-  for(const day of source.days||[]){const kept=[];for(let row=day.start;row<=day.end;row++){visible.delete(row);if([...'CDEFGHIJKOP'].some(c=>present(cells[c+row])&&(!cells[c+row].formula||cells[c+row].editable)))kept.push(row)}
+  for(const day of source.days||[]){const kept=[];for(let row=day.start;row<=day.end;row++){visible.delete(row);if([...rowColumns].some(c=>present(cells[c+row])&&(!cells[c+row].formula||cells[c+row].editable)))kept.push(row)}
    if(!kept.length&&[...'LM'].some(c=>{const cell=cells[c+day.start];return cell?.editable&&!cell.formula&&present(cell)}))kept.push(day.start);
    for(const row of kept)visible.add(row);if(kept.length&&kept[0]!==day.start)for(const column of ['A','B'])if(cells[column+day.start])cells[column+kept[0]]=cells[column+day.start];
   }
   const dailyRows=new Set((source.days||[]).flatMap(day=>Array.from({length:day.end-day.start+1},(_,i)=>day.start+i)));const nonemptyRows=new Set(Object.entries(cells).filter(([,cell])=>cell.formula||present(cell)).map(([address])=>coord(address).r));for(let row=1;row<=source.rows;row++)if(!dailyRows.has(row)&&!nonemptyRows.has(row))visible.delete(row);
   const merges=[];for(const range of source.merges||[]){const [a,b=a]=range.split(':'),x=coord(a),y=coord(b),rows=[...visible].filter(r=>r>=x.r&&r<=y.r).sort((a,b)=>a-b);if(!rows.length)continue;const anchor=col(x.c)+rows[0];if(anchor!==a&&cells[a]){cells[anchor]=cells[a];calculated[anchor]=calculated[a];}merges.push(anchor+':'+col(y.c)+rows.at(-1));}
-  return {...source,cells,merges,calculated,hiddenColumns:source.hiddenColumns||[],displayRows:visible};
+  return {...source,cells,merges,calculated,hiddenColumns:[...new Set([...(source.hiddenColumns||[]),...(hideWheelchair?[15,16]:[])])],displayRows:visible};
  }
  function native(model){
   if(model.kind==='da')model=daPreview(model);
