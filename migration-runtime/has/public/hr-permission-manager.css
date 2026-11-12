@@ -40,3 +40,21 @@
 @media(min-width:761px) and (max-width:1100px){.hr-person-dialog.hr-permission-manager[open]{grid-template-columns:190px minmax(0,1fr) 210px}.hr-permission-manager .hr-assignment-panel{grid-column:3;grid-row:1/3;padding:16px 12px}}
 @media(max-width:760px){.hr-person-dialog.hr-permission-manager[open]{overflow:auto;grid-template-rows:75px 65px 150px minmax(380px,auto) auto}.hr-permission-manager #person-form{overflow:visible}.hr-permission-manager .hr-assignment-panel{border-left:0;border-top:1px solid white;overflow:visible;padding:16px}.hr-assignment-stations{max-height:100px}}
 .hr-account-drop select[hidden]{display:none!important}.hr-account-chips{display:flex;flex-wrap:wrap;gap:8px;min-height:44px;align-items:center;margin-top:12px}.hr-account-chips button{border:1px solid white;border-radius:10px;background:#ffffffb3;padding:10px 12px;color:#315984;font:600 12px 'Segoe UI',sans-serif;cursor:pointer}.hr-account-chips button:disabled{opacity:.6;cursor:default}.hr-account-empty{font-size:12px;font-weight:400;color:#6484af}.hr-account-drop:focus-visible{outline:3px solid #438be8;outline-offset:2px}
+
+/* Let the complete profile determine its height on phones, including while the keyboard is open. */
+@media(max-width:760px){
+ .hr-person-dialog.hr-permission-manager[open]{display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scroll-padding-block:16px}
+ .hr-permission-manager>.hr-permission-scope{flex:none;min-height:65px;box-sizing:border-box}
+ .hr-permission-manager>.hr-permission-people{flex:none;height:150px;box-sizing:border-box;overflow:hidden}
+ .hr-permission-manager :is(#person-form,.hr-permission-empty){flex:none;width:100%;min-height:0;box-sizing:border-box}
+ .hr-permission-manager #person-form{overflow:visible;padding:16px}
+ .hr-permission-manager .hr-person-fields{grid-template-columns:minmax(0,1fr);gap:16px}
+ .hr-permission-manager .hr-person-fields>*{min-width:0;grid-column:1/-1}
+ .hr-permission-manager .hr-person-fields :is(input,select){box-sizing:border-box;width:100%;max-width:100%;min-height:44px;font-size:16px}
+ .hr-permission-manager .hr-assignment-panel{position:static;box-sizing:border-box;width:100%;margin:20px 0;padding:16px;border:1px solid #c5d9f2;border-radius:14px;background:#e7f0ff;overflow:visible}
+ .hr-permission-manager .hr-assignment-panel select{box-sizing:border-box;min-height:44px;font-size:16px}
+ .hr-permission-manager .hr-station-drop{box-sizing:border-box;width:100%;margin:0;overflow-wrap:anywhere}
+ .hr-permission-manager .hr-account-drop{box-sizing:border-box;min-width:0}
+ .hr-permission-manager .hr-drawer-actions{flex-wrap:wrap;gap:10px}
+ .hr-permission-manager .hr-profile-tabs{background:#eaf3ff}
+}
