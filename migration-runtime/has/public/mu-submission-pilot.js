@@ -26,7 +26,20 @@ let current,data,panel,panelRail,table,message,stopWatch,clock,pending=false,inv
    row.append(wwhCell);if(includesDA)row.append(daCell);if(includesRH)row.append(rhCell);const details=el('td',undefined,'mu-pilot-details');details.dataset.week=period.week;for(const [name,job] of [['WWH',wwh],...(includesDA?[['DA',da]]:[]),...(includesRH&&period===data.weeks.at(-1)?[['RH',data.rechargeable]]:[])]){if(!job.allowed||job.status!=='submitted'&&!currentWeek(period))continue;const status=statusText(job);if(!status)continue;const line=el('div',name+': '+status);line.title=line.textContent;if(job.revisionRequested)line.className='is-revision';else if(job.status==='submitted')line.className='is-complete';details.append(line)}row.append(details);sheet.append(row)}table.append(sheet);
   if(['wwh','da'].includes(current.kind))ensureColumn();else clearColumn();for(const marker of document.querySelectorAll('#report-editor [data-mu-pilot-marker],.recharge-panel [data-mu-pilot-marker]'))marker.remove();
   if(current.kind==='wwh')for(const period of data.weeks){const cell=current.host?.querySelector('[data-cell="A'+(period.week+4)+'"]');if(cell){const job={...period.wwh,kind:'wwh'};placeMarker(cell,checkbox(job,'Submit WWH Week '+period.week,()=>mark({kind:'wwh',week:period.week,checked:!checked(job)}),{allowed:job.allowed}))}}
-  if(current.kind==='da')for(const period of data.weeks)for(const day of period.da.days){const block=current.model?.days.find(d=>d.day===day.day),cell=block&&current.host?.querySelector('[data-cell="A'+block.start+'"]');if(cell){const job={...period.da,kind:'da'};placeMarker(cell,checkbox(job,'Confirm DA day '+day.day,()=>mark({kind:'da',day:day.day,checked:!day.checked}),{allowed:job.allowed,value:!job.revisionRequested&&day.checked,showTimer:false}))}}
+  if(current.kind==='da')for(const period of data.weeks)for(const day of period.da.days){
+   const block=current.model?.days.find(d=>d.day===day.day),cell=block&&current.host?.querySelector('[data-cell="A'+block.start+'"]');
+   if(!cell)continue;
+   const targets=period.da.revisionRequest?.targets||[];
+   const needsRevision=period.da.revisionRequested&&(!targets.length||targets.some(target=>target.day===day.day));
+   const waitingForOtherDates=period.da.revisionRequested&&!needsRevision;
+   const job={...period.da,kind:'da',revisionRequested:needsRevision,locked:period.da.locked||waitingForOtherDates};
+   const marker=checkbox(job,'Confirm DA day '+day.day,()=>mark({kind:'da',day:day.day,checked:!day.checked}),{allowed:job.allowed,value:!needsRevision&&day.checked,showTimer:false});
+   if(waitingForOtherDates){
+    const button=marker.querySelector('button'),label='DA day '+day.day+' · Sent; no revision requested for this date';
+    button.title=label;button.setAttribute('aria-label',label);
+   }
+   placeMarker(cell,marker);
+  }
   if(current.kind==='rechargeable'){const download=[...current.host.querySelectorAll(':scope > button')].find(b=>['Download','Download Excel'].includes(b.textContent)),wrap=checkbox({...data.rechargeable,kind:'rechargeable'},'Monthly Submit',monthly,{allowed:data.rechargeable.allowed});wrap.classList.add('mu-pilot-monthly');wrap.classList.toggle('is-completed',data.rechargeable.status==='submitted');wrap.querySelector('button').append(el('span',data.rechargeable.revisionRequested?'Resubmit':data.rechargeable.reviewed?'Reviewed':data.rechargeable.status==='submitted'?'Sent':'Monthly Submit'));if(download)download.after(wrap)}
   window.hasReportMobile?.enhance(current);window.muReportAttachments?.attach(panel,route(current),()=>refresh());layout();tickLabels();paintRevisionTargets();revisionNotice();
  }
