@@ -44,3 +44,5 @@
  .has-page .has-gate-unified .has-assigned-label{gap:3px;white-space:normal;line-height:1.15}
  .has-page .has-gate-unified .has-assigned-label img{width:23px;height:23px}
 }
+
+.has-recent-spotter{border-top:1px solid #c1d9ef;padding-top:14px;margin:14px 0;color:#24466f}.has-recent-spotter h3{font-size:14px;margin:0 0 10px}.has-recent-spotter ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}.has-recent-spotter li,.has-recent-spotter p{font-size:12px;line-height:1.7;margin:0;overflow-wrap:anywhere}

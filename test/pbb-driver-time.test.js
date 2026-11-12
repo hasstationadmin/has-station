@@ -74,6 +74,7 @@ test('driver screen formats digits, gates the signature, and saves the departure
  const source=fs.readFileSync('migration-runtime/has/public/has-pbb-client.js','utf8'),start=source.indexOf(' const driverTimes='),end=source.indexOf(' function driverMovementCard()',start);
  let nodes={},sent,rendered=0;const record={id:'r',type:'departure',flightNo:'MU586',date:'2026-11-09',gate:'131',bridge:'L1'};
  const ctx={record,role:'driver',context:{employee:{name:'Driver'}},esc:String,hasPbbTime:time,$:id=>nodes[id],render:()=>rendered++,strokes:[],busy:false,update:value=>sent=value};
+ vm.runInNewContext(source.slice(source.indexOf(' const displayName='),source.indexOf(' const historyTime='))+';globalThis.displayName=displayName;',ctx);
  vm.createContext(ctx);vm.runInContext(source.slice(start,end)+';globalThis.ui={signature,drawSignature};',ctx);
  assert.match(ctx.ui.signature(),/Enter Push Back Time/);nodes={'has-time-form':{},'has-driver-time':{value:'1230',selectionStart:4,setSelectionRange(){}},'has-time-error':{hidden:true}};
  ctx.ui.drawSignature();nodes['has-driver-time'].oninput();assert.equal(nodes['has-driver-time'].value,'12:30');nodes['has-time-form'].onsubmit({preventDefault(){}});assert.equal(rendered,1);

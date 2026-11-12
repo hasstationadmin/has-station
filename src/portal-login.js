@@ -1,3 +1,4 @@
+import { devicePasskeyName } from './device-passkey-name.js';
 import { initializeApp } from 'firebase/app';
 import { getAuth, signOut, signInWithEmailAndPassword, signInWithCustomToken, onAuthStateChanged, setPersistence, browserSessionPersistence, sendEmailVerification, sendPasswordResetEmail } from 'firebase/auth';
 import './portal-login.css';
@@ -29,7 +30,7 @@ form.insertAdjacentHTML('afterend', `
 <section id="passkey-panel" hidden aria-labelledby="passkey-title">
   <h3 id="passkey-title">Verify your passkey</h3><p id="passkey-description"></p>
   <p class="passkey-note">On a shared computer, use your personal phone or security key. Avoid saving a passkey in a shared Windows account.</p>
-  <label id="passkey-name-label" hidden>Name this passkey<input id="passkey-name" maxlength="80" placeholder="My phone or security key" autocomplete="off"></label>
+  <label id="passkey-name-label" hidden>Passkey name (optional)<input id="passkey-name" maxlength="80" placeholder="My phone or security key" autocomplete="off"></label>
   <button id="passkey-action" type="button">Continue with passkey</button>
   <button id="use-recovery" class="login-link" type="button">Use a recovery code</button>
   <form id="recovery-form" hidden><label>Recovery code<input id="recovery-code" autocomplete="off" spellcheck="false" required maxlength="39" placeholder="xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx"></label><button type="submit">Recover and add a new passkey</button></form>
@@ -37,8 +38,8 @@ form.insertAdjacentHTML('afterend', `
   <button id="factor-back" class="login-link" type="button">Choose another method</button>
 </section>
 <section id="recovery-codes-panel" hidden><h3>Save your recovery codes</h3><p>Each code works once, after your email and password. Keep them somewhere safe, separate from your passkey device. These codes are shown only now.</p><pre id="recovery-codes"></pre><button id="download-codes" type="button">Download codes</button><label class="save-codes"><input id="codes-saved" type="checkbox">I have saved my recovery codes</label><button id="codes-continue" type="button" disabled>Continue</button></section>
-<section id="security-panel" hidden><h3>Passkeys</h3><p>Each phone, computer, or security key can have its own passkey.</p><ul id="passkey-list"></ul><p id="recovery-count"></p><label>Name a new passkey<input id="backup-name" maxlength="80" placeholder="This phone or computer" autocomplete="off"></label><button id="add-passkey" type="button">Add this device</button><button id="add-other-passkey" type="button">Add a phone or another device</button><button id="add-security-key" type="button">Add a backup security key</button><button id="rotate-codes" class="login-link" type="button">Replace recovery codes</button><button id="security-continue" type="button">Continue to HAS-STATION</button></section>
-<section id="device-passkey-panel" hidden><h3>Add a passkey for this device</h3><p>This phone or computer does not have a passkey yet. Add one to sign in with Face ID, Windows Hello, or a fingerprint next time.</p><label>Name this passkey<input id="device-passkey-name" maxlength="80" placeholder="This phone or computer" autocomplete="off"></label><button id="save-device-passkey" type="button">Add a passkey</button><button id="skip-device-passkey" class="login-link" type="button">Not now</button></section>
+<section id="security-panel" hidden><h3>Passkeys</h3><p>Each phone, computer, or security key can have its own passkey.</p><ul id="passkey-list"></ul><p id="recovery-count"></p><label>Passkey name (optional)<input id="backup-name" maxlength="80" placeholder="This phone or computer" autocomplete="off"></label><button id="add-passkey" type="button">Add this device</button><button id="add-other-passkey" type="button">Add a phone or another device</button><button id="add-security-key" type="button">Add a backup security key</button><button id="rotate-codes" class="login-link" type="button">Replace recovery codes</button><button id="security-continue" type="button">Continue to HAS-STATION</button></section>
+<section id="device-passkey-panel" hidden><h3>Add a passkey for this device</h3><p>This phone or computer does not have a passkey yet. Add one to sign in with Face ID, Windows Hello, or a fingerprint next time.</p><label>Passkey name (optional)<input id="device-passkey-name" maxlength="80" placeholder="This phone or computer" autocomplete="off"></label><button id="save-device-passkey" type="button">Add a passkey</button><button id="skip-device-passkey" class="login-link" type="button">Not now</button></section>
 <div id="login-tools"><button id="verify-email" class="login-link" type="button" hidden>Send verification email</button><button id="reset-password" class="login-link" type="button">Forgot password?</button><button id="switch-account" class="login-link" type="button" hidden>Sign in with another account</button></div>`);
 const $ = id => document.getElementById(id);
 $('login-tools').after(status);
@@ -118,6 +119,9 @@ function show(panel) {
   for (const id of ['has-login-form', 'factor-chooser', 'passkey-panel', 'recovery-codes-panel', 'security-panel', 'device-passkey-panel']) $(id).hidden = id !== panel;
   $('switch-account').hidden = panel === 'has-login-form';
 }
+const automaticPasskeyName=devicePasskeyName(navigator);
+for(const id of ['passkey-name','device-passkey-name'])$(id).value=automaticPasskeyName;
+$('backup-name').placeholder=automaticPasskeyName;
 function promptPasskey(state) {
   $('passkey-action').hidden = false;
   factorState = { ...factorState, ...state };
@@ -217,6 +221,7 @@ async function finish() {
   enter();
 }
 async function register(name, otherDevice = false, securityKey = false) {
+  name = name || (securityKey ? 'Security key' : otherDevice ? 'Phone or other device' : automaticPasskeyName);
   const request = await api('/register/options', {});
   if (otherDevice) { request.options.authenticatorSelection = { ...request.options.authenticatorSelection, authenticatorAttachment: 'cross-platform' }; request.options.hints = securityKey ? ['security-key'] : ['hybrid', 'security-key']; }
   const response = await startRegistration({ optionsJSON: request.options });

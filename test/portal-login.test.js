@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { parseHTML } from 'linkedom';
+import { devicePasskeyName } from '../src/device-passkey-name.js';
 
 async function loginFixture(result = { ok: true, body: { verified: true } }, localIds, overrides = {}) {
   const { window, document } = parseHTML(fs.readFileSync('migration-runtime/has/public/has-login.html', 'utf8'));
@@ -17,6 +18,7 @@ async function loginFixture(result = { ok: true, body: { verified: true } }, loc
   const sessionStorage = { getItem: key => session.get(key) ?? null, setItem: (key, value) => session.set(key, String(value)), removeItem: key => session.delete(key) };
   const user = { uid: 'test-user', getIdToken: async () => 'identity-token' };
   const context = {
+    devicePasskeyName,
     navigator: { userAgent: overrides.userAgent || 'Desktop browser' },
     setTimeout, window, document, localStorage, sessionStorage, URLSearchParams, browserSupportsWebAuthn: () => true, startRegistration: overrides.startRegistration || (async () => ({})), startAuthentication: overrides.startAuthentication || (async () => ({})),
     location: { search: overrides.search || '?next=%2Fhas-report', replace: value => destinations.push(value) },
@@ -153,7 +155,9 @@ test('approved first-time employee creates a passkey directly and must save reco
   assert.equal(Boolean(f.document.getElementById('choose-authenticator-setup')),false);
   f.document.getElementById('choose-passkey').onclick();
   assert.equal(f.document.getElementById('passkey-action').disabled,false);
+  assert.equal(f.document.getElementById('passkey-name').value,'This device');
   await f.document.getElementById('passkey-action').onclick();
+  assert.equal(JSON.parse(f.requests.find(row=>row.url==='/auth-api/register/verify').options.body).name,'This device');
   assert.equal(f.document.getElementById('recovery-codes-panel').hidden,false);
   assert.equal(f.document.getElementById('codes-continue').disabled,true);
   assert.deepEqual(f.destinations,[]);

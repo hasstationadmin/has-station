@@ -58,3 +58,5 @@
  .hr-permission-manager .hr-drawer-actions{flex-wrap:wrap;gap:10px}
  .hr-permission-manager .hr-profile-tabs{background:#eaf3ff}
 }
+
+.hr-pbb-history-row{padding:16px 0;border-bottom:1px solid #c5d9ef;overflow-wrap:anywhere}.hr-pbb-history-row p{font-size:13px;line-height:1.7;margin:8px 0}.hr-pbb-history-row small{color:#6484af}.hr-permission-manager .hr-profile-tabs button{white-space:nowrap;flex-shrink:0}#pbb-history-role{max-width:100%;min-height:44px;font-size:16px}
