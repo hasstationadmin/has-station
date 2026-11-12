@@ -2,9 +2,9 @@
  if ((sessionStorage.getItem('has-role-preview')||sessionStorage.getItem('has-employee-preview')) && document.body.dataset.workspacePage !== 'home') {
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = '/home-role-preview.css?v=20261110-employee-view';
+  style.href = '/home-role-preview.css?v=20261112-navigation';
   document.head.append(style);
-  import('/home-role-preview.js?v=20261110-employee-view');
+  import('/home-role-preview.js?v=20261112-navigation');
  }
  const page=document.body.dataset.workspacePage,auth=window.firebase?.apps?.length&&firebase.auth();
  let button=document.querySelector('[data-page-permissions]');

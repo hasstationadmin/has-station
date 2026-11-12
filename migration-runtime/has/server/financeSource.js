@@ -3,7 +3,7 @@ const recharge=require('./hasRecharge'),ek=require('./hasRechargeEk'),sq=require
 function createFinanceSource({database,read,template,scopedTemplate,exportTemplate=scopedTemplate,apply,linkDA}){
  const revisions=(scope,month)=>{const result=Object.fromEntries(['wwh','da','rechargeable'].map(kind=>[kind,read(scope,kind,month).revision]));for(let yearMonth=month;yearMonth>'2026-01';){const d=new Date(yearMonth+'-15T12:00:00Z');d.setUTCMonth(d.getUTCMonth()-1);yearMonth=d.toISOString().slice(0,7);result['wwh:'+yearMonth]=read(scope,'wwh',yearMonth).revision}return result;};
  async function capture(scope,kind,month,{exportFile=false,allowEmpty=false}={}){
-  const sourceRevisions=revisions(scope,month),raw=read(scope,kind,month);if(!raw.revision&&!(allowEmpty&&kind==='rechargeable'))return null;
+  const sourceRevisions=revisions(scope,month),raw=read(scope,kind,month);if(!raw.revision&&!allowEmpty)return null;
   let saved=kind==='rechargeable'?airline.config(scope)?airline.normalize(raw,scope):sq.isSQ(scope)?sq.normalize(raw):ek.isEK(scope)?ek.normalize(raw):raw:raw;
   let snapshot,file;
   if(kind==='rechargeable'){

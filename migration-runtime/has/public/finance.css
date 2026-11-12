@@ -133,3 +133,11 @@
 .finance-page .finance-file-actions { display: inline-flex; align-items: center; gap: 8px; }
 .finance-page .finance-downloaded { color: #176544; font-size: 11px; font-weight: 650; white-space: nowrap; }
 .finance-page .finance-downloaded[hidden] { display: none; }
+
+.finance-live-changes{margin:12px 0;padding:10px 12px;border:1px solid #dce6f3;border-radius:10px;background:#f4f8ff;font-size:12px;color:#526786}
+.finance-live-changes.has-changes{border-color:#edc26a;background:#fff8e8;color:#725217}
+.finance-live-changes h3{margin:0 0 6px;font-size:14px}.finance-live-changes p{margin:4px 0 9px}.finance-live-changes details{margin:8px 0}.finance-live-changes summary{cursor:pointer;font-weight:600}
+.finance-changes-scroll{max-height:340px;overflow:auto;margin:8px 0}.finance-changes-table{border-collapse:collapse;min-width:100%;font-size:12px;background:#fff}.finance-changes-table th,.finance-changes-table td{border:1px solid #e0d8c7;padding:7px 9px;text-align:left;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere;max-width:420px}
+.finance-workbook td.finance-changed-cell{outline:2px solid #eaa92f;outline-offset:-2px;background:#fff0bc!important}.finance-live-copy{font-size:11px}
+
+.finance-status-mark.status-reviewed{position:relative;overflow:visible}.finance-page .finance-status-mark.status-reviewed svg.finance-marker-lock{position:absolute;right:-4px;bottom:-3px;width:11px;height:13px;padding:1px;border-radius:3px;background:#f4dfa1;color:#8b6927;filter:drop-shadow(0 1px 1px #694d2c44)}

@@ -22,3 +22,6 @@
 
 @media(max-width:760px){.home-preview-toolbar .home-preview-toggle,.home-preview-toolbar .home-preview-menu{display:none!important}}
 
+
+[data-role-preview-active] :is(.guided-tour-card button,.guided-tour-replay){pointer-events:auto!important}
+[data-role-preview-active].finance-page :is(.finance-account-row,.finance-station,.finance-week-button,.finance-report-tabs button,.finance-download,.finance-text-button,.finance-dialog-close,[data-finance-filter],[data-month-step],#finance-week-all,#finance-account-search,#finance-month){pointer-events:auto!important}

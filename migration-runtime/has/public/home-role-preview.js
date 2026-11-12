@@ -32,7 +32,7 @@
     'home', 'admin', 'account-settings', 'approval-workflow', 'attendance-request',
     'attendance', 'briefing', 'has-checklist', 'has-form', 'has-pbb',
     'has-pbb-dashboard', 'has-report', 'has-report-dashboard', 'hr', 'info',
-    'my-approvals', 'profile', 'qa', 'read-sign', 'schedule', 'uniform'
+    'my-approvals', 'profile', 'qa', 'read-sign', 'schedule', 'uniform', 'finance', 'finance/report-center', 'finance-report-center'
   ]);
   const customRules = {
     briefing: '/briefing-api/page-permissions',
@@ -59,6 +59,7 @@
   }
 
   function readRule(destination) {
+    if(['finance','finance/report-center','finance-report-center'].includes(destination)){const allowed=Boolean(employee&&!employee.disabled&&employee.permissions?.['finance.access']);pageRules[destination]={restricted:!allowed,roles:allowed?[employee.role]:[]};return Promise.resolve();}
     if (destination === 'has-pbb') return Promise.resolve();
     return read(customRules[destination] || '/has-page-api/' + destination + '/permissions')
       .then(rule => { pageRules[destination] = rule; });
@@ -66,6 +67,8 @@
 
   async function interceptNavigation(event) {
     if (!active) return;
+    if(event.target.closest('.guided-tour-card,.guided-tour-replay'))return;
+    if(employee&&document.body.classList.contains('finance-page')&&event.target.closest('.finance-account-row,.finance-station,.finance-week-button,.finance-report-tabs button,.finance-download,.finance-text-button,.finance-dialog-close,[data-finance-filter],[data-month-step],#finance-week-all,#finance-account-search,#finance-month'))return;
     const link = event.target.closest('a[href]');
     if (event.target.closest('.home-preview-toolbar,.home-role-preview, .home-role-preview-back,.home-employee-preview,.home-employee-exit,.home-employee-preview-dialog,summary,.mu-pilot-mobile-tab,.mu-pilot-mobile-shade'+(employee?',.workspace-account':''))) return;
     if (event.type === 'keydown' && event.key === 'Enter' && link) return;
