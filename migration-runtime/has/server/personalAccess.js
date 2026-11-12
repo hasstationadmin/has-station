@@ -160,16 +160,16 @@ function createPersonalAccess({employees,now=()=>new Date()}){
   return roleState(role);
  });
  // Preserve the employee’s permission choices when an authorized assignment adds a membership.
- function addMembershipScopes(before,after,added,actor){
-  const saved=read(before.id);if(!saved||saved.employeeVersion!==fingerprint(before)||!added.length)return;
-  const accounts=[...new Map([...saved.accounts,...added].map(scope=>[groups.key(scope),groups.scope(scope)])).values()];
-  const data={schemaVersion:2,employeeVersion:fingerprint(after),featureKeys:saved.featureKeys,accounts,rules:saved.rules};
+ function updateMembershipScopes(before,after,added,removed,actor){
+  const saved=read(before.id);if(!saved||saved.employeeVersion!==fingerprint(before)||saved.employeeVersion===fingerprint(after))return;
+  const accounts=[...new Map([...saved.accounts,...added].filter(scope=>!removed.some(item=>groups.same(item,scope))).map(scope=>[groups.key(scope),groups.scope(scope)])).values()];
+  const data={schemaVersion:2,employeeVersion:fingerprint(after),featureKeys:saved.featureKeys,accounts,rules:saved.rules.filter(rule=>!removed.some(scope=>groups.same(scope,rule)))};
   const revision=saved.revision+1,stamp=now().toISOString(),email=String(actor.email||'');
   db.prepare('UPDATE personal_access_settings SET revision=?,data=?,updated_by=?,updated_at=? WHERE employee_id=?').run(revision,JSON.stringify(data),email,stamp,before.id);
   db.prepare('INSERT INTO personal_access_audit(employee_id,revision,actor_uid,actor_email,before_data,after_data,at) VALUES(?,?,?,?,?,?,?)').run(before.id,revision,String(actor.uid||''),email,JSON.stringify({accounts:saved.accounts,rules:saved.rules}),JSON.stringify(data),stamp);
  }
  const roleAudit=role=>db.prepare('SELECT revision,actor_email AS actor,at FROM personal_role_audit WHERE role=? ORDER BY id DESC LIMIT 50').all(role);
- const service={decision,permitted,hasConfiguration,scopes,read,state,view,save,audit,readRole,roleDefault,roleState,saveRole,roleAudit,accountSettings,addMembershipScopes};
+ const service={decision,permitted,hasConfiguration,scopes,read,state,view,save,audit,readRole,roleDefault,roleState,saveRole,roleAudit,accountSettings,updateMembershipScopes};
  return service;
 }
 function permitted(employee,key,fallback,scope=employee){return byKey.has(key)&&(active?active.permitted(employee,key,fallback,scope):!!fallback);}
@@ -206,4 +206,4 @@ function registerPersonalAccess(app,{employees,profiles,authenticate}){
 }
 function roleDefault(employee,key){return active?active.roleDefault(employee,key):byKey.has(key)?legacyDefault(employee,key):rolePolicy.defaultAllowed(employee,key);}
 function roleConfigured(role){return !!active?.readRole(role);}
-module.exports={addMembershipScopes:(...args)=>active?.addMembershipScopes(...args),roleDefault,roleConfigured,VERSION,registry,legacyDefault,createPersonalAccess,registerPersonalAccess,permitted,decision,configured,scopes,recordAllowed,moduleAllowed};
+module.exports={addMembershipScopes:(before,after,added,actor)=>active?.updateMembershipScopes(before,after,added,[],actor),updateMembershipScopes:(...args)=>active?.updateMembershipScopes(...args),roleDefault,roleConfigured,VERSION,registry,legacyDefault,createPersonalAccess,registerPersonalAccess,permitted,decision,configured,scopes,recordAllowed,moduleAllowed};

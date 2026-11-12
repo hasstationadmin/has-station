@@ -1,7 +1,7 @@
 (() => {
  if(window.departmentAccessStarted)return;window.departmentAccessStarted=true;
  let auth=null,generation=0,employeeAccess=false;
- function employeeLinks(){for(const nav of document.querySelectorAll('.top-nav,#flight-account .login-menu')){if(nav.querySelector('[data-employee-nav]'))continue;const link=document.createElement('a');link.href='/employee';link.textContent='Employee';link.dataset.employeeNav='';link.hidden=!employeeAccess;if(nav.matches('.top-nav')){const admin=nav.querySelector('[data-department="hr"]');if(admin)admin.after(link);else nav.append(link);}else nav.append(link);}}
+ function employeeLinks(){for(const nav of document.querySelectorAll('.top-nav')){if(nav.querySelector('[data-employee-nav]'))continue;const link=document.createElement('a');link.href='/employee';link.textContent='Employee';link.dataset.employeeNav='';link.hidden=!employeeAccess;const admin=nav.querySelector('[data-department="hr"]');if(admin)admin.after(link);else nav.append(link);}}
  new MutationObserver(employeeLinks).observe(document.body,{childList:true,subtree:true});employeeLinks();
  const hr=()=>document.querySelectorAll('[data-department="hr"],#profile-admin-nav');
  const qa=()=>document.querySelectorAll('a[data-department="qa"]');

@@ -13,6 +13,6 @@ function createExistingAccountAssignments({employees,profiles}){
   personal.addMembershipScopes(row,updated,next.filter(scope=>!old.some(a=>same(a,scope))),user);
   db.prepare('INSERT INTO employee_account_assignment_audit(employee_id,actor,at,before_accounts,after_accounts) VALUES(?,?,?,?,?)').run(row.id,user.email||user.uid,new Date().toISOString(),JSON.stringify(old),JSON.stringify(next));return inspect(user,body.identifier);
  })();}
- return {inspect,save};
+ return {inspect,save,choices};
 }
 module.exports={createExistingAccountAssignments};

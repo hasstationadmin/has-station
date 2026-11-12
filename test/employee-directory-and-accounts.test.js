@@ -50,5 +50,26 @@ test('Employee directory, existing sign-in account assignment and independent re
   response=await call('/new-access-api',{as:'manager',body:{requestId,fields}});assert.equal(response.status,200,await response.clone().text());
   const forReviewer=await (await call('/new-access-api/'+requestId)).json();assert.equal(forReviewer.canReview,true);assert.equal(forReviewer.fields.rmk,fields.rmk);
   const {rmk,...withoutRemark}=fields;response=await call('/new-access-api',{as:'manager',body:{requestId:randomUUID(),fields:withoutRemark}});assert.equal(response.status,200,await response.clone().text());
+  grant('manager',three,[['employee.access','allow']]);
+  const accountRoute='/employee-api/people/cross/accounts';
+  const cross=await (await call('/employee-api/people/cross',{as:'manager'})).json();
+  assert.equal(cross.assignment.canChangeMain,false);assert.deepEqual(cross.assignment.available,[three]);
+  const change={revision:cross.revision,stations:['LAX'],accounts:[ci,three]};
+  assert.equal((await call(accountRoute,{as:'manager',body:{...change,accounts:[three,ci]}})).status,403);
+  assert.equal((await call(accountRoute,{as:'manager',body:{...change,accounts:[ci,mu]}})).status,403);
+  assert.equal((await call(accountRoute,{as:'manager',preview:true,body:change})).status,403);
+  response=await call(accountRoute,{as:'manager',body:change});assert.equal(response.status,200,await response.clone().text());
+  assert.deepEqual((await response.json()).employee.additionalAccounts,[three]);
+  assert.equal((await call(accountRoute,{as:'manager',body:change})).status,409);
+  const admin=await (await call('/employee-api/people/agent')).json();assert.equal(admin.assignment.canChangeMain,true);
+  const move={revision:admin.revision,stations:['LAX'],accounts:[three,mu]};
+  response=await call('/employee-api/people/agent/accounts',{body:move});assert.equal(response.status,200,await response.clone().text());
+  const moved=(await response.json()).employee;assert.equal(moved.account,'3U');assert.deepEqual(moved.additionalAccounts,[mu]);
+  const organizationView=await (await call('/employee-admin-api/organization')).json();
+  const person=organizationView.employees.find(row=>row.id==='agent');
+  assert.equal(person.reportsTo,'manager');assert.equal(person.membershipReporting.find(scope=>scope.account==='MU').reportsTo,'team:LAX:MU:Supervisor');
+  const stored=store.get().employees.find(row=>row.id==='agent');assert.equal(stored.loginId,'agent@example.test');
+  assert.equal(personal.permitted(stored,'pbb.access',true,mu),false);
+  assert.equal(roleAccounts.allows(stored,three,store.get().accounts),true);
  }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));requests.close();access.close();db.close();}
 });

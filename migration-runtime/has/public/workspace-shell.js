@@ -15,7 +15,7 @@
   navigation.innerHTML = '<a href="/home">Home</a><a href="/has-report" data-report-access hidden>Report</a><a href="/finance" data-finance-nav hidden>Finance</a><a hidden data-department="hr" data-department-href="/admin" aria-disabled="true" tabindex="-1">Admin</a><a hidden data-department="qa" aria-disabled="true" tabindex="-1">QA</a>';
 
   header.querySelector('.topbar-date').before(navigation);
-  if(!document.querySelector('script[src*="department-access.js"]')){const access=document.createElement('script');access.src='/department-access.js?v=20261110-finance-phase1';document.head.append(access);}
+  if(!document.querySelector('script[src*="department-access.js"]')){const access=document.createElement('script');access.src='/department-access.js?v=20261112-employee-nav';document.head.append(access);}
   const admin = sidebar.querySelector('#profile-admin-nav');
   const links = [
     ['/briefing', 'Briefing', 'briefing', 'data-briefing-nav hidden'],

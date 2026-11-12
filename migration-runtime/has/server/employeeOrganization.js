@@ -27,6 +27,21 @@ function organizationRows(store){
  }
  return model.applyDefaultReporting(all);
 }
+function saveMainAccountMove({store,current,original,next,access,all,user}){
+ const db=store.db;
+ const plan=model.mainAccountPlan(original.id,next,access,all,require('node:crypto').randomUUID());
+ if(plan.removedId&&db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='employee_accounts'").get()&&db.prepare('SELECT 1 FROM employee_accounts WHERE employee_id=?').get(plan.removedId))fail('The destination position is linked to an employee account.',409);
+ store.save({revision:current.revision,employees:plan.employees},user);
+ const edge=db.prepare('INSERT OR REPLACE INTO employee_reporting VALUES(?,?)'),flag=db.prepare('INSERT OR REPLACE INTO employee_organization_nodes VALUES(?,?,?,?)');
+ const membership=db.prepare('INSERT OR REPLACE INTO employee_membership_reporting VALUES(?,?,?,?,?)');
+ for(const person of plan.employees){
+  if(person.reportsTo)edge.run(person.id,person.reportsTo);else db.prepare('DELETE FROM employee_reporting WHERE employee_id=?').run(person.id);
+  flag.run(person.id,Number(!!person.createdForOrganization),Number(!!person.isInserted),Number(!!person.unassigned));
+  db.prepare('DELETE FROM employee_membership_reporting WHERE employee_id=?').run(person.id);
+  for(const scope of person.membershipReporting||[])membership.run(person.id,scope.station,scope.account,scope.reportsTo||'',Number(!!scope.unassigned));
+ }
+ if(plan.removedId)for(const table of ['employee_reporting','employee_organization_nodes','employee_membership_reporting'])db.prepare('DELETE FROM '+table+' WHERE employee_id=?').run(plan.removedId);
+}
 function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseDirectory}){
   const db=store.db;
   db.exec('CREATE TABLE IF NOT EXISTS employee_workspace_access(employee_id TEXT PRIMARY KEY,revision INTEGER NOT NULL,data TEXT NOT NULL)');
@@ -88,18 +103,7 @@ function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseD
       db.prepare('INSERT INTO employee_workspace_access VALUES(?,?,?) ON CONFLICT(employee_id) DO UPDATE SET revision=excluded.revision,data=excluded.data').run(next.id,(previous?.revision||0)+1,JSON.stringify({...saved,stations:next.workspaceStations,accounts:Object.hasOwn(body.changes,'additionalAccounts')||Object.hasOwn(body.changes,'account')||Object.hasOwn(body.changes,'station')?accountGroups.memberships(next):(saved.accounts||accountGroups.memberships(next))}));
     }
     if(!model.sameScope(next,original)){
-      const plan=model.mainAccountPlan(original.id,next,access,all,require('node:crypto').randomUUID());
-      if(plan.removedId&&db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='employee_accounts'").get()&&db.prepare('SELECT 1 FROM employee_accounts WHERE employee_id=?').get(plan.removedId))fail('The destination position is linked to an employee account.',409);
-      store.save({revision:current.revision,employees:plan.employees},req.employeeAdmin);
-      const edge=db.prepare('INSERT OR REPLACE INTO employee_reporting VALUES(?,?)'),flag=db.prepare('INSERT OR REPLACE INTO employee_organization_nodes VALUES(?,?,?,?)');
-      const membership=db.prepare('INSERT OR REPLACE INTO employee_membership_reporting VALUES(?,?,?,?,?)');
-      for(const person of plan.employees){
-        if(person.reportsTo)edge.run(person.id,person.reportsTo);else db.prepare('DELETE FROM employee_reporting WHERE employee_id=?').run(person.id);
-        flag.run(person.id,Number(!!person.createdForOrganization),Number(!!person.isInserted),Number(!!person.unassigned));
-        db.prepare('DELETE FROM employee_membership_reporting WHERE employee_id=?').run(person.id);
-        for(const scope of person.membershipReporting||[])membership.run(person.id,scope.station,scope.account,scope.reportsTo||'',Number(!!scope.unassigned));
-      }
-      if(plan.removedId)for(const table of ['employee_reporting','employee_organization_nodes','employee_membership_reporting'])db.prepare('DELETE FROM '+table+' WHERE employee_id=?').run(plan.removedId);
+      saveMainAccountMove({store,current,original,next,access,all,user:req.employeeAdmin});
       return view(accessFor(req.employeeAdmin));
     }
     const nextRows=all.map(row=>row.id===next.id?next:row);
@@ -216,4 +220,4 @@ function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseD
     app.post('/employee-admin-api/organization/'+action,(req,res)=>{try{res.json(change(req));onChange();}catch(error){res.status(error.status||400).json({error:error.message});}});
   }
 }
-module.exports={registerOrganization,organizationRows};
+module.exports={saveMainAccountMove,registerOrganization,organizationRows};
