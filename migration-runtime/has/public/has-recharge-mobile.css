@@ -1,0 +1,39 @@
+.recharge-mobile-summary,.recharge-mobile-add,.recharge-mobile-flight-title{display:none}
+
+.recharge-month-scroll{display:contents}
+
+@media(max-width:760px){
+ .recharge-panel{box-sizing:border-box;max-width:100%;min-width:0;padding:12px!important}
+ .recharge-panel>h2{font-size:18px;line-height:1.3}
+ .recharge-panel>button{min-height:40px;margin:4px 4px 4px 0;padding:7px 9px;font-size:12px}
+ .recharge-month-scroll{display:block;overflow-x:auto;max-width:100%;margin-top:8px}
+ .recharge-panel:not(.recharge-mobile-table-view)>.recharge-month-scroll{display:none}
+ .recharge-mobile-summary{display:block;margin:10px 0 0}
+ .recharge-mobile-summary-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border:1px solid #d4e4f9;border-radius:12px;background:#eaf3ff}
+ .recharge-mobile-month-total{display:grid;gap:3px;color:#4e7098;font-size:12px}.recharge-mobile-month-total strong{color:#153f6d;font-size:19px}
+ .recharge-panel .recharge-mobile-summary-head button{margin:0;min-height:40px;white-space:nowrap;font-size:12px}
+ .recharge-mobile-days{display:grid;gap:7px;margin-top:10px}.recharge-mobile-table-view .recharge-mobile-days{display:none}
+ .recharge-panel .recharge-mobile-day{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;width:100%;min-height:54px;margin:0;padding:9px 12px;text-align:left;border:1px solid #d5e4f6;border-radius:10px;background:#fff;color:#244b76}
+ .recharge-mobile-day-text{display:grid;min-width:0;gap:3px;font-size:13px}.recharge-mobile-day-text small{font-size:11px;color:#53769b;overflow-wrap:anywhere}
+ .recharge-mobile-day-hours{font-weight:650;white-space:nowrap;font-size:13px}.recharge-mobile-chevron{font-size:20px;color:#6d95bf}
+ .recharge-dialog.recharge-dialog-fullscreen .recharge-dialog-header{padding:9px 0;gap:8px}
+ .recharge-dialog.recharge-dialog-fullscreen .recharge-dialog-header h2{flex:1 1 100%;padding-right:44px;min-height:32px;align-content:center;line-height:1.3}
+ .recharge-dialog.recharge-dialog-fullscreen .recharge-dialog-actions{justify-content:flex-start;width:100%;margin:0;gap:6px}
+ .recharge-dialog .recharge-dialog-actions button{min-height:40px;font-size:12px}.recharge-dialog .recharge-dialog-actions button[type=submit]{background:#216cc2;border-color:#216cc2;color:#fff}
+ .recharge-dialog .recharge-dialog-actions [data-recharge-cancel]{display:none}
+ .recharge-dialog.recharge-dialog-fullscreen .recharge-dialog-actions .recharge-editor-close{position:absolute;right:0;top:7px;min-height:36px;width:36px;height:36px;margin:0}
+ .recharge-dialog .recharge-details>p:first-child,.recharge-dialog .recharge-details>h3,.recharge-dialog .recharge-details-masthead{display:none}
+ .recharge-dialog .recharge-details-meta{display:grid;gap:8px;margin-bottom:12px}.recharge-dialog .recharge-details-meta>.recharge-detail-field{width:100%}
+ .recharge-dialog .recharge-details-flights{grid-template-columns:1fr;gap:8px;margin-bottom:8px}
+ .recharge-dialog .recharge-details-flights .recharge-details-flight{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;padding:10px;border:1px solid #d5e3f5;border-radius:10px;background:#f4f8ff}
+ .recharge-dialog .recharge-details-flights .recharge-details-flight>.recharge-detail-field{grid-template-columns:minmax(0,1fr);gap:4px}.recharge-dialog .recharge-detail-field>span:first-child{white-space:normal;color:#3a6087}
+ .recharge-dialog .recharge-details .recharge-detail-control :is(input,textarea){min-height:40px;font-size:16px;background:#fff;border:1px solid #c3d5ec;border-radius:7px}
+ .recharge-dialog .recharge-details .recharge-detail-reason{grid-template-columns:1fr;gap:6px;margin-top:12px!important}.recharge-dialog .recharge-detail-reason>span:first-child{text-align:left}
+ .recharge-dialog .recharge-mobile-flight-title{display:block;grid-column:1/-1;order:-1;font-size:13px;color:#284e79}
+ .recharge-dialog .recharge-mobile-extra{display:none!important}
+ .recharge-dialog button.recharge-mobile-add{display:block;min-height:40px;margin:8px 0 12px;background:#edf5ff;border-color:#b9d4f0;color:#265d96;font-weight:650}
+ .recharge-dialog .recharge-wide-table [data-category=T5]:before{content:'OT'}
+ .recharge-dialog .recharge-monthly-option{display:flex;align-items:flex-start;gap:7px;line-height:1.45;font-size:12px;margin-bottom:12px}
+ .recharge-dialog .recharge-monthly-option input{order:-1;flex:none;margin:2px 0 0}
+ .recharge-dialog [data-charge-choice]{box-sizing:border-box;display:block;max-width:100%;width:100%;min-height:40px;font-size:16px;margin-bottom:12px}
+}
