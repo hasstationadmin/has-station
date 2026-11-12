@@ -207,16 +207,21 @@ test('sensitive-operation redirect requests a new passkey assertion from an old 
   assert.equal(f.document.getElementById('passkey-panel').hidden,false);
 });
 
-test('recovery code acceptance prompts for a replacement passkey instead of entering', async () => {
-  const f = await loginFixture(url => ({ ok: true, json: async () => url === '/auth-api/status' ? { enrolled: true, verified: false } : { recovery: true } }));
-  await f.document.getElementById('has-login-form').onsubmit({ preventDefault() {} });
-  f.document.getElementById('recovery-code').value = 'test-code';
-  f.document.getElementById('recovery-form').onsubmit({ preventDefault() {} });
-  await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(f.destinations, []);
-  assert.equal(f.document.getElementById('passkey-action').textContent, 'Create a passkey');
-  assert.match(f.document.getElementById('passkey-description').textContent, /replacement/);
-  assert.equal(f.document.getElementById('recovery-code').value, '');
+test('recovery code acceptance immediately starts replacement registration and requires saving new recovery codes', async () => {
+  let started=0;
+  const f=await loginFixture(url=>({ok:true,json:async()=>url==='/auth-api/status'?{enrolled:true,verified:false}:url==='/auth-api/register/options'?{options:{},requestId:'replacement'}:url==='/auth-api/register/verify'?{credentialId:'new-passkey',recoveryCodes:['new-offline-code']}:{recovery:true}}),undefined,{startRegistration:async()=>{started++;return {};}});
+  await f.document.getElementById('has-login-form').onsubmit({preventDefault(){}});
+  f.document.getElementById('recovery-code').value='offline-code';f.document.getElementById('recovery-form').onsubmit({preventDefault(){}});await new Promise(r=>setImmediate(r));
+  assert.equal(started,1);assert.equal(f.document.getElementById('recovery-codes-panel').hidden,false);assert.equal(f.document.getElementById('codes-continue').disabled,true);assert.deepEqual(f.destinations,[]);assert.equal(f.document.getElementById('recovery-code').value,'');assert(!f.session.has('has-passkey-recovery-pending:test-user'));
+});
+test('cancelled or blocked replacement creation retains Create a passkey and never requests the lost old key',async()=>{
+ const f=await loginFixture(url=>({ok:true,json:async()=>url==='/auth-api/status'?{enrolled:true,verified:false}:url==='/auth-api/register/options'?{options:{},requestId:'replacement'}:{recovery:true}}),undefined,{startRegistration:async()=>{throw Object.assign(Error('cancelled'),{name:'NotAllowedError'});}});await f.document.getElementById('has-login-form').onsubmit({preventDefault(){}});f.document.getElementById('recovery-code').value='offline-code';f.document.getElementById('recovery-form').onsubmit({preventDefault(){}});await new Promise(r=>setImmediate(r));assert.equal(f.document.getElementById('passkey-title').textContent,'Create your passkey');assert.equal(f.document.getElementById('passkey-action').disabled,false);assert.match(f.document.getElementById('has-login-status').textContent,/Recovery code accepted/);assert(!f.requests.some(r=>r.url==='/auth-api/authenticate/options'));assert.deepEqual(f.destinations,[]);
+});
+test('a resumed recovery session takes priority over automatic old-passkey sign-in',async()=>{
+ let assertions=0;const f=await loginFixture({ok:true,body:{enrolled:true,verified:false,recovery:true,needsReauthentication:false}},['old'],{mobilePasskeyEnabled:true,userAgent:'iPhone Safari/605',startAuthentication:async()=>{assertions++;return {};}});await f.authChanged(f.user);await new Promise(r=>setImmediate(r));assert.equal(assertions,0);assert.equal(f.document.getElementById('passkey-title').textContent,'Create your passkey');assert.equal(f.document.getElementById('passkey-action').disabled,false);
+});
+test('expired recovery registration requests a new recovery code rather than verifying an unavailable old passkey',async()=>{
+ const f=await loginFixture(url=>({ok:url!=='/auth-api/register/options',json:async()=>url==='/auth-api/status'?{enrolled:true,verified:false}:url==='/auth-api/register/options'?{code:'PASSKEY_REAUTH_REQUIRED',error:'Expired'}:{recovery:true}}));await f.document.getElementById('has-login-form').onsubmit({preventDefault(){}});f.document.getElementById('recovery-code').value='offline-code';f.document.getElementById('recovery-form').onsubmit({preventDefault(){}});await new Promise(r=>setImmediate(r));assert.equal(f.document.getElementById('passkey-title').textContent,'Recover your account');assert.equal(f.document.getElementById('passkey-action').hidden,true);assert.equal(f.document.getElementById('recovery-form').hidden,false);assert(!f.requests.some(r=>r.url==='/auth-api/authenticate/options'));
 });
 
 test('retired Authenticator accounts see passkey setup rather than an OTP choice', async () => {
@@ -226,3 +231,4 @@ test('retired Authenticator accounts see passkey setup rather than an OTP choice
   assert.equal(Boolean(f.document.getElementById('authenticator-panel')),false);
   assert.equal(f.document.getElementById('choose-passkey').querySelector('strong').textContent,'Create a passkey');
 });
+

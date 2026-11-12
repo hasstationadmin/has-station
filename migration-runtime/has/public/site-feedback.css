@@ -14,3 +14,5 @@
 @media print{.site-feedback-button,.site-feedback-dialog{display:none!important}}
 
 .site-feedback-upload button{border:0;background:transparent;color:#1264bd;font:inherit;cursor:pointer;padding:0;min-height:24px}
+
+.site-feedback-button{text-decoration:none;padding:0;box-sizing:border-box}

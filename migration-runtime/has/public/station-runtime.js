@@ -12,8 +12,8 @@ document.addEventListener('DOMContentLoaded',()=>{const css=document.createEleme
 
 // Site-wide signed-in feedback entry point.
 document.addEventListener('DOMContentLoaded',()=>{
- const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href='/site-feedback.css?v=20261110';document.head.append(stylesheet);
- const script=document.createElement('script');script.src='/site-feedback.js?v=20261110';document.head.append(script);
+ const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href='/site-feedback.css?v=20261112-whatsapp';document.head.append(stylesheet);
+ const script=document.createElement('script');script.src='/site-feedback.js?v=20261112-whatsapp';document.head.append(script);
 });
 
 // Keep identity controls visible before allowing top navigation to overflow.
@@ -26,3 +26,4 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 
 (() => {if (!document.querySelector('script[data-has-session-policy]')) {const script=document.createElement('script');script.src='/session-activity.js?v=20261110-aal2';script.dataset.hasSessionPolicy='1';document.head.append(script);}})();
+

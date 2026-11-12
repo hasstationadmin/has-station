@@ -183,20 +183,20 @@ function ue() {
 		}
 	});
 }
-var de = "FirebaseError", fe = class e extends Error {
+var de = "FirebaseError", h = class e extends Error {
 	constructor(t, n, r) {
-		super(n), this.code = t, this.customData = r, this.name = de, Object.setPrototypeOf(this, e.prototype), Error.captureStackTrace && Error.captureStackTrace(this, pe.prototype.create);
+		super(n), this.code = t, this.customData = r, this.name = de, Object.setPrototypeOf(this, e.prototype), Error.captureStackTrace && Error.captureStackTrace(this, fe.prototype.create);
 	}
-}, pe = class {
+}, fe = class {
 	constructor(e, t, n) {
 		this.service = e, this.serviceName = t, this.errors = n;
 	}
 	create(e, ...t) {
-		let n = t[0] || {}, r = `${this.service}/${e}`, i = this.errors[e], a = i ? me(i, n) : "Error";
-		return new fe(r, `${this.serviceName}: ${a} (${r}).`, n);
+		let n = t[0] || {}, r = `${this.service}/${e}`, i = this.errors[e], a = i ? pe(i, n) : "Error";
+		return new h(r, `${this.serviceName}: ${a} (${r}).`, n);
 	}
 };
-function me(e, t) {
+function pe(e, t) {
 	try {
 		let n = 0, r = "";
 		for (; n < e.length;) {
@@ -218,34 +218,34 @@ function me(e, t) {
 		return e;
 	}
 }
-function he(e) {
+function me(e) {
 	for (let t in e) if (Object.prototype.hasOwnProperty.call(e, t)) return !1;
 	return !0;
 }
-function ge(e, t) {
+function he(e, t) {
 	if (e === t) return !0;
 	let n = Object.keys(e), r = Object.keys(t);
 	for (let i of n) {
 		if (!r.includes(i)) return !1;
 		let n = e[i], a = t[i];
-		if (_e(n) && _e(a)) {
-			if (!ge(n, a)) return !1;
+		if (ge(n) && ge(a)) {
+			if (!he(n, a)) return !1;
 		} else if (n !== a) return !1;
 	}
 	for (let e of r) if (!n.includes(e)) return !1;
 	return !0;
 }
-function _e(e) {
+function ge(e) {
 	return typeof e == "object" && !!e;
 }
-function ve(e) {
+function _e(e) {
 	let t = [];
 	for (let [n, r] of Object.entries(e)) Array.isArray(r) ? r.forEach((e) => {
 		t.push(encodeURIComponent(n) + "=" + encodeURIComponent(e));
 	}) : t.push(encodeURIComponent(n) + "=" + encodeURIComponent(r));
 	return t.length ? "&" + t.join("&") : "";
 }
-function ye(e) {
+function ve(e) {
 	let t = {};
 	return e.replace(/^\?/, "").split("&").forEach((e) => {
 		if (e) {
@@ -254,17 +254,17 @@ function ye(e) {
 		}
 	}), t;
 }
-function be(e) {
+function ye(e) {
 	let t = e.indexOf("?");
 	if (!t) return "";
 	let n = e.indexOf("#", t);
 	return e.substring(t, n > 0 ? n : void 0);
 }
-function xe(e, t) {
-	let n = new Se(e, t);
+function be(e, t) {
+	let n = new xe(e, t);
 	return n.subscribe.bind(n);
 }
-var Se = class {
+var xe = class {
 	constructor(e, t) {
 		this.observers = [], this.unsubscribes = [], this.observerCount = 0, this.task = Promise.resolve(), this.finalized = !1, this.onNoObservers = t, this.task.then(() => {
 			e(this);
@@ -290,7 +290,7 @@ var Se = class {
 	subscribe(e, t, n) {
 		let r;
 		if (e === void 0 && t === void 0 && n === void 0) throw Error("Missing Observer.");
-		r = Ce(e, [
+		r = Se(e, [
 			"next",
 			"error",
 			"complete"
@@ -298,7 +298,7 @@ var Se = class {
 			next: e,
 			error: t,
 			complete: n
-		}, r.next === void 0 && (r.next = we), r.error === void 0 && (r.error = we), r.complete === void 0 && (r.complete = we);
+		}, r.next === void 0 && (r.next = Ce), r.error === void 0 && (r.error = Ce), r.complete === void 0 && (r.complete = Ce);
 		let i = this.unsubscribeOne.bind(this, this.observers.length);
 		return this.finalized && this.task.then(() => {
 			try {
@@ -327,27 +327,27 @@ var Se = class {
 		}));
 	}
 };
-function Ce(e, t) {
+function Se(e, t) {
 	if (typeof e != "object" || !e) return !1;
 	for (let n of t) if (n in e && typeof e[n] == "function") return !0;
 	return !1;
 }
-function we() {}
-function h(e) {
+function Ce() {}
+function g(e) {
 	return e && e._delegate ? e._delegate : e;
 }
-function Te(e) {
+function we(e) {
 	try {
 		return (e.startsWith("http://") || e.startsWith("https://") ? new URL(e).hostname : e).endsWith(".cloudworkstations.dev");
 	} catch {
 		return !1;
 	}
 }
-async function Ee(e) {
+async function Te(e) {
 	return (await fetch(e, { credentials: "include" })).ok;
 }
 // ../../../node_modules/@firebase/component/dist/esm/index.esm.js
-var g = class {
+var Ee = class {
 	constructor(e, t, n) {
 		this.name = e, this.instanceFactory = t, this.type = n, this.multipleInstances = !1, this.serviceProps = {}, this.instantiationMode = "LAZY", this.onInstanceCreated = null;
 	}
@@ -750,7 +750,7 @@ function Wt(e, t) {
 function x(e) {
 	return e != null && e.settings !== void 0;
 }
-var S = new pe("app", "Firebase", {
+var S = new fe("app", "Firebase", {
 	"no-app": "No Firebase App '{$appName}' has been created - call initializeApp() first",
 	"bad-app-name": "Illegal App name: '{$appName}'",
 	"duplicate-app": "Firebase App named '{$appName}' already exists with different {$mismatchedParam}. Existing: '{$oldValue}'. New: '{$newValue}'.",
@@ -767,7 +767,7 @@ var S = new pe("app", "Firebase", {
 	"invalid-server-app-environment": "FirebaseServerApp is not for use in browser environments."
 }), Gt = class {
 	constructor(e, t, n) {
-		this._isDeleted = !1, this._options = { ...e }, this._config = { ...t }, this._name = t.name, this._automaticDataCollectionEnabled = t.automaticDataCollectionEnabled, this._container = n, this.container.addComponent(new g("app", () => this, "PUBLIC"));
+		this._isDeleted = !1, this._options = { ...e }, this._config = { ...t }, this._name = t.name, this._automaticDataCollectionEnabled = t.automaticDataCollectionEnabled, this._container = n, this.container.addComponent(new Ee("app", () => this, "PUBLIC"));
 	}
 	get automaticDataCollectionEnabled() {
 		return this.checkDestroyed(), this._automaticDataCollectionEnabled;
@@ -809,13 +809,13 @@ function qt(e, t = {}) {
 	if (n ||= te(), !n) throw S.create("no-options");
 	let a = zt.get(i);
 	if (a) {
-		if (!ge(n, a.options)) throw S.create("duplicate-app", {
+		if (!he(n, a.options)) throw S.create("duplicate-app", {
 			appName: i,
 			mismatchedParam: "options",
 			oldValue: JSON.stringify(a.options),
 			newValue: JSON.stringify(n)
 		});
-		if (ge(r, a.config)) return a;
+		if (he(r, a.config)) return a;
 		throw S.create("duplicate-app", {
 			appName: i,
 			mismatchedParam: "config",
@@ -841,7 +841,7 @@ function Yt(e, t, n) {
 	if (i || a) {
 		let e = [`Unable to register library "${r}" with version "${t}":`];
 		i && e.push(`library name "${r}" contains illegal characters (whitespace or "/")`), i && a && e.push("and"), a && e.push(`version name "${t}" contains illegal characters (whitespace or "/")`), b.warn(e.join(" "));
-	} else Ut(new g(`${r}-version`, () => ({
+	} else Ut(new Ee(`${r}-version`, () => ({
 		library: r,
 		version: t
 	}), "VERSION"));
@@ -863,7 +863,7 @@ async function tn(e) {
 		let t = (await en()).transaction(Qt), n = await t.objectStore(Qt).get(rn(e));
 		return await t.done, n;
 	} catch (e) {
-		if (e instanceof fe) b.warn(e.message);
+		if (e instanceof h) b.warn(e.message);
 		else {
 			let t = S.create("idb-get", { originalErrorMessage: e?.message });
 			b.warn(t.message);
@@ -875,7 +875,7 @@ async function nn(e, t) {
 		let n = (await en()).transaction(Qt, "readwrite");
 		await n.objectStore(Qt).put(t, rn(e)), await n.done;
 	} catch (e) {
-		if (e instanceof fe) b.warn(e.message);
+		if (e instanceof h) b.warn(e.message);
 		else {
 			let t = S.create("idb-set", { originalErrorMessage: e?.message });
 			b.warn(t.message);
@@ -992,7 +992,7 @@ function fn(e) {
 	return t;
 }
 function pn(e) {
-	Ut(new g("platform-logger", (e) => new at(e), "PRIVATE")), Ut(new g("heartbeat", (e) => new sn(e), "PRIVATE")), Yt(st, ct, e), Yt(st, ct, "esm2020"), Yt("fire-js", "");
+	Ut(new Ee("platform-logger", (e) => new at(e), "PRIVATE")), Ut(new Ee("heartbeat", (e) => new sn(e), "PRIVATE")), Yt(st, ct, e), Yt(st, ct, "esm2020"), Yt("fire-js", "");
 }
 // ../../../node_modules/firebase/app/dist/esm/index.esm.js
 pn(""), Yt("firebase", "13.2.0", "app");
@@ -1000,7 +1000,7 @@ pn(""), Yt("firebase", "13.2.0", "app");
 function mn() {
 	return { "dependent-sdk-initialized-before-auth": "Another Firebase SDK was initialized and is trying to use Auth before Auth is initialized. Please be sure to call `initializeAuth` or `getAuth` before starting any other Firebase SDK." };
 }
-var hn = mn, gn = new pe("auth", "Firebase", mn()), _n = new Ie("@firebase/auth");
+var hn = mn, gn = new fe("auth", "Firebase", mn()), _n = new Ie("@firebase/auth");
 function vn(e, ...t) {
 	_n.logLevel <= v.WARN && _n.warn(`Auth (${Kt}): ${e}`, ...t);
 }
@@ -1014,7 +1014,7 @@ function w(e, ...t) {
 	return xn(e, ...t);
 }
 function bn(e, t, n) {
-	return new pe("auth", "Firebase", {
+	return new fe("auth", "Firebase", {
 		...hn(),
 		[t]: n
 	}).create(t, { appName: e.name });
@@ -1161,7 +1161,7 @@ async function A(e, t, n, r, i = {}) {
 	return Nn(e, i, async () => {
 		let i = {}, a = {};
 		r && (t === "GET" ? a = r : i = { body: JSON.stringify(r) });
-		let o = ve({
+		let o = _e({
 			...a,
 			key: e.config.apiKey
 		}).slice(1), s = await e._getAdditionalHeaders();
@@ -1171,7 +1171,7 @@ async function A(e, t, n, r, i = {}) {
 			headers: s,
 			...i
 		};
-		return ae() || (c.referrerPolicy = "strict-origin-when-cross-origin"), e.emulatorConfig && Te(e.emulatorConfig.host) && (c.credentials = "include"), kn.fetch()(await Fn(e, e.config.apiHost, n, o), c);
+		return ae() || (c.referrerPolicy = "strict-origin-when-cross-origin"), e.emulatorConfig && we(e.emulatorConfig.host) && (c.credentials = "include"), kn.fetch()(await Fn(e, e.config.apiHost, n, o), c);
 	});
 }
 async function Nn(e, t, n) {
@@ -1196,7 +1196,7 @@ async function Nn(e, t, n) {
 			C(e, o);
 		}
 	} catch (t) {
-		if (t instanceof fe) throw t;
+		if (t instanceof h) throw t;
 		C(e, "network-request-failed", { message: String(t) });
 	}
 }
@@ -1268,7 +1268,7 @@ function Wn(e) {
 	} catch {}
 }
 async function Gn(e, t = !1) {
-	let n = h(e), r = await n.getIdToken(t), i = qn(r);
+	let n = g(e), r = await n.getIdToken(t), i = qn(r);
 	E(i && i.exp && i.auth_time && i.iat, n.auth, "internal-error");
 	let a = typeof i.firebase == "object" ? i.firebase : void 0, o = a?.sign_in_provider;
 	return {
@@ -1307,7 +1307,7 @@ async function Yn(e, t, n = !1) {
 	}
 }
 function Xn(e) {
-	return e instanceof fe ? e.code === "auth/user-disabled" || e.code === "auth/user-token-expired" : !1;
+	return e instanceof h ? e.code === "auth/user-disabled" || e.code === "auth/user-token-expired" : !1;
 }
 var Zn = class {
 	constructor(e) {
@@ -1383,7 +1383,7 @@ async function $n(e) {
 	Object.assign(e, l);
 }
 async function er(e) {
-	let t = h(e);
+	let t = g(e);
 	await $n(t), await t.auth._persistUserIfCurrent(t), t.auth._notifyListenersIfCurrent(t);
 }
 function tr(e, t) {
@@ -1401,7 +1401,7 @@ function nr(e) {
 }
 async function rr(e, t) {
 	let n = await Nn(e, {}, async () => {
-		let n = ve({
+		let n = _e({
 			grant_type: "refresh_token",
 			refresh_token: t
 		}).slice(1), { tokenApiHost: r, apiKey: i } = e.config, a = await Fn(e, r, "/v1/token", `key=${i}`), o = await e._getAdditionalHeaders();
@@ -1411,7 +1411,7 @@ async function rr(e, t) {
 			headers: o,
 			body: n
 		};
-		return e.emulatorConfig && Te(e.emulatorConfig.host) && (s.credentials = "include"), kn.fetch()(a, s);
+		return e.emulatorConfig && we(e.emulatorConfig.host) && (s.credentials = "include"), kn.fetch()(a, s);
 	});
 	return {
 		accessToken: n.access_token,
@@ -1913,7 +1913,7 @@ var Er = 6, Dr = class {
 	}
 	async updateCurrentUser(e) {
 		if (x(this.app)) return Promise.reject(T(this));
-		let t = e ? h(e) : null;
+		let t = e ? g(e) : null;
 		return t && E(t.auth.config.apiKey === this.config.apiKey, this, "invalid-user-token"), this._updateCurrentUser(t && t._clone(this));
 	}
 	async _updateCurrentUser(e, t = !1) {
@@ -1951,7 +1951,7 @@ var Er = 6, Dr = class {
 		return this.assertedPersistence.persistence;
 	}
 	_updateErrorMap(e) {
-		this._errorFactory = new pe("auth", "Firebase", e());
+		this._errorFactory = new fe("auth", "Firebase", e());
 	}
 	onAuthStateChanged(e, t, n) {
 		return this.registerStateListener(this.authStateSubscription, e, t, n);
@@ -2088,11 +2088,11 @@ var Er = 6, Dr = class {
 	}
 };
 function P(e) {
-	return h(e);
+	return g(e);
 }
 var kr = class {
 	constructor(e) {
-		this.auth = e, this.observer = null, this.addObserver = xe((e) => this.observer = e);
+		this.auth = e, this.observer = null, this.addObserver = be((e) => this.observer = e);
 	}
 	get next() {
 		return E(this.observer, this.auth, "internal-error"), this.observer.next.bind(this.observer);
@@ -2241,7 +2241,7 @@ function Wr(e, t) {
 	let n = Wt(e, "auth");
 	if (n.isInitialized()) {
 		let e = n.getImmediate();
-		if (ge(n.getOptions(), t ?? {})) return e;
+		if (he(n.getOptions(), t ?? {})) return e;
 		C(e, "already-initialized");
 	}
 	return n.initialize({ options: t });
@@ -2259,7 +2259,7 @@ function Kr(e, t, n) {
 		protocol: a.replace(":", ""),
 		options: Object.freeze({ disableWarnings: i })
 	});
-	r._canInitEmulator ? (r.config.emulator = l, r.emulatorConfig = u, r.settings.appVerificationDisabledForTesting = !0, Te(o) ? Ee(`${a}//${o}${c}`) : i || Xr()) : (E(r.config.emulator && r.emulatorConfig, r, "emulator-config-failed"), E(ge(l, r.config.emulator) && ge(u, r.emulatorConfig), r, "emulator-config-failed"));
+	r._canInitEmulator ? (r.config.emulator = l, r.emulatorConfig = u, r.settings.appVerificationDisabledForTesting = !0, we(o) ? Te(`${a}//${o}${c}`) : i || Xr()) : (E(r.config.emulator && r.emulatorConfig, r, "emulator-config-failed"), E(he(l, r.config.emulator) && he(u, r.emulatorConfig), r, "emulator-config-failed"));
 }
 function qr(e) {
 	let t = e.indexOf(":");
@@ -2446,7 +2446,7 @@ var si = "http://localhost", ci = class e extends Zr {
 		if (this.pendingToken) e.pendingToken = this.pendingToken;
 		else {
 			let t = {};
-			this.idToken && (t.id_token = this.idToken), this.accessToken && (t.access_token = this.accessToken), this.secret && (t.oauth_token_secret = this.secret), t.providerId = this.providerId, this.nonce && !this.pendingToken && (t.nonce = this.nonce), e.postBody = ve(t);
+			this.idToken && (t.id_token = this.idToken), this.accessToken && (t.access_token = this.accessToken), this.secret && (t.oauth_token_secret = this.secret), t.providerId = this.providerId, this.nonce && !this.pendingToken && (t.nonce = this.nonce), e.postBody = _e(t);
 		}
 		return e;
 	}
@@ -2463,12 +2463,12 @@ function li(e) {
 	}
 }
 function ui(e) {
-	let t = ye(be(e)).link, n = t ? ye(be(t)).deep_link_id : null, r = ye(be(e)).deep_link_id;
-	return (r ? ye(be(r)).link : null) || r || n || t || e;
+	let t = ve(ye(e)).link, n = t ? ve(ye(t)).deep_link_id : null, r = ve(ye(e)).deep_link_id;
+	return (r ? ve(ye(r)).link : null) || r || n || t || e;
 }
 var di = class e {
 	constructor(e) {
-		let t = ye(be(e)), n = t.apiKey ?? null, r = t.oobCode ?? null, i = li(t.mode ?? null);
+		let t = ve(ye(e)), n = t.apiKey ?? null, r = t.oobCode ?? null, i = li(t.mode ?? null);
 		E(n && r && i, "argument-error"), this.apiKey = n, this.operation = i, this.code = r, this.continueUrl = t.continueUrl ?? null, this.languageCode = t.lang ?? null, this.tenantId = t.tenantId ?? null;
 	}
 	static parseLink(t) {
@@ -2656,7 +2656,7 @@ var yi = class e {
 function bi(e) {
 	return e.providerId ? e.providerId : "phoneNumber" in e ? "phone" : null;
 }
-var xi = class e extends fe {
+var xi = class e extends h {
 	constructor(t, n, r, i) {
 		super(n.code, n.message), this.operationType = r, this.user = i, Object.setPrototypeOf(this, e.prototype), this.customData = {
 			appName: t.name,
@@ -2728,12 +2728,12 @@ async function ji(e, t, n) {
 	n && ki(r, i, n), await Ur(r, i, "getOobCode", ni, "EMAIL_PASSWORD_PROVIDER");
 }
 function Mi(e, t, n) {
-	return x(e.app) ? Promise.reject(T(e)) : Ei(h(e), fi.credential(t, n)).catch(async (t) => {
+	return x(e.app) ? Promise.reject(T(e)) : Ei(g(e), fi.credential(t, n)).catch(async (t) => {
 		throw t.code === "auth/password-does-not-meet-requirements" && Ai(e), t;
 	});
 }
 async function Ni(e, t) {
-	let n = h(e), r = {
+	let n = g(e), r = {
 		requestType: "VERIFY_EMAIL",
 		idToken: await e.getIdToken()
 	};
@@ -2742,19 +2742,19 @@ async function Ni(e, t) {
 	i !== e.email && await e.reload();
 }
 function Pi(e, t) {
-	return h(e).setPersistence(t);
+	return g(e).setPersistence(t);
 }
 function Fi(e, t, n, r) {
-	return h(e).onIdTokenChanged(t, n, r);
+	return g(e).onIdTokenChanged(t, n, r);
 }
 function Ii(e, t, n) {
-	return h(e).beforeAuthStateChanged(t, n);
+	return g(e).beforeAuthStateChanged(t, n);
 }
 function Li(e, t, n, r) {
-	return h(e).onAuthStateChanged(t, n, r);
+	return g(e).onAuthStateChanged(t, n, r);
 }
 function Ri(e) {
-	return h(e).signOut();
+	return g(e).signOut();
 }
 var zi = "__sak", Bi = class {
 	constructor(e, t) {
@@ -3472,7 +3472,7 @@ function $a(e) {
 	}, i = Qa.get(e.config.apiHost);
 	i && (r.eid = i);
 	let a = e._getFrameworks();
-	return a.length && (r.fw = a.join(",")), `${n}?${ve(r).slice(1)}`;
+	return a.length && (r.fw = a.join(",")), `${n}?${_e(r).slice(1)}`;
 }
 async function eo(e) {
 	let t = await qa(e), n = F().gapi;
@@ -3546,7 +3546,7 @@ async function po(e, t, n, r, i, a) {
 		eventId: i
 	};
 	if (t instanceof pi) {
-		t.setDefaultLanguage(e.languageCode), o.providerId = t.providerId || "", he(t.getCustomParameters()) || (o.customParameters = JSON.stringify(t.getCustomParameters()));
+		t.setDefaultLanguage(e.languageCode), o.providerId = t.providerId || "", me(t.getCustomParameters()) || (o.customParameters = JSON.stringify(t.getCustomParameters()));
 		for (let [e, t] of Object.entries(a || {})) o[e] = t;
 	}
 	if (t instanceof mi) {
@@ -3557,7 +3557,7 @@ async function po(e, t, n, r, i, a) {
 	let s = o;
 	for (let e of Object.keys(s)) s[e] === void 0 && delete s[e];
 	let c = await e._getAppCheckToken(), l = c ? `#${fo}=${encodeURIComponent(c)}` : "";
-	return `${mo(e)}?${ve(s).slice(1)}${l}`;
+	return `${mo(e)}?${_e(s).slice(1)}${l}`;
 }
 function mo({ config: e }) {
 	return e.emulator ? On(e, uo) : `https://${e.authDomain}/${lo}`;
@@ -3640,7 +3640,7 @@ function bo(e) {
 	}
 }
 function xo(e) {
-	Ut(new g("auth", (t, { options: n }) => {
+	Ut(new Ee("auth", (t, { options: n }) => {
 		let r = t.getProvider("app").getImmediate(), i = t.getProvider("heartbeat"), a = t.getProvider("app-check-internal"), { apiKey: o, authDomain: s } = r.options;
 		E(o && !o.includes(":"), "invalid-api-key", { appName: r.name });
 		let c = new Or(r, i, a, {
@@ -3655,7 +3655,7 @@ function xo(e) {
 		return Gr(c, n), c;
 	}, "PUBLIC").setInstantiationMode("EXPLICIT").setInstanceCreatedCallback((e, t, n) => {
 		e.getProvider("auth-internal").initialize();
-	})), Ut(new g("auth-internal", (e) => ((e) => new yo(e))(P(e.getProvider("auth").getImmediate())), "PRIVATE").setInstantiationMode("EXPLICIT")), Yt(_o, vo, bo(e)), Yt(_o, vo, "esm2020");
+	})), Ut(new Ee("auth-internal", (e) => ((e) => new yo(e))(P(e.getProvider("auth").getImmediate())), "PRIVATE").setInstantiationMode("EXPLICIT")), Yt(_o, vo, bo(e)), Yt(_o, vo, "esm2020");
 }
 var So = ne("authIdTokenMaxAge") || 300, Co = null, wo = (e) => async (t) => {
 	let n = t && await t.getIdTokenResult(), r = n && ((/* @__PURE__ */ new Date()).getTime() - Date.parse(n.issuedAtTime)) / 1e3;
@@ -4002,13 +4002,13 @@ async function Ho(e) {
 	if (!t.ok) throw Error(n.error || "Unable to sign in. Try again.");
 	return n.email;
 }
-var Uo = document.getElementById("has-login-form"), R = document.getElementById("has-login-email"), Wo = document.getElementById("has-login-password"), z = document.getElementById("has-signin"), Go = document.getElementById("has-login-status"), Ko = document.getElementById("toggle-password"), B = Oo(), qo = typeof navigator < "u" && /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent || "") && B;
-B && Uo.insertAdjacentHTML("afterbegin", `<div class="mobile-passkey-login"><button id="mobile-passkey-signin" type="button" aria-label="Sign in with Face ID / Passkey" title="Sign in with Face ID / Passkey" disabled><svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 5H10a5 5 0 0 0-5 5v6M32 5h6a5 5 0 0 1 5 5v6M43 32v6a5 5 0 0 1-5 5h-6M16 43h-6a5 5 0 0 1-5-5v-6M16 17v5M32 17v5M25 17v11h-4M16 32c4 5 12 5 16 0"/></svg><span class="faceid-copy"><strong class="mobile-faceid-caption">${qo ? "Face ID / fingerprint / device PIN" : "Sign in with passkey"}</strong><small>${qo ? "Use your passkey with Face ID, fingerprint, or device PIN." : "Use your device for a fast, secure sign in."}</small></span><span class="faceid-card-arrow" aria-hidden="true">→</span></button><p id="mobile-passkey-help">Use Face ID to sign in.<br>First time? Sign in below to set it up.</p><div id="mobile-passkey-recovery" role="status" aria-live="polite" hidden><strong>Reconnect Face ID</strong><p>This passkey was removed from HAS-Station. The saved copy on your phone is no longer linked. Sign in below and verify your account, then add a new passkey.</p><button id="mobile-passkey-rebind" type="button">Sign in and rebind Face ID</button></div></div><div class="login-or" aria-hidden="true"><span>OR</span></div>`), Uo.insertAdjacentHTML("afterend", "\n<section id=\"factor-chooser\" class=\"factor-chooser\" hidden aria-labelledby=\"factor-title\">\n  <h3 id=\"factor-title\">Choose a way to verify</h3>\n  <div id=\"factor-methods\" role=\"list\"></div>\n  <button id=\"factor-chooser-back\" class=\"login-link\" type=\"button\">Back</button>\n</section>\n<section id=\"passkey-panel\" hidden aria-labelledby=\"passkey-title\">\n  <h3 id=\"passkey-title\">Verify your passkey</h3><p id=\"passkey-description\"></p>\n  <p class=\"passkey-note\">On a shared computer, use your personal phone or security key. Avoid saving a passkey in a shared Windows account.</p>\n  <label id=\"passkey-name-label\" hidden>Passkey name (optional)<input id=\"passkey-name\" maxlength=\"80\" placeholder=\"My phone or security key\" autocomplete=\"off\"></label>\n  <button id=\"passkey-action\" type=\"button\">Continue with passkey</button>\n  <button id=\"use-recovery\" class=\"login-link\" type=\"button\">Use a recovery code</button>\n  <form id=\"recovery-form\" hidden><label>Recovery code<input id=\"recovery-code\" autocomplete=\"off\" spellcheck=\"false\" required maxlength=\"39\" placeholder=\"xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx\"></label><button type=\"submit\">Recover and add a new passkey</button></form>\n  <p id=\"recovery-help\">Lost all passkeys and recovery codes? Contact your account administrator for identity verification and a security reset.</p>\n  <button id=\"factor-back\" class=\"login-link\" type=\"button\">Choose another method</button>\n</section>\n<section id=\"recovery-codes-panel\" hidden><h3>Save your recovery codes</h3><p>Each code works once, after your email and password. Keep them somewhere safe, separate from your passkey device. These codes are shown only now.</p><pre id=\"recovery-codes\"></pre><button id=\"download-codes\" type=\"button\">Download codes</button><label class=\"save-codes\"><input id=\"codes-saved\" type=\"checkbox\">I have saved my recovery codes</label><button id=\"codes-continue\" type=\"button\" disabled>Continue</button></section>\n<section id=\"security-panel\" hidden><h3>Passkeys</h3><p>Each phone, computer, or security key can have its own passkey.</p><ul id=\"passkey-list\"></ul><p id=\"recovery-count\"></p><label>Passkey name (optional)<input id=\"backup-name\" maxlength=\"80\" placeholder=\"This phone or computer\" autocomplete=\"off\"></label><button id=\"add-passkey\" type=\"button\">Add this device</button><button id=\"add-other-passkey\" type=\"button\">Add a phone or another device</button><button id=\"add-security-key\" type=\"button\">Add a backup security key</button><button id=\"rotate-codes\" class=\"login-link\" type=\"button\">Replace recovery codes</button><button id=\"security-continue\" type=\"button\">Continue to HAS-STATION</button></section>\n<section id=\"device-passkey-panel\" hidden><h3>Add a passkey for this device</h3><p>This phone or computer does not have a passkey yet. Add one to sign in with Face ID, Windows Hello, or a fingerprint next time.</p><label>Passkey name (optional)<input id=\"device-passkey-name\" maxlength=\"80\" placeholder=\"This phone or computer\" autocomplete=\"off\"></label><button id=\"save-device-passkey\" type=\"button\">Add a passkey</button><button id=\"skip-device-passkey\" class=\"login-link\" type=\"button\">Not now</button></section>\n<div id=\"login-tools\"><button id=\"verify-email\" class=\"login-link\" type=\"button\" hidden>Send verification email</button><button id=\"reset-password\" class=\"login-link\" type=\"button\">Forgot password?</button><button id=\"switch-account\" class=\"login-link\" type=\"button\" hidden>Sign in with another account</button></div>");
-var V = (e) => document.getElementById(e);
-V("login-tools").after(Go);
-var H, U, W = !1, G = !1, K = !1, Jo = [], q = !1, J = !1, Yo = !1, Xo = !1, Y = { enrolled: !1 };
-function Zo(e) {
-	if (qo) {
+var Uo = document.getElementById("has-login-form"), R = document.getElementById("has-login-email"), Wo = document.getElementById("has-login-password"), Go = document.getElementById("has-signin"), Ko = document.getElementById("has-login-status"), qo = document.getElementById("toggle-password"), Jo = Oo(), Yo = typeof navigator < "u" && /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent || "") && Jo;
+Jo && Uo.insertAdjacentHTML("afterbegin", `<div class="mobile-passkey-login"><button id="mobile-passkey-signin" type="button" aria-label="Sign in with Face ID / Passkey" title="Sign in with Face ID / Passkey" disabled><svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 5H10a5 5 0 0 0-5 5v6M32 5h6a5 5 0 0 1 5 5v6M43 32v6a5 5 0 0 1-5 5h-6M16 43h-6a5 5 0 0 1-5-5v-6M16 17v5M32 17v5M25 17v11h-4M16 32c4 5 12 5 16 0"/></svg><span class="faceid-copy"><strong class="mobile-faceid-caption">${Yo ? "Face ID / fingerprint / device PIN" : "Sign in with passkey"}</strong><small>${Yo ? "Use your passkey with Face ID, fingerprint, or device PIN." : "Use your device for a fast, secure sign in."}</small></span><span class="faceid-card-arrow" aria-hidden="true">→</span></button><p id="mobile-passkey-help">Use Face ID to sign in.<br>First time? Sign in below to set it up.</p><div id="mobile-passkey-recovery" role="status" aria-live="polite" hidden><strong>Reconnect Face ID</strong><p>This passkey was removed from HAS-Station. The saved copy on your phone is no longer linked. Sign in below and verify your account, then add a new passkey.</p><button id="mobile-passkey-rebind" type="button">Sign in and rebind Face ID</button></div></div><div class="login-or" aria-hidden="true"><span>OR</span></div>`), Uo.insertAdjacentHTML("afterend", "\n<section id=\"factor-chooser\" class=\"factor-chooser\" hidden aria-labelledby=\"factor-title\">\n  <h3 id=\"factor-title\">Choose a way to verify</h3>\n  <div id=\"factor-methods\" role=\"list\"></div>\n  <button id=\"factor-chooser-back\" class=\"login-link\" type=\"button\">Back</button>\n</section>\n<section id=\"passkey-panel\" hidden aria-labelledby=\"passkey-title\">\n  <h3 id=\"passkey-title\">Verify your passkey</h3><p id=\"passkey-description\"></p>\n  <p class=\"passkey-note\">On a shared computer, use your personal phone or security key. Avoid saving a passkey in a shared Windows account.</p>\n  <label id=\"passkey-name-label\" hidden>Passkey name (optional)<input id=\"passkey-name\" maxlength=\"80\" placeholder=\"My phone or security key\" autocomplete=\"off\"></label>\n  <button id=\"passkey-action\" type=\"button\">Continue with passkey</button>\n  <button id=\"use-recovery\" class=\"login-link\" type=\"button\">Use a recovery code</button>\n  <form id=\"recovery-form\" hidden><label>Recovery code<input id=\"recovery-code\" autocomplete=\"off\" spellcheck=\"false\" required maxlength=\"39\" placeholder=\"xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx-xxxx\"></label><button type=\"submit\">Recover and add a new passkey</button></form>\n  <p id=\"recovery-help\">Lost all passkeys and recovery codes? Contact your account administrator for identity verification and a security reset.</p>\n  <button id=\"factor-back\" class=\"login-link\" type=\"button\">Choose another method</button>\n</section>\n<section id=\"recovery-codes-panel\" hidden><h3>Save your recovery codes</h3><p>Each code works once, after your email and password. Keep them somewhere safe, separate from your passkey device. These codes are shown only now.</p><pre id=\"recovery-codes\"></pre><button id=\"download-codes\" type=\"button\">Download codes</button><label class=\"save-codes\"><input id=\"codes-saved\" type=\"checkbox\">I have saved my recovery codes</label><button id=\"codes-continue\" type=\"button\" disabled>Continue</button></section>\n<section id=\"security-panel\" hidden><h3>Passkeys</h3><p>Each phone, computer, or security key can have its own passkey.</p><ul id=\"passkey-list\"></ul><p id=\"recovery-count\"></p><label>Passkey name (optional)<input id=\"backup-name\" maxlength=\"80\" placeholder=\"This phone or computer\" autocomplete=\"off\"></label><button id=\"add-passkey\" type=\"button\">Add this device</button><button id=\"add-other-passkey\" type=\"button\">Add a phone or another device</button><button id=\"add-security-key\" type=\"button\">Add a backup security key</button><button id=\"rotate-codes\" class=\"login-link\" type=\"button\">Replace recovery codes</button><button id=\"security-continue\" type=\"button\">Continue to HAS-STATION</button></section>\n<section id=\"device-passkey-panel\" hidden><h3>Add a passkey for this device</h3><p>This phone or computer does not have a passkey yet. Add one to sign in with Face ID, Windows Hello, or a fingerprint next time.</p><label>Passkey name (optional)<input id=\"device-passkey-name\" maxlength=\"80\" placeholder=\"This phone or computer\" autocomplete=\"off\"></label><button id=\"save-device-passkey\" type=\"button\">Add a passkey</button><button id=\"skip-device-passkey\" class=\"login-link\" type=\"button\">Not now</button></section>\n<div id=\"login-tools\"><button id=\"verify-email\" class=\"login-link\" type=\"button\" hidden>Send verification email</button><button id=\"reset-password\" class=\"login-link\" type=\"button\">Forgot password?</button><button id=\"switch-account\" class=\"login-link\" type=\"button\" hidden>Sign in with another account</button></div>");
+var z = (e) => document.getElementById(e);
+z("login-tools").after(Ko);
+var B, V, H = !1, U = !1, W = !1, Xo = [], G = !1, K = !1, Zo = !1, Qo = !1, q = { enrolled: !1 };
+function $o(e) {
+	if (Yo) {
 		try {
 			localStorage.setItem("has-mobile-passkey-enabled", e ? "1" : "0");
 		} catch {}
@@ -4017,7 +4017,7 @@ function Zo(e) {
 		} catch {}
 	}
 }
-function Qo() {
+function es() {
 	try {
 		let e = localStorage.getItem("has-mobile-passkey-enabled");
 		if (e !== null) return e === "1";
@@ -4028,50 +4028,50 @@ function Qo() {
 	} catch {}
 	return !1;
 }
-async function $o() {
-	if (!qo || os || Yo || Xo || J || G || !H || Uo.hidden || document.visibilityState === "hidden" || R.value || Wo.value || !Qo()) return !1;
+async function ts() {
+	if (!Yo || cs || Zo || Qo || K || U || !B || Uo.hidden || document.visibilityState === "hidden" || R.value || Wo.value || !es()) return !1;
 	try {
-		if (sessionStorage.getItem("has-passkey-auto-signout")) return sessionStorage.removeItem("has-passkey-auto-signout"), Xo = !0, !1;
+		if (sessionStorage.getItem("has-passkey-auto-signout")) return sessionStorage.removeItem("has-passkey-auto-signout"), Qo = !0, !1;
 	} catch {}
-	return Yo = !0, await ys(!0), !0;
+	return Zo = !0, await Ss(!0), !0;
 }
-function es() {
-	J = !0, Zo(!1), Z("has-login-form"), V("mobile-passkey-recovery").hidden = !1, V("mobile-passkey-help").hidden = !0, V("mobile-passkey-signin").setAttribute("aria-label", "Try another Face ID / Passkey"), X("This passkey is no longer linked. Sign in below to reconnect Face ID.", !0), V("mobile-passkey-recovery").scrollIntoView?.({
+function ns() {
+	K = !0, $o(!1), Y("has-login-form"), z("mobile-passkey-recovery").hidden = !1, z("mobile-passkey-help").hidden = !0, z("mobile-passkey-signin").setAttribute("aria-label", "Try another Face ID / Passkey"), J("This passkey is no longer linked. Sign in below to reconnect Face ID.", !0), z("mobile-passkey-recovery").scrollIntoView?.({
 		block: "center",
 		behavior: "smooth"
 	});
 }
-function ts() {
-	q = !1, Z("device-passkey-panel"), V("device-passkey-panel").querySelector("h3").textContent = J ? "Reconnect Face ID on this phone" : "Add a passkey for this device", V("device-passkey-panel").querySelector("p").textContent = J ? "Your account is verified. Add a new passkey to restore direct Face ID sign-in on this phone." : "This phone or computer does not have a passkey yet. Add one to sign in with Face ID, Windows Hello, or a fingerprint next time.", V("save-device-passkey").textContent = J ? "Bind Face ID again" : "Add a passkey", X("");
+function rs() {
+	G = !1, Y("device-passkey-panel"), z("device-passkey-panel").querySelector("h3").textContent = K ? "Reconnect Face ID on this phone" : "Add a passkey for this device", z("device-passkey-panel").querySelector("p").textContent = K ? "Your account is verified. Add a new passkey to restore direct Face ID sign-in on this phone." : "This phone or computer does not have a passkey yet. Add one to sign in with Face ID, Windows Hello, or a fingerprint next time.", z("save-device-passkey").textContent = K ? "Bind Face ID again" : "Add a passkey", J("");
 }
-B && (V("mobile-passkey-rebind").onclick = () => {
-	G || (es(), V("mobile-passkey-signin").hidden = !0, U?.email && !R.value && (R.value = U.email), R.focus?.());
+Jo && (z("mobile-passkey-rebind").onclick = () => {
+	U || (ns(), z("mobile-passkey-signin").hidden = !0, V?.email && !R.value && (R.value = V.email), R.focus?.());
 });
-function ns() {
+function is() {
 	try {
-		return typeof localStorage > "u" || !U?.uid ? null : JSON.parse(localStorage.getItem("has-device-passkeys:" + U.uid) || "[]");
+		return typeof localStorage > "u" || !V?.uid ? null : JSON.parse(localStorage.getItem("has-device-passkeys:" + V.uid) || "[]");
 	} catch {
 		return null;
 	}
 }
-function rs(e) {
-	let t = ns();
+function as(e) {
+	let t = is();
 	if (e && t && !t.includes(e)) {
 		t.push(e);
 		try {
-			localStorage.setItem("has-device-passkeys:" + U.uid, JSON.stringify(t));
+			localStorage.setItem("has-device-passkeys:" + V.uid, JSON.stringify(t));
 		} catch {}
 	}
 }
-function is(e = []) {
-	let t = ns();
+function os(e = []) {
+	let t = is();
 	return !t || e.some((e) => t.includes(e));
 }
-var as = new URLSearchParams(location.search).has("reauth"), os = new URLSearchParams(location.search).get("security") === "passkeys";
-function X(e, t = !1) {
-	Go.textContent = e, Go.classList.toggle("has-login-error", t);
+var ss = new URLSearchParams(location.search).has("reauth"), cs = new URLSearchParams(location.search).get("security") === "passkeys";
+function J(e, t = !1) {
+	Ko.textContent = e, Ko.classList.toggle("has-login-error", t);
 }
-function Z(e) {
+function Y(e) {
 	for (let t of [
 		"has-login-form",
 		"factor-chooser",
@@ -4079,93 +4079,112 @@ function Z(e) {
 		"recovery-codes-panel",
 		"security-panel",
 		"device-passkey-panel"
-	]) V(t).hidden = t !== e;
-	V("switch-account").hidden = e === "has-login-form";
+	]) z(t).hidden = t !== e;
+	z("switch-account").hidden = e === "has-login-form";
 }
-var ss = e(navigator);
-for (let e of ["passkey-name", "device-passkey-name"]) V(e).value = ss;
-V("backup-name").placeholder = ss;
-function cs(e) {
-	V("passkey-action").hidden = !1, Y = {
-		...Y,
+var ls = e(navigator);
+for (let e of ["passkey-name", "device-passkey-name"]) z(e).value = ls;
+z("backup-name").placeholder = ls;
+function X(e) {
+	z("passkey-action").hidden = !1, q = {
+		...q,
 		...e
-	}, K = !e.enrolled || e.recovery, Z("passkey-panel"), V("passkey-title").textContent = K ? "Create your passkey" : "Verify your passkey", V("passkey-description").textContent = e.recovery ? "Your recovery code was accepted. Create a replacement passkey to complete sign-in." : K ? "After email and password, use Face ID, fingerprint, Windows Hello or a security key to protect your account." : "Confirm using your passkey with Face ID, fingerprint, Windows Hello or a security key.", V("passkey-action").textContent = K ? "Create a passkey" : "Continue with passkey", V("passkey-name-label").hidden = !K, V("passkey-action").disabled = K && !e.recovery && !e.enrollmentApproved, V("use-recovery").hidden = !!e.recovery, V("factor-back").hidden = !!e.recovery, V("recovery-form").hidden = !0, V("passkey-authenticator-fallback")?.remove(), X(K && !e.recovery && !e.enrollmentApproved ? "Contact your administrator to verify your employee identity and authorize first-time setup. No phone number is needed." : ""), Oo() || (V("passkey-action").disabled = !0, X("This browser cannot use passkeys. Use an updated browser, or use a recovery code to enroll on a supported device.", !0));
+	}, W = !e.enrolled || e.recovery, Y("passkey-panel"), z("passkey-title").textContent = W ? "Create your passkey" : "Verify your passkey", z("passkey-description").textContent = e.recovery ? "Your recovery code was accepted. Create a replacement passkey to complete sign-in." : W ? "After email and password, use Face ID, fingerprint, Windows Hello or a security key to protect your account." : "Confirm using your passkey with Face ID, fingerprint, Windows Hello or a security key.", z("passkey-action").textContent = W ? "Create a passkey" : "Continue with passkey", z("passkey-name-label").hidden = !W, z("passkey-action").disabled = W && !e.recovery && !e.enrollmentApproved, z("use-recovery").hidden = !!e.recovery, z("factor-back").hidden = !!e.recovery, z("recovery-form").hidden = !0, z("passkey-authenticator-fallback")?.remove(), J(W && !e.recovery && !e.enrollmentApproved ? "Contact your administrator to verify your employee identity and authorize first-time setup. No phone number is needed." : ""), Oo() || (z("passkey-action").disabled = !0, J("This browser cannot use passkeys. Use an updated browser, or use a recovery code to enroll on a supported device.", !0));
 }
-var ls = { passkey: "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"8\" r=\"3\"/><path d=\"M6 19c1.2-3 3.2-4.5 6-4.5S16.8 16 18 19\"/><path d=\"M16 8.5 18 7\"/></svg>" };
-function us(e) {
-	Y = {
-		...Y,
+var us = { passkey: "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"8\" r=\"3\"/><path d=\"M6 19c1.2-3 3.2-4.5 6-4.5S16.8 16 18 19\"/><path d=\"M16 8.5 18 7\"/></svg>" };
+function ds(e) {
+	q = {
+		...q,
 		...e,
 		requirePasskey: !0
 	};
-	let t = [], n = !e.enrolled || is(e.credentialIds || []);
+	let t = [], n = !e.enrolled || os(e.credentialIds || []);
 	if (t.push({
 		id: "choose-passkey",
 		kind: "passkey",
 		label: e.enrolled ? "Passkey / Face ID / Windows Hello" : "Create a passkey",
 		detail: n ? "Face ID, fingerprint, Windows Hello, or a security key" : "Use your personal phone or backup security key"
-	}), V("factor-methods").replaceChildren(...t.map((e) => {
+	}), z("factor-methods").replaceChildren(...t.map((e) => {
 		let t = document.createElement("button");
-		return t.type = "button", t.id = e.id, t.className = "factor-option", t.dataset.factor = e.kind, t.setAttribute("role", "listitem"), t.innerHTML = `<span class="factor-icon">${ls[e.kind]}</span><span class="factor-copy"><strong></strong><small></small></span>`, t.querySelector("strong").textContent = e.label, t.querySelector("small").textContent = e.detail, t.onclick = () => {
-			if (e.kind === "passkey" && (Y = {
-				...Y,
+		return t.type = "button", t.id = e.id, t.className = "factor-option", t.dataset.factor = e.kind, t.setAttribute("role", "listitem"), t.innerHTML = `<span class="factor-icon">${us[e.kind]}</span><span class="factor-copy"><strong></strong><small></small></span>`, t.querySelector("strong").textContent = e.label, t.querySelector("small").textContent = e.detail, t.onclick = () => {
+			if (e.kind === "passkey" && (q = {
+				...q,
 				requirePasskey: !0
-			}, cs(Y), Y.enrolled)) return V("passkey-action").onclick();
+			}, X(q), q.enrolled)) return z("passkey-action").onclick();
 		}, t;
-	})), Z("factor-chooser"), qo && e.enrolled && n && setTimeout(() => {
-		!V("factor-chooser").hidden && !G && V("choose-passkey")?.click();
+	})), Y("factor-chooser"), Yo && e.enrolled && n && setTimeout(() => {
+		!z("factor-chooser").hidden && !U && z("choose-passkey")?.click();
 	}, 0), t.length) {
-		X("");
-		let e = V("factor-methods").querySelector("button");
+		J("");
+		let e = z("factor-methods").querySelector("button");
 		typeof e?.focus == "function" && e.focus();
-	} else X("No verification method is available for this account. Contact your administrator.", !0);
+	} else J("No verification method is available for this account. Contact your administrator.", !0);
 }
-function ds(e) {
-	Jo = e, V("recovery-codes").textContent = e.join("\n"), V("codes-saved").checked = !1, V("codes-continue").disabled = !0, Z("recovery-codes-panel"), X("Save these codes before continuing.");
+function fs(e) {
+	Xo = e, z("recovery-codes").textContent = e.join("\n"), z("codes-saved").checked = !1, z("codes-continue").disabled = !0, Y("recovery-codes-panel"), J("Save these codes before continuing.");
 }
-async function fs(e) {
-	if (e.code === "PASSKEY_REAUTH_REQUIRED") cs({
-		...Y,
+function Z(e) {
+	try {
+		V?.uid && (e ? sessionStorage.setItem("has-passkey-recovery-pending:" + V.uid, "1") : sessionStorage.removeItem("has-passkey-recovery-pending:" + V.uid));
+	} catch {}
+}
+function ps() {
+	try {
+		return !!V?.uid && sessionStorage.getItem("has-passkey-recovery-pending:" + V.uid) === "1";
+	} catch {
+		return !!q?.recovery;
+	}
+}
+function ms() {
+	X({
 		enrolled: !0,
 		recovery: !1
-	}), X("Verify your passkey again to manage account security.");
+	}), z("passkey-title").textContent = "Recover your account", z("passkey-description").textContent = "Enter an unused recovery code to create a replacement passkey on this device.", z("passkey-action").hidden = !0, z("use-recovery").hidden = !0, z("recovery-form").hidden = !1, J("Your previous recovery authorization expired. Enter an unused recovery code to continue.", !0);
+}
+async function hs(e) {
+	if (e.code === "PASSKEY_REAUTH_REQUIRED" && (q?.recovery || ps())) Z(!0), ms();
+	else if (e.code === "PASSKEY_REAUTH_REQUIRED") X({
+		...q,
+		enrolled: !0,
+		recovery: !1
+	}), J("Verify your passkey again to manage account security.");
 	else {
-		if (e.code === "REAUTH_REQUIRED" || e.code === "PASSKEY_REQUIRED") return J && qo ? es() : (Z("has-login-form"), X("Enter your email and password again, then verify your passkey.", !0));
-		e.name === "InvalidStateError" || e.code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED" || /previously registered|already registered/i.test(e.message || "") ? (q = !1, X(J ? "Your phone still has the old passkey. Remove the outdated HAS-Station entry from your phone’s saved passwords/passkeys, then tap Bind Face ID again." : "A passkey for this account is already saved in the selected authenticator. You can continue, or choose another device to add a different passkey.")) : X(e.name === "NotAllowedError" || e.code === "ERROR_CEREMONY_ABORTED" || e.code === "ERROR_PASSTHROUGH_SEE_CAUSE" && e.cause?.name === "NotAllowedError" ? "Passkey verification was cancelled or timed out. Try again or use your recovery code." : e.message || "Unable to verify. Please try again.", !0);
+		if (e.code === "REAUTH_REQUIRED" || e.code === "PASSKEY_REQUIRED") return K && Yo ? ns() : (Y("has-login-form"), J(ps() ? "Enter your email and password again, then use an unused recovery code to create a replacement passkey." : "Enter your email and password again, then verify your passkey.", !0));
+		e.name === "InvalidStateError" || e.code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED" || /previously registered|already registered/i.test(e.message || "") ? (G = !1, J(K ? "Your phone still has the old passkey. Remove the outdated HAS-Station entry from your phone’s saved passwords/passkeys, then tap Bind Face ID again." : "A passkey for this account is already saved in the selected authenticator. You can continue, or choose another device to add a different passkey.")) : J(e.name === "NotAllowedError" || e.code === "ERROR_CEREMONY_ABORTED" || e.code === "ERROR_PASSTHROUGH_SEE_CAUSE" && e.cause?.name === "NotAllowedError" ? q?.recovery ? "Recovery code accepted. Passkey creation was cancelled or blocked by this browser. Tap Create a passkey to finish on this device." : "Passkey verification was cancelled or timed out. Try again or use your recovery code." : e.message || "Unable to verify. Please try again.", !0);
 	}
 }
 async function Q(e) {
-	if (G) return;
-	G = !0;
+	if (U) return;
+	U = !0;
 	let t = [...document.querySelectorAll("#device-passkey-panel button,#factor-chooser button,#passkey-panel button,#security-panel button,#recovery-codes-panel button")], n = t.map((e) => e.disabled);
 	t.forEach((e) => e.disabled = !0);
 	try {
 		await e();
 	} catch (e) {
-		await fs(e);
+		await hs(e);
 	} finally {
-		G = !1, t.forEach((e, t) => e.disabled = n[t]), V("codes-continue").disabled = !V("codes-saved").checked;
+		U = !1, t.forEach((e, t) => e.disabled = n[t]), z("codes-continue").disabled = !z("codes-saved").checked;
 	}
 }
-async function ps() {
+async function gs() {
 	let e = await $("/credentials");
-	Z("security-panel");
+	Y("security-panel");
 	let t = e.credentials.length <= 1;
-	V("passkey-list").replaceChildren(...e.credentials.map((e) => {
+	z("passkey-list").replaceChildren(...e.credentials.map((e) => {
 		let n = document.createElement("li"), r = document.createElement("span"), i = document.createElement("small"), a = document.createElement("button");
 		return r.textContent = e.name, i.textContent = "Added " + new Date(e.created).toLocaleDateString() + (e.lastUsed ? " · Last used " + new Date(e.lastUsed).toLocaleDateString() : " · Not used yet"), a.type = "button", a.textContent = "Remove", a.className = "login-link", a.disabled = t, a.onclick = () => {
 			window.confirm("Remove this passkey? Other signed-in devices will need to verify again.") && Q(async () => {
-				await $("/credentials/remove", { id: e.id }), await ps(), X("Passkey removed from HAS-Station. Saved copies on your devices will no longer sign in. Use another sign-in method to add a new passkey.");
+				await $("/credentials/remove", { id: e.id }), await gs(), J("Passkey removed from HAS-Station. Saved copies on your devices will no longer sign in. Use another sign-in method to add a new passkey.");
 			});
 		}, n.append(r, i, a), n;
-	})), V("recovery-count").textContent = e.recoveryCodesRemaining + " recovery codes remaining.";
+	})), z("recovery-count").textContent = e.recoveryCodesRemaining + " recovery codes remaining.";
 }
-async function ms() {
-	if (Jo = [], V("recovery-codes").textContent = "", J) return ts();
-	os ? (await ps(), X("")) : q ? (q = !1, Z("device-passkey-panel"), X("")) : _s();
+async function _s() {
+	if (Xo = [], z("recovery-codes").textContent = "", K) return rs();
+	cs ? (await gs(), J("")) : G ? (G = !1, Y("device-passkey-panel"), J("")) : bs();
 }
-async function hs(e, t = !1, n = !1) {
-	e ||= n ? "Security key" : t ? "Phone or other device" : ss;
+async function vs(e, t = !1, n = !1) {
+	e ||= n ? "Security key" : t ? "Phone or other device" : ls;
 	let r = await $("/register/options", {});
 	t && (r.options.authenticatorSelection = {
 		...r.options.authenticatorSelection,
@@ -4176,18 +4195,19 @@ async function hs(e, t = !1, n = !1) {
 		response: i,
 		name: e
 	});
-	Zo(!0), J = !1, B && (V("mobile-passkey-recovery").hidden = !0, V("mobile-passkey-signin").hidden = !1, V("mobile-passkey-help").hidden = !1), rs(a.credentialId), Y = {
-		...Y,
+	$o(!0), Z(!1), K = !1, Jo && (z("mobile-passkey-recovery").hidden = !0, z("mobile-passkey-signin").hidden = !1, z("mobile-passkey-help").hidden = !1), as(a.credentialId), q = {
+		...q,
 		enrolled: !0,
+		recovery: !1,
 		requirePasskey: !1,
-		credentialIds: [.../* @__PURE__ */ new Set([...Y.credentialIds || [], a.credentialId])]
-	}, q = !1, a.recoveryCodes ? ds(a.recoveryCodes) : os || V("security-panel") && !V("security-panel").hidden ? (await ps(), X("Passkey added.")) : _s();
+		credentialIds: [.../* @__PURE__ */ new Set([...q.credentialIds || [], a.credentialId])]
+	}, G = !1, a.recoveryCodes ? fs(a.recoveryCodes) : cs || z("security-panel") && !z("security-panel").hidden ? (await gs(), J("Passkey added.")) : bs();
 }
-function gs() {
+function ys() {
 	let e = new URLSearchParams(location.search).get("next") || "/home";
 	return /^\/(?:home|profile|admin|hr|qa|QA|has-(?:pbb(?:-[a-z-]+)?|form|report(?:-dashboard)?|checklist)|attendance-request|approval-workflow)(?:\.html)?(?:\?[^#]*)?$/.test(e) ? e : "/home";
 }
-function _s() {
+function bs() {
 	for (let e of ["localStorage", "sessionStorage"]) try {
 		window[e].setItem("mufc_login_origin", "has");
 		for (let t of [
@@ -4196,64 +4216,72 @@ function _s() {
 			"mufc_auth_last_activity_at"
 		]) window[e].setItem(t, String(Date.now()));
 	} catch {}
-	location.replace(gs());
+	location.replace(ys());
 }
 async function $(e, t) {
 	let n = await fetch("/auth-api" + e, {
 		method: t === void 0 ? "GET" : "POST",
 		headers: {
-			Authorization: "Bearer " + await U.getIdToken(),
+			Authorization: "Bearer " + await V.getIdToken(),
 			...t === void 0 ? {} : { "Content-Type": "application/json" }
 		},
 		...t === void 0 ? {} : { body: JSON.stringify(t) }
 	}), r = await n.json();
 	if (!n.ok) throw Object.assign(Error(r.error || "Authentication failed. Please try again."), { code: r.code });
 	if (r.customToken) {
-		let e = W;
-		W = !0;
+		let e = H;
+		H = !0;
 		try {
-			U = (await Oi(H, r.customToken)).user;
+			V = (await Oi(B, r.customToken)).user;
 		} finally {
-			W = e;
+			H = e;
 		}
 	}
 	return r;
 }
-async function vs(e) {
-	U = e;
+async function xs(e) {
+	V = e;
 	try {
 		let e = await $("/status");
-		if (V("verify-email").hidden = !0, J && !e.needsReauthentication && (Y = {
-			...Y,
+		if (z("verify-email").hidden = !0, K && !e.needsReauthentication && (q = {
+			...q,
 			...e
-		}, e.verified)) return ts();
-		if (Y = {
-			...Y,
+		}, e.verified)) return rs();
+		if (q = {
+			...q,
 			...e
-		}, e.verified && as && !e.recentPasskey) {
-			cs({
+		}, e.verified && Z(!1), e.verified && ss && !e.recentPasskey) {
+			X({
 				...e,
 				enrolled: !0
 			});
 			return;
 		}
-		if (e.verified && !os) return _s();
-		if (!W && await $o()) return;
-		if (e.needsReauthentication) {
-			Z("has-login-form"), X("Enter your email and password again to continue.");
+		if (e.verified && !cs) return bs();
+		if (e.recovery) {
+			Z(!0), X(e);
 			return;
 		}
-		e.verified && !e.recentPasskey ? cs({
+		if (e.enrolled || Z(!1), ps() && !e.needsReauthentication) {
+			ms();
+			return;
+		}
+		if (!H && await ts()) return;
+		if (e.needsReauthentication) {
+			Y("has-login-form"), J("Enter your email and password again to continue.");
+			return;
+		}
+		e.verified && !e.recentPasskey ? X({
 			...e,
 			enrolled: !0
-		}) : e.verified ? (await ps(), X("")) : e.recovery ? cs(e) : us(e);
+		}) : e.verified ? (await gs(), J("")) : e.recovery ? X(e) : ds(e);
 	} catch (e) {
-		throw V("verify-email").hidden = e.code !== "EMAIL_VERIFICATION_REQUIRED", e;
+		throw z("verify-email").hidden = e.code !== "EMAIL_VERIFICATION_REQUIRED", e;
 	}
 }
-async function ys(e = !1) {
-	if (!G && H) {
-		G = W = !0, V("mobile-passkey-signin").disabled = !0, V("mobile-passkey-signin").setAttribute("aria-busy", "true"), z.disabled = !0, X("Confirm with Face ID or your phone’s passkey…");
+async function Ss(e = !1) {
+	if (!U && B) {
+		U = H = !0, z("mobile-passkey-signin").disabled = !0, z("mobile-passkey-signin").setAttribute("aria-busy", "true"), Go.disabled = !0, J("Confirm with Face ID or your phone’s passkey…");
 		try {
 			let e = async (e, t) => {
 				let n = await fetch("/auth-api/login/" + e, {
@@ -4268,96 +4296,96 @@ async function ys(e = !1) {
 			let n = await Vo({ optionsJSON: t.options }), r = await e("verify", {
 				requestId: t.requestId,
 				response: n
-			}), i = await Oi(H, r.customToken);
-			Zo(!0), J = !1, V("mobile-passkey-recovery").hidden = !0, await vs(i.user);
+			}), i = await Oi(B, r.customToken);
+			$o(!0), K = !1, z("mobile-passkey-recovery").hidden = !0, await xs(i.user);
 		} catch (t) {
 			if (t.code === "PASSKEY_NOT_REGISTERED") {
-				es();
+				ns();
 				return;
 			}
 			let n = t.name === "NotAllowedError" || /CANCEL|ABORT/i.test(t.code || "");
-			e && (n || t.name === "SecurityError" || t.name === "InvalidStateError") ? X("Tap the Face ID icon to sign in, or use your password below.") : X(n ? "Passkey sign-in was cancelled. Try again or sign in below." : t.message || "Unable to sign in. Use your password below to add a passkey for this phone.", !0);
+			e && (n || t.name === "SecurityError" || t.name === "InvalidStateError") ? J("Tap the Face ID icon to sign in, or use your password below.") : J(n ? "Passkey sign-in was cancelled. Try again or sign in below." : t.message || "Unable to sign in. Use your password below to add a passkey for this phone.", !0);
 		} finally {
-			G = W = !1, document.getElementById("mobile-passkey-signin").disabled = !1, document.getElementById("mobile-passkey-signin").removeAttribute("aria-busy"), z.disabled = !1;
+			U = H = !1, document.getElementById("mobile-passkey-signin").disabled = !1, document.getElementById("mobile-passkey-signin").removeAttribute("aria-busy"), Go.disabled = !1;
 		}
 	}
 }
-B && (V("mobile-passkey-signin").onclick = () => ys(), document.addEventListener("visibilitychange", () => {
-	document.visibilityState === "visible" && !U && $o();
-})), V("factor-chooser-back").onclick = () => {
-	Z("has-login-form"), X("");
-}, V("factor-back").onclick = () => us(Y), V("passkey-action").onclick = () => Q(async () => {
-	if (X(K ? "Follow your device instructions to create a passkey…" : "Confirm on your device…"), K) return hs(V("passkey-name").value.trim());
+Jo && (z("mobile-passkey-signin").onclick = () => Ss(), document.addEventListener("visibilitychange", () => {
+	document.visibilityState === "visible" && !V && ts();
+})), z("factor-chooser-back").onclick = () => {
+	Y("has-login-form"), J("");
+}, z("factor-back").onclick = () => ds(q), z("passkey-action").onclick = () => Q(async () => {
+	if (J(W ? "Follow your device instructions to create a passkey…" : "Confirm on your device…"), W) return vs(z("passkey-name").value.trim());
 	let e = await $("/authenticate/options", {});
 	e.options.hints = ["client-device"];
 	let t = await Vo({ optionsJSON: e.options });
 	await $("/authenticate/verify", {
 		requestId: e.requestId,
 		response: t
-	}), t?.id && rs(t.id), Y = {
-		...Y,
+	}), Z(!1), t?.id && as(t.id), q = {
+		...q,
 		recentPasskey: !0
-	}, t?.id && ns() && !ns().includes(t.id) && (q = !0), await ms();
-}), V("use-recovery").onclick = () => {
-	V("recovery-form").hidden = !V("recovery-form").hidden;
-}, V("recovery-form").onsubmit = (e) => {
+	}, t?.id && is() && !is().includes(t.id) && (G = !0), await _s();
+}), z("use-recovery").onclick = () => {
+	z("recovery-form").hidden = !z("recovery-form").hidden;
+}, z("recovery-form").onsubmit = (e) => {
 	e.preventDefault(), Q(async () => {
-		await $("/recovery", { code: V("recovery-code").value.trim() }), V("recovery-code").value = "", cs({
+		await $("/recovery", { code: z("recovery-code").value.trim() }), z("recovery-code").value = "", Z(!0), X({
 			enrolled: !0,
 			recovery: !0
-		});
+		}), J("Recovery code accepted. Follow your device instructions to create a replacement passkey…"), await vs(z("passkey-name").value.trim());
 	});
-}, V("codes-saved").onchange = () => {
-	V("codes-continue").disabled = !V("codes-saved").checked;
-}, V("codes-continue").onclick = () => {
-	V("codes-saved").checked && Q(ms);
-}, V("download-codes").onclick = () => {
-	let e = new Blob(["HAS-STATION recovery codes\nAccount: " + U.email + "\nEach code works once after email/password sign-in.\n\n" + Jo.join("\n")], { type: "text/plain" }), t = URL.createObjectURL(e), n = document.createElement("a");
+}, z("codes-saved").onchange = () => {
+	z("codes-continue").disabled = !z("codes-saved").checked;
+}, z("codes-continue").onclick = () => {
+	z("codes-saved").checked && Q(_s);
+}, z("download-codes").onclick = () => {
+	let e = new Blob(["HAS-STATION recovery codes\nAccount: " + V.email + "\nEach code works once after email/password sign-in.\n\n" + Xo.join("\n")], { type: "text/plain" }), t = URL.createObjectURL(e), n = document.createElement("a");
 	n.href = t, n.download = "HAS-STATION-recovery-codes.txt", n.click(), setTimeout(() => URL.revokeObjectURL(t), 1e3);
-}, V("add-security-key").onclick = () => Q(() => hs(V("backup-name").value.trim() || "Backup security key", !0, !0)), V("add-other-passkey").onclick = () => Q(async () => {
-	X("On this computer, choose another device in the system prompt. Scan the computer QR code with your phone, keep Bluetooth on, and save the passkey on your phone."), await hs(V("backup-name").value.trim() || "Phone or other device", !0);
-}), V("add-passkey").onclick = () => Q(() => hs(V("backup-name").value.trim())), V("save-device-passkey").onclick = () => Q(() => hs(V("device-passkey-name").value.trim())), V("skip-device-passkey").onclick = () => {
-	q = !1, _s();
-}, V("rotate-codes").onclick = () => {
-	window.confirm("Replace all previous recovery codes? Save the new codes before leaving this page.") && Q(async () => ds((await $("/recovery/rotate", {})).recoveryCodes));
-}, V("security-continue").onclick = _s, V("switch-account").onclick = () => Q(async () => {
-	Xo = !0, await $("/logout", {}), await Ri(H), U = null, Z("has-login-form"), Jo = [], V("recovery-codes").textContent = "", X("");
-}), Ko.onclick = () => {
+}, z("add-security-key").onclick = () => Q(() => vs(z("backup-name").value.trim() || "Backup security key", !0, !0)), z("add-other-passkey").onclick = () => Q(async () => {
+	J("On this computer, choose another device in the system prompt. Scan the computer QR code with your phone, keep Bluetooth on, and save the passkey on your phone."), await vs(z("backup-name").value.trim() || "Phone or other device", !0);
+}), z("add-passkey").onclick = () => Q(() => vs(z("backup-name").value.trim())), z("save-device-passkey").onclick = () => Q(() => vs(z("device-passkey-name").value.trim())), z("skip-device-passkey").onclick = () => {
+	G = !1, bs();
+}, z("rotate-codes").onclick = () => {
+	window.confirm("Replace all previous recovery codes? Save the new codes before leaving this page.") && Q(async () => fs((await $("/recovery/rotate", {})).recoveryCodes));
+}, z("security-continue").onclick = bs, z("switch-account").onclick = () => Q(async () => {
+	Qo = !0, Z(!1), await $("/logout", {}), await Ri(B), V = null, Y("has-login-form"), Xo = [], z("recovery-codes").textContent = "", J("");
+}), qo.onclick = () => {
 	let e = Wo.type === "password";
-	Wo.type = e ? "text" : "password", Ko.textContent = e ? "Hide" : "Show", Ko.setAttribute("aria-pressed", String(e)), Ko.setAttribute("aria-label", e ? "Hide password" : "Show password");
+	Wo.type = e ? "text" : "password", qo.textContent = e ? "Hide" : "Show", qo.setAttribute("aria-pressed", String(e)), qo.setAttribute("aria-label", e ? "Hide password" : "Show password");
 }, Uo.onsubmit = async (e) => {
-	if (e.preventDefault(), !G && H) {
-		G = W = !0, z.disabled = !0, X("Checking sign-in…");
+	if (e.preventDefault(), !U && B) {
+		U = H = !0, Go.disabled = !0, J("Checking sign-in…");
 		try {
-			await vs((await Mi(H, await Ho(R.value.trim()), Wo.value)).user);
+			await xs((await Mi(B, await Ho(R.value.trim()), Wo.value)).user);
 		} catch (e) {
-			X(e.code === "auth/too-many-requests" ? "Too many attempts. Please wait and try again." : e.code?.startsWith("auth/") ? "Unable to sign in. Check your email and password." : e.message, !0);
+			J(e.code === "auth/too-many-requests" ? "Too many attempts. Please wait and try again." : e.code?.startsWith("auth/") ? "Unable to sign in. Check your email and password." : e.message, !0);
 		} finally {
-			Wo.value = "", G = W = !1, z.disabled = !1;
+			Wo.value = "", U = H = !1, Go.disabled = !1;
 		}
 	}
-}, V("verify-email").onclick = async () => {
+}, z("verify-email").onclick = async () => {
 	try {
-		await Ni(U), X("Verification email sent. Check your inbox, then sign in again.");
+		await Ni(V), J("Verification email sent. Check your inbox, then sign in again.");
 	} catch {
-		X("Unable to send verification email. Please try again later.", !0);
+		J("Unable to send verification email. Please try again later.", !0);
 	}
-}, V("reset-password").onclick = async () => {
+}, z("reset-password").onclick = async () => {
 	if (!R.value.trim() || !R.reportValidity()) R.focus();
 	else try {
-		await ji(H, R.value.trim()), X("If this account exists, a password reset email has been sent.");
+		await ji(B, R.value.trim()), J("If this account exists, a password reset email has been sent.");
 	} catch {
-		X("Unable to send password reset email. Please try again later.", !0);
+		J("Unable to send password reset email. Please try again later.", !0);
 	}
 };
 try {
 	let e = await fetch("/__/firebase/init.json");
 	if (!e.ok) throw Error("Configuration unavailable");
-	H = To(qt(await e.json())), await Pi(H, Ki), z.disabled = !1, X(""), B && (V("mobile-passkey-signin").disabled = !1), Li(H, (e) => {
-		e && !W ? vs(e).catch(async (e) => {
-			await $o() || X(e.message, !0);
-		}) : e || (U = null, Z("has-login-form"), V("verify-email").hidden = !0, z.disabled = !1, W || $o());
+	B = To(qt(await e.json())), await Pi(B, Ki), Go.disabled = !1, J(""), Jo && (z("mobile-passkey-signin").disabled = !1), Li(B, (e) => {
+		e && !H ? xs(e).catch(async (e) => {
+			await ts() || J(e.message, !0);
+		}) : e || (V = null, Y("has-login-form"), z("verify-email").hidden = !0, Go.disabled = !1, H || ts());
 	});
 } catch {
-	X("Unable to connect. Please reload and try again.", !0);
+	J("Unable to connect. Please reload and try again.", !0);
 }

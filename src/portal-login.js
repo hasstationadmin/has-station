@@ -177,17 +177,21 @@ function showCodes(codes) {
   $('codes-saved').checked = false; $('codes-continue').disabled = true;
   show('recovery-codes-panel'); message('Save these codes before continuing.');
 }
+function markRecoveryPending(value) { try { if(user?.uid) value ? sessionStorage.setItem('has-passkey-recovery-pending:'+user.uid,'1') : sessionStorage.removeItem('has-passkey-recovery-pending:'+user.uid); } catch {} }
+function recoveryPending() { try { return !!user?.uid && sessionStorage.getItem('has-passkey-recovery-pending:'+user.uid)==='1'; } catch { return !!factorState?.recovery; } }
+function promptRecoveryCode() { promptPasskey({enrolled:true,recovery:false});$('passkey-title').textContent='Recover your account';$('passkey-description').textContent='Enter an unused recovery code to create a replacement passkey on this device.';$('passkey-action').hidden=true;$('use-recovery').hidden=true;$('recovery-form').hidden=false;message('Your previous recovery authorization expired. Enter an unused recovery code to continue.',true); }
 async function friendlyError(error) {
+  if (error.code === 'PASSKEY_REAUTH_REQUIRED' && (factorState?.recovery || recoveryPending())) { markRecoveryPending(true);promptRecoveryCode();return; }
   if (error.code === 'PASSKEY_REAUTH_REQUIRED') { promptPasskey({ ...factorState, enrolled: true, recovery: false }); message('Verify your passkey again to manage account security.'); return; }
   if (error.code === 'REAUTH_REQUIRED' || error.code === 'PASSKEY_REQUIRED') {
     if (rebindPasskey && mobilePasskey) return showRebindNotice();
     show('has-login-form');
-    return message('Enter your email and password again, then verify your passkey.', true);
+    return message(recoveryPending()?'Enter your email and password again, then use an unused recovery code to create a replacement passkey.':'Enter your email and password again, then verify your passkey.', true);
   }
   const duplicate = error.name === 'InvalidStateError' || error.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED' || /previously registered|already registered/i.test(error.message || '');
   if (duplicate) { offerDevicePasskey = false; message(rebindPasskey ? 'Your phone still has the old passkey. Remove the outdated HAS-Station entry from your phone’s saved passwords/passkeys, then tap Bind Face ID again.' : 'A passkey for this account is already saved in the selected authenticator. You can continue, or choose another device to add a different passkey.'); return; }
   const cancelled = error.name === 'NotAllowedError' || error.code === 'ERROR_CEREMONY_ABORTED' || error.code === 'ERROR_PASSTHROUGH_SEE_CAUSE' && error.cause?.name === 'NotAllowedError';
-  message(cancelled ? 'Passkey verification was cancelled or timed out. Try again or use your recovery code.' : error.message || 'Unable to verify. Please try again.', true);
+  message(cancelled ? factorState?.recovery ? 'Recovery code accepted. Passkey creation was cancelled or blocked by this browser. Tap Create a passkey to finish on this device.' : 'Passkey verification was cancelled or timed out. Try again or use your recovery code.' : error.message || 'Unable to verify. Please try again.', true);
 }
 async function action(fn) {
   if (busy) return;
@@ -227,10 +231,11 @@ async function register(name, otherDevice = false, securityKey = false) {
   const response = await startRegistration({ optionsJSON: request.options });
   const result = await api('/register/verify', { requestId: request.requestId, response, name });
   rememberMobilePasskey(true);
+  markRecoveryPending(false);
   rebindPasskey = false;
   if (passkeySupported) { $('mobile-passkey-recovery').hidden = true; $('mobile-passkey-signin').hidden = false; $('mobile-passkey-help').hidden = false; }
   rememberPasskey(result.credentialId);
-  factorState = { ...factorState, enrolled: true, requirePasskey: false, credentialIds: [...new Set([...(factorState.credentialIds || []), result.credentialId])] };
+  factorState = { ...factorState, enrolled: true, recovery: false, requirePasskey: false, credentialIds: [...new Set([...(factorState.credentialIds || []), result.credentialId])] };
   offerDevicePasskey = false;
   if (result.recoveryCodes) showCodes(result.recoveryCodes);
   else if (managing || $('security-panel') && !$('security-panel').hidden) { await security(); message('Passkey added.'); }
@@ -267,8 +272,12 @@ async function completeSignIn(current) {
       if (state.verified) return offerPasskeyRebind();
     }
     factorState = { ...factorState, ...state };
+    if(state.verified)markRecoveryPending(false);
     if (state.verified && forceReauth && !state.recentPasskey) { promptPasskey({ ...state, enrolled: true }); return; }
     if (state.verified && !managing) return enter();
+    if(state.recovery){markRecoveryPending(true);promptPasskey(state);return;}
+    if(!state.enrolled)markRecoveryPending(false);
+    if(recoveryPending()&&!state.needsReauthentication){promptRecoveryCode();return;}
     if (!authenticating && await maybeAutoPasskey()) return;
     if (state.needsReauthentication) { show('has-login-form'); message('Enter your email and password again to continue.'); return; }
     if (state.verified && !state.recentPasskey) { promptPasskey({ ...state, enrolled: true }); }
@@ -328,6 +337,7 @@ $('passkey-action').onclick = () => action(async () => {
   request.options.hints = ['client-device'];
   const response = await startAuthentication({ optionsJSON: request.options });
   await api('/authenticate/verify', { requestId: request.requestId, response });
+  markRecoveryPending(false);
   if (response?.id) rememberPasskey(response.id);
   factorState = { ...factorState, recentPasskey: true };
   if (response?.id && localPasskeyIds() && !localPasskeyIds().includes(response.id)) offerDevicePasskey = true;
@@ -337,7 +347,10 @@ $('use-recovery').onclick = () => { $('recovery-form').hidden = !$('recovery-for
 $('recovery-form').onsubmit = event => { event.preventDefault(); action(async () => {
   await api('/recovery', { code: $('recovery-code').value.trim() });
   $('recovery-code').value = '';
+  markRecoveryPending(true);
   promptPasskey({ enrolled: true, recovery: true });
+  message('Recovery code accepted. Follow your device instructions to create a replacement passkey…');
+  await register($('passkey-name').value.trim());
 }); };
 $('codes-saved').onchange = () => { $('codes-continue').disabled = !$('codes-saved').checked; };
 $('codes-continue').onclick = () => { if ($('codes-saved').checked) action(finish); };
@@ -353,7 +366,7 @@ $('save-device-passkey').onclick = () => action(() => register($('device-passkey
 $('skip-device-passkey').onclick = () => { offerDevicePasskey = false; enter(); };
 $('rotate-codes').onclick = () => { if (window.confirm('Replace all previous recovery codes? Save the new codes before leaving this page.')) action(async () => showCodes((await api('/recovery/rotate', {})).recoveryCodes)); };
 $('security-continue').onclick = enter;
-$('switch-account').onclick = () => action(async () => { suppressAutoPasskey = true; await api('/logout', {}); await signOut(auth); user = null; show('has-login-form'); recoveryCodes = []; $('recovery-codes').textContent = ''; message(''); });
+$('switch-account').onclick = () => action(async () => { suppressAutoPasskey = true;markRecoveryPending(false); await api('/logout', {}); await signOut(auth); user = null; show('has-login-form'); recoveryCodes = []; $('recovery-codes').textContent = ''; message(''); });
 toggle.onclick = () => { const visible = password.type === 'password'; password.type = visible ? 'text' : 'password'; toggle.textContent = visible ? 'Hide' : 'Show'; toggle.setAttribute('aria-pressed', String(visible)); toggle.setAttribute('aria-label', visible ? 'Hide password' : 'Show password'); };
 form.onsubmit = async event => {
   event.preventDefault();
@@ -376,3 +389,4 @@ try {
   if (passkeySupported) $('mobile-passkey-signin').disabled = false;
   onAuthStateChanged(auth, current => { if (current && !authenticating) completeSignIn(current).catch(async error => { if (!await maybeAutoPasskey()) message(error.message, true); }); else if (!current) { user = null; show('has-login-form'); $('verify-email').hidden = true; submit.disabled = false; if (!authenticating) void maybeAutoPasskey(); } });
 } catch { message('Unable to connect. Please reload and try again.', true); }
+
