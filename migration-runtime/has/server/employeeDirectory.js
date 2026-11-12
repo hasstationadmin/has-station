@@ -20,7 +20,8 @@ function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange
   const assigned=[...new Set([...(stations?JSON.parse(stations.data).stations||[]:[]),row.station,...(row.additionalAccounts||[]).map(scope=>scope.station)])];
   const allowed=editable(user,me,row)&&!me.accountStatusPending&&!row.accountDisabled&&!row.accountStatusPending;
   const administrator=allowed&&require('./employees').ADMIN_EMAILS.has(String(user.email||'').trim().toLowerCase());
-  const available=allowed?(administrator?employees.get().accounts:choices(user,row).filter(scope=>assigned.includes(scope.station))):[];
+  const assignmentStations=allowed&&!administrator?new Set(choices(user,row).map(scope=>scope.station)):new Set();
+  const available=allowed?employees.get().accounts.filter(scope=>!(scope.station==='HQ'&&scope.account==='HQ')&&!(scope.station==='LAX'&&['OPS','CBS'].includes(scope.account))&&(administrator||assigned.includes(scope.station)&&assignmentStations.has(scope.station))):[];
   return {stations:assigned,available,canChangeMain:administrator,canChangeStations:administrator};
  }
  function detailResponse(row,user,me){return {revision:employees.get().revision,employee:details(row,user,me),assignment:assignmentInfo(row,user,me)};}
