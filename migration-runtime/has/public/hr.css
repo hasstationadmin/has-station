@@ -50,3 +50,12 @@
 .hr-page #org-canvas,.hr-person-dialog.hr-permission-manager .hr-permission-person-list,.hr-person-dialog.hr-permission-manager #person-form{scrollbar-width:none;-ms-overflow-style:none}.hr-page #org-canvas::-webkit-scrollbar,.hr-person-dialog.hr-permission-manager .hr-permission-person-list::-webkit-scrollbar,.hr-person-dialog.hr-permission-manager #person-form::-webkit-scrollbar{display:none;width:0;height:0}
 
 .hr-disable-account{border-top:2px solid #edb1b1!important;margin-top:20px;padding-top:18px!important}.hr-disable-account :is(strong,small,b){color:#bd1e2d!important}.hr-disable-account .hr-account-disable-switch{accent-color:#c51f34;width:36px;height:20px;cursor:pointer}
+
+.hr-chart-toolbar .hr-search{margin-left:auto}.hr-zoom{flex:none}.hr-zoom #org-fit{padding:0 11px;font-size:11px;border-left:1px solid #c9dcef;white-space:nowrap;cursor:pointer}
+.hr-page #org-canvas,.hr-page .hr-unassigned>div{cursor:grab;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#aec9e9 transparent;-ms-overflow-style:auto}
+.hr-page .hr-unassigned>div{display:block;max-height:650px;overflow:auto;box-sizing:border-box}
+.hr-page #org-canvas::-webkit-scrollbar,.hr-page .hr-unassigned>div::-webkit-scrollbar{display:block;width:8px;height:8px}
+.hr-page #org-canvas::-webkit-scrollbar-thumb,.hr-page .hr-unassigned>div::-webkit-scrollbar-thumb{background:#aec9e9;border-radius:8px}
+.hr-page .is-panning,.hr-page .is-panning *{cursor:grabbing!important;user-select:none!important}
+.is-org-fitted #org-canvas{min-height:0}.hr-tree,.org-unassigned-tree{flex-shrink:0}
+@media(max-width:760px){.hr-chart-toolbar .hr-zoom{margin-left:auto}.hr-page .hr-unassigned>div{max-height:570px}}

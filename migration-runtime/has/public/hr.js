@@ -132,9 +132,57 @@
     const unique=[...new Set(values)];if(!unique.includes(scope))scope=unique[0]||'all';
     $('#org-scope').innerHTML=unique.map(value=>`<option value="${escape(value)}">${escape(label(value))}</option>`).join('');$('#org-scope').value=scope;
   }
-  function chooseScope(value){scope=value;$('#org-scope').value=value;collapsed.clear();if(scope==='HQ|HQ'||scope==='all')data.employees.filter(r=>r.reportsTo==='president').forEach(r=>collapsed.add(r.id));if(scope==='station:LAX')data.employees.filter(r=>r.reportsTo==='regional').forEach(r=>collapsed.add(r.id));render();requestAnimationFrame(()=>{const canvas=$('#org-canvas');canvas.scrollLeft=Math.max(0,(canvas.scrollWidth-canvas.clientWidth)/2);});}
+  function chooseScope(value){scope=value;$('#org-scope').value=value;collapsed.clear();if(scope==='HQ|HQ')data.employees.filter(r=>r.reportsTo==='president').forEach(r=>collapsed.add(r.id));if(scope==='station:LAX')data.employees.filter(r=>r.reportsTo==='regional').forEach(r=>collapsed.add(r.id));render();requestAnimationFrame(()=>{if(scope==='all'){fitChart();return;}const canvas=$('#org-canvas');canvas.scrollLeft=Math.max(0,(canvas.scrollWidth-canvas.clientWidth)/2);});}
   function setView(value){view=value;for(const [name,panel] of [['chart','org-chart-panel'],['accounts','org-accounts-panel']]){const button=$('#'+name+'-tab');button.setAttribute('aria-selected',String(value===name));button.tabIndex=value===name?0:-1;$('#'+panel).hidden=value!==name;}$('#org-search').disabled=value!=='chart';}
   function applyZoom(){$('#org-tree').style.zoom=String(zoom);$('#org-unassigned').querySelectorAll('.org-unassigned-tree').forEach(surface=>surface.style.zoom=String(zoom));$('#zoom-reset').textContent=Math.round(zoom*100)+'%';requestAnimationFrame(drawConnections);}
+  function fitChart(){
+    const surfaces=[$('#org-tree'),...$('#org-unassigned').querySelectorAll('.org-unassigned-tree')].filter(surface=>surface.getClientRects().length&&surface.querySelector('.org-card'));
+    if(!surfaces.length)return;
+    $('#org-chart-panel').classList.add('is-org-fitted');
+    const fit=passes=>{
+      drawConnections();
+      let widthScale=1,totalHeight=0;
+      for(const surface of surfaces){
+        const list=surface.querySelector(':scope > .org-list'),bounds=list.getBoundingClientRect();
+        widthScale=Math.min(widthScale,Math.max(1,surface.parentElement.clientWidth-56)/(bounds.width/zoom));
+        totalHeight+=bounds.height/zoom;
+      }
+      const height=Math.max(300,Math.min(650,innerHeight-220));
+      zoom=Math.min(1,widthScale,height/Math.max(1,totalHeight));applyZoom();
+      requestAnimationFrame(()=>{
+        if(passes>1){fit(passes-1);return;}
+        for(const surface of surfaces){surface.parentElement.scrollLeft=0;surface.parentElement.scrollTop=0;}
+      });
+    };
+    requestAnimationFrame(()=>fit(3));
+  }
+  const chartPanel=$('#org-chart-panel');let drag=null,blockChartClickUntil=0;
+  const chartViewport=target=>target.closest('#org-canvas,.hr-unassigned > div');
+  chartPanel.addEventListener('pointerdown',event=>{
+    const viewport=chartViewport(event.target);
+    if(!viewport||event.button!==0||event.pointerType==='touch')return;
+    blockChartClickUntil=0;
+    if(event.target.closest('input,textarea,select,a'))return;
+    drag={viewport,pointerId:event.pointerId,x:event.clientX,y:event.clientY,left:viewport.scrollLeft,top:viewport.scrollTop,moved:false};
+  });
+  chartPanel.addEventListener('pointermove',event=>{
+    if(!drag||event.pointerId!==drag.pointerId)return;
+    const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+    if(!drag.moved&&Math.hypot(dx,dy)<5)return;
+    if(!drag.moved){drag.moved=true;drag.viewport.classList.add('is-panning');drag.viewport.setPointerCapture(event.pointerId);}
+    event.preventDefault();drag.viewport.scrollLeft=drag.left-dx;drag.viewport.scrollTop=drag.top-dy;
+  });
+  function endChartDrag(event){
+    if(!drag||event.pointerId!==drag.pointerId)return;
+    const current=drag;drag=null;current.viewport.classList.remove('is-panning');
+    if(current.moved)blockChartClickUntil=performance.now()+300;
+    if(current.viewport.hasPointerCapture(event.pointerId))current.viewport.releasePointerCapture(event.pointerId);
+  }
+  window.addEventListener('pointerup',endChartDrag);window.addEventListener('pointercancel',endChartDrag);
+  chartPanel.addEventListener('click',event=>{
+    if(chartViewport(event.target)&&performance.now()<blockChartClickUntil){event.preventDefault();event.stopImmediatePropagation();}
+  },true);
+  chartPanel.addEventListener('dragstart',event=>{if(chartViewport(event.target))event.preventDefault()});
   const chartResize=new ResizeObserver(()=>requestAnimationFrame(drawConnections));chartResize.observe($('#org-tree'));chartResize.observe($('#org-canvas'));chartResize.observe($('#org-unassigned'));
   window.hrAdminRequest=async(path,body)=>{const currentUser=user||window.firebase?.auth?.().currentUser;if(!currentUser)throw Error('Sign in required.');const response=await fetch((window.MU_API_BASE||'https://has-station.com').replace(/\/$/,'')+'/employee-admin-api'+path,{method:body?'POST':'GET',cache:'no-store',headers:{Authorization:'Bearer '+await currentUser.getIdToken(),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const result=await response.json();if(!response.ok)throw Error(result.error||'Account request failed.');return result;};
   let deletingAccount=null;
@@ -181,11 +229,11 @@
     const titles=[...new Set([employeePositions.normalize(row.position),...model.titlesFor(row,access,data.employees)])];
     form.elements.position.innerHTML=titles.map(title=>`<option>${escape(title)}</option>`).join('');form.elements.position.value=employeePositions.normalize(row.position);form.elements.position.disabled=!profileEditable;
     const reportingRow=context.shown,managers=model.managersFor(reportingRow,context.access,context.rows.filter(person=>!person.accountDisabled)),existing=managers.find(r=>r.id===reportingRow.reportsTo)||context.rows.find(r=>r.id===reportingRow.reportsTo&&!r.accountDisabled);if(existing&&!managers.some(r=>r.id===existing.id))managers.unshift(existing);
-    form.elements.reportsTo.innerHTML=`<option value="">${reportingRow.reportsTo&&!existing?'Manager outside this view':'Not assigned'}</option>`+managers.map(manager=>`<option value="${escape(manager.id)}">${escape(manager.position+' · '+manager.name)}</option>`).join('');
+    form.elements.reportsTo.innerHTML=`<option value="">${reportingRow.reportsTo&&!existing?'Manager outside this view':'Not assigned'}</option>`+managers.map(manager=>{const scopes=[manager,...(manager.additionalAccounts||[])].filter(scope=>scope.station&&scope.account).map(scope=>scope.station+' / '+scope.account);return `<option value="${escape(manager.id)}">${escape([...new Set(scopes),manager.position,manager.name].join(' · '))}</option>`}).join('');
     // Keep an out-of-scope relationship intact when viewing a scoped roster.
     if(reportingRow.reportsTo&&!existing){const option=document.createElement('option');option.value=reportingRow.reportsTo;option.textContent='Manager outside this view';form.elements.reportsTo.append(option);}
     form.elements.reportsTo.value=reportingRow.reportsTo||'';form.elements.reportsTo.disabled=!editable||!!accessProfileIds()&&!accessProfileIds().includes(row.id);
-    window.createSearchableSelect(form.elements.reportsTo);
+    window.createSearchableSelect(form.elements.reportsTo,{placeholder:'Search account, title or name',matchTokens:true});
     form.elements.scope.innerHTML=(data.accounts||[]).filter(account=>employeeAccountGroups.normalize(account.station)===employeeAccountGroups.normalize(row.station)).map(account=>`<option value="${escape(key(account))}">${escape(label(key(account)))}</option>`).join('');
     if(![...form.elements.scope.options].some(option=>option.value===key(row))){const option=document.createElement('option');option.value=key(row);option.textContent=label(key(row));form.elements.scope.append(option);}
     form.elements.scope.value=key(row);form.elements.scope.disabled=!profileEditable||access.mode!=='admin';
@@ -306,7 +354,8 @@
   for(const value of ['chart','accounts']){$('#'+value+'-tab').onclick=()=>setView(value);$('#'+value+'-tab').onkeydown=event=>{if(['ArrowRight','ArrowLeft','Home','End'].includes(event.key)){event.preventDefault();const next=event.key==='Home'?'chart':event.key==='End'?'accounts':value==='chart'?'accounts':'chart';setView(next);$('#'+next+'-tab').focus();}};}
   $('#close-person').onclick=closePerson;$('#cancel-person').onclick=closePerson;$('#person-dialog').addEventListener('cancel',event=>{event.preventDefault();closePerson();});
   $('#person-dialog').addEventListener('click',event=>{if(event.target===$('#person-dialog')){const bounds=event.target.getBoundingClientRect();if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)closePerson();}});
-  $('#zoom-out').onclick=()=>{zoom=Math.max(.5,zoom-.1);applyZoom();};$('#zoom-in').onclick=()=>{zoom=Math.min(1.5,zoom+.1);applyZoom();};$('#zoom-reset').onclick=()=>{zoom=1;applyZoom();};
+  $('#zoom-out').onclick=()=>{zoom=Math.max(.01,zoom/1.2);applyZoom();};$('#zoom-in').onclick=()=>{zoom=Math.min(1.5,zoom*1.2);applyZoom();};$('#zoom-reset').onclick=()=>{zoom=1;applyZoom();};
+  $('#org-fit').onclick=()=>{collapsed.clear();$('#org-search').value='';render();fitChart();};
   $('#demo-role').onchange=()=>{closePerson();if($('#demo-role').value!=='admin')chooseScope('LAX|MU');else render();};
   $('#reset-preview').onclick=()=>{localStorage.removeItem(storageKey);data=hrReferenceData();const own=data.employees.find(row=>row.id==='account-MU');if(own)own.name='Lake';titleCache.clear();populateScopes();chooseScope(scope);};
   if(new URLSearchParams(location.search).get('view')==='accounts')setView('accounts');
