@@ -101,6 +101,4 @@ body.mu-pilot-side .mu-pilot-dashboard {
 .mu-pilot-status-table.mu-pilot-phone-reports tr{grid-template-columns:86px repeat(var(--mu-pilot-report-columns),minmax(0,1fr))}
 
 #report-editor .mu-cell-needs-fix{position:relative;outline:2px solid #e2a631;outline-offset:-2px;box-shadow:inset 0 0 0 2px #fff3cb}
-#report-editor .mu-cell-needs-fix input,#report-editor .mu-cell-needs-fix textarea{padding-right:26px;box-sizing:border-box}
-#report-editor .mu-cell-fix-hint{position:absolute;right:3px;top:3px;z-index:3;width:20px;height:20px;padding:0;border:1px solid #e4b356;border-radius:7px;background:linear-gradient(140deg,#fff6d7,#ffd47c);box-shadow:0 2px 4px #a16b2230;color:#84540e;font:700 13px Arial;cursor:pointer}
-#report-editor .mu-cell-fix-hint:focus-visible{outline:2px solid #367dcb;outline-offset:2px}.mu-revision-cell-dialog section{background:#fff8e9;border-color:#eddaae}.mu-revision-cell-dialog section p{color:#735329}
+
