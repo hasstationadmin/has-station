@@ -19,26 +19,31 @@ function createFinanceRevisions({db,store,employees,push=require('./approvalPush
  const current=r=>r&&!r.resolved_by&&!store.withdrawn(r.submission_id)&&db.prepare('SELECT status FROM finance_review_events WHERE submission_id=? ORDER BY id DESC LIMIT 1').get(r.submission_id)?.status==='revision-requested';
  const url=row=>'/has-report?kind='+row.kind+'&month='+row.month+'&station='+encodeURIComponent(row.station)+'&account='+encodeURIComponent(row.account);
  function delivery(id){const rows=db.prepare('SELECT status FROM finance_revision_mail WHERE request_id=?').all(id);return {total:rows.length,sent:rows.filter(r=>r.status==='sent').length,pending:rows.filter(r=>r.status!=='sent'&&r.status!=='cancelled').length,cancelled:rows.filter(r=>r.status==='cancelled').length};}
- function create(row,reason,actor,expectedEvent,inputTargets=[],currentSnapshot){return db.transaction(()=>{
+ function create(row,reason,actor,expectedEvent,inputTargets=[],currentSnapshot,workbook=[]){return db.transaction(()=>{
   if(!Array.isArray(inputTargets))fail('Choose valid report cells.');
   const snapshot=currentSnapshot||JSON.parse(row.snapshot),math=require('../public/has-report-math');
-  const calculated=inputTargets.length?(snapshot.calculated||math.calculate(snapshot.cells)):{};
+  const calculated=inputTargets.length&&snapshot.cells?(snapshot.calculated||math.calculate(snapshot.cells)):{};
   const targets=inputTargets.map(target=>{
    const address=target?.address;
+   if(row.kind==='rechargeable'){
+    const field=workbook.find(page=>page.name===target?.sheet)?.fields.find(field=>field.address===address);
+    if(!field)fail('Choose a field in this submitted Recharge report.');
+    return {...field};
+   }
    if(!['da','wwh'].includes(row.kind)||typeof address!=='string'||!/^[A-Z]{1,3}[1-9]\d{0,4}$/.test(address)||!snapshot.cells?.[address])fail('Choose a cell in this submitted report.');
    const rowNumber=Number(address.match(/\d+$/)[0]),column=address.match(/^[A-Z]+/)[0];
    if(snapshot.financeRows&&!snapshot.financeRows.includes(rowNumber))fail('Choose a cell in the selected reporting period.');
    const day=snapshot.days?.find(day=>rowNumber>=day.start&&rowNumber<=day.end);
    const week=row.kind==='wwh'&&rowNumber>=5&&rowNumber<=10?rowNumber-4:null;
    const cell=snapshot.cells[address];
-   return {address,day:day?.day??null,dayOffset:day?rowNumber-day.start:null,week,column,label:(day?'Day '+day.day+' · ':week?'Week '+week+' · ':'')+address,value:math.format(cell.formula?calculated[address]:cell.value,cell)};
+   return {address,day:day?.day??null,dayOffset:day?rowNumber-day.start:null,week,column,label:require('../public/report-cell-label')(snapshot,address),value:math.format(cell.formula?calculated[address]:cell.value,cell)};
   });
-  if(new Set(targets.map(target=>target.address)).size!==targets.length)fail('Each report cell can be selected once.');
+  if(new Set(targets.map(target=>(target.sheet||'')+':'+target.address)).size!==targets.length)fail('Each report cell can be selected once.');
   if(typeof reason!=='string'||!reason.trim()||reason.length>2000)fail('Explain the requested revision (up to 2,000 characters).');
   if(store.withdrawn(row.id))fail('This submission was cancelled. Refresh the report list.',409);
   const scopePeriod=JSON.parse(row.snapshot).reportingPeriod?.week||0,latest=store.report(row,row.month,row.kind).versions.filter(v=>(v.reportingPeriod?.week||0)===scopePeriod).at(-1);if(latest?.id!==row.id)fail('A newer submission is available. Refresh before requesting a revision.',409);
   const prior=db.prepare('SELECT * FROM finance_revision_requests WHERE submission_id=? ORDER BY event_count DESC LIMIT 1').get(row.id);
-  if(current(prior)){if(prior.reason===reason.trim()&&prior.event_count===expectedEvent+1&&(db.prepare('SELECT targets FROM finance_revision_targets WHERE request_id=?').get(prior.id)?.targets||'[]')===JSON.stringify(targets))return {ok:true,id:prior.id,delivery:delivery(prior.id)};fail('This report already has an open revision request.',409);}
+  if(current(prior)){const comparable=values=>JSON.stringify(values.map(({label,...target})=>target));const savedTargets=JSON.parse(db.prepare('SELECT targets FROM finance_revision_targets WHERE request_id=?').get(prior.id)?.targets||'[]');if(prior.reason===reason.trim()&&prior.event_count===expectedEvent+1&&comparable(savedTargets)===comparable(targets))return {ok:true,id:prior.id,delivery:delivery(prior.id)};fail('This report already has an open revision request.',409);}
   const recipients=managers(row).map(e=>({e,to:recipient(e)}));if(!recipients.length||recipients.some(r=>!r.to))fail('Set a valid Business Manager email for this account before sending the revision request.',409);
   const version=store.review(row.id,'revision-requested',reason,actor,expectedEvent),id=randomUUID(),at=now().toISOString(),label=titles[row.kind],period=row.kind==='rechargeable'?null:JSON.parse(row.snapshot).reportingPeriod,reference='REV-'+id.slice(0,8).toUpperCase(),subject=label+' revision requested - '+row.station+'/'+row.account+' - '+reference;
   db.prepare('INSERT INTO finance_revision_requests VALUES(?,?,?,?,?,?,NULL)').run(id,row.id,version.history.length,reason.trim(),actor,at);
@@ -53,7 +58,14 @@ function createFinanceRevisions({db,store,employees,push=require('./approvalPush
   }
   return {ok:true,id,delivery:delivery(id)};
  })();}
- function corrections(row,snapshot){
+ function corrections(row,snapshot,workbook=[]){
+  if(row.kind==='rechargeable'){
+   const requests=db.prepare('SELECT t.targets,r.reason FROM finance_revision_requests r JOIN finance_revision_targets t ON t.request_id=r.id WHERE r.resolved_by=? ORDER BY r.at').all(row.id);
+   return requests.flatMap(request=>JSON.parse(request.targets).flatMap(target=>{
+    const field=workbook.find(page=>page.name===target.sheet)?.fields.find(field=>field.address===target.address);
+    return field?[{...field,before:target.value,after:field.value,changed:field.value!==target.value,reason:request.reason}]:[];
+   }));
+  }
   if(!['da','wwh'].includes(row.kind)||!snapshot.cells)return [];
   const math=require('../public/has-report-math'),calculated=snapshot.calculated||math.calculate(snapshot.cells);
   const requests=db.prepare('SELECT t.targets,r.reason FROM finance_revision_requests r JOIN finance_revision_targets t ON t.request_id=r.id WHERE r.resolved_by=? ORDER BY r.at').all(row.id);
@@ -66,7 +78,7 @@ function createFinanceRevisions({db,store,employees,push=require('./approvalPush
    }
    const cell=snapshot.cells[address];if(!cell)return [];
    const value=math.format(cell.formula?calculated[address]:cell.value,cell);
-   return [{address,label:target.label,before:target.value,after:value,changed:value!==target.value,reason:request.reason}];
+   return [{address,label:require('../public/report-cell-label')(snapshot,address),before:target.value,after:value,changed:value!==target.value,reason:request.reason}];
   }));
  }
  let running=false,closed=false;
