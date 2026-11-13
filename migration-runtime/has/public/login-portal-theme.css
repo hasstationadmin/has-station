@@ -52,3 +52,8 @@ body.portal-glass{display:flow-root}
 /* Clean button labels and uninterrupted artwork under the desktop wave. */
 .portal-glass .faceid-card-arrow,.portal-glass #has-signin>span{display:none!important}
 @media(min-width:761px){.portal-glass .portal-network-art{width:145%;left:-17%}}
+
+/* Align recovery actions and sign-in feedback with the form edge. */
+.portal-glass #login-tools{text-align:right}
+.portal-glass #login-tools .login-link{margin-left:18px;margin-right:0;padding-right:0}
+.portal-glass #has-login-status{text-align:right}
