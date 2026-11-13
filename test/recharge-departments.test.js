@@ -30,10 +30,16 @@ test('department recharge saves separately per target and source, submits to tar
   await store.upload('2026-11',1,'existing.txt',Readable.from(['keep']));
   assert.equal((await call('MU',{revision:0},'CBS','/submit')).status,409);
   const submitted=await call('MU',{revision:1},'CBS','/submit');assert.equal(submitted.status,200,await submitted.text());
+  const sent=(await(await call('MU')).json()).departmentSubmission;assert.equal(sent.status,'sent');assert.equal(sent.target,'MU');assert(sent.at);
+  assert.equal((await(await call('EK')).json()).departmentSubmission,null);
+  assert.equal((await call('MU',{revision:1,entry:{...entry,reason:'Updated hours'}})).status,200);
+  assert.equal((await(await call('MU')).json()).departmentSubmission.status,'changed');
   assert.equal(store.get('2026-11',6).name,'LAX_MU_CBS_Recharge_2026-11.xlsx');
   assert.equal(await fs.readFile(store.get('2026-11',1).path,'utf8'),'keep');
   assert.equal((await call('MU',{revision:0,entry},'OPS')).status,200);
   assert.equal((await call('MU',{revision:1},'OPS','/submit')).status,200);
+  assert.equal((await(await call('MU',undefined,'OPS')).json()).departmentSubmission.status,'sent');
+  assert.equal((await(await call('MU')).json()).departmentSubmission.status,'changed');
   assert.equal(store.list('2026-11').files.length,3);
   assert.equal(store.get('2026-11',7).name,'LAX_MU_OPS_Recharge_2026-11.xlsx');
   await assert.rejects(store.upload('2026-11',6,'forged.txt',Readable.from(['bad'])),/five/);
