@@ -124,7 +124,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,liveHe
   const latest=context(req.reportUser);if(!canDashboard(latest.employee)||key(latest.scope)!==key(ctx.scope))fail('Your account access changed. Reload the page.',403);
   res.json({year,scope:ctx.scope,months,generatedAt:new Date().toISOString(),basis:'budgetHours + rechargeHours - actualHours'});
  }));
- recharge.register(app,{context,database,read,key,handler,template:readTemplate,live});
+ recharge.register(app,{context,database,read,key,handler,template:readTemplate,live,accounts:()=>require("./workspaceScope").knownReportAccounts(employees)});
  app.get('/has-report-api/:kind/:month',handler(async(req,res)=>{const {ctx,model,saved}=await build(req);apply(model,saved.values,true);await linkDA(model,ctx.scope);const latest=authorize(req);if(key(latest.scope)!==key(ctx.scope))fail('Account access changed. Reload the report.',403);const {workbook,...view}=model;res.json({...view,...saved,scope:ctx.scope,...(model.kind==='terrific'?{defaults:{issuedBy:require('./hasReportDefaults').issuedBy(employees.get().employees,ctx.scope),message:'Thank you! Keep up the great work!'}}:{}),calculated:calculate(model.cells),...(model.kind==='da'?{completion:require('../public/has-da-guide').assess(model)}:{})});}));
  const write=(ctx,model,user,body,action='Edited')=>{const saved=database().transaction(()=>{
   const current=context(user);if(key(current.scope)!==key(ctx.scope)||!current.permissions[model.kind])fail('Report access changed. Reload before saving.',403);

@@ -85,6 +85,7 @@ function registerMuSubmissionPilot(app,{reports,employees,autoStart=true,now,del
     if(require('./serverOwners').isOwner(actor))return true;
     const row=employees.get().employees.find(row=>String(row.loginId||'').toLowerCase()===String(actor).toLowerCase());
     if(!row)return false;
+    if(kind==='rechargeable'&&require('./hasRechargeDepartment').isDepartment(scope))return false;
     const key=kind==='rechargeable'?'report.recharge':'report.'+kind;
     return require('./roleAccountAccess').allows(row,scope,employees.get().accounts)&&require('../public/employee-permissions').allowed({...row,...scope},key);
    }});
@@ -97,7 +98,7 @@ function registerMuSubmissionPilot(app,{reports,employees,autoStart=true,now,del
  const auth=req=>{
   const ctx=reports.context(req.reportUser),account=submissionAccount(ctx.scope);
   if(!account||account!==(req.params.account||'MU'))fail('Submission dashboard is unavailable for this account.',403);
-  const allowed={wwh:Boolean(ctx.permissions.wwh),da:Boolean(ctx.permissions.da),rechargeable:require('./hasRecharge').allowed(ctx.employee)};
+  const allowed={wwh:Boolean(ctx.permissions.wwh),da:Boolean(ctx.permissions.da),rechargeable:!require('./hasRechargeDepartment').isDepartment(ctx.scope)&&require('./hasRecharge').allowed(ctx.employee)};
   if(!Object.values(allowed).some(Boolean))fail('Report access denied.',403);
   return {ctx,allowed,service:serviceFor(ctx.scope)};
  };

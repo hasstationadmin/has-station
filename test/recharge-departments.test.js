@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import Database from 'better-sqlite3';
+import express from 'express';
+import {Readable} from 'node:stream';
+const require=createRequire(import.meta.url),recharge=require('../migration-runtime/has/server/hasRecharge'),department=require('../migration-runtime/has/server/hasRechargeDepartment'),{createAttachments,submissionAccount}=require('../migration-runtime/has/server/muReportAttachments');
+test('department recharge saves separately per target and source, submits to target Others without replacing regular attachments',async()=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'department-recharge-')),previous=process.env.HAS_REPORT_ATTACHMENTS_DIR;process.env.HAS_REPORT_ATTACHMENTS_DIR=root;
+ const db=new Database(':memory:');db.exec('CREATE TABLE has_reports(scope TEXT,kind TEXT,month TEXT,data TEXT,PRIMARY KEY(scope,kind,month))');
+ const accounts=['MU','EK','CBS','OPS'].map(account=>({station:'LAX',account})),key=s=>JSON.stringify([s.station,s.account]);
+ const read=(s,k,m)=>{const row=db.prepare('SELECT data FROM has_reports WHERE scope=? AND kind=? AND month=?').get(key(s),k,m);return row?JSON.parse(row.data):{revision:0,values:{}};};
+ const app=express();app.use(express.json());app.use((req,res,next)=>{req.reportUser={email:'test@example.com',scope:{station:'LAX',account:req.get('x-account')||'CBS'}};next();});
+ recharge.register(app,{context:user=>({scope:user.scope,employee:{reportAdmin:true,name:'Test'}}),database:()=>db,read,key,handler:fn=>async(req,res)=>{try{await fn(req,res);}catch(error){res.status(error.status||500).json({error:error.message});}},template:require('../migration-runtime/has/server/hasReports').template,live:{publish(){}},accounts:()=>accounts});
+ const server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});
+ const call=(target='',body,source='CBS',suffix='')=>fetch(`http://127.0.0.1:${server.address().port}/has-report-api/rechargeable/2026-11${suffix}${target?'?targetAccount='+target:''}`,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','x-account':source},...(body?{body:JSON.stringify(body)}:{})});
+ try{
+  assert.deepEqual(department.targets({station:'LAX',account:'CBS'},accounts),['EK','MU']);
+  const entry={day:2,reason:'Baggage service',lines:[{row:23,name:'Agent',role:'Agent',category:'ST',hours:2}]};
+  assert.equal((await call('MU',{revision:0,entry})).status,200);
+  assert.equal((await(await call('MU')).json()).entries[0].lines[0].hours,2);
+  assert.equal((await(await call('EK')).json()).revision,0);
+  assert.equal((await(await call('MU',undefined,'OPS')).json()).revision,0);
+  assert.equal((await(await call()).json()).revision,0);
+  assert.equal((await call('CBS')).status,403);assert.equal((await call('MU',undefined,'EK')).status,403);assert.equal((await call('UNKNOWN')).status,403);
+  const store=createAttachments({db,account:submissionAccount({station:'LAX',account:'MU'})});
+  await store.upload('2026-11',1,'existing.txt',Readable.from(['keep']));
+  assert.equal((await call('MU',{revision:0},'CBS','/submit')).status,409);
+  const submitted=await call('MU',{revision:1},'CBS','/submit');assert.equal(submitted.status,200,await submitted.text());
+  assert.equal(store.get('2026-11',6).name,'LAX_MU_CBS_Recharge_2026-11.xlsx');
+  assert.equal(await fs.readFile(store.get('2026-11',1).path,'utf8'),'keep');
+  assert.equal((await call('MU',{revision:0,entry},'OPS')).status,200);
+  assert.equal((await call('MU',{revision:1},'OPS','/submit')).status,200);
+  assert.equal(store.list('2026-11').files.length,3);
+  assert.equal(store.get('2026-11',7).name,'LAX_MU_OPS_Recharge_2026-11.xlsx');
+  await assert.rejects(store.upload('2026-11',6,'forged.txt',Readable.from(['bad'])),/five/);
+  assert.equal((await fs.readFile(store.get('2026-11',6).path)).subarray(0,2).toString(),'PK');
+ }finally{await new Promise(resolve=>server.close(resolve));db.close();if(previous===undefined)delete process.env.HAS_REPORT_ATTACHMENTS_DIR;else process.env.HAS_REPORT_ATTACHMENTS_DIR=previous;await fs.rm(root,{recursive:true,force:true});}
+});

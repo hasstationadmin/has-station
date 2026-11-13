@@ -31,10 +31,10 @@ function createAttachments({db,account='MU',root=process.env.HAS_REPORT_ATTACHME
  })();
  const file=id=>{if(!/^[a-f0-9-]{36}$/.test(id))fail('Invalid stored attachment.',500);return path.join(root,id)};
  const view=row=>row&&({slot:row.slot,id:row.id,name:row.name,size:row.size,uploadedAt:row.uploaded_at,downloadedAt:row.downloaded_at,expiresAt:row.finance_downloaded_at?row.expires_at:null});
- const slotNumber=value=>{const slot=Number(value);if(!Number.isInteger(slot)||slot<1||slot>MAX_FILES)fail('Choose one of the five attachment slots.');return slot};
+ const slotNumber=(value,max=MAX_FILES)=>{const slot=Number(value);if(!Number.isInteger(slot)||slot<1||slot>max)fail('Choose one of the five attachment slots.');return slot};
  async function clean(){const expired=db.prepare(`SELECT * FROM ${table} WHERE expires_at<=?`).all(now().toISOString());for(const row of expired){await fsp.rm(file(row.id),{force:true});db.prepare(`DELETE FROM ${table} WHERE id=?`).run(row.id);}try{for(const name of await fsp.readdir(root)){if(!/^[a-f0-9-]{36}(?:\.part)?$/.test(name))continue;const target=path.join(root,name),stat=await fsp.stat(target);if(now().getTime()-stat.mtimeMs>86400000&&!db.prepare(`SELECT 1 FROM ${table} WHERE id=?`).get(name))await fsp.rm(target,{force:true})}}catch(error){if(error.code!=='ENOENT')throw error}return expired.length}
  function list(month){reportMonth(month);return {maxFiles:MAX_FILES,maxBytes:MAX_BYTES,retentionMonths:RETENTION_MONTHS,files:db.prepare(`SELECT * FROM ${table} WHERE month=? AND expires_at>? ORDER BY slot`).all(month,now().toISOString()).map(view)}}
- function get(month,slot){reportMonth(month);const row=db.prepare(`SELECT * FROM ${table} WHERE month=? AND slot=? AND expires_at>?`).get(month,slotNumber(slot),now().toISOString());if(!row)fail('This attachment is unavailable or has expired.',404);return {...view(row),path:file(row.id)}}
+ function get(month,slot){reportMonth(month);const row=db.prepare(`SELECT * FROM ${table} WHERE month=? AND slot=? AND expires_at>?`).get(month,slotNumber(slot,7),now().toISOString());if(!row)fail('This attachment is unavailable or has expired.',404);return {...view(row),path:file(row.id)}}
  function recordFinanceDownload(id,{fromOthers=false}={}){
   const at=now(),timestamp=at.toISOString();
   db.transaction(()=>{
@@ -42,8 +42,8 @@ function createAttachments({db,account='MU',root=process.env.HAS_REPORT_ATTACHME
    if(fromOthers)db.prepare(`UPDATE ${table} SET finance_downloaded_at=?,expires_at=? WHERE id=? AND finance_downloaded_at IS NULL`).run(timestamp,expiry(at),id);
   })();
  }
- async function upload(month,slot,name,input,{length,actor='',validate=()=>{}}={}){
-  reportMonth(month);slot=slotNumber(slot);name=String(name||'').normalize('NFC').trim();if(!name||name.length>180||/[\x00-\x1f\x7f/\\]/.test(name))fail('Use a file name without slashes or control characters.');
+ async function upload(month,slot,name,input,{length,actor='',validate=()=>{},managed=false}={}){
+  reportMonth(month);slot=slotNumber(slot,managed?7:MAX_FILES);name=String(name||'').normalize('NFC').trim();if(!name||name.length>180||/[\x00-\x1f\x7f/\\]/.test(name))fail('Use a file name without slashes or control characters.');
   if(length!==undefined&&(!Number.isSafeInteger(length)||length<0))fail('Invalid file size.');if(length>MAX_BYTES)fail('Each attachment must be 50 MB or smaller.',413);
   const key=month+':'+slot;if(busy.has(key))fail('This attachment slot is updating. Please retry.',409);busy.add(key);const id=crypto.randomUUID(),temp=path.join(root,id+'.part');let committed=false,size=0;
   try{await fsp.mkdir(root,{recursive:true,mode:0o700});await onChange(month,actor);const limit=new Transform({transform(chunk,encoding,callback){size+=chunk.length;if(size>MAX_BYTES)callback(Object.assign(Error('Each attachment must be 50 MB or smaller.'),{status:413}));else callback(null,chunk)}});await pipeline(input,limit,fs.createWriteStream(temp,{flags:'wx',mode:0o600}));if(length!==undefined&&length!==size)fail('The upload was incomplete. Please retry.');validate();await fsp.rename(temp,file(id));validate();const previous=db.prepare(`SELECT id FROM ${table} WHERE month=? AND slot=?`).get(month,slot),at=now();db.prepare(`INSERT OR REPLACE INTO ${table}(month,slot,id,name,size,uploaded_at,expires_at,uploaded_by) VALUES(?,?,?,?,?,?,?,?)`).run(month,slot,id,name,size,at.toISOString(),AWAITING_FINANCE_DOWNLOAD,actor);committed=true;if(previous)await fsp.rm(file(previous.id),{force:true});await onChange(month,actor);return list(month)}finally{if(!committed){await fsp.rm(temp,{force:true});await fsp.rm(file(id),{force:true})}busy.delete(key)}
