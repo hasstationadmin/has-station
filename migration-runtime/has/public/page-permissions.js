@@ -4,7 +4,7 @@
   style.rel = 'stylesheet';
   style.href = '/home-role-preview.css?v=20261112-navigation';
   document.head.append(style);
-  import('/home-role-preview.js?v=20261112-navigation');
+  import('/home-role-preview.js?v=20261113-account-confirm-click');
  }
  const page=document.body.dataset.workspacePage,auth=window.firebase?.apps?.length&&firebase.auth();
  let button=document.querySelector('[data-page-permissions]');

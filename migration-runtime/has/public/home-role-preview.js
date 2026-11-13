@@ -69,6 +69,8 @@
   async function interceptNavigation(event) {
     if (!active) return;
     if(event.target.closest('.guided-tour-card,.guided-tour-replay'))return;
+    // Selecting a Jet Bridge account only loads its view; business actions remain blocked.
+    if(event.target.closest('.has-account-confirm [data-confirm-selector],.has-account-confirm [data-confirm-account]'))return;
     if(employee&&event.target.closest('.employee-person-button,[data-employee-tab],#employee-search'))return;
     if(employee&&document.body.classList.contains('finance-page')&&event.target.closest('.finance-account-row,.finance-station,.finance-week-button,.finance-report-tabs button,.finance-download,.finance-text-button,.finance-dialog-close,[data-finance-filter],[data-month-step],#finance-week-all,#finance-account-search,#finance-month'))return;
     const link = event.target.closest('a[href]');
