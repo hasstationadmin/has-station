@@ -22,7 +22,13 @@ test('department recharge saves separately per target and source, submits to tar
   const entry={day:2,reason:'Baggage service',lines:[{row:23,name:'Agent',role:'Agent',category:'ST',hours:2}]};
   assert.equal((await call('MU',{revision:0,entry})).status,200);
   assert.equal((await(await call('MU')).json()).entries[0].lines[0].hours,2);
-  assert.equal((await(await call('EK')).json()).revision,0);
+  const dashboard=await(await call('',undefined,'CBS','/accounts')).json();assert.equal(dashboard.accounts.length,1);assert.equal(dashboard.accounts[0].account,'MU');assert.equal(dashboard.accounts[0].total,2);
+  assert.equal((await(await call('',undefined,'OPS','/accounts')).json()).accounts.length,0);
+  assert.equal((await call('',undefined,'EK','/accounts')).status,403);
+  assert.equal((await call('EK',{revision:0,entry:{...entry,lines:[]}})).status,200);
+  assert.equal((await call('EK',{revision:1},'CBS','/submit')).status,400);
+  assert.equal((await(await call('',undefined,'CBS','/accounts')).json()).accounts.length,1);
+  assert.equal((await(await call('EK')).json()).revision,1);
   assert.equal((await(await call('MU',undefined,'OPS')).json()).revision,0);
   assert.equal((await(await call()).json()).revision,0);
   assert.equal((await call('CBS')).status,403);assert.equal((await call('MU',undefined,'EK')).status,403);assert.equal((await call('UNKNOWN')).status,403);
@@ -44,5 +50,9 @@ test('department recharge saves separately per target and source, submits to tar
   assert.equal(store.get('2026-11',7).name,'LAX_MU_OPS_Recharge_2026-11.xlsx');
   await assert.rejects(store.upload('2026-11',6,'forged.txt',Readable.from(['bad'])),/five/);
   assert.equal((await fs.readFile(store.get('2026-11',6).path)).subarray(0,2).toString(),'PK');
+  let remaining=await(await call('MU')).json();
+  for(const entry of remaining.entries){assert.equal((await call('MU',{revision:remaining.revision,id:entry.id,remove:true})).status,200);remaining=await(await call('MU')).json();}
+  assert.equal((await(await call('',undefined,'CBS','/accounts')).json()).accounts.length,0);
+  assert.equal((await(await call('',undefined,'OPS','/accounts')).json()).accounts.length,1);
  }finally{await new Promise(resolve=>server.close(resolve));db.close();if(previous===undefined)delete process.env.HAS_REPORT_ATTACHMENTS_DIR;else process.env.HAS_REPORT_ATTACHMENTS_DIR=previous;await fs.rm(root,{recursive:true,force:true});}
 });
