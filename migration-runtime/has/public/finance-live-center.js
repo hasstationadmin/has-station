@@ -105,7 +105,7 @@
   const selectedScope={station,account,month},view=type;
   void window.financeRequest('/supporting?'+new URLSearchParams(selectedScope)).then(result=>{
    if(!root.isConnected)return;
-   for(const file of result.files){const category=file.slot===6?'CBS':file.slot===7?'OPS':'general';append({...file,liveAttachment:true,selectedScope,view},(category==='general'?'Attachment':category+' Recharge')+' · '+Math.ceil(file.size/1024)+' KB · '+(file.expiresAt?'Expires '+new Date(file.expiresAt).toLocaleDateString('en-US'):'Kept for 2 months after first download from Others'),category);}
+   for(const file of result.files){const category=file.slot===6||file.slot>=8&&file.slot<=12?'CBS':file.slot===7||file.slot>=13&&file.slot<=17?'OPS':'general';append({...file,liveAttachment:true,selectedScope,view},(category==='general'?'Attachment':category+(file.slot===6||file.slot===7?' Recharge':' attachment'))+' · '+Math.ceil(file.size/1024)+' KB · '+(file.expiresAt?'Expires '+new Date(file.expiresAt).toLocaleDateString('en-US'):'Kept for 2 months after first download from Others'),category);}
    for(const [key,group] of Object.entries(groups))if(!group.count)group.list.append(el('p',key==='general'?'No files have been submitted.':'No '+key+' Recharge has been submitted for this month.','finance-empty-list'));
   }).catch(error=>{if(root.isConnected)for(const group of Object.values(groups))group.list.append(el('p',error.message,'finance-form-message'));});return root;
  }

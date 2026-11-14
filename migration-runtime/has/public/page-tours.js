@@ -27,6 +27,10 @@
   if(submission.mobileTab&&!submission.mobileTab.hidden)steps.push({target:()=>submission.mobileTab,title:'Open submission dashboard',text:'Tap Submission to open the dashboard for your current account.',done:()=>submission.mobileTab.getAttribute('aria-expanded')==='true'});
   steps.push({target:()=>submission.panel.querySelector('.mu-pilot-testing-note'),title:'Open testing',text:'This dashboard is open for testing. Please continue to send report emails using the existing Submit process.',interactive:false});
   steps.push({target:()=>submission.panel.querySelector('.mu-pilot-status-table'),title:'Submission and review status',text:'The blue send icon submits a report to the Report Center. Green means Sent. The purple check with a lock means Finance has Reviewed it. A revision icon means Finance has requested corrections. Update the marked data, then use the revision icon to resubmit.',interactive:false});
+  if(submission.department){
+   steps.push({target:()=>submission.panel.querySelector('.department-rh')||submission.panel,title:'RH · Choose an account',text:'WWH is sent by week above. RH is monthly and is sent separately for each account below. Choose the account you want to work on.',interactive:false});
+   steps.push({target:()=>submission.panel.querySelector('.mu-attachments')||submission.panel,title:'Attachments follow the account',text:'Add files for the selected account. Its Send button sends that account’s saved RH and attachments together to the matching account in Finance Others. Other accounts are unchanged.',interactive:false});
+  }
   steps.push({target:()=>submission.panel.querySelector('.mu-pilot-testing-note'),title:'Continue your email submissions',text:'Use the existing Submit workflow to email each required report during testing. Keep following your account’s usual email submission process.',interactive:false});
   tour.start({kind:'submission',key,steps});
  }

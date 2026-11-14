@@ -69,6 +69,7 @@
   async function interceptNavigation(event) {
     if (!active) return;
     if(event.target.closest('.guided-tour-card,.guided-tour-replay'))return;
+    if(event.target.closest('.department-rh select,.department-rh-account'))return;
     // Selecting a Jet Bridge account only loads its view; business actions remain blocked.
     if(event.target.closest('.has-account-confirm [data-confirm-selector],.has-account-confirm [data-confirm-account]'))return;
     if(employee&&event.target.closest('.employee-person-button,[data-employee-tab],#employee-search'))return;

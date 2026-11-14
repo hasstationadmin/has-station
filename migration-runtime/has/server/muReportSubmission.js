@@ -119,7 +119,7 @@ function registerMuSubmissionPilot(app,{reports,employees,autoStart=true,now,del
   reportMonth(req.params.month);res.json({revision:service.token(req.params.month)});
  }));
  app.get(paths('/live/stream'),handle(async(req,res,{service})=>service.stream(req,res,req.params.month,()=>auth(req))));
- const attachments=registerAttachments(app,{db:reports.financeSource.database(),authorize:req=>{const result=auth(req);if(!require('./personalAccess').permitted(result.ctx.employee,'report.attachments',true))fail('Supporting attachment access denied.',403);return result;},accounts:[...services.keys()],onChange:(month,user,account)=>services.get(account).invalidate(month,user),autoStart,now});
+ const attachments=registerAttachments(app,{db:reports.financeSource.database(),authorize:req=>{const result=auth(req);if(require('./hasRechargeDepartment').isDepartment(result.ctx.scope))fail('Choose an account under RH to upload or send attachments.',403);if(!require('./personalAccess').permitted(result.ctx.employee,'report.attachments',true))fail('Supporting attachment access denied.',403);return result;},accounts:[...services.keys()],onChange:(month,user,account)=>services.get(account).invalidate(month,user),autoStart,now});
 
  return {...services.get('MU'),close(){attachments.close();for(const service of services.values())service.close()}};
 }

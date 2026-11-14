@@ -1,21 +1,24 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import {parseHTML} from 'linkedom';
-test('department sidebar lists and sends each nonzero account independently and cleans up on exit',async()=>{
- const {document,window}=parseHTML('<html><body><main class="report-shell"><div id="report-editor"></div><div id="report-instructions"></div><div id="report-export"></div><div id="report-status"></div></main></body></html>');
- Object.defineProperty(window.HTMLSelectElement.prototype,'value',{configurable:true,get(){return this._value||'';},set(v){this._value=v;}});window.innerWidth=1400;
- const sent=[],rows=[{account:'MU',revision:1,total:3,totals:[3],submission:null}];
- window.hasReportRequest=async(path,body)=>{const target=new URL('https://example.test'+path).searchParams.get('targetAccount');
-  if(path.endsWith('/accounts'))return {accounts:rows};
-  if(path.includes('/submit')){sent.push({target,revision:body.revision});rows[0].submission={status:'sent',revision:1,at:'2026-11-13T20:00:00Z'};return {departmentSubmission:rows[0].submission,message:'Sent '+target};}
-  return {month:'2026-11',scope:{station:'LAX',account:'CBS',rechargeAccount:target},departmentAccounts:['CI','MU'],departmentSubmission:null,entries:[],totals:{},revision:1,summaryFormats:{}};
- };
- window.hasReportGrid={attach:()=>({destroy(){}})};window.hasReportAlignment={paint(){}};window.muSubmissionPilot={hide(){},attach(){assert.fail('Uses department dashboard');}};
- const sandbox={window,document,structuredClone,setInterval:()=>1,clearInterval(){}};
- for(const name of ['has-recharge-account-dashboard.js','has-recharge.js'])vm.runInNewContext(fs.readFileSync('migration-runtime/has/public/'+name,'utf8'),sandbox);
- await window.hasRecharge.open('2026-11');await new Promise(resolve=>setImmediate(resolve));
- assert.equal(document.querySelector('[aria-label="Recharge account"]').value,'CI');assert(!document.body.textContent.includes('Previous combined report'));
- const panel=document.querySelector('.recharge-account-dashboard');assert(panel);assert.equal(panel.querySelectorAll('.recharge-account-send').length,1);assert.equal(panel.querySelector('.recharge-account-link').textContent,'MU');
- await panel.querySelector('.recharge-account-send').onclick();assert.deepEqual(sent,[{target:'MU',revision:1}]);assert.match(panel.textContent,/Sent/);assert.equal(document.querySelector('[aria-label="Recharge account"]').value,'CI');
- rows.length=0;await window.hasRechargeAccountDashboard.attach({scope:{station:'LAX',account:'CBS'},month:'2026-11',selected:'CI',onSend(){assert.fail();},onSelect(){}}).refresh();
- assert.equal(document.querySelectorAll('.recharge-account-send').length,0);assert.match(document.querySelector('.recharge-account-dashboard').textContent,/No accounts have Recharge hours/);
- window.hasRecharge.hide();assert.equal(document.querySelector('.recharge-account-dashboard'),null);assert(!document.body.classList.contains('mu-pilot-side'));
+test('one shared dashboard keeps WWH weekly and RH with per-account attachments in both report views',async()=>{
+ const {document,window}=parseHTML('<html><body><main class="report-shell"><div id="report-editor"><table><tr><td data-cell="A5">1-5 NOV</td></tr></table></div><section id="rh-host"><button>Download</button></section></main></body></html>');
+ Object.defineProperty(window.HTMLSelectElement.prototype,'value',{configurable:true,get(){return this._value||'';},set(value){this._value=value;}});window.innerWidth=1400;window.HTMLElement.prototype.getBoundingClientRect=()=>({top:0,width:300,height:400});
+ const memory=new Map(),sessionStorage={getItem:key=>memory.get(key),setItem:(key,value)=>memory.set(key,value)},sends=[],filePaths=[],selected=[];
+ const user={getIdToken:async()=>'test'},auth={currentUser:user};window.firebase={auth:()=>auth};window.MU_API_BASE='https://example.test';window.watchHasReport=()=>()=>{};
+ const source={station:'LAX',account:'OPS'},weeks=Array.from({length:5},(_,i)=>({week:i+1,from:1+i*6,to:6+i*6,label:'Week '+(i+1),wwh:{allowed:true,status:'idle'},da:{allowed:false,status:'idle',days:[]}})),rows=[{account:'MU',revision:2,total:4,attachments:1,attachmentToken:'mu-files',submission:null},{account:'EK',revision:0,total:0,attachments:1,attachmentToken:'ek-files',submission:null}];
+ window.hasReportRequest=async(path,body)=>{if(path.endsWith('/state'))return {scope:source,month:'2026-11',serverNow:'2026-11-13T12:00:00Z',revision:1,liveRevision:'same',weeks,includesDA:false,rechargeable:{allowed:false,status:'idle'}};if(path.endsWith('/accounts'))return {availableAccounts:['MU','EK'],accounts:rows};if(path.includes('/submit?')){sends.push({path,body});return {message:'Sent'};}if(path.endsWith('/mark'))return {ok:true};throw Error('Unexpected API '+path);};
+ const fetch=async path=>{filePaths.push(path);return {ok:true,json:async()=>({files:[],maxFiles:5})};};
+ const sandbox={window,document,sessionStorage,fetch,location:{origin:'https://example.test'},structuredClone,CustomEvent:window.CustomEvent,TextEncoder,Date,console,innerWidth:1400,ResizeObserver:class{observe(){}disconnect(){}},setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){}};
+ for(const name of ['mu-report-attachments.js','has-recharge-account-dashboard.js','mu-submission-pilot.js'])vm.runInNewContext(fs.readFileSync('migration-runtime/has/public/'+name,'utf8'),sandbox);
+ const wait=async()=>{for(let i=0;i<5;i++)await new Promise(resolve=>setImmediate(resolve));};
+ const options={scope:source,month:'2026-11',departmentTarget:'MU',onDepartmentSelect:async account=>selected.push(account),beforeMark:async()=>{}};
+ window.muSubmissionPilot.attach({...options,kind:'wwh',host:document.getElementById('report-editor')});await wait();
+ let panel=document.querySelector('.mu-pilot-dashboard');assert.equal(document.querySelectorAll('.mu-pilot-dashboard').length,1);assert.match(panel.textContent,/WWH · Weekly/);assert.match(panel.textContent,/RH · Monthly/);
+ const weekly=panel.querySelector('.mu-pilot-status-table');assert.equal(weekly.querySelectorAll('tr').length,6);assert.deepEqual([...weekly.querySelectorAll('th')].map(node=>node.textContent),['Week','WWH','Status']);assert.equal(weekly.querySelectorAll('[aria-label="Monthly Rechargeable Hours"]').length,0);
+ assert.equal(panel.querySelectorAll('.mu-attachment-tile').length,5);assert.match(panel.querySelector('.mu-attachments h3').textContent,/MU/);assert(filePaths.some(path=>path.endsWith('/rechargeable/2026-11/attachments?targetAccount=MU')));
+ const choose=panel.querySelector('[aria-label="RH account"]');choose.value='EK';choose.onchange();await wait();assert.deepEqual(selected,['EK']);assert.match(panel.querySelector('.mu-attachments h3').textContent,/EK/);assert(filePaths.some(path=>path.endsWith('targetAccount=EK')));
+ panel.querySelector('[aria-label="Send EK RH and attachments"]').onclick();await wait();assert.equal(sends.length,1);assert.match(sends[0].path,/targetAccount=EK$/);assert.equal(sends[0].body.attachmentToken,'ek-files');
+ window.muSubmissionPilot.attach({...options,kind:'rechargeable',host:document.getElementById('rh-host')});await wait();assert.equal(document.querySelectorAll('.mu-pilot-dashboard').length,1);assert.equal(document.querySelectorAll('.mu-pilot-monthly').length,0);
+ window.innerWidth=390;window.dispatchEvent(new window.Event('resize'));assert(document.body.classList.contains('mu-pilot-mobile'));const tab=document.querySelector('.mu-pilot-mobile-tab');tab.onclick();assert.equal(tab.getAttribute('aria-expanded'),'true');
+ window.innerWidth=1400;window.muSubmissionPilot.attach({...options,scope:{station:'LAX',account:'MU'},kind:'rechargeable',host:document.getElementById('rh-host')});await wait();assert.equal(document.querySelector('.department-rh'),null);assert([...document.querySelectorAll('.mu-pilot-dashboard th')].some(node=>node.textContent==='RH'));
+ window.muSubmissionPilot.hide();assert.equal(document.querySelector('.mu-pilot-dashboard'),null);assert.equal(document.querySelector('.department-rh'),null);
 });

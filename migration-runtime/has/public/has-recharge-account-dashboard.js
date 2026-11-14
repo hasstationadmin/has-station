@@ -1,34 +1,39 @@
 (() => {
- const el=(tag,text,className)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;};
- let current=null;
- function destroy(){if(!current)return;current.closed=true;clearInterval(current.timer);window.removeEventListener('resize',current.layout);current.rail.remove();current.tab.remove();current.shade.remove();document.body.classList.remove('mu-pilot-side','mu-pilot-mobile','mu-pilot-mobile-open');document.querySelector('.report-shell')?.classList.remove('mu-pilot-enabled');current=null;}
- function attach(options){
-  destroy();const view={closed:false,pending:false,sequence:0,mobileOpen:false,options};current=view;
-  const panel=el('aside',undefined,'mu-pilot-dashboard recharge-account-dashboard');panel.id='recharge-account-submission-dashboard';panel.setAttribute('aria-label','Submission dashboard');
-  const header=el('div',undefined,'mu-pilot-dashboard-heading');header.append(el('strong','Submission dashboard'),el('span',options.scope.station+'/'+options.scope.account,'mu-pilot-badge'));
-  const list=el('div'),message=el('p',undefined,'mu-pilot-message');message.setAttribute('role','status');
-  panel.append(header,el('p',options.month+' · Rechargeable hours','recharge-account-heading'),list,message,el('p','Accounts appear when their monthly TOTAL has hours. Each Send delivers only that account’s Recharge to its Others category.','recharge-account-note'));
-  const rail=view.rail=el('div',undefined,'mu-pilot-side-rail');rail.append(panel);
-  const tab=view.tab=el('button','Submission','mu-pilot-mobile-tab');tab.type='button';tab.setAttribute('aria-controls',panel.id);
-  const shade=view.shade=el('button',undefined,'mu-pilot-mobile-shade');shade.type='button';shade.setAttribute('aria-label','Close submission dashboard');
-  const layout=view.layout=()=>{if(view.closed)return;const mobile=(window.innerWidth||globalThis.innerWidth||1200)<=760;document.body.classList.toggle('mu-pilot-side',!mobile);document.body.classList.toggle('mu-pilot-mobile',mobile);document.body.classList.toggle('mu-pilot-mobile-open',mobile&&view.mobileOpen);panel.inert=mobile&&!view.mobileOpen;tab.hidden=!mobile;tab.setAttribute('aria-expanded',String(mobile&&view.mobileOpen));shade.hidden=!mobile||!view.mobileOpen;};
-  tab.onclick=()=>{view.mobileOpen=!view.mobileOpen;layout();};shade.onclick=()=>{view.mobileOpen=false;layout();};
-  document.body.append(rail,shade,tab);document.querySelector('.report-shell')?.classList.add('mu-pilot-enabled');window.addEventListener('resize',layout);layout();
-  function paint(data){
-   list.replaceChildren();if(!data.accounts.length){list.append(el('p','No accounts have Recharge hours for this month.','recharge-account-empty'));return;}
-   const table=el('table',undefined,'mu-pilot-status-table'),head=el('tr');for(const title of ['Account','Total','Send'])head.append(el('th',title));table.append(head);
-   for(const row of data.accounts){
-    const tr=el('tr'),name=el('td'),hours=el('td',row.total.toFixed(2)),action=el('td');
-    const select=el('button',row.account,'recharge-account-link');select.type='button';select.setAttribute('aria-current',String(row.account===options.selected));select.onclick=()=>{if(!view.pending)void options.onSelect(row.account).catch(error=>{message.textContent=error.message;});};name.append(select);
-    name.append(el('small',row.submission?.status==='sent'?'Sent':row.submission?.status==='changed'?'Changes not sent':'Not sent'));
-    if(row.submission?.at)name.title='Last sent: '+new Date(row.submission.at).toLocaleString('en-US');
-    const send=el('button',row.submission?'Resend':'Send','recharge-account-send');send.type='button';send.setAttribute('aria-label','Send '+row.account+' Recharge');send.disabled=view.pending;
-    send.onclick=async()=>{if(view.pending||view.closed)return;view.pending=true;message.textContent='Sending '+row.account+'…';list.querySelectorAll('button').forEach(button=>button.disabled=true);try{await options.onSend(row.account,row.revision);if(!view.closed)message.textContent='Sent to LAX / '+row.account+' · Others.';}catch(error){if(!view.closed)message.textContent=error.message;}finally{view.pending=false;if(!view.closed)await refresh();}};
-    action.append(send);tr.append(name,hours,action);table.append(tr);
-   }list.append(table);
+ const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;};
+ let active=null;
+ function destroy(){if(!active)return;active.closed=true;clearInterval(active.timer);active.section.remove();window.muReportAttachments?.hide();active=null;}
+ const rememberKey=scope=>'department-rh-account:'+scope.station+':'+scope.account;
+ function mount(options){
+  const identity=options.scope.station+'/'+options.scope.account+'/'+options.month;
+  if(active?.identity===identity&&active.host===options.host&&!active.closed){active.options=options;if(options.selected&&active.selected!==options.selected){active.selected=options.selected;active.draw();}return active.api;}
+  destroy();const view={identity,host:options.host,options,closed:false,busy:false,sequence:0,data:null,selected:options.selected||'',rows:[]};active=view;
+  if(!view.selected)try{view.selected=sessionStorage.getItem(rememberKey(options.scope))||'';}catch{}
+  const section=view.section=el('section',undefined,'department-rh'),heading=el('div',undefined,'department-rh-heading'),select=el('select'),list=el('div'),summary=el('p',undefined,'department-rh-summary'),message=el('p',undefined,'mu-pilot-message'),files=el('div');
+  select.setAttribute('aria-label','RH account');heading.append(el('h3','RH · Monthly'),select);message.setAttribute('role','status');section.append(heading,summary,list,files,message);options.host.querySelector('.mu-pilot-message')?.before(section);if(!section.isConnected)options.host.append(section);
+  async function choose(account){if(view.busy)return;const previous=view.selected;view.selected=account;try{sessionStorage.setItem(rememberKey(options.scope),account);}catch{}try{if(view.options.onSelect&&account!==previous)await view.options.onSelect(account);if(!view.closed)draw();}catch(error){if(!view.closed){view.selected=previous;draw();message.textContent=error.message;}}}
+  select.onchange=()=>void choose(select.value);
+  function draw(){
+   if(view.closed||!view.data)return;files.inert=view.busy;const choices=view.data.availableAccounts||view.rows.map(row=>row.account);if(!choices.includes(view.selected))view.selected=choices[0]||'';
+   select.replaceChildren();for(const account of choices){const option=el('option','LAX / '+account);option.value=account;select.append(option);}select.value=view.selected;select.disabled=view.busy;
+   list.replaceChildren();summary.textContent='Select an account, add files, then Send RH + files.';
+   if(!view.rows.length)list.append(el('p','No RH hours or attachments to send yet.','department-rh-empty'));
+   else{
+    const table=el('table',undefined,'mu-pilot-status-table'),head=el('tr');for(const title of ['Account','Hours','Files','Send'])head.append(el('th',title));table.append(head);
+    for(const row of view.rows){const tr=el('tr'),name=el('td'),hours=el('td',Number(row.total||0).toFixed(2)),count=el('td',String(row.attachments||0)),action=el('td'),account=el('button',row.account,'department-rh-account');account.type='button';account.disabled=view.busy;account.setAttribute('aria-current',String(row.account===view.selected));account.onclick=()=>void choose(row.account);name.append(account,el('small',row.submission?.status==='sent'?'Sent':row.submission?.status==='changed'?'Changes not sent':'Not sent'));if(row.submission?.at)name.title='Last sent: '+new Date(row.submission.at).toLocaleString('en-US');tr.classList.toggle('is-selected',row.account===view.selected);
+     const send=el('button',row.submission?'Resend':'Send','department-rh-send');send.type='button';send.disabled=view.busy;send.setAttribute('aria-label','Send '+row.account+' RH and attachments');send.onclick=()=>void sendRow(row.account);action.append(send);tr.append(name,hours,count,action);table.append(tr);
+    }list.append(table);
+   }
+   if(view.selected)window.muReportAttachments?.attach(files,'/rechargeable/'+options.month,()=>refresh(),{query:'?targetAccount='+encodeURIComponent(view.selected),title:'Attachments · LAX / '+view.selected,note:'Up to 5 files · 50 MB each. Use this account’s Send to deliver RH and files together.'});
   }
-  async function refresh(){if(view.closed||view.pending)return;const sequence=++view.sequence;try{const data=await window.hasReportRequest('/rechargeable/'+options.month+'/accounts');if(!view.closed&&sequence===view.sequence)paint(data);}catch(error){if(!view.closed&&sequence===view.sequence)message.textContent=error.message;}}
-  view.timer=setInterval(()=>void refresh(),15000);void refresh();return {refresh,destroy};
+  view.draw=draw;
+  async function refresh(){if(view.closed)return;const sequence=++view.sequence;try{const data=await window.hasReportRequest('/rechargeable/'+options.month+'/accounts');if(view.closed||sequence!==view.sequence)return;view.data=data;view.rows=data.accounts;draw();return data;}catch(error){if(!view.closed&&sequence===view.sequence)message.textContent=error.message;throw error;}}
+  async function sendRow(account){
+   if(view.busy||view.closed)return;if(window.muReportAttachments?.isBusy?.()){message.textContent='Wait for the attachment upload to finish.';return;}view.busy=true;draw();message.textContent='Sending '+account+'…';
+   try{await view.options.beforeSend?.();if(view.closed)return;await refresh();const row=view.rows.find(row=>row.account===account);if(!row)throw Error('This account has no RH hours or attachments to send.');const result=await window.hasReportRequest('/rechargeable/'+options.month+'/submit?targetAccount='+encodeURIComponent(account),{revision:row.revision,attachmentToken:row.attachmentToken});if(!view.closed)message.textContent=result.message;}
+   catch(error){if(!view.closed)message.textContent=error.message;}
+   finally{view.busy=false;if(!view.closed)await refresh().catch(()=>{});}
+  }
+  view.api={refresh,destroy};view.timer=setInterval(()=>{if(!view.busy)void refresh().catch(()=>{});},15000);void refresh().catch(()=>{});return view.api;
  }
- window.hasRechargeAccountDashboard={attach,destroy};
+ window.hasRechargeAccountDashboard={mount,refresh:()=>active?.api.refresh().catch(()=>{}),destroy};
 })();
