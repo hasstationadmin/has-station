@@ -42,22 +42,54 @@
 .mu-pilot-status-table th{font-size:9px}.mu-pilot-status-table th:last-child{display:none}.mu-pilot-status-table td small{font-size:9px;margin-top:2px}
 .mu-pilot-dashboard .mu-pilot-marker{margin:1px 4px 4px;gap:4px}.mu-pilot-dashboard .mu-pilot-check{width:24px;min-width:24px;height:24px;border-radius:8px!important}.mu-pilot-dashboard .mu-pilot-check svg{width:17px;height:17px}.mu-pilot-dashboard .mu-pilot-check svg.mu-pilot-lock{width:10px;height:10px}
 .mu-pilot-status-table td.mu-pilot-details{grid-column:1/-1;font-size:9px;line-height:1.5;padding:4px 2px 1px!important}.mu-pilot-details:empty{display:none}.mu-pilot-details>div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-/* The rail stays outside the report frame and follows its document height. */
+/* Keep the dashboard within the report's available width. */
 .mu-pilot-side-rail { display: contents; }
-body.mu-pilot-side { position: relative; }
-body.mu-pilot-side > .mu-pilot-side-rail {
-  display: block;
-  position: absolute;
-  inset-block: 0;
-  left: calc(50% + min(960px, 50% - 14px) + 8px);
-  width: 300px;
-  padding-block: clamp(150px, 24vh, 280px) 16px;
-  box-sizing: border-box;
-  pointer-events: none;
+
+@media screen and (min-width: 761px) {
+  body.mu-pilot-side .report-content-layout > .mu-pilot-side-rail {
+    display: block;
+    min-width: 0;
+    margin: 16px 0 20px;
+  }
+
+  .report-content-layout > #report-controls { min-width: 0; }
 }
+
+@media screen and (min-width: 1200px) {
+  body.workspace-glass.mu-pilot-side {
+    --mu-rail-width: 300px;
+    --mu-rail-gap: 20px;
+    --mu-page-gutter: 14px;
+    --mu-frame-max: 1920px;
+    --mu-reserved-width: calc(var(--mu-rail-width) + var(--mu-rail-gap));
+    --mu-frame-width: min(var(--mu-frame-max), 100% - var(--mu-reserved-width) - 2 * var(--mu-page-gutter));
+    --mu-frame-start: max(var(--mu-page-gutter), (100% - var(--mu-frame-max) - var(--mu-reserved-width)) / 2);
+    position: relative;
+  }
+
+  body.workspace-glass.mu-pilot-side > .app-frame {
+    width: var(--mu-frame-width);
+    margin-inline: var(--mu-frame-start) auto;
+  }
+
+  body.workspace-glass.mu-pilot-side > .mu-pilot-side-rail {
+    display: block;
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(var(--mu-frame-start) + var(--mu-frame-width) + var(--mu-rail-gap));
+    width: var(--mu-rail-width);
+    padding-block: clamp(150px, 24vh, 280px) 16px;
+    pointer-events: none;
+  }
+
+  body.workspace-glass.mu-pilot-side > .mu-pilot-side-rail > .mu-pilot-dashboard {
+    position: sticky;
+    top: 16px;
+  }
+}
+
 body.mu-pilot-side .mu-pilot-dashboard {
-  position: sticky;
-  top: 16px;
+  position: relative;
   width: 100%;
   margin: 0;
   max-height: calc(100dvh - 32px);

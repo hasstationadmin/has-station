@@ -1,9 +1,9 @@
-// src/device-passkey-name.js
+// tmp/auto-verification/work/src/device-passkey-name.js
 function e(e = globalThis.navigator || {}) {
 	let t = String(e.userAgent || ""), n = /iPad/i.test(t) || /Macintosh/i.test(t) && Number(e.maxTouchPoints) > 1 ? "iPad" : /iPhone/i.test(t) ? "iPhone" : /Android/i.test(t) ? "Android" : /Windows/i.test(t) ? "Windows" : /Mac/i.test(t) ? "Mac" : /CrOS/i.test(t) ? "Chromebook" : /Linux/i.test(t) ? "Linux" : "This device", r = /Edg(?:A|iOS)?\//i.test(t) ? "Edge" : /SamsungBrowser\//i.test(t) ? "Samsung Internet" : /Firefox\/|FxiOS\//i.test(t) ? "Firefox" : /Chrome\/|CriOS\//i.test(t) ? "Chrome" : /Safari\//i.test(t) ? "Safari" : "";
 	return r ? `${n} · ${r}` : n;
 }
-// ../../../node_modules/@firebase/util/dist/postinstall.mjs
+// node_modules/@firebase/util/dist/postinstall.mjs
 var t = () => void 0, n = function(e) {
 	let t = [], n = 0;
 	for (let r = 0; r < e.length; r++) {
@@ -346,7 +346,7 @@ function we(e) {
 async function Te(e) {
 	return (await fetch(e, { credentials: "include" })).ok;
 }
-// ../../../node_modules/@firebase/component/dist/esm/index.esm.js
+// node_modules/@firebase/component/dist/esm/index.esm.js
 var Ee = class {
 	constructor(e, t, n) {
 		this.name = e, this.instanceFactory = t, this.type = n, this.multipleInstances = !1, this.serviceProps = {}, this.instantiationMode = "LAZY", this.onInstanceCreated = null;
@@ -642,7 +642,7 @@ function y(e) {
 	return t !== e && (Ge.set(e, t), Ke.set(t, e)), t;
 }
 var $e = (e) => Ke.get(e);
-// ../../../node_modules/idb/build/index.js
+// node_modules/idb/build/index.js
 function et(e, t, { blocked: n, upgrade: r, blocking: i, terminated: a } = {}) {
 	let o = indexedDB.open(e, t), s = y(o);
 	return r && o.addEventListener("upgradeneeded", (e) => {
@@ -679,7 +679,7 @@ Xe((e) => ({
 	get: (t, n, r) => it(t, n) || e.get(t, n, r),
 	has: (t, n) => !!it(t, n) || e.has(t, n)
 }));
-// ../../../node_modules/@firebase/app/dist/esm/index.esm.js
+// node_modules/@firebase/app/dist/esm/index.esm.js
 var at = class {
 	constructor(e) {
 		this.container = e;
@@ -994,9 +994,9 @@ function fn(e) {
 function pn(e) {
 	Ut(new Ee("platform-logger", (e) => new at(e), "PRIVATE")), Ut(new Ee("heartbeat", (e) => new sn(e), "PRIVATE")), Yt(st, ct, e), Yt(st, ct, "esm2020"), Yt("fire-js", "");
 }
-// ../../../node_modules/firebase/app/dist/esm/index.esm.js
+// node_modules/firebase/app/dist/esm/index.esm.js
 pn(""), Yt("firebase", "13.2.0", "app");
-// ../../../node_modules/@firebase/auth/dist/esm/index-Bz2J43nW.js
+// node_modules/@firebase/auth/dist/esm/index-Bz2J43nW.js
 function mn() {
 	return { "dependent-sdk-initialized-before-auth": "Another Firebase SDK was initialized and is trying to use Auth before Auth is initialized. Please be sure to call `initializeAuth` or `getAuth` before starting any other Firebase SDK." };
 }
@@ -3704,24 +3704,24 @@ jr({
 	recaptchaV2Script: "https://www.google.com/recaptcha/api.js",
 	recaptchaEnterpriseScript: "https://www.google.com/recaptcha/enterprise.js?render="
 }), xo("Browser");
-// ../../../node_modules/@simplewebauthn/browser/esm/helpers/bufferToBase64URLString.js
+// node_modules/@simplewebauthn/browser/esm/helpers/bufferToBase64URLString.js
 function I(e) {
 	let t = new Uint8Array(e), n = "";
 	for (let e of t) n += String.fromCharCode(e);
 	return btoa(n).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
 }
-// ../../../node_modules/@simplewebauthn/browser/esm/helpers/base64URLStringToBuffer.js
+// node_modules/@simplewebauthn/browser/esm/helpers/base64URLStringToBuffer.js
 function Do(e) {
 	let t = e.replace(/-/g, "+").replace(/_/g, "/"), n = (4 - t.length % 4) % 4, r = t.padEnd(t.length + n, "="), i = atob(r), a = new ArrayBuffer(i.length), o = new Uint8Array(a);
 	for (let e = 0; e < i.length; e++) o[e] = i.charCodeAt(e);
 	return a;
 }
-// ../../../node_modules/@simplewebauthn/browser/esm/helpers/browserSupportsWebAuthn.js
+// node_modules/@simplewebauthn/browser/esm/helpers/browserSupportsWebAuthn.js
 function Oo() {
 	return ko.stubThis(globalThis?.PublicKeyCredential !== void 0 && typeof globalThis.PublicKeyCredential == "function");
 }
 var ko = { stubThis: (e) => e };
-// ../../../node_modules/@simplewebauthn/browser/esm/helpers/toPublicKeyCredentialDescriptor.js
+// node_modules/@simplewebauthn/browser/esm/helpers/toPublicKeyCredentialDescriptor.js
 function Ao(e) {
 	let { id: t } = e;
 	return {
@@ -3731,11 +3731,11 @@ function Ao(e) {
 		type: e.type
 	};
 }
-// ../../../node_modules/@simplewebauthn/browser/esm/helpers/isValidDomain.js
+// node_modules/@simplewebauthn/browser/esm/helpers/isValidDomain.js
 function jo(e) {
 	return e === "localhost" || /^((xn--[a-z0-9-]+|[a-z0-9]+(-[a-z0-9]+)*)\.)+([a-z]{2,}|xn--[a-z0-9-]+)$/i.test(e);
 }
-// ../../../node_modules/@simplewebauthn/browser/esm/helpers/webAuthnError.js
+// node_modules/@simplewebauthn/browser/esm/helpers/webAuthnError.js
 var L = class extends Error {
 	constructor({ message: e, code: t, cause: n, name: r }) {
 		super(e, { cause: n }), Object.defineProperty(this, "code", {
@@ -3746,7 +3746,7 @@ var L = class extends Error {
 		}), this.name = r ?? n.name, this.code = t;
 	}
 };
-// ../../../node_modules/@simplewebauthn/browser/esm/helpers/identifyRegistrationError.js
+// node_modules/@simplewebauthn/browser/esm/helpers/identifyRegistrationError.js
 function Mo({ error: e, options: t }) {
 	let { publicKey: n } = t;
 	if (!n) throw Error("options was missing required publicKey property");
@@ -3843,7 +3843,7 @@ var No = new class {
 function Fo(e) {
 	if (e && !(Po.indexOf(e) < 0)) return e;
 }
-// ../../../node_modules/@simplewebauthn/browser/esm/methods/startRegistration.js
+// node_modules/@simplewebauthn/browser/esm/methods/startRegistration.js
 async function Io(e) {
 	!e.optionsJSON && e.challenge && (console.warn("startRegistration() was not called correctly. It will try to continue with the provided options, but this call should be refactored to use the expected call structure instead. See https://simplewebauthn.dev/docs/packages/browser#typeerror-cannot-read-properties-of-undefined-reading-challenge for more information."), e = { optionsJSON: e });
 	let { optionsJSON: t, useAutoRegister: n = !1 } = e;
@@ -3908,14 +3908,14 @@ async function Io(e) {
 function Lo(e, t) {
 	console.warn(`The browser extension that intercepted this WebAuthn API call incorrectly implemented ${e}. You should report this error to them.\n`, t);
 }
-// ../../../node_modules/@simplewebauthn/browser/esm/helpers/browserSupportsWebAuthnAutofill.js
+// node_modules/@simplewebauthn/browser/esm/helpers/browserSupportsWebAuthnAutofill.js
 function Ro() {
 	if (!Oo()) return zo.stubThis(new Promise((e) => e(!1)));
 	let e = globalThis.PublicKeyCredential;
 	return e?.isConditionalMediationAvailable === void 0 ? zo.stubThis(new Promise((e) => e(!1))) : zo.stubThis(e.isConditionalMediationAvailable());
 }
 var zo = { stubThis: (e) => e };
-// ../../../node_modules/@simplewebauthn/browser/esm/helpers/identifyAuthenticationError.js
+// node_modules/@simplewebauthn/browser/esm/helpers/identifyAuthenticationError.js
 function Bo({ error: e, options: t }) {
 	let { publicKey: n } = t;
 	if (!n) throw Error("options was missing required publicKey property");
@@ -3949,7 +3949,7 @@ function Bo({ error: e, options: t }) {
 	});
 	return e;
 }
-// ../../../node_modules/@simplewebauthn/browser/esm/methods/startAuthentication.js
+// node_modules/@simplewebauthn/browser/esm/methods/startAuthentication.js
 async function Vo(e) {
 	!e.optionsJSON && e.challenge && (console.warn("startAuthentication() was not called correctly. It will try to continue with the provided options, but this call should be refactored to use the expected call structure instead. See https://simplewebauthn.dev/docs/packages/browser#typeerror-cannot-read-properties-of-undefined-reading-challenge for more information."), e = { optionsJSON: e });
 	let { optionsJSON: t, useBrowserAutofill: n = !1, verifyBrowserAutofillInput: r = !0 } = e;
@@ -3992,7 +3992,7 @@ async function Vo(e) {
 		authenticatorAttachment: Fo(s.authenticatorAttachment)
 	};
 }
-// src/portal-login.js
+// tmp/auto-verification/work/src/portal-login.js
 async function Ho(e) {
 	let t = await fetch("/auth-api/resolve-login", {
 		method: "POST",
@@ -4033,7 +4033,7 @@ async function ts() {
 	try {
 		if (sessionStorage.getItem("has-passkey-auto-signout")) return sessionStorage.removeItem("has-passkey-auto-signout"), Qo = !0, !1;
 	} catch {}
-	return Zo = !0, await Ss(!0), !0;
+	return Zo = !0, await Ts(!0), !0;
 }
 function ns() {
 	K = !0, $o(!1), Y("has-login-form"), z("mobile-passkey-recovery").hidden = !1, z("mobile-passkey-help").hidden = !0, z("mobile-passkey-signin").setAttribute("aria-label", "Try another Face ID / Passkey"), J("This passkey is no longer linked. Sign in below to reconnect Face ID.", !0), z("mobile-passkey-recovery").scrollIntoView?.({
@@ -4239,7 +4239,45 @@ async function $(e, t) {
 	}
 	return r;
 }
-async function xs(e) {
+var xs = /* @__PURE__ */ new Map(), Ss = 6e4;
+async function Cs(e = V) {
+	if (!e) return;
+	let t = z("verify-email"), n = "has-email-verification:" + e.uid + ":" + (e.email || ""), r = xs.get(n);
+	if (r?.pending) return r.pending;
+	let i = r?.sentAt || 0;
+	try {
+		i = Math.max(i, Number(sessionStorage.getItem(n)) || 0);
+	} catch {}
+	if (t.hidden = !1, t.textContent = "Resend verification email", Date.now() - i < Ss) {
+		J("Verification email already sent. Check your inbox and spam folder, then sign in again. Please wait a minute before resending.");
+		return;
+	}
+	t.disabled = !0, J("Sending verification email…");
+	let a = {
+		sentAt: i,
+		pending: null
+	};
+	return xs.set(n, a), a.pending = (async () => {
+		try {
+			await Ni(e), a.sentAt = Date.now();
+			try {
+				sessionStorage.setItem(n, String(a.sentAt));
+			} catch {}
+			V?.uid === e.uid && J("Verification email sent. Check your inbox and spam folder, then sign in again.");
+		} catch (t) {
+			if (t.code === "auth/too-many-requests") {
+				a.sentAt = Date.now();
+				try {
+					sessionStorage.setItem(n, String(a.sentAt));
+				} catch {}
+			}
+			V?.uid === e.uid && J(t.code === "auth/too-many-requests" ? "Too many email requests. Please wait before trying again." : "Unable to send verification email. Tap Resend verification email to try again.", !0);
+		} finally {
+			a.pending = null, t.disabled = !1;
+		}
+	})(), a.pending;
+}
+async function ws(e) {
 	V = e;
 	try {
 		let e = await $("/status");
@@ -4275,11 +4313,15 @@ async function xs(e) {
 			...e,
 			enrolled: !0
 		}) : e.verified ? (await gs(), J("")) : e.recovery ? X(e) : ds(e);
-	} catch (e) {
-		throw z("verify-email").hidden = e.code !== "EMAIL_VERIFICATION_REQUIRED", e;
+	} catch (t) {
+		if (z("verify-email").hidden = t.code !== "EMAIL_VERIFICATION_REQUIRED", t.code === "EMAIL_VERIFICATION_REQUIRED") {
+			Y("has-login-form"), await Cs(e);
+			return;
+		}
+		throw t;
 	}
 }
-async function Ss(e = !1) {
+async function Ts(e = !1) {
 	if (!U && B) {
 		U = H = !0, z("mobile-passkey-signin").disabled = !0, z("mobile-passkey-signin").setAttribute("aria-busy", "true"), Go.disabled = !0, J("Confirm with Face ID or your phone’s passkey…");
 		try {
@@ -4297,7 +4339,7 @@ async function Ss(e = !1) {
 				requestId: t.requestId,
 				response: n
 			}), i = await Oi(B, r.customToken);
-			$o(!0), K = !1, z("mobile-passkey-recovery").hidden = !0, await xs(i.user);
+			$o(!0), K = !1, z("mobile-passkey-recovery").hidden = !0, await ws(i.user);
 		} catch (t) {
 			if (t.code === "PASSKEY_NOT_REGISTERED") {
 				ns();
@@ -4310,7 +4352,7 @@ async function Ss(e = !1) {
 		}
 	}
 }
-Jo && (z("mobile-passkey-signin").onclick = () => Ss(), document.addEventListener("visibilitychange", () => {
+Jo && (z("mobile-passkey-signin").onclick = () => Ts(), document.addEventListener("visibilitychange", () => {
 	document.visibilityState === "visible" && !V && ts();
 })), z("factor-chooser-back").onclick = () => {
 	Y("has-login-form"), J("");
@@ -4357,20 +4399,14 @@ Jo && (z("mobile-passkey-signin").onclick = () => Ss(), document.addEventListene
 	if (e.preventDefault(), !U && B) {
 		U = H = !0, Go.disabled = !0, J("Checking sign-in…");
 		try {
-			await xs((await Mi(B, await Ho(R.value.trim()), Wo.value)).user);
+			await ws((await Mi(B, await Ho(R.value.trim()), Wo.value)).user);
 		} catch (e) {
 			J(e.code === "auth/too-many-requests" ? "Too many attempts. Please wait and try again." : e.code?.startsWith("auth/") ? "Unable to sign in. Check your email and password." : e.message, !0);
 		} finally {
 			Wo.value = "", U = H = !1, Go.disabled = !1;
 		}
 	}
-}, z("verify-email").onclick = async () => {
-	try {
-		await Ni(V), J("Verification email sent. Check your inbox, then sign in again.");
-	} catch {
-		J("Unable to send verification email. Please try again later.", !0);
-	}
-}, z("reset-password").onclick = async () => {
+}, z("verify-email").onclick = () => Cs(), z("reset-password").onclick = async () => {
 	if (!R.value.trim() || !R.reportValidity()) R.focus();
 	else try {
 		await ji(B, R.value.trim()), J("If this account exists, a password reset email has been sent.");
@@ -4382,7 +4418,7 @@ try {
 	let e = await fetch("/__/firebase/init.json");
 	if (!e.ok) throw Error("Configuration unavailable");
 	B = To(qt(await e.json())), await Pi(B, Ki), Go.disabled = !1, J(""), Jo && (z("mobile-passkey-signin").disabled = !1), Li(B, (e) => {
-		e && !H ? xs(e).catch(async (e) => {
+		e && !H ? ws(e).catch(async (e) => {
 			await ts() || J(e.message, !0);
 		}) : e || (V = null, Y("has-login-form"), z("verify-email").hidden = !0, Go.disabled = !1, H || ts());
 	});

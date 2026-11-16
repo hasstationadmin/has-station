@@ -262,6 +262,45 @@ async function api(route, body) {
   }
   return data;
 }
+const verificationSends = new Map();
+const verificationCooldown = 60_000;
+async function sendVerificationEmail(current = user) {
+  if (!current) return;
+  const button = $('verify-email');
+  const key = 'has-email-verification:' + current.uid + ':' + (current.email || '');
+  const previous = verificationSends.get(key);
+  if (previous?.pending) return previous.pending;
+  let sentAt = previous?.sentAt || 0;
+  try { sentAt = Math.max(sentAt, Number(sessionStorage.getItem(key)) || 0); } catch {}
+  button.hidden = false;
+  button.textContent = 'Resend verification email';
+  if (Date.now() - sentAt < verificationCooldown) {
+    message('Verification email already sent. Check your inbox and spam folder, then sign in again. Please wait a minute before resending.');
+    return;
+  }
+  button.disabled = true;
+  message('Sending verification email…');
+  const state = { sentAt, pending: null };
+  verificationSends.set(key, state);
+  state.pending = (async () => {
+    try {
+      await sendEmailVerification(current);
+      state.sentAt = Date.now();
+      try { sessionStorage.setItem(key, String(state.sentAt)); } catch {}
+      if (user?.uid === current.uid) message('Verification email sent. Check your inbox and spam folder, then sign in again.');
+    } catch (error) {
+      if (error.code === 'auth/too-many-requests') {
+        state.sentAt = Date.now();
+        try { sessionStorage.setItem(key, String(state.sentAt)); } catch {}
+      }
+      if (user?.uid === current.uid) message(error.code === 'auth/too-many-requests' ? 'Too many email requests. Please wait before trying again.' : 'Unable to send verification email. Tap Resend verification email to try again.', true);
+    } finally {
+      state.pending = null;
+      button.disabled = false;
+    }
+  })();
+  return state.pending;
+}
 async function completeSignIn(current) {
   user = current;
   try {
@@ -286,6 +325,11 @@ async function completeSignIn(current) {
     else showChooser(state);
   } catch (error) {
     $('verify-email').hidden = error.code !== 'EMAIL_VERIFICATION_REQUIRED';
+    if (error.code === 'EMAIL_VERIFICATION_REQUIRED') {
+      show('has-login-form');
+      await sendVerificationEmail(current);
+      return;
+    }
     throw error;
   }
 }
@@ -376,7 +420,7 @@ form.onsubmit = async event => {
   catch (error) { message(error.code === 'auth/too-many-requests' ? 'Too many attempts. Please wait and try again.' : error.code?.startsWith('auth/') ? 'Unable to sign in. Check your email and password.' : error.message, true); }
   finally { password.value = ''; busy = authenticating = false; submit.disabled = false; }
 };
-$('verify-email').onclick = async () => { try { await sendEmailVerification(user); message('Verification email sent. Check your inbox, then sign in again.'); } catch { message('Unable to send verification email. Please try again later.', true); } };
+$('verify-email').onclick = () => sendVerificationEmail();
 $('reset-password').onclick = async () => {
   if (!email.value.trim() || !email.reportValidity()) { email.focus(); return; }
   try { await sendPasswordResetEmail(auth, email.value.trim()); message('If this account exists, a password reset email has been sent.'); } catch { message('Unable to send password reset email. Please try again later.', true); }

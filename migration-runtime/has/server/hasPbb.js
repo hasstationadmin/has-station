@@ -5,7 +5,7 @@ const employeeAccounts=require('../public/employee-account-groups');
 const employeePositions=require('../public/employee-positions');
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const validDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!Number.isNaN(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
-const {pdfAvailable,pruneExpiredPdfs}=require('./hasPbbRetention');
+const {pdfAvailable,pruneExpiredPdfs,spotterSubmittedAt}=require('./hasPbbRetention');
 function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildPdf=require('./hasPbbPdf').buildHasPbbPdf,sendProblemEmail,syncFlightTime,resolvePdfTime}){
  const db=store.db,streams=new Set(),jobs=new Map(),gateEpoch=crypto.randomUUID();let gateRevision=0;
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_records(id TEXT PRIMARY KEY, station TEXT NOT NULL, account TEXT NOT NULL, date TEXT NOT NULL, flight TEXT NOT NULL, bridge TEXT NOT NULL, data TEXT NOT NULL, pdf BLOB, UNIQUE(station,account,date,flight,bridge))');
@@ -115,7 +115,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  }
  // Expiry is measured from this checklist generation, never extended by answers.
  function pruneIncomplete(){
-  const cutoff=store.now().getTime()-60*60*1000,expired=db.prepare('SELECT id,data FROM has_pbb_records').all().filter(row=>{const r=JSON.parse(row.data);return !r.completedAt&&Date.parse(r.resetAt||r.createdAt)<=cutoff;});
+  const cutoff=store.now().getTime()-60*60*1000,expired=db.prepare('SELECT id,data FROM has_pbb_records').all().filter(row=>{const r=JSON.parse(row.data);return !r.completedAt&&!spotterSubmittedAt(r)&&Date.parse(r.resetAt||r.createdAt)<=cutoff;});
   for(const row of expired){
    db.prepare('DELETE FROM has_pbb_records WHERE id=?').run(row.id);
    for(const sub of streams)if(sub.id===row.id){sub.res.write(`event: expired\ndata: ${JSON.stringify({id:row.id})}\n\n`);sub.res.end();streams.delete(sub);}
@@ -295,6 +295,14 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  app.post('/has-pbb-api/records/:id',route(async(req,res)=>{if(req.body.action==='answer'&&req.body.value===false){authorized(req,req.params.id);const photo=req.body.evidence?.photo;if(typeof photo!=='string'||photo.length>1400000||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo))fail('A valid problem photo is required.');try{const bytes=await require('sharp')(Buffer.from(photo.split(',')[1],'base64'),{limitInputPixels:16000000}).rotate().resize({width:1280,height:1280,fit:'inside',withoutEnlargement:true}).jpeg({quality:78}).toBuffer();if(bytes.length>1024*1024)fail('Photo is too large.');req.body.evidence.photo='data:image/jpeg;base64,'+bytes.toString('base64');}catch{fail('Choose a valid problem photo.');}}let r=mutate(req);publish(r);if(req.body.action==='sign'&&req.body.role==='driver'){await syncTime(r.id);r=get(r.id);}res.json(r);if(req.body.action==='answer'&&req.body.value===false)void problemMail.tick().catch(()=>{});if(r.completedAt)void deliver(r.id);}));
  app.post('/has-pbb-api/records/:id/retry',route((req,res)=>{const r=authorized(req,req.params.id);if(!r.completedAt)fail('Checklist is not submitted.',409);void deliver(r.id);res.status(202).json(r);}));
  const sendPdf=async(req,res,r,authorize)=>{
+  if(!r.completedAt&&spotterSubmittedAt(r)){
+   if(!pdfAvailable(r,store.now()))fail('This PDF has expired after 90 days.',410);
+   // Partial downloads are generated from the signed Spotter section, never cached as the full PDF.
+   const pdf=await buildPdf({...r,pdfScope:'spotter'}),latest=authorize();
+   if(latest.revision!==r.revision||(latest.resetToken||'')!==(r.resetToken||''))fail('Checklist changed. Reload before downloading.',409);
+   if(!pdfAvailable(latest,store.now()))fail('This PDF has expired after 90 days.',410);
+   return res.type('pdf').set('Cache-Control','no-store').set('Content-Disposition',require('../public/download-filename').disposition(latest.type,latest)).send(pdf);
+  }
   if(r.completedAt&&!pdfAvailable(r,store.now()))fail('PDF downloads are retained for 90 days after checklist completion. This file has expired.',410);
   if(!r.completedAt)fail('Checklist is not submitted.',409);const generation=r.resetToken||'';
   if(!db.prepare('SELECT pdf FROM has_pbb_records WHERE id=?').get(r.id).pdf)await deliver(r.id);
@@ -352,7 +360,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
     }
    }
   }
-  res.json({station:allowed?.station||station,account:allowed?.account||account,start,end,daily,scopes:allowed?[allowed]:scopes,byScope,...(req.pbbQa?{missing,canManageAccounts:qaOperator(req.hasUser),accountVisibilityRevision:qaPolicy.revision}:{}),records:(req.pbbQa&&(station==='ALL'||account==='ALL')?[]:rows).map(({answers,signatures,evidence,...r})=>({...r,pdfAvailable:pdfAvailable(r,store.now()),operators:Object.fromEntries(Object.entries(signatures).map(([role,s])=>[role,s.name]))}))});
+  res.json({station:allowed?.station||station,account:allowed?.account||account,start,end,daily,scopes:allowed?[allowed]:scopes,byScope,...(req.pbbQa?{missing,canManageAccounts:qaOperator(req.hasUser),accountVisibilityRevision:qaPolicy.revision}:{}),records:(req.pbbQa&&(station==='ALL'||account==='ALL')?[]:rows).map(({answers,signatures,evidence,...r})=>({...r,spotterSubmittedAt:spotterSubmittedAt({signatures}),pdfAvailable:pdfAvailable({...r,signatures},store.now()),operators:Object.fromEntries(Object.entries(signatures).map(([role,s])=>[role,s.name]))}))});
  }));
  let backfillQueue=Promise.resolve(),closed=false;
  function backfillPdfTimes(scope,month){

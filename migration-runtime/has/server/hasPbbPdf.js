@@ -4,12 +4,22 @@ const items=require('../public/has-pbb-data');
 // A template check is true only when its recorded source confirms it. Missing legacy answers stay blank.
 const ekAccount=r=>String(r.account||'').trim().toUpperCase()==='EK';
 function templateChecks(r){
+ if(r.pdfScope==='spotter'){
+  const a=id=>r.answers?.spotter?.[id]===true,ready=r.ready?.spotter===true;
+  // Shared movement and Driver confirmations are absent from a Spotter-only report.
+  if(r.type==='departure')return [false,false,false,ekAccount(r)&&a('ek-clear-departure'),false,a('d-cables'),false,ready,false,false,false,false];
+  return [false,false,false,false,a('cables'),a('stand'),false,ekAccount(r)&&a('ek-clear-arrival'),false,a('stopped'),a('chocks'),a('path'),ready,false,false,false,false,false,false,false];
+ }
  const a=id=>{const q=items.find(q=>q.id===id);return r.answers?.[q?.role]?.[id]===true;},ready=role=>r.ready?.[role]===true,moving=Boolean(r.movingAt),docked=Boolean(r.dockedAt);
  // Unmapped/partially covered statements remain unchecked; no new operator questions are inferred.
  if(r.type==='departure')return [a('d1')&&a('d3'),moving&&ready('driver')&&ready('spotter'),a('d2'),ekAccount(r)&&a('ek-clear-departure'),a('d4'),a('d-cables')&&ready('spotter')&&moving,moving&&ready('driver')&&ready('spotter'),ready('spotter'),docked,a('d11'),a('d3'),r.finalConfirmation?.confirmed===true&&Boolean(r.signatures?.driver)];
  return [Boolean(r.gateConfirmedAt),a('serviceable'),a('controls'),a('equipment-rollers'),a('cables'),a('stand'),ready('driver')||ready('spotter'),ekAccount(r)&&a('ek-clear-arrival'),ready('driver')&&ready('spotter'),a('stopped'),a('chocks'),a('path'),ready('spotter'),moving&&ready('spotter'),moving&&ready('driver'),a('floor'),a('crew'),a('shoe'),a('leveler'),a('canopy')];
 }
 async function buildHasPbbPdf(r){
+ if(r.pdfScope==='spotter'){
+  if(!r.signatures?.spotter)throw Error('Spotter signature required');
+  r={...r,answers:{spotter:r.answers?.spotter||{}},ready:{spotter:r.ready?.spotter},signatures:{spotter:r.signatures.spotter},evidence:{spotter:r.evidence?.spotter||{}},blockTime:'',movingAt:null,dockedAt:null,finalConfirmation:null,driverQualification:null,daTimeSync:null,pdfDaTime:null};
+ }
  const departure=r.type==='departure',template=departure?'departure':'arrival';
  const doc=await PDFDocument.load(await fs.readFile(path.join(require('node:path').resolve(__dirname,'../..'),'assets/has-pbb/templates',template+'-2026.pdf'))),page=doc.getPages()[0];
  const font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold),ink=rgb(.13,.13,.13);
@@ -22,11 +32,12 @@ async function buildHasPbbPdf(r){
  for(const [i,value] of [r.flightNo,r.date,r.gate,r.blockTime||''].entries())text(value,columns[i]+4,top,9,columns[i+1]-columns[i]-8);
  const bridgeX=departure?[439,476,512]:[461,496,532],bridgeTop=departure?179.5:119;
  const bi=['L1','L2','L3'].indexOf(r.bridge);if(bi>=0)page.drawEllipse({x:bridgeX[bi],y:792-bridgeTop,xScale:12,yScale:6,borderWidth:.8,borderColor:ink});
+ if(r.pdfScope==='spotter')text('SPOTTER ONLY - Driver section not completed',departure?66:43,departure?559:632.3,8,480);
  const checks=templateChecks(r),positions=departure?[202.38,224.82,243.54,265.89,310.17,327.21,358.89,400.41,429.21,457.07,474.47,504.47]:[148.51,168.79,185.23,204.91,224.59,244.15,263.86,283.54,323.5,355.3,374.98,394.66,414.22,448.9,468.58,506.74,542.74,562.42,582.1,601.81];
  for(let i=0;i<checks.length;i++)if(checks[i])tick(departure?67.7:42.24,positions[i]);
- if(Object.values(r.evidence||{}).some(reports=>Object.keys(reports).length))text('See attached problem report(s).',departure?66:43,departure?559:632.3,8,480);
+ if(r.pdfScope!=='spotter'&&Object.values(r.evidence||{}).some(reports=>Object.keys(reports).length))text('See attached problem report(s).',departure?66:43,departure?559:632.3,8,480);
  for(const [i,role] of ['driver','spotter'].entries()){
-  const s=r.signatures[role];if(!s)throw Error('Both signatures required');const rowTop=(departure?641:683.3)+i*(departure?30:24),signatureX=departure?366:385,signatureWidth=departure?174:180;
+  const s=r.signatures[role];if(!s){if(r.pdfScope==='spotter'&&role==='driver')continue;throw Error('Both signatures required');}const rowTop=(departure?641:683.3)+i*(departure?30:24),signatureX=departure?366:385,signatureWidth=departure?174:180;
   text(s.name,departure?68:48,rowTop,9,departure?220:270);
   if(s.typedSignature)text(s.typedSignature,signatureX,rowTop,9,signatureWidth);
   for(const stroke of s.strokes||[])for(let j=1;j<stroke.length;j++)page.drawLine({start:{x:signatureX+stroke[j-1][0]*signatureWidth,y:792-rowTop-stroke[j-1][1]*(departure?13:10)},end:{x:signatureX+stroke[j][0]*signatureWidth,y:792-rowTop-stroke[j][1]*(departure?13:10)},thickness:.8,color:ink});
