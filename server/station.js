@@ -146,6 +146,7 @@ app.use((req, res, next) => {
   next();
 });
 const closers = [];
+closers.push(require('./has/server/hasPbbExpiryMail').createExpiryMailer({db:employees.db,employees}));
 rolePermissions.register(app, authenticate);
 app.post('/employee-admin-api/organization/permissions', (req, res) => res.status(410).json({ error: 'Individual permission overrides are disabled. Configure the employee role instead.' }));
 const options = { employees, authenticate };

@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261117T014543854258Z",
+  "capturedAtUTC": "20261117T015048116095Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -574,6 +574,7 @@
     "migration-runtime/has/server/hasChecklists.js": "47e0bd1518692830ad0a75d4453788e3d302079c6705f7813ee3011ce2342b38",
     "migration-runtime/has/server/hasEmergencyChecklist.js": "a24dcc3065a18ed1500e7c125120d22f9816b6f901b14bd5a95ec078d863e1c3",
     "migration-runtime/has/server/hasPbb.js": "c973b94a3039ac762336056ee061dd9db6fc88f175801122a35d8153717b9c1b",
+    "migration-runtime/has/server/hasPbbExpiryMail.js": "30702b7a53cc914266490c41a5ab7ea82adb39077bf19c95762ec18391607b75",
     "migration-runtime/has/server/hasPbbGmail.js": "6bdb807bff482b8c9d8c460a2d38a8d87a5ec5b662b9b82b951aa69887456fdd",
     "migration-runtime/has/server/hasPbbPdf.js": "b33fd0664fd09e6a0b637b4bb49743aa1ccbec0655c06f6b06f3a4dae4252a8f",
     "migration-runtime/has/server/hasPbbProblemMail.js": "dd2bcba8777a4ca57a7df5ad36a7a2451637935a11970897e9849e2b07fa9d86",
@@ -729,7 +730,7 @@
     "server/role-permissions.js": "1af06a5da6c54141e6a762162457d0fcf0e61f0a4b6c52be181a803203a044c7",
     "server/security-mail.js": "feccafa4b7e2632dde53f31465ff09aa94184de16541d8675a4b6926528b3555",
     "server/security-policy.js": "d8bf294d2edb3903fbfbfdc0e01412d210988ebd5f4463f957902652b702e77a",
-    "server/station.js": "18c90ba2f6aad30634877f6e0d7fac929b802d16c008094af5f42b628d263d7a",
+    "server/station.js": "c9c07507473a31348f38057bdf4833cc4791e9fa865e5f4381431eb06b71e67d",
     "server/totp.js": "6e6555452962bed7ed1e9a17819828c382f9451332301c44aa9bfb518e703981",
     "src/device-passkey-name.js": "6f3e249272d6e4b710e09ab5bcef46b1485319da3a8627ad9024c8c32416e93c",
     "src/portal-login.css": "bbeccd544ce1299c57bbc060a0348176123771f454d97013e9b8503110e411c7",
@@ -771,6 +772,7 @@
     "test/passkey.test.js": "63f666316df2dc2c7a5d5c6e9bd07fbc259d21a161943f8448529dd66b1f18bc",
     "test/pbb-account-confirm.test.js": "848bda915f0412463bef780b22dcfb1718aff6fdeef0f8cf721495a07d7a00a5",
     "test/pbb-driver-time.test.js": "3849db2a5a3b396da9f6682e09e4137265563e1212dcf55cb4ce6382432fe6e4",
+    "test/pbb-expiry-mail.test.js": "f13e1b321515bee93e0ef1b767c57aff0a46cfab92f679a4f1d4adde48bb2079",
     "test/pbb-history.test.js": "ecbbc7b7eebba8482c6ee0e1aeff36f4d6d42b0b5ae65a19f696f73031f35ac6",
     "test/pbb-problem-mail.test.js": "b6f15cf8d2b796a74c993657adb27acff11563b64f08772cbc48a95d36bcca78",
     "test/personal-access-api.test.js": "00553e6399b3f441d14b43fe81200c5819ba3bb27cdbfa1dd1abff3bede681ce",
