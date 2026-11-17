@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261117T015048116095Z",
+  "capturedAtUTC": "20261117T015653839406Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -729,7 +729,7 @@
     "server/pbb-discord-client.js": "d0697fde8b62a1a9552748b163ed0c6efbd77d3273febdcd6b0ac7658e285e96",
     "server/role-permissions.js": "1af06a5da6c54141e6a762162457d0fcf0e61f0a4b6c52be181a803203a044c7",
     "server/security-mail.js": "feccafa4b7e2632dde53f31465ff09aa94184de16541d8675a4b6926528b3555",
-    "server/security-policy.js": "d8bf294d2edb3903fbfbfdc0e01412d210988ebd5f4463f957902652b702e77a",
+    "server/security-policy.js": "5a80363a0ed8fa80a043c456008367b7bbb0201dc7ab872ec826c10884578809",
     "server/station.js": "c9c07507473a31348f38057bdf4833cc4791e9fa865e5f4381431eb06b71e67d",
     "server/totp.js": "6e6555452962bed7ed1e9a17819828c382f9451332301c44aa9bfb518e703981",
     "src/device-passkey-name.js": "6f3e249272d6e4b710e09ab5bcef46b1485319da3a8627ad9024c8c32416e93c",
@@ -775,6 +775,7 @@
     "test/pbb-expiry-mail.test.js": "f13e1b321515bee93e0ef1b767c57aff0a46cfab92f679a4f1d4adde48bb2079",
     "test/pbb-history.test.js": "ecbbc7b7eebba8482c6ee0e1aeff36f4d6d42b0b5ae65a19f696f73031f35ac6",
     "test/pbb-problem-mail.test.js": "b6f15cf8d2b796a74c993657adb27acff11563b64f08772cbc48a95d36bcca78",
+    "test/pbb-save-auth.test.js": "2e77f5dd015744b55bf98499066479c4c8b9211e9393da94ebd56979da80f83c",
     "test/personal-access-api.test.js": "00553e6399b3f441d14b43fe81200c5819ba3bb27cdbfa1dd1abff3bede681ce",
     "test/personal-access-fixture.cjs": "2514039fe3fb8f10fab08257ea44bcce8aa555a8aabbf226b74a9d0b96ea3e73",
     "test/personal-access.test.js": "4d04a41e26a2dead2f2aa836410d024a988e548d78a9d9bca6d8147f3ca1b71a",
