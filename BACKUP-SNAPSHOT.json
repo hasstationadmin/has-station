@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261116T215758308840Z",
+  "capturedAtUTC": "20261117T014543854258Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -555,7 +555,7 @@
     "migration-runtime/has/server/employeeProfiles.js": "f7568b32365a7632ac922af2e665693ad3ee1861a88f7727ea95c4a500545b92",
     "migration-runtime/has/server/employeeRosterVisibility.js": "c6ad4920fc1719e709b34222c01fb6e02a0be8ded68154590710e08242b14626",
     "migration-runtime/has/server/employeeSeed.js": "600f8474e3abb680af037755951d83ef9d7e70a2a4444aaa1a124a59855048a6",
-    "migration-runtime/has/server/employees.js": "a39b559319a2edd712ba2cf9ec05dd338ae46e8ec07e88fb4f449e1e2257fa06",
+    "migration-runtime/has/server/employees.js": "71f52b927ee2f7fdb734b63342802bbcdf4c64e936f38e50ea535d0c454b356b",
     "migration-runtime/has/server/expenseDefinition.js": "98771f560809ddf4d91075aa1f4f17b6597acd3b449e2fcd7bc90531435214c1",
     "migration-runtime/has/server/expenseReports.js": "25492c39b996e7d360d98257b12e74db84097d9435146a864c81d2074716b986",
     "migration-runtime/has/server/expressConnections.js": "c92aacfb3ed9d96091c485c8759eb3c118747c59f38bf82ee765646173f6d7c9",
