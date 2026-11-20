@@ -153,6 +153,18 @@ const options = { employees, authenticate };
 // Finance is registered after the existing report service.
 const profiles = require('./has/server/employeeProfiles').registerProfiles(app, options);
 Object.assign(options, { profiles });
+app.use(async (req,res,next)=>{
+  const pathname=req.path.replace(/^\/has\//,'/').replace(/\.html$/i,'');
+  const management=/^\/(?:has-report(?:-api|-dashboard)?|report|reports|finance(?:-demo-api|-api|-report-center)?|admin|hr|employee|employees|employee-admin-api|QA|qa|incident-api|expense-api|terrific-api)(?:\/|$)/i.test(pathname)||/^\/has-pbb-api\/dashboard\/qa(?:-|\/|$)/i.test(pathname);
+  const request=/^\/(?:has-form|request|new-access-api|uniform-api)(?:\/|$)/i.test(pathname);
+  if((!management&&!request)||!req.path.includes('-api'))return next();
+  let user;try{user=await authenticate(req);}catch{return next();}
+  if(require('./has/server/serverOwners').isOwner(user))return next();
+  const row=profiles.linked(user),role=require('./has/public/employee-positions').normalize(row?.position);
+  if((management&&['Agent','Lead','Supervisor'].includes(role))||(request&&['Agent','Lead'].includes(role)))return res.status(403).json({error:'This page is unavailable for your role.'});
+  next();
+});
+
 require('./has/server/personalAccess').registerPersonalAccess(app, options);
 closers.push(require('./has/server/siteFeedback').registerSiteFeedback(app, options));
 require('./has/server/workspacePagePermissions').registerWorkspacePagePermissions(app, options);

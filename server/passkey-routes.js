@@ -63,6 +63,8 @@ export function passkeyRoutes({ primaryAuthenticate, store, origin, issueLoginTo
   router.get('/status', handle(req => store.status(req.loginUser, passkeyToken(req))));
   // Only explicit foreground interaction calls this endpoint. Other requests never renew idle time.
   router.post('/activity', handle(req => store.activity(req.loginUser, passkeyToken(req))));
+  router.post('/device/register/options', handle(req => store.registrationOptions(req.loginUser, req.passkeyFlow, passkeyToken(req), true)));
+  router.post('/device/register/verify', handle(req => store.register(req.loginUser, req.passkeyFlow, passkeyToken(req), req.body || {}, true)));
   router.post('/register/options', handle(req => store.registrationOptions(req.loginUser, req.passkeyFlow, passkeyToken(req))));
   router.post('/register/verify', handle(req => store.register(req.loginUser, req.passkeyFlow, passkeyToken(req), req.body || {})));
   router.post('/authenticate/options', handle(req => store.authenticationOptions(req.loginUser, req.passkeyFlow)));

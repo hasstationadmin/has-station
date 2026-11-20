@@ -125,18 +125,19 @@ $('backup-name').placeholder=automaticPasskeyName;
 function promptPasskey(state) {
   $('passkey-action').hidden = false;
   factorState = { ...factorState, ...state };
-  enrolling = !state.enrolled || state.recovery;
+  factorState.deviceEnrollment = state.deviceEnrollment === true;
+  enrolling = factorState.deviceEnrollment || !state.enrolled || state.recovery;
   show('passkey-panel');
-  $('passkey-title').textContent = enrolling ? 'Create your passkey' : 'Verify your passkey';
-  $('passkey-description').textContent = state.recovery ? 'Your recovery code was accepted. Create a replacement passkey to complete sign-in.' : enrolling ? 'After email and password, use Face ID, fingerprint, Windows Hello or a security key to protect your account.' : 'Confirm using your passkey with Face ID, fingerprint, Windows Hello or a security key.';
+  $('passkey-title').textContent = factorState.deviceEnrollment ? 'Create a passkey on this phone' : enrolling ? 'Create your passkey' : 'Verify your passkey';
+  $('passkey-description').textContent = factorState.deviceEnrollment ? 'Your password is verified. Save a passkey on this phone using Face ID, fingerprint, or your device PIN. Your other passkeys will stay active.' : state.recovery ? 'Your recovery code was accepted. Create a replacement passkey to complete sign-in.' : enrolling ? 'After email and password, use Face ID, fingerprint, Windows Hello or a security key to protect your account.' : 'Confirm using your passkey with Face ID, fingerprint, Windows Hello or a security key.';
   $('passkey-action').textContent = enrolling ? 'Create a passkey' : 'Continue with passkey';
   $('passkey-name-label').hidden = !enrolling;
-  $('passkey-action').disabled = enrolling && !state.recovery && !state.enrollmentApproved;
+  $('passkey-action').disabled = enrolling && !factorState.deviceEnrollment && !state.recovery && !state.enrollmentApproved;
   $('use-recovery').hidden = Boolean(state.recovery);
   $('factor-back').hidden = Boolean(state.recovery);
   $('recovery-form').hidden = true;
   $('passkey-authenticator-fallback')?.remove();
-  message(enrolling && !state.recovery && !state.enrollmentApproved ? 'Contact your administrator to verify your employee identity and authorize first-time setup. No phone number is needed.' : '');
+  message(enrolling && !factorState.deviceEnrollment && !state.recovery && !state.enrollmentApproved ? 'Contact your administrator to verify your employee identity and authorize first-time setup. No phone number is needed.' : '');
   if (!browserSupportsWebAuthn()) {
     $('passkey-action').disabled = true;
     message('This browser cannot use passkeys. Use an updated browser, or use a recovery code to enroll on a supported device.', true);
@@ -147,7 +148,7 @@ const factorIcons = {
 
 };
 function showChooser(state) {
-  factorState = { ...factorState, ...state, requirePasskey: true };
+  factorState = { ...factorState, ...state, deviceEnrollment: false, requirePasskey: true };
   const methods = [];
   const onThisDevice = !state.enrolled || deviceHasPasskey(state.credentialIds || []);
   methods.push({ id: 'choose-passkey', kind: 'passkey', label: state.enrolled ? 'Passkey / Face ID / Windows Hello' : 'Create a passkey', detail: onThisDevice ? 'Face ID, fingerprint, Windows Hello, or a security key' : 'Use your personal phone or backup security key' });
@@ -224,15 +225,18 @@ async function finish() {
   if (offerDevicePasskey) { offerDevicePasskey = false; show('device-passkey-panel'); message(''); return; }
   enter();
 }
-async function register(name, otherDevice = false, securityKey = false) {
+async function register(name, otherDevice = false, securityKey = false, deviceEnrollment = false) {
   name = name || (securityKey ? 'Security key' : otherDevice ? 'Phone or other device' : automaticPasskeyName);
-  const request = await api('/register/options', {});
+  const prefix = deviceEnrollment ? '/device/register' : '/register';
+  const request = await api(prefix + '/options', {});
+  if (mobilePasskey && !otherDevice) { request.options.authenticatorSelection = { ...request.options.authenticatorSelection, authenticatorAttachment: 'platform' }; request.options.hints = ['client-device']; }
   if (otherDevice) { request.options.authenticatorSelection = { ...request.options.authenticatorSelection, authenticatorAttachment: 'cross-platform' }; request.options.hints = securityKey ? ['security-key'] : ['hybrid', 'security-key']; }
   const response = await startRegistration({ optionsJSON: request.options });
-  const result = await api('/register/verify', { requestId: request.requestId, response, name });
+  const result = await api(prefix + '/verify', { requestId: request.requestId, response, name });
   rememberMobilePasskey(true);
   markRecoveryPending(false);
   rebindPasskey = false;
+  factorState.deviceEnrollment = false;
   if (passkeySupported) { $('mobile-passkey-recovery').hidden = true; $('mobile-passkey-signin').hidden = false; $('mobile-passkey-help').hidden = false; }
   rememberPasskey(result.credentialId);
   factorState = { ...factorState, enrolled: true, recovery: false, requirePasskey: false, credentialIds: [...new Set([...(factorState.credentialIds || []), result.credentialId])] };
@@ -317,6 +321,7 @@ async function completeSignIn(current) {
     if(state.recovery){markRecoveryPending(true);promptPasskey(state);return;}
     if(!state.enrolled)markRecoveryPending(false);
     if(recoveryPending()&&!state.needsReauthentication){promptRecoveryCode();return;}
+    if (mobilePasskey && state.passwordEnrollmentAllowed && !state.verified && !state.recovery && !state.needsReauthentication) { promptPasskey({ ...state, deviceEnrollment: true }); return; }
     if (!authenticating && await maybeAutoPasskey()) return;
     if (state.needsReauthentication) { show('has-login-form'); message('Enter your email and password again to continue.'); return; }
     if (state.verified && !state.recentPasskey) { promptPasskey({ ...state, enrolled: true }); }
@@ -376,7 +381,7 @@ $('factor-chooser-back').onclick = () => { show('has-login-form'); message(''); 
 $('factor-back').onclick = () => showChooser(factorState);
 $('passkey-action').onclick = () => action(async () => {
   message(enrolling ? 'Follow your device instructions to create a passkey…' : 'Confirm on your device…');
-  if (enrolling) return register($('passkey-name').value.trim());
+  if (enrolling) return register($('passkey-name').value.trim() || (mobilePasskey ? 'My phone' : ''), false, false, factorState.deviceEnrollment);
   const request = await api('/authenticate/options', {});
   request.options.hints = ['client-device'];
   const response = await startAuthentication({ optionsJSON: request.options });

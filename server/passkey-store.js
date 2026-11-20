@@ -124,6 +124,14 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
       !credentials(user.uid).length && !db.prepare("SELECT 1 FROM passkey_audit WHERE uid=? AND action='passkey_registered' LIMIT 1").get(user.uid) &&
       allowInitialEnrollment(user) === true;
   }
+  function passwordEnrollmentAllowed(user) {
+    return user.provider === 'password' && user.emailVerified === true && Number.isFinite(user.authTime) &&
+      user.authTime > resetAfter(user.uid) && now()/1000-user.authTime <= 300 && user.authTime <= now()/1000+60;
+  }
+  function deviceRegistrationAccess(user) {
+    fresh(user); allowed(user);
+    if (!passwordEnrollmentAllowed(user)) reject('Sign in with your password again to add this device.', 401, 'REAUTH_REQUIRED');
+  }
   function registrationAccess(user, token) {
     allowed(user);
     const row = session(user, token);
@@ -163,7 +171,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
       const row = session(user, token);
       const enrolled = credentials(user.uid).length > 0;
       const authenticator = false;
-      return { enrolled, authenticator, enrollmentApproved: Boolean(db.prepare('SELECT 1 FROM passkey_enrollment_grants WHERE uid=? AND expires>?').get(user.uid,now())) || initialEnrollmentAllowed(user), recentPasskey: Boolean(row?.factor === 'passkey' && row.verified_at + 300000 > now()), credentialIds: credentials(user.uid).map(item => item.id), verified: ['full', 'passwordless'].includes(row?.kind) && row.factor === 'passkey', recovery: row?.kind === 'recovery', needsReauthentication: !row && (user.provider === 'passkey' || !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300), emailVerified: user.emailVerified === true };
+      return { enrolled, authenticator, passwordEnrollmentAllowed: passwordEnrollmentAllowed(user), enrollmentApproved: Boolean(db.prepare('SELECT 1 FROM passkey_enrollment_grants WHERE uid=? AND expires>?').get(user.uid,now())) || initialEnrollmentAllowed(user), recentPasskey: Boolean(row?.factor === 'passkey' && row.verified_at + 300000 > now()), credentialIds: credentials(user.uid).map(item => item.id), verified: ['full', 'passwordless'].includes(row?.kind) && row.factor === 'passkey', recovery: row?.kind === 'recovery', needsReauthentication: !row && (user.provider === 'passkey' || !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300), emailVerified: user.emailVerified === true };
     },
     async loginOptions(flow) {
       const options = await generateAuthenticationOptions({ rpID, userVerification: 'required', timeout: 60000 });
@@ -194,17 +202,18 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
         return { uid: user.uid, token: issue(user, 'passwordless', 'passkey') };
       })();
     },
-    async registrationOptions(user, flow, token) {
-      registrationAccess(user, token);
+    async registrationOptions(user, flow, token, deviceEnrollment = false) {
+      if (deviceEnrollment) deviceRegistrationAccess(user); else registrationAccess(user, token);
       const rows = credentials(user.uid);
       if (rows.length >= 10) reject('You can register up to ten passkeys.');
       const options = await generateRegistrationOptions({ rpName: 'HAS-STATION', rpID, userName: user.email || user.uid, userID: crypto.createHash('sha256').update(user.uid).digest(), attestationType: 'none', supportedAlgorithmIDs: [-7, -257], excludeCredentials: rows.map(row => ({ id: row.id, transports: JSON.parse(row.transports) })), authenticatorSelection: { residentKey: 'required', userVerification: 'required' }, timeout: 60000 });
-      return { options, requestId: challenge(user, flow, 'register', options.challenge) };
+      if (deviceEnrollment) { options.authenticatorSelection.authenticatorAttachment = 'platform'; options.hints = ['client-device']; }
+      return { options, requestId: challenge(user, flow, deviceEnrollment ? 'register-device' : 'register', options.challenge) };
     },
-    async register(user, flow, token, body) {
-      const pending = take(user, flow, 'register', body.requestId);
+    async register(user, flow, token, body, deviceEnrollment = false) {
+      const pending = take(user, flow, deviceEnrollment ? 'register-device' : 'register', body.requestId);
       const hadCredentials = credentials(user.uid).length > 0;
-      registrationAccess(user, token);
+      if (deviceEnrollment) deviceRegistrationAccess(user); else registrationAccess(user, token);
       let result;
       try { result = await verifyRegistrationResponse({ response: body.response, expectedChallenge: pending.challenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true }); }
       catch { return failed(user); }
@@ -213,10 +222,10 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
         checkEpoch(user, pending);
         // Recheck after await: another browser may have finished first-time enrollment.
         const currentCredentials = credentials(user.uid);
-        if (currentCredentials.length && !hadCredentials) reject('A passkey was already registered during initial setup. Sign in again to add another.', 409, 'PASSKEY_REQUIRED');
-        registrationAccess(user, token);
+        if (!deviceEnrollment && currentCredentials.length && !hadCredentials) reject('A passkey was already registered during initial setup. Sign in again to add another.', 409, 'PASSKEY_REQUIRED');
+        if (deviceEnrollment) deviceRegistrationAccess(user); else registrationAccess(user, token);
         if (credentials(user.uid).length >= 10) reject('You can register up to ten passkeys.');
-        const previous = session(user, token);
+        const previous = deviceEnrollment ? null : session(user, token);
         // A recovery assertion authorizes replacement, never continued use of lost keys.
         if (previous?.kind === 'recovery') db.prepare('DELETE FROM passkey_credentials WHERE uid=?').run(user.uid);
         const initialEnrollmentAllowedBeforeInsert = !hadCredentials && initialEnrollmentAllowed(user);
@@ -225,6 +234,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
         db.prepare('INSERT INTO passkey_credentials(id,uid,public_key,counter,transports,name,created,last_used) VALUES(?,?,?,?,?,?,?,NULL)').run(credential.id, user.uid, Buffer.from(credential.publicKey), credential.counter, JSON.stringify(credential.transports || []), String(body.name || 'Passkey').trim().slice(0,80) || 'Passkey', now());
         db.prepare('UPDATE passkey_credentials SET device_type=?,backed_up=?,user_verified=1 WHERE id=?').run(result.registrationInfo.credentialDeviceType || 'unknown', result.registrationInfo.credentialBackedUp ? 1 : 0, credential.id);
         if (!hadCredentials && initialEnrollmentAllowedBeforeInsert) audit(user.uid, 'employee_account_first_enrollment');
+        if (deviceEnrollment) audit(user.uid, 'password_device_enrollment');
         audit(user.uid, 'passkey_registered');
         let recoveryCodes = hadCredentials ? undefined : rotate(user);
         db.prepare('UPDATE passkey_enrollment_history SET used_at=? WHERE uid=? AND expires=(SELECT expires FROM passkey_enrollment_grants WHERE uid=?) AND used_at IS NULL').run(now(),user.uid,user.uid);

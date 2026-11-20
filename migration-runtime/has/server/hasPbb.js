@@ -42,10 +42,11 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  const put=r=>{history.capture(r);db.prepare('UPDATE has_pbb_records SET data=? WHERE id=?').run(JSON.stringify(r),r.id);return r;};
  const problemMail=require('./hasPbbProblemMail').createProblemMailer({db,employees,now:()=>store.now(),...(sendProblemEmail?{sendEmail:sendProblemEmail}:{})});
  const same=(a,b)=>a.station===b.station&&a.account===b.account;
+ const stationManager=row=>row?.stationOnly&&employeeAccounts.stationOnlyAllowed(row);
  const isOps=row=>employeeAccounts.same(row,{station:'LAX',account:'OPS'});
  const selectedHeader=req=>require('./workspaceScope').parseWorkspaceAccount(req.get('X-Workspace-Account'));
  const assignedAccounts=row=>[...new Map((isOps(row)?employees.get().accounts.filter(a=>!employeeAccounts.isHeadquarter(a)):[employeeAccounts.scope(row),...(row.additionalAccounts||[]).slice(0,2).map(employeeAccounts.scope)]).map(scope=>[employeeAccounts.key(scope),scope])).values()];
- const accounts=row=>require('./roleAccountAccess').accounts(row,employees.get().accounts.filter(scope=>!employeeAccounts.isHeadquarter(scope)),{admin:require('./workspaceScope').isWorkspaceAdmin(null,row),assigned:assignedAccounts(row)});
+ const accounts=row=>require('./roleAccountAccess').accounts(row,employees.get().accounts.filter(scope=>!employeeAccounts.isHeadquarter(scope)),{admin:require('./workspaceScope').isWorkspaceAdmin(null,row),assigned:assignedAccounts(row)}).filter(scope=>employeeAccounts.normalize(scope.station)===employeeAccounts.normalize(row.station));
  function employee(user,scope){profiles.status(user);const row=profiles.linked(user);if(!row)fail('Link your employee account in My Profile first.',403);if(scope?.station!==undefined||scope?.account!==undefined){if(typeof scope.station!=='string'||typeof scope.account!=='string'||!scope.station.trim()||!scope.account.trim())fail('Select a station and account.',400);const selected=accounts(row).find(a=>employeeAccounts.same(a,employeeAccounts.scope(scope)));if(!selected)fail('You are not assigned to this station/account.',403);return {...row,...selected};}const available=accounts(row),selected=available.find(scope=>employeeAccounts.same(scope,row))||available[0];if(!selected)fail('No Station / Account access is configured for your Role.',403);return {...row,...selected};}
  const dashboard=user=>require('./serverOwners').isOwner(user);
  const configEditor=user=>require('./serverOwners').isOwner(user)||(require('./personalAccess').configured(profiles.linked(user))?!!require('./personalAccess').scopes(profiles.linked(user),'pbb.configure')?.length:['Supervisor','Business Manager'].includes(employeePositions.normalize(profiles.linked(user)?.position)));
@@ -313,7 +314,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  };
  app.get('/has-pbb-api/records/:id/pdf',route((req,res)=>sendPdf(req,res,authorized(req,req.params.id),()=>authorized(req,req.params.id))));
  app.get('/has-pbb-api/dashboard/records/:id/pdf',route((req,res)=>{
-  const authorize=()=>{const r=get(req.params.id);if(!(req.pbbQa?qaViewer(req.hasUser):dashboardViewer(req.hasUser)))fail('Dashboard access denied.',403);if(!require('./personalAccess').permitted(profiles.linked(req.hasUser),req.pbbQa?'qa.access':'pbb.dashboard',true,r))fail('PDF account access denied.',403);if(employeeAccounts.isHeadquarter(r)||!req.pbbQa&&!same(employeeAccounts.scope(employee(req.hasUser,selectedHeader(req))),r))fail('You can only download your Main Account PDFs.',403);return r;};
+  const authorize=()=>{const r=get(req.params.id);if(!(req.pbbQa?qaViewer(req.hasUser):dashboardViewer(req.hasUser)))fail('Dashboard access denied.',403);if(!require('./personalAccess').permitted(profiles.linked(req.hasUser),req.pbbQa?'qa.access':'pbb.dashboard',true,r))fail('PDF account access denied.',403);if(employeeAccounts.isHeadquarter(r)||!req.pbbQa&&!stationManager(profiles.linked(req.hasUser))&&!same(employeeAccounts.scope(employee(req.hasUser,selectedHeader(req))),r))fail('You can only download your Main Account PDFs.',403);return r;};
   return sendPdf(req,res,authorize(),authorize);
  }));
  app.get('/has-pbb-api/stream',route((req,res)=>{
@@ -325,7 +326,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  }));
  app.get('/has-pbb-api/dashboard',route((req,res)=>{
   // Resolve Main Account from the linked profile, never from client filters or additional accounts.
-  const allowed=req.pbbQa?null:employeeAccounts.scope(employee(req.hasUser,selectedHeader(req)));
+  const allowed=req.pbbQa||stationManager(profiles.linked(req.hasUser))?null:employeeAccounts.scope(employee(req.hasUser,selectedHeader(req)));
   const qaPolicy=req.pbbQa?qaAccountPolicy():null,hiddenQaAccounts=new Set((qaPolicy?.hidden||[]).map(employeeAccounts.key));
   const personalScopes=require('./personalAccess').scopes(profiles.linked(req.hasUser),req.pbbQa?'qa.access':'pbb.dashboard');
   const visible=scope=>(!personalScopes||personalScopes.some(allowed=>same(allowed,scope)))&&!employeeAccounts.isHeadquarter(scope)&&(!allowed||same(allowed,scope))&&(!req.pbbQa||!hiddenQaAccounts.has(employeeAccounts.key(scope)));

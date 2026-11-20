@@ -6,7 +6,7 @@
   const supervisorGroup=row=>'team:'+row.station+':'+row.account+':Supervisor';
   const isGroup=id=>typeof id==='string'&&id.startsWith('team:');
   const sameScope=(a,b)=>String(a?.station||'').toUpperCase()===String(b?.station||'').toUpperCase()&&String(a?.account||'').toUpperCase()===String(b?.account||'').toUpperCase();
-  const membershipIndex=(row,scope)=>[row,...(row.additionalAccounts||[])].findIndex(value=>sameScope(value,scope));
+  const membershipIndex=(row,scope)=>row.stationOnly&&(row.workspaceStations||[row.station]).includes(scope?.station)?0:[row,...(row.additionalAccounts||[])].findIndex(value=>sameScope(value,scope));
   function membershipView(row,rows,scope){
     if(!scope)return row;const slot=membershipIndex(row,scope);if(slot<=0)return row;
     const saved=(row.membershipReporting||[]).find(value=>sameScope(value,scope)),supervisors=rows.filter(person=>normalize(person.position)==='Supervisor'&&membershipIndex(person,scope)>=0&&!(sameScope(person,scope)?person.unassigned:(person.membershipReporting||[]).find(value=>sameScope(value,scope))?.unassigned));

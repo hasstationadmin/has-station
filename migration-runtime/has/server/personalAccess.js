@@ -55,6 +55,7 @@ function legacyDefault(row,key){
  const role=positions.normalize(row?.position),demo=String(row?.loginId||'').toLowerCase()==='demo@hm.com';
  return key==='pbb.access'||key==='request.review'?true:key==='pbb.dashboard'?role==='Business Manager'||demo:key==='pbb.configure'?['Supervisor','Business Manager'].includes(role):key==='qa.access'?role==='Quality Assurance Manager & Project Coordinator'||demo:key==='finance.access'?financeRoles.has(role):['admin.access','admin.operate'].includes(key)?['Business Manager','Supervisor'].includes(role):false;
 }
+const stationReadFeatures=new Set([...registry.filter(item=>item.group==='Report').map(item=>item.key),'pbb.access','pbb.dashboard','qa.access','checklist.supervisor','request.newAccess','request.review']);
 let active=null;
 function createPersonalAccess({employees,now=()=>new Date()}){
  const db=employees.db;
@@ -86,9 +87,12 @@ function createPersonalAccess({employees,now=()=>new Date()}){
  function snapshotFor(employee){
   const original=employee?.id&&find(employee.id);return {original,saved:employee?.id?read(employee.id):null,defaults:original?readRole(original.position):null};
  }
+ const stationScopes=row=>row?.stationOnly&&groups.stationOnlyAllowed(row)?roleAccounts.stationAccounts(row,directory())||[]:null;
  function decision(employee,key,scope=employee,snapshot){
   if(!byKey.has(key))return false;if(byKey.get(key).ownerOnly)return require('./serverOwners').isOwner(employee?.loginId)?undefined:false;if(!employee?.id)return undefined;
   const state=snapshot||snapshotFor(employee),{original,saved,defaults}=state;
+  const inherited=stationScopes(original);
+  if(inherited!==null&&stationReadFeatures.has(key))return !original.accountDisabled&&!original.accountStatusPending&&inherited.some(value=>groups.same(value,scope)||!scope?.account&&groups.normalize(value.station)===groups.normalize(scope?.station));
   if(!saved&&!defaults)return undefined;
   if(!original||original.accountDisabled||original.accountStatusPending)return false;
   if(admin(original))return undefined;
@@ -105,15 +109,15 @@ function createPersonalAccess({employees,now=()=>new Date()}){
  }
 
  const permitted=(employee,key,fallback,scope=employee)=>{if(!byKey.has(key)||employee?.accountDisabled)return false;const value=decision(employee,key,scope);return value===undefined?!!fallback:value;};
- const hasConfiguration=employee=>!!employee?.id&&!admin(employee)&&(!!read(employee.id)||!!readRole(employee.position));
- const scopes=(employee,key,known=directory())=>{if(!employee?.id||admin(employee))return null;const state=snapshotFor(employee);return state.saved||state.defaults?known.filter(scope=>decision(employee,key,scope,state)===true):null;};
- const accountSettings=id=>{const row=find(id);if(row&&admin(row))return null;const saved=read(id);if(saved)return saved;return row&&readRole(row.position)?{accounts:groups.memberships(row)}:null;};
+ const hasConfiguration=employee=>!!employee?.id&&!admin(employee)&&(stationScopes(find(employee.id))!==null||!!read(employee.id)||!!readRole(employee.position));
+ const scopes=(employee,key,known=directory())=>{if(!employee?.id||admin(employee))return null;const state=snapshotFor(employee);return state.saved||state.defaults||stationScopes(state.original)!==null?known.filter(scope=>decision(employee,key,scope,state)===true):null;};
+ const accountSettings=id=>{const row=find(id);if(row&&admin(row))return null;const inherited=stationScopes(row);if(inherited!==null)return {accounts:inherited};const saved=read(id);if(saved)return saved;return row&&readRole(row.position)?{accounts:groups.memberships(row)}:null;};
  function state(id){
   const row=find(id);if(!row)fail('Employee not found.',404);
-  const saved=read(id),known=directory(),defaults=groups.memberships(row).filter(scope=>known.some(account=>groups.same(account,scope)));
+  const saved=read(id),known=directory(),defaults=(stationScopes(row)||groups.memberships(row)).filter(scope=>known.some(account=>groups.same(account,scope)));
   const accounts=saved?.accounts||defaults;
   const featureKeys=saved?.featureKeys||registry.map(feature=>feature.key);
-  return {id:row.id,name:row.name||row.nickname||'Employee',position:row.position,main:groups.scope(row),roleRevision:readRole(row.position)?.revision||0,employeeVersion:fingerprint(row),needsReview:!!saved&&saved.employeeVersion!==fingerprint(row),protected:!!admin(row),disabled:!!row.accountDisabled||!!row.accountStatusPending,revision:saved?.revision||0,configured:!!saved,accounts,migrationNotice:saved?.migrationNotice||'',currentAccounts:saved?.accounts||roleAccounts.accounts(row,known,{admin:admin(row)}),rules:saved?.rules||[],featureKeys,inheritedAccounts:defaults,roleDefaults:Object.fromEntries(registry.map(feature=>[feature.key,featureKeys.includes(feature.key)&&roleDefault(row,feature.key)])),updatedBy:saved?.updatedBy||'',updatedAt:saved?.updatedAt||''};
+  return {id:row.id,name:row.name||row.nickname||'Employee',position:row.position,main:groups.scope(row),roleRevision:readRole(row.position)?.revision||0,employeeVersion:fingerprint(row),needsReview:!!saved&&saved.employeeVersion!==fingerprint(row),protected:!!admin(row),disabled:!!row.accountDisabled||!!row.accountStatusPending,revision:saved?.revision||0,configured:!!saved,accounts,migrationNotice:saved?.migrationNotice||'',currentAccounts:stationScopes(row)||saved?.accounts||roleAccounts.accounts(row,known,{admin:admin(row)}),rules:saved?.rules||[],featureKeys,inheritedAccounts:defaults,roleDefaults:Object.fromEntries(registry.map(feature=>[feature.key,featureKeys.includes(feature.key)&&roleDefault(row,feature.key)])),updatedBy:saved?.updatedBy||'',updatedAt:saved?.updatedAt||''};
  }
  function view(){return {registryVersion:VERSION,features:registry,roles:positions.selectablePositions,accounts:directory(),employees:people().map(row=>({id:row.id,name:row.name||row.nickname||'',position:row.position,station:row.station,account:row.account,protected:!!admin(row),disabled:!!row.accountDisabled||!!row.accountStatusPending}))};}
  const save=db.transaction((body,actor)=>{
