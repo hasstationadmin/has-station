@@ -25,3 +25,8 @@
 
 [data-role-preview-active] :is(.guided-tour-card button,.guided-tour-replay){pointer-events:auto!important}
 [data-role-preview-active].finance-page :is(.finance-account-row,.finance-station,.finance-week-button,.finance-report-tabs button,.finance-download,.finance-text-button,.finance-dialog-close,[data-finance-filter],[data-month-step],#finance-week-all,#finance-account-search,#finance-month){pointer-events:auto!important}
+
+[data-home-role-preview~="management"] :is([data-report-access], [data-finance-nav], [data-department], [data-employee-nav], #profile-admin-nav, .home-report-panel, [data-mobile-module="reports"], a[href="/employee"], a[href="/employees"], a[href="/finance"], a[href="/admin"], a[href="/hr"], a[href="/QA"], a[href="/qa"]),
+[data-home-role-preview~="form"] :is(a[href="/has-form"], a[href^="/has-form?"], a[href="/request"]) {
+  display: none !important;
+}

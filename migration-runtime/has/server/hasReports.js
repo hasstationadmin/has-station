@@ -137,7 +137,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,liveHe
   apply(model,body.values||{});calculate(model.cells);
   const at=new Date().toISOString(),name=ctx.employee.nickname||ctx.employee.name||ctx.employee.position;
   const history=[...(latest.history||[]),{at,name,action,cells:[...new Set([...entries.map(([a])=>a),...Object.keys(formats)])]}].slice(-30);
-  const data={formats:{...latest.formats,...formats},cleared:latest.cleared||false,revision:latest.revision+1,layoutRevision:latest.layoutRevision||0,extraRows:latest.extraRows||{},values:{...latest.values,...hoursValues(model),...body.values},updatedAt:at,updatedBy:name,history};
+  const data={...latest,formats:{...latest.formats,...formats},cleared:latest.cleared||false,revision:latest.revision+1,layoutRevision:latest.layoutRevision||0,extraRows:latest.extraRows||{},values:{...latest.values,...hoursValues(model),...body.values},updatedAt:at,updatedBy:name,history};
   db.prepare('INSERT OR REPLACE INTO has_reports VALUES(?,?,?,?)').run(key(ctx.scope),model.kind,model.month,JSON.stringify(data));return data;
  })();live.publish(ctx.scope,model.kind,model.month);return saved;};
  app.post('/has-report-api/:kind/:month',handler(async(req,res)=>{const {ctx,model}=await build(req);res.json(write(ctx,model,req.reportUser,req.body));}));

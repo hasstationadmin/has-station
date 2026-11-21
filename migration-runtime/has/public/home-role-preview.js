@@ -47,7 +47,11 @@
   }
   setActive(active);
 
+  const frontlineRoles = new Set(['Agent', 'Lead', 'Supervisor']);
+  const managementPages = /^(?:admin|hr|employees?|qa|reports?|has-report(?:-dashboard)?|finance(?:-report-center|\/report-center)?)$/i;
   function permitsPage(destination, url, role) {
+    if (frontlineRoles.has(role) && managementPages.test(destination)) return false;
+    if (['Agent', 'Lead'].includes(role) && /^(?:has-form|request|my-approvals)$/i.test(destination)) return false;
     const rule = pageRules[destination];
     if (rule?.restricted && !rule.roles.includes(role)) return false;
     if (destination === 'has-pbb' && hidden.has('pbb')) return false;
@@ -129,6 +133,12 @@
       if (!report || !['da','wwh','recharge','dashboard','hrSafety','expense','terrific','incident','investigation','cos','paf','discussion'].some(key => permissions['report.' + key])) hidden.add('report');
       if (hidden.has('report') || permissions['home.reports'] === false) hidden.add('reports');
       if (permissions['admin.access']===false || permissions['admin.access']!==true&&!['Supervisor', 'Business Manager'].includes(role)) hidden.add('admin');
+      if (frontlineRoles.has(role)) {
+        hidden.add('management');
+        if (role === 'Supervisor') hidden.delete('form');
+        else hidden.add('form');
+        if (hidden.has('form')) hidden.add('approvals');
+      }
       notice.textContent = 'Preview as ' + displayName + (hidden.has('home') ? ' · Home access restricted' : hidden.has('account') ? ' · Account unavailable for this role' : ' · Read-only page preview');
     }
     setActive(Boolean(preview));

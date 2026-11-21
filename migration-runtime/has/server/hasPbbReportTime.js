@@ -1,12 +1,20 @@
 const {valid}=require('../public/has-pbb-time');
 const normalize=value=>String(value??'').replace(/\s/g,'').toUpperCase();
 // Match the saved DA flight within its date block, including inserted rows.
-function flightTimeCell(model,values,record){
+function flightTimeCell(model,values,record,fromDaSchedule=false){
  const block=model.days.find(day=>day.day===Number(record.date.slice(8,10)));
  if(!block)throw Error('The flight date is outside the DA month.');
  const rows=[];for(let row=block.start;row<=block.end;row++)if(normalize(values['C'+row]??model.cells['C'+row]?.value)===normalize(record.flightNo))rows.push(row);
  if(rows.length!==1)throw Error(rows.length?'Multiple matching DA flight rows. Review the flight numbers.':'No matching flight row in DA. Add the flight to its date first.');
- return (record.type==='departure'?'H':'F')+rows[0];
+ const row=rows[0];
+ if(!fromDaSchedule)return (record.type==='departure'?'H':'F')+row;
+ const value=address=>values[address]??model.cells[address]?.value;
+ const arrival=normalize(value('E'+row))!=='';
+ const departure=normalize(value('G'+row))!=='';
+ if(arrival===departure)throw Error('Set either STA or STD on the matching DA flight row.');
+ const cell=(departure?'H':'F')+row;
+ if(!model.cells[cell]?.editable)throw Error('The matching DA time cell is not editable.');
+ return cell;
 }
 function createFlightTimeWriter({database,read,key,template,live}){
  return async (record,isCurrent=()=>true)=>{
@@ -18,13 +26,21 @@ function createFlightTimeWriter({database,read,key,template,live}){
    const result=database().transaction(()=>{
     if(!isCurrent())throw Error('Checklist changed before time synchronization.');
     const latest=read(scope,'da',month);if((latest.layoutRevision||0)!==(snapshot.layoutRevision||0))return null;
-    const cell=flightTimeCell(model,latest.values,record),source=record.id+':'+(record.resetToken||'')+':'+record.signatures.driver.at;
-    if(latest.pbbTimeSources?.[source])return {cell};
+    const source=record.id+':'+(record.resetToken||'')+':'+record.signatures.driver.at;
+    const previous=latest.pbbTimeSources?.[source];
+    if(previous)return {cell:previous.cell};
+    const cell=flightTimeCell(model,latest.values,record,true);
+    const field=cell.startsWith('H')?'ATD':'ATA';
+    const movement=JSON.stringify([record.date,normalize(record.flightNo),field]);
+    const signedAt=record.signatures.driver.at;
+    const signedTime=Date.parse(signedAt);
+    if(!Number.isFinite(signedTime))throw Error('A valid driver signature timestamp is required.');
+    if(signedTime<Date.parse(latest.pbbLatestSignatures?.[movement]))return {cell,superseded:true};
     const at=new Date().toISOString(),name=record.signatures.driver.name;
-    const data={...latest,revision:latest.revision+1,values:{...latest.values,[cell]:record.blockTime},updatedAt:at,updatedBy:name,pbbTimeSources:{...latest.pbbTimeSources,[source]:{cell,time:record.blockTime}},history:[...(latest.history||[]),{at,name,action:'Jet Bridge '+(record.type==='departure'?'Push Back Time → ATD':'Block Time → ATA'),cells:[cell]}].slice(-30)};
+    const data={...latest,revision:latest.revision+1,values:{...latest.values,[cell]:record.blockTime},updatedAt:at,updatedBy:name,pbbTimeSources:{...latest.pbbTimeSources,[source]:{cell,time:record.blockTime}},pbbLatestSignatures:{...latest.pbbLatestSignatures,[movement]:signedAt},history:[...(latest.history||[]),{at,name,action:'Jet Bridge time synced to '+(cell.startsWith('H')?'ATD':'ATA'),cells:[cell]}].slice(-30)};
     database().prepare('INSERT OR REPLACE INTO has_reports VALUES(?,?,?,?)').run(key(scope),'da',month,JSON.stringify(data));return {cell};
    })();
-   if(result){live.publish(scope,'da',month);return result;}
+   if(result){if(!result.superseded)live.publish(scope,'da',month);return result;}
   }
   throw Error('DA rows changed. Time synchronization will retry.');
  };
