@@ -31,6 +31,7 @@
      }card.append(actions);list.append(card);
     }content.append(list);
    }
+   if(new URLSearchParams(window.location?.search||'').get('open')==='emergency-notification'){const item=data.categories.flatMap(category=>category.items).find(item=>item.id==='emergency-notification');if(item){const selected=selectContent();if(selected!==null)await emergency(item,version,selected);}}
   }catch(error){if(version===generation)status.textContent=error.message;}
   async function emergency(item,version,selected){
    const data=await window.hasReportRequest('/checklist/emergency-notification/content');if(version!==generation||selected!==selection)return;

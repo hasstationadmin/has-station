@@ -1,10 +1,10 @@
 (() => {
  const status=document.getElementById('home-emergency-status'),contact=document.getElementById('home-emergency-contact'),list=document.getElementById('home-emergency-list'),scope=document.getElementById('home-emergency-scope');
  if(!status||!contact)return;
- const panel=status.closest('.home-emergency-panel');
+ const panel=status.closest('.home-emergency-panel'),setup=document.getElementById('home-emergency-setup');
  const preview=['127.0.0.1','localhost','[::1]'].includes(window.location?.hostname)&&new URLSearchParams(window.location.search).get('preview')==='1';
  let generation=0,context=window.hasReportContext;
- function clear(message){contact.hidden=true;list.replaceChildren();scope.textContent='';status.hidden=false;status.textContent=message;}
+ function clear(message){if(setup)setup.hidden=true;contact.hidden=true;list.replaceChildren();scope.textContent='';status.hidden=false;status.textContent=message;}
  async function refresh(){
   const current=++generation;
   panel.hidden=!context?.canChecklist||!!context.error;
@@ -15,7 +15,7 @@
    if(preview){const values=JSON.parse(localStorage.getItem('has-emergency-design')||'null');data={revision:values?1:0,contacts:values||{},scope:{station:'LAX',account:'MU'}};}
    else data=await window.hasReportRequest('/checklist/emergency-notification/content');
    if(current!==generation)return;
-   if(!data.revision){clear('Save your emergency contacts in Checklist to display all seven calls here.');return;}
+   if(!data.revision){clear('Emergency contacts have not been set up for this account.');if(setup)setup.hidden=data.canEdit!==true;return;}
    const model=window.emergencyNotification,contacts=model.normalize({...data.values,...data.contacts},data.directory);
    for(const call of model.calls){
     const row=document.createElement('li');row.dataset.call=String(call.number);
