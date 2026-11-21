@@ -57,7 +57,7 @@
     const accountScript = document.createElement('script'); accountScript.src = '/flight-account.js?v=20261109-role-account-scope';
     const inboxScript = document.createElement('script'); inboxScript.src = '/request-inbox.js?v=20261031-report-time';
     accountScript.async = false; inboxScript.async = false;
-    accountScript.onload = () => { const accessScript = document.createElement('script'); accessScript.src = '/has-report-access.js?v=20261109-report-account'; document.head.append(accessScript); };
+    accountScript.onload = () => { const accessScript = document.createElement('script'); accessScript.src = '/has-report-access.js?v=20261121-safety-checklist'; document.head.append(accessScript); };
     document.head.append(accountScript, inboxScript);
   } else {
     const login = document.createElement('a'); login.href = '/login.html'; login.className = 'home-sign-in'; login.textContent = 'Sign in'; document.getElementById('flight-account').append(login);

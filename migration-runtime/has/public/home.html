@@ -11,7 +11,7 @@
   <meta name="theme-color" content="#dceaff">
   <title>Home · Hallmark Aviation Services</title>
   <meta name="description" content="Your Hallmark workspace. People, operations, and everything you need for a seamless day.">
-  <link rel="stylesheet" href="/home.css?v=20261109-seamless-hero-fade">
+  <link rel="stylesheet" href="/home.css?v=20261121-checklist-20261109-seamless-hero-fade">
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script defer src="/__/firebase/init.js"></script>
@@ -19,11 +19,11 @@
   <script defer src="/employee-profile-api.js?v=20261026-avatar-crop"></script>
   <script defer src="/employee-sidebar-art.js?v=20261030-glass-clean-routes"></script>
   <script defer src="/info-access.js?v=20261030-resources"></script>
-  <script defer src="/home.js?v=20261110-permission-visibility"></script>
+  <script defer src="/home.js?v=20261121-checklist-20261110-permission-visibility"></script>
   <script defer src="/home-flight-config.js?v=20261109-green-blue-cards"></script>
   <script defer src="/emergency-notification-model.js?v=20261030-calls"></script>
   <script defer src="/home-emergency.js?v=20261030-phone-right"></script>
-<script defer src="/department-access.js?v=20261112-employee-nav"></script><link rel="stylesheet" href="/has/page-permissions.css?v=workspace"><script defer src="/has/page-permissions.js?v=role-preview"></script><meta name="apple-mobile-web-app-title" content="HAS-Station"><link rel="icon" type="image/png" sizes="32x32" href="/assets/station-icons/has-station-fullbleed-v3-32.png"><link rel="apple-touch-icon" sizes="180x180" href="/assets/station-icons/has-station-fullbleed-v3-180.png"><link rel="stylesheet" href="/home-flight-config.css?v=20261109-no-aircraft-shadow"><style>@media(min-width:1151px){.home-page .home-panels:has(.home-flight-panel:not([hidden])){grid-template-columns:1.2fr .9fr 1.05fr}}</style><link rel="stylesheet" href="/home-mobile.css?v=20261111-globe-lower"><script defer src="/home-mobile.js?v=20261121-pbb-report"></script><link rel="stylesheet" href="/home-role-preview.css?v=20261120-role-menu-v1"><script defer src="/home-role-preview.js?v=20261120-role-menu-v1"></script><link rel="stylesheet" href="/guided-tour.css?v=20261112-controls"><script defer src="/guided-tour.js?v=20261112-controls"></script><script defer src="/workspace-account-tour.js?v=20261112-multiple-accounts"></script></head>
+<script defer src="/department-access.js?v=20261112-employee-nav"></script><link rel="stylesheet" href="/has/page-permissions.css?v=workspace"><script defer src="/has/page-permissions.js?v=role-preview"></script><meta name="apple-mobile-web-app-title" content="HAS-Station"><link rel="icon" type="image/png" sizes="32x32" href="/assets/station-icons/has-station-fullbleed-v3-32.png"><link rel="apple-touch-icon" sizes="180x180" href="/assets/station-icons/has-station-fullbleed-v3-180.png"><link rel="stylesheet" href="/home-flight-config.css?v=20261109-no-aircraft-shadow"><style>@media(min-width:1151px){.home-page .home-panels:has(.home-flight-panel:not([hidden])){grid-template-columns:1.2fr .9fr 1.05fr}}</style><link rel="stylesheet" href="/home-mobile.css?v=20261111-globe-lower"><script defer src="/home-mobile.js?v=20261121-safety-checklist"></script><link rel="stylesheet" href="/home-role-preview.css?v=20261120-role-menu-v1"><script defer src="/home-role-preview.js?v=20261120-role-menu-v1"></script><link rel="stylesheet" href="/guided-tour.css?v=20261112-controls"><script defer src="/guided-tour.js?v=20261112-controls"></script><script defer src="/workspace-account-tour.js?v=20261112-multiple-accounts"></script></head>
 <body data-workspace-page="home" data-permission-pending class="home-page">
   <div class="app-frame">
     <header class="home-topbar profile-topbar">
@@ -55,6 +55,7 @@
         <a href="/schedule" data-schedule-nav hidden><span class="art-icon icon-schedule" aria-hidden="true"></span><span>Schedule</span></a>
         <a href="/admin" id="profile-admin-nav" hidden><span class="art-icon icon-profile" aria-hidden="true"></span><span>Admin</span></a>
         <a href="/has-report" data-report-access hidden><span class="art-icon icon-report" aria-hidden="true"></span><span>Report</span></a>
+        <a href="/has-checklist" data-checklist-access hidden><span class="art-icon icon-checklist" aria-hidden="true"></span><span>Checklist</span></a>
         <a href="/has-form"><span class="art-icon icon-request" aria-hidden="true"></span><span>Request</span></a>
         <a href="https://has-station.com/has-pbb.html" data-pbb-nav><span class="art-icon icon-bridge" aria-hidden="true"></span><span>PBB</span></a>
         

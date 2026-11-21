@@ -6,7 +6,7 @@ const rolePolicy=require('../public/employee-permissions');
 const roleAccounts=require('./roleAccountAccess');
 const crypto=require('node:crypto');
 const fs=require('node:fs'),path=require('node:path');
-const VERSION='20261112-employee-directory';
+const VERSION='20261121-safety-checklist';
 const feature=(key,label,group,legacyKey,description='View and edit in the selected account')=>({key,label,group,legacyKey,description});
 const registry=[
  feature('employee.access','Employee','Employee',null,'Search your own profile and strictly lower-ranked employees across accounts; edit lower-ranked profile details and PBB settings. No permission management.'),
@@ -34,7 +34,7 @@ const registry=[
  feature('pbb.access','PBB checklist','PBB / Operations',null,'Use checklists; valid driver qualification is still required'),
  feature('pbb.dashboard','PBB dashboard','PBB / Operations',null,'View checklist records and PDFs in the selected account'),
  feature('pbb.configure','PBB flight configuration','PBB / Operations',null,'Change flight configuration only within the selected account'),
- feature('checklist.supervisor','Emergency procedure','PBB / Operations','checklist.supervisor'),
+ feature('checklist.supervisor','View & Edit','Checklist','checklist.supervisor','View Bomb Threat Checklist, Emergency Procedure Notification and Incident / Occurrence Report Package; edit emergency contacts'),
  feature('admin.access','View','Admin',null,'View employee information within authorized accounts'),
  {...feature('admin.operate','Operate','Admin',null,'Manage employees within existing reporting-line and title restrictions; permission delegation requires a higher title and is limited to permissions the manager holds'),requires:['admin.access']}
 ];
