@@ -1,11 +1,13 @@
 (() => {
  const status=document.getElementById('home-emergency-status'),contact=document.getElementById('home-emergency-contact'),list=document.getElementById('home-emergency-list'),scope=document.getElementById('home-emergency-scope');
  if(!status||!contact)return;
+ const panel=status.closest('.home-emergency-panel');
  const preview=['127.0.0.1','localhost','[::1]'].includes(window.location?.hostname)&&new URLSearchParams(window.location.search).get('preview')==='1';
  let generation=0,context=window.hasReportContext;
  function clear(message){contact.hidden=true;list.replaceChildren();scope.textContent='';status.hidden=false;status.textContent=message;}
  async function refresh(){
   const current=++generation;
+  panel.hidden=!context?.canChecklist||!!context.error;
   if(!context?.canChecklist||context.error){clear(context?.error?'Sign in to view your account’s emergency contact.':'Emergency contact is unavailable for your account.');return;}
   clear('Loading emergency contact…');
   try{
@@ -24,7 +26,7 @@
     const phone=document.createElement('a'),number=String(contacts[call.phone]||'').trim();phone.className='home-emergency-phone';phone.textContent=number||'Phone not set';phone.setAttribute('aria-label',call.ordinal+' call '+call.title+' phone number');if(/^[+\d() .-]+$/.test(number))phone.href='tel:'+number.replace(/[^+\d]/g,'');row.append(phone);list.append(row);
    }
    scope.textContent=data.scope.station+' / '+data.scope.account;status.hidden=true;contact.hidden=false;
-  }catch{if(current===generation)clear('Unable to load the emergency contact. Open Checklist to view the procedure.');}
+  }catch(error){if(current===generation){if(error.status===403)panel.hidden=true;clear('Unable to load the emergency contact. Open Checklist to view the procedure.');}}
  }
  window.addEventListener('has-report-context',event=>{context=event.detail;refresh();});
  window.addEventListener('focus',()=>{if(context?.canChecklist)refresh();});

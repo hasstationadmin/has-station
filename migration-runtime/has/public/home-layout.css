@@ -1,0 +1,39 @@
+/* Desktop home: Emergency, Flight Configuration, then To-do above Report. */
+.home-side-panels{display:grid;gap:22px;align-content:start;min-width:0}
+.home-side-panels:not(:has(>.glass-panel:not([hidden]))){display:none}
+.home-side-panels>.glass-panel{min-width:0;width:100%;margin:0}
+@media(min-width:761px){
+ .home-page .home-panels{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:22px}
+ .home-page .home-panels>.glass-panel{grid-column:auto;min-width:0;margin:0}
+ .home-page .home-panels:has(>.home-emergency-panel:not([hidden])):has(>.home-flight-panel:not([hidden])),
+ .home-page .home-panels:has(>.home-emergency-panel:not([hidden])):has(>.home-side-panels>.glass-panel:not([hidden])),
+ .home-page .home-panels:has(>.home-flight-panel:not([hidden])):has(>.home-side-panels>.glass-panel:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .home-page #home-flight-panel{max-height:none;min-height:560px}
+ .home-page #home-flight-panel #home-flight-form,.home-page #home-flight-panel #home-flight-pairs{flex:none}
+ .home-page #home-flight-panel #home-flight-pairs,.home-page #home-flight-panel .home-flight-pair{align-content:start}
+ .home-page .home-emergency-panel{min-height:560px;container-type:normal}
+ .home-page .home-side-panels .home-tasks-panel{min-height:250px}
+ .home-page .home-side-panels .home-report-panel{min-height:250px}
+}
+@media(min-width:1151px){
+ .home-page .home-panels:has(>.home-emergency-panel:not([hidden])):has(>.home-flight-panel:not([hidden])):has(>.home-side-panels>.glass-panel:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1fr)}
+}
+@media(min-width:761px) and (max-width:1150px){
+ .home-page .home-panels:has(>.home-emergency-panel:not([hidden])):has(>.home-flight-panel:not([hidden]))>.home-side-panels{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .home-page .mobile-home-bottom-nav:has([data-mobile-view="emergency"]:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}
+ .home-page .mobile-home-bottom-nav>a{min-width:0;font-size:11px}
+ .home-page .home-side-panels{grid-template-columns:minmax(0,1fr)}
+ .home-page.mobile-home-workspace-open .home-emergency-panel{display:none!important}
+ .home-page.mobile-home-emergency-open .mobile-home-dashboard,.home-page.mobile-home-emergency-open .mobile-home-workspace{display:none!important}
+ .home-page.mobile-home-emergency-open .home-panels{display:grid;grid-template-columns:minmax(0,1fr);margin-top:12px}
+ .home-page.mobile-home-emergency-open .home-panels>.home-flight-panel,.home-page.mobile-home-emergency-open .home-side-panels{display:none!important}
+ .home-page.mobile-home-emergency-open .home-emergency-panel{grid-column:auto;min-width:0;min-height:0;padding:22px 18px;border-radius:22px}
+ .home-page.mobile-home-emergency-open .home-emergency-panel .panel-heading h2{font-size:20px}
+ .home-page.mobile-home-emergency-open .home-main{padding-bottom:120px}
+ .home-page.mobile-home-emergency-open .home-emergency-list>li{grid-template-columns:minmax(0,1fr);gap:6px}
+ .home-page.mobile-home-emergency-open .home-emergency-call-heading{grid-template-columns:60px minmax(0,1fr)}
+ .home-page.mobile-home-emergency-open .home-emergency-person{margin-left:70px}
+ .home-page.mobile-home-emergency-open .home-emergency-list>li .home-emergency-phone{grid-column:1;grid-row:auto;justify-self:start;margin-left:70px;text-align:left;max-width:100%}
+}
