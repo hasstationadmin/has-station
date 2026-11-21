@@ -15,8 +15,8 @@ async function exportPdf(values={},scope={}){
  y=paragraph('All BMs must update all information as part of the HAS audit.',42,y,528,10,bold)-12;
  y=paragraph('For Duty Manager / Supervisor / Customer Agents on duty',42,y,528,10,bold)-16;
  const contacts=model.normalize(values);
- for(const call of model.calls){const titleLines=wrap(call.ordinal+' CALL: '+call.title,528,10,bold),nameLines=call.name?wrap('Name: '+(contacts[call.name]||'____________________________'),528):[],phoneLines=wrap('Phone: '+(contacts[call.phone]||'____________________________'),528);const height=(titleLines.length+nameLines.length+phoneLines.length)*14+15;if(y-height<110){header();}
-  y=paragraph(call.ordinal+' CALL: '+call.title,42,y,528,10,bold);if(call.name)y=paragraph('Name: '+(contacts[call.name]||'____________________________'),42,y,528);y=paragraph('Phone: '+(contacts[call.phone]||'____________________________'),42,y,528);page.drawLine({start:{x:42,y:y+5},end:{x:570,y:y+5},thickness:.6,color:line});y-=11;
+ for(const call of model.calls){const titleLines=wrap(call.ordinal+' CALL: '+model.titleFor(call,contacts),528,10,bold),nameLines=call.name?wrap('Name: '+(contacts[call.name]||'____________________________'),528):[],phoneLines=wrap('Phone: '+(contacts[call.phone]||'____________________________'),528);const height=(titleLines.length+nameLines.length+phoneLines.length)*14+15;if(y-height<110){header();}
+  y=paragraph(call.ordinal+' CALL: '+model.titleFor(call,contacts),42,y,528,10,bold);if(call.name)y=paragraph('Name: '+(contacts[call.name]||'____________________________'),42,y,528);y=paragraph('Phone: '+(contacts[call.phone]||'____________________________'),42,y,528);page.drawLine({start:{x:42,y:y+5},end:{x:570,y:y+5},thickness:.6,color:line});y-=11;
  }
  if(y<108)header();
  y=paragraph('8th  Debrief all employees involved: they are NOT to talk to any media, press, newspapers, or radio representatives.',42,y-2,528,10)-8;
