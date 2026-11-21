@@ -37,3 +37,7 @@
  .home-page.mobile-home-emergency-open .home-emergency-person{margin-left:70px}
  .home-page.mobile-home-emergency-open .home-emergency-list>li .home-emergency-phone{grid-column:1;grid-row:auto;justify-self:start;margin-left:70px;text-align:left;max-width:100%}
 }
+
+.home-emergency-reminders{margin-top:18px;padding-top:14px;border-top:1px solid #cbdcf080;color:#5778a3;font-size:12px;line-height:1.8;overflow-wrap:anywhere}
+.home-emergency-reminders p{margin:0 0 14px}
+.home-emergency-reminders p:last-child{margin-bottom:0}
