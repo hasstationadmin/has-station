@@ -11,7 +11,7 @@
    const membership=memberships[index],slot=el('div',undefined,'employee-account-slot');
    const assigned=Boolean(membership?.station&&membership?.account);
    slot.classList.toggle('is-unassigned',!assigned);
-   slot.append(el('dt',label),el('dd',assigned?membership.station+' / '+membership.account:'Not assigned'));
+   slot.classList.toggle('is-main',index===0);const title=el('dt'),number=el('span',String(index+1).padStart(2,'0'),'employee-account-order');title.append(el('span',label),number);const value=el('dd');if(assigned)value.append(el('span',membership.station,'employee-account-station'),document.createTextNode(' / '),el('strong',membership.account,'employee-account-code'));else value.append(el('span','+','employee-account-empty-icon'),el('span','Not assigned'));slot.append(title,value);
    accounts.append(slot);
   }
   heading.append(accounts);

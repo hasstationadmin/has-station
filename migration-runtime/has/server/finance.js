@@ -26,15 +26,7 @@ function registerFinance(app,{employees,profiles,authenticate,reports,revisionSe
  const user=req=>String(req.financeUser?.email||req.reportUser?.email||'').trim().toLowerCase();
  function authorization(user){
   if(owners.isOwner(user))return {canAccess:true,canManage:true,stations:null,operationScopes:null};
-  const employee=profiles?.linked(user);
-  if(!employee||employee.accountDisabled)return {canAccess:false,canManage:false,stations:[]};
-  const operationScopes=require('./personalAccess').scopes(employee,'finance.operate')||[];
-  if(normalize(employee.position)==='Accounts Receivable')return {canAccess:true,canManage:operationScopes.length>0,stations:null,accounts:null,operationScopes};
-  if(!(require('./personalAccess').configured(employee)?require('./personalAccess').scopes(employee,'finance.access')?.length:financeLeadership.has(normalize(employee.position))))return {canAccess:false,canManage:false,stations:[]};
-  const known=catalogFrom(employees).flatMap(station=>station.accounts.map(account=>({station:station.code,account:account.code})));
-  const stations=[...new Set(accountAccess(employee,known).map(scope=>scope.station))].sort();
-  const personalScopes=require('./personalAccess').scopes(employee,'finance.access');
-  return {canAccess:true,canManage:operationScopes.length>0,stations,accounts:personalScopes,operationScopes};
+  return {canAccess:false,canManage:false,stations:[],accounts:[],operationScopes:[]};
  }
  const canOperate=(req,scope)=>req.financeAccess.operationScopes===null||req.financeAccess.operationScopes?.some(value=>value.station===scope.station&&value.account===scope.account)===true;
  const requireOperate=(req,scope)=>{if(!canOperate(req,scope))fail('Finance Operate permission is required for this account.',403);};

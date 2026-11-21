@@ -16,3 +16,21 @@
 @media(max-width:620px){.employee-assignment-dialog{padding:14px}.employee-assignment-workbench{grid-template-columns:1fr}.employee-assignment-pool label select{font-size:16px}.employee-assignment-dialog footer{position:sticky;bottom:0;padding:10px 0 0;background:#eef5ff}}
 
 .employee-tutorial-footer{padding:14px 4px 0}.employee-tutorial-footer .guided-tour-replay{width:auto;min-height:32px;margin:0;padding:4px 0;border:0;border-radius:0;background:none;color:#426f9d;text-decoration:underline;text-underline-offset:3px}
+
+/* Clear account hierarchy in the employee profile. */
+.employee-account-slots{max-width:620px;gap:12px;margin:20px auto 0;text-align:left}
+.employee-account-slot{position:relative;min-height:108px;padding:16px 18px;border:1px solid #d3e3f7;border-radius:17px;background:linear-gradient(145deg,#ffffffed,#edf5ffb8);box-shadow:inset 0 1px #fff,0 5px 15px #4c79a908}
+.employee-account-slot.is-main{border-color:#9cc4f8;background:linear-gradient(140deg,#e4f1ff,#f4f9ff)}
+.employee-account-slot dt{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#5b7ca5;font-size:10px;font-weight:650;letter-spacing:.35px}
+.employee-account-order{font-size:10px;color:#9bb3cf;font-variant-numeric:tabular-nums}
+.employee-account-slot.is-main .employee-account-order{color:#4386d9}
+.employee-account-slot dd{display:flex;align-items:center;gap:7px;margin:14px 0 0;color:#8ba4bf;font-size:10px;line-height:1.2}
+.employee-account-station{display:inline-flex;align-items:center;padding:5px 7px;border:1px solid #d1e4fb;border-radius:7px;background:#ffffffad;color:#4f7cae;font-size:11px;font-weight:650;letter-spacing:.6px}
+.employee-account-code{color:#245b96;font-size:23px;line-height:1.1;font-weight:750;letter-spacing:-.4px}
+.employee-account-slot.is-main .employee-account-code{color:#176bca}
+.employee-account-slot.is-unassigned{border-style:dashed;border-color:#d0deee;background:#f6f9fd8c;box-shadow:none}
+.employee-account-slot.is-unassigned dd{gap:8px;font-size:11px;color:#91a5bd;font-weight:400}
+.employee-account-empty-icon{display:grid;place-items:center;width:23px;height:23px;border:1px dashed #c5d5e7;border-radius:7px;font-size:17px;color:#9db2cb}
+.employee-assign-accounts{margin-top:15px;padding:10px 16px;background:#f8fbff;box-shadow:0 3px 8px #4d78a708}
+@media(max-width:600px){.employee-account-slots{gap:8px}.employee-account-slot{padding:13px 10px;min-height:96px}.employee-account-slot dt{font-size:9px;gap:4px}.employee-account-slot dd{gap:4px}.employee-account-code{font-size:19px}.employee-account-station{padding:4px;font-size:10px}.employee-account-order{display:none}}
+@media(max-width:420px){.employee-account-slots{grid-template-columns:minmax(0,1fr)}.employee-account-slot{display:flex;align-items:center;justify-content:space-between;gap:15px;min-height:65px;padding:12px 15px}.employee-account-slot dt{font-size:11px}.employee-account-slot dd{margin:0}.employee-account-slot.is-unassigned dd{font-size:11px}}

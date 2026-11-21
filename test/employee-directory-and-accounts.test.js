@@ -24,7 +24,7 @@ test('Employee directory, existing sign-in account assignment and independent re
  const call=(path,{as='owner',body,preview=false}={})=>fetch('http://127.0.0.1:'+server.address().port+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+as,'Content-Type':'application/json',...(preview?{'X-Test-Preview':'1'}:{})},...(body?{body:JSON.stringify(body)}:{})});
  const grant=(id,scope,rules)=>{const state=access.state(id);return access.save({id,registryVersion:personal.VERSION,revision:state.revision,employeeVersion:state.employeeVersion,accounts:[scope],rules:rules.map(([feature,effect])=>({...scope,feature,effect}))},{uid:'owner',email:'lake@mu.com'});};
  try{
-  assert.equal((await call('/employee-api/people',{as:'manager'})).status,403);
+  assert.equal((await call('/employee-api/people',{as:'manager'})).status,200);
   grant('manager',three,[['employee.access','allow']]);
   const search=async q=>(await (await call('/employee-api/people?q='+q,{as:'manager'})).json()).people.map(e=>e.id);
   assert.deepEqual(await search('peer'),[]);assert.deepEqual(await search('higher'),[]);assert.deepEqual(await search('manager'),['manager']);assert.deepEqual(await search('cross'),['cross']);

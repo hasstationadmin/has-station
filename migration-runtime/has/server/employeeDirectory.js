@@ -2,12 +2,13 @@ const positions=require('../public/employee-positions'),model=require('../public
 const groups=require('../public/employee-account-groups'),organization=require('./employeeOrganization');
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const profileFields=['name','nickname','companyEmail'],pbbFields=['pbbId','pbbExpiry','pbbMscId','pbbMscExpiry'];
+function canViewEmployeeDirectory(user,me){if(!me||me.accountDisabled||me.accountStatusPending)return false;if(owners.isOwner(user))return true;const role=positions.normalize(me.position),stationRoles=positions.groups[0].positions,index=stationRoles.indexOf(role);if(index<0||index>stationRoles.indexOf('Supervisor'))return false;const scopes=personal.scopes(me,'employee.access');return scopes===null?personal.roleDefault(me,'employee.access'):scopes.length>0;}
 function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange=()=>{}}){
  const db=employees.db,people=()=>((employees.getAll||employees.get).call(employees).employees||[]).filter(row=>!row.mergedInto&&row.name);
  db.exec('CREATE TABLE IF NOT EXISTS employee_directory_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,employee_id TEXT NOT NULL,actor TEXT NOT NULL,at TEXT NOT NULL,changes TEXT NOT NULL)');
  const {choices}=require('./newAccessExistingAccounts').createExistingAccountAssignments({employees,profiles});
  const actor=user=>profiles?.linked(user)||(user.email?people().find(row=>String(row.loginId||'').toLowerCase()===String(user.email).toLowerCase()):null);
- const enabled=(user,me)=>Boolean(me&&!me.accountDisabled&&(owners.isOwner(user)||personal.scopes(me,'employee.access')?.length));
+ const enabled=canViewEmployeeDirectory;
  const lower=(me,row)=>{if(!me||!row||positions.same(me.position,row.position))return false;const a=model.rank(me.position),b=model.rank(row.position);if(a>=0&&b>=0)return a<b;return model.descendants(me.id,require('./employeeOrganization').organizationRows(employees)).has(row.id);};
  const visible=(me,row)=>row.id===me.id||lower(me,row);
  const editable=(user,me,row)=>!user.previewEmployeeId&&row.id!==me.id&&lower(me,row)&&!owners.isOwner(row.loginId)&&!require('./employees').ADMIN_EMAILS.has(String(row.loginId||'').toLowerCase());
@@ -91,4 +92,4 @@ function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange
  }));
  return {lower,visible};
 }
-module.exports={registerEmployeeDirectory};
+module.exports={registerEmployeeDirectory,canViewEmployeeDirectory};

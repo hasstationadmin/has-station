@@ -6,10 +6,10 @@ const rolePolicy=require('../public/employee-permissions');
 const roleAccounts=require('./roleAccountAccess');
 const crypto=require('node:crypto');
 const fs=require('node:fs'),path=require('node:path');
-const VERSION='20261121-safety-checklist';
+const VERSION='20261121-finance-owner-employee-defaults';
 const feature=(key,label,group,legacyKey,description='View and edit in the selected account')=>({key,label,group,legacyKey,description});
 const registry=[
- feature('employee.access','Employee','Employee',null,'Search your own profile and strictly lower-ranked employees across accounts; edit lower-ranked profile details and PBB settings. No permission management.'),
+ feature('employee.access','Employee','Employee',null,'Supervisor and above: view your own profile and lower-ranked employees; existing profile editing and assignment restrictions remain.'),
  {...feature('admin.profileEdit','Edit profile','Admin',null,'Edit profiles within existing title and reporting-line restrictions'),requires:['admin.access','admin.operate']},
  {...feature('security.resetPassword','Reset password','Security',null,'Send a Firebase password reset email for a lower-ranked employee in the authorized account'),requires:['admin.access']},
  {...feature('security.resetPasskey','Reset passkey','Security',null,'System owner only; cannot be delegated through roles or personal grants'),ownerOnly:true},
@@ -29,8 +29,8 @@ const registry=[
  feature('request.review','Assigned approvals','Request',null,'Review assigned approval steps only; existing approver and workflow restrictions still apply'),
  feature('qa.access','View','QA',null,'View QA records and download PDFs in the selected account'),
  {...feature('qa.operate','Operate','QA',null,'Manage QA account visibility within the authorized accounts'),requires:['qa.access']},
- feature('finance.access','View','Finance',null,'View submissions and download attachments in the selected account'),
- {...feature('finance.operate','Operate','Finance',null,'Mark review status and manage report requirements in the selected account'),requires:['finance.access']},
+ {...feature('finance.access','View','Finance',null,'System owner only; other employees cannot access Finance'),ownerOnly:true},
+ {...feature('finance.operate','Operate','Finance',null,'Mark review status and manage report requirements in the selected account'),requires:['finance.access'],ownerOnly:true},
  feature('pbb.access','PBB checklist','PBB / Operations',null,'Use checklists; valid driver qualification is still required'),
  feature('pbb.dashboard','PBB dashboard','PBB / Operations',null,'View checklist records and PDFs in the selected account'),
  feature('pbb.configure','PBB flight configuration','PBB / Operations',null,'Change flight configuration only within the selected account'),
@@ -47,6 +47,8 @@ const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});}
 const admin=row=>require('./employees').ADMIN_EMAILS.has(String(row?.loginId||'').trim().toLowerCase());
 function legacyDefault(row,key){
  const definition=byKey.get(key);if(!definition)return false;
+ if(definition.ownerOnly)return false;
+ if(key==='employee.access'){const role=positions.normalize(row?.position),stationRoles=positions.groups[0].positions;return stationRoles.indexOf(role)>=0&&stationRoles.indexOf(role)<=stationRoles.indexOf('Supervisor');}
  if(key==='admin.profileEdit')return ['Business Manager','Supervisor'].includes(positions.normalize(row?.position));
  if(key==='security.resetPassword')return positions.normalize(row?.position)==='Business Manager';
  if(key==='security.resetPasskey')return false;
@@ -55,7 +57,7 @@ function legacyDefault(row,key){
  const role=positions.normalize(row?.position),demo=String(row?.loginId||'').toLowerCase()==='demo@hm.com';
  return key==='pbb.access'||key==='request.review'?true:key==='pbb.dashboard'?role==='Business Manager'||demo:key==='pbb.configure'?['Supervisor','Business Manager'].includes(role):key==='qa.access'?role==='Quality Assurance Manager & Project Coordinator'||demo:key==='finance.access'?financeRoles.has(role):['admin.access','admin.operate'].includes(key)?['Business Manager','Supervisor'].includes(role):false;
 }
-const stationReadFeatures=new Set([...registry.filter(item=>item.group==='Report').map(item=>item.key),'pbb.access','pbb.dashboard','qa.access','checklist.supervisor','request.newAccess','request.review']);
+const stationReadFeatures=new Set([...registry.filter(item=>item.group==='Report').map(item=>item.key),'employee.access','pbb.access','pbb.dashboard','qa.access','checklist.supervisor','request.newAccess','request.review']);
 let active=null;
 function createPersonalAccess({employees,now=()=>new Date()}){
  const db=employees.db;
@@ -133,7 +135,7 @@ function createPersonalAccess({employees,now=()=>new Date()}){
   if(!Array.isArray(body.accounts)||body.accounts.length>2000||!Array.isArray(body.rules)||body.rules.length>20000)fail('Choose valid accounts and permission rules.');
   const known=directory(),seen=new Set(),accounts=[];
   for(const input of body.accounts){if(!input||typeof input.station!=='string'||typeof input.account!=='string')fail('Choose existing Station / Account pairs.');const scope=groups.scope(input),key=scopeKey(scope);if(!known.some(value=>groups.same(value,scope)))fail('Choose existing Station / Account pairs.');if(!seen.has(key)){seen.add(key);accounts.push(scope);}}
-  if(body.rules.some(rule=>byKey.get(rule.feature)?.ownerOnly&&rule.effect==='allow'))fail('Reset passkey is reserved to the system owner and cannot be delegated.',403);
+  const ownerRule=body.rules.find(rule=>byKey.get(rule.feature)?.ownerOnly&&rule.effect==='allow');if(ownerRule){const feature=byKey.get(ownerRule.feature);fail(feature.group+' '+feature.label+' is reserved to the system owner and cannot be delegated.',403);}
   const rules=[],ruleKeys=new Set();
   for(const input of body.rules){if(!input||!byKey.has(input.feature)||!['allow','deny'].includes(input.effect)||typeof input.station!=='string'||typeof input.account!=='string')fail('Choose registered permissions and a valid allow or deny setting.');const scope=groups.scope(input);if(!seen.has(scopeKey(scope)))fail('Permission rules must use an account in this employee’s access list.');const key=JSON.stringify([input.feature,scope.station,scope.account]);if(ruleKeys.has(key))fail('Choose one permission setting per feature and account.');ruleKeys.add(key);rules.push({...scope,feature:input.feature,effect:input.effect});}
   const inputAllowed=(key,scope)=>{const rule=rules.find(rule=>rule.feature===key&&groups.same(rule,scope));return rule?rule.effect==='allow':groups.memberships(row).some(account=>groups.same(account,scope))&&roleDefault(row,key);};
@@ -155,7 +157,7 @@ function createPersonalAccess({employees,now=()=>new Date()}){
   const role=positions.normalize(body.role);if(!positions.selectablePositions.includes(role))fail('Choose a valid role.');
   const before=readRole(role);if(!Number.isSafeInteger(body.revision)||body.revision!==(before?.revision||0))fail('Role defaults changed. Reload before saving.',409);
   if(!body.permissions||Array.isArray(body.permissions)||typeof body.permissions!=='object'||Object.entries(body.permissions).some(([key,value])=>!byKey.has(key)||typeof value!=='boolean'))fail('Choose registered role permissions.');
-  if(body.permissions['security.resetPasskey']===true)fail('Reset passkey cannot be assigned to a role.',403);
+  for(const feature of registry)if(feature.ownerOnly&&body.permissions[feature.key]===true)fail(feature.group+' '+feature.label+' cannot be assigned to a role.',403);
   const permissions=Object.fromEntries(registry.map(feature=>[feature.key,Object.hasOwn(body.permissions,feature.key)?body.permissions[feature.key]:before?before.permissions[feature.key]===true:legacyDefault({position:role},feature.key)]));
   for(const feature of registry)if(permissions[feature.key])for(const dependency of feature.requires||[])if(!permissions[dependency])fail(feature.group+' Operate also requires View.');
   const data={schemaVersion:1,permissions},revision=(before?.revision||0)+1,stamp=now().toISOString(),text=JSON.stringify(data);
