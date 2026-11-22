@@ -19,7 +19,6 @@
   const admin = sidebar.querySelector('#profile-admin-nav');
   const links = [
     ['/briefing', 'Briefing', 'briefing', 'data-briefing-nav hidden'],
-    ['/schedule', 'Schedule', 'schedule', 'data-schedule-nav hidden'],
     ['/has-report', 'Report', 'report', 'data-report-access hidden'],
     ['/has-form', 'Request', 'request', ''],
     ['https://has-station.com/has-pbb.html', 'PBB', 'bridge', 'data-pbb-nav'],
