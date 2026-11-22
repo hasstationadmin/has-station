@@ -173,7 +173,7 @@ closers.push(require('./has/server/notificationCenter').registerNotificationCent
 closers.push(require('./has/server/staffSchedule').registerStaffSchedule(app, options));
 closers.push(require('./has/server/uniformRequests').registerUniform(app, options));
 require('./has/server/newAccessRequests').registerNewAccess(app, options);
-const reports = require('./has/server/hasReports').registerHasReports(app, options); closers.push(reports); reports.startWheelchairMail();
+const reports = require('./has/server/hasReports').registerHasReports(app, { ...options, pbbDb }); closers.push(reports); reports.startWheelchairMail();
 closers.push(require('./has/server/finance').registerFinance(app, {...options,reports}));
 closers.push(require('./has/server/muReportSubmission').registerMuSubmissionPilot(app,{reports,employees}));
 require('./has/server/incidentReports').registerIncidentReports(app, options);

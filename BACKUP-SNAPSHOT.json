@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261122T215038489895Z",
+  "capturedAtUTC": "20261122T215139529095Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -598,7 +598,7 @@
     "migration-runtime/has/server/hasReportLayout.js": "cfaf7d2e1fdc95a5f24d10c8f6ef78482499a3f01f136420c40baf02befa002d",
     "migration-runtime/has/server/hasReportLive.js": "6750ab4b66f2c1d372ff83cf9d227c7a303d4bae96bf45c8ae04895e428e2c79",
     "migration-runtime/has/server/hasReportRows.js": "cc23098fe301314cb821b472f11d1097c9ca61c9d02f23659aa6ef97cb3b9a8f",
-    "migration-runtime/has/server/hasReports.js": "2e768d3f8a4f8e3fb8e1b91ec198d493018302384e11d26a907c9b844222a9b4",
+    "migration-runtime/has/server/hasReports.js": "69b5418a90be8a859830f8e509339a13429ff18de3adb279c5c5a9ce2958c4a8",
     "migration-runtime/has/server/hasWheelchairMail.js": "31ecd8e72fcda45bb43a63164fffcbb14dda25bc70d3f502c71992b49c02608e",
     "migration-runtime/has/server/hasWordReports.js": "39f51de111f48778512a10bc29848a021e00900cada8ea325f40c24cf1c8d118",
     "migration-runtime/has/server/incidentReports.js": "746eae7c311c3cca72fc2398f4e1bd1925373c1835a37bb465e660947165d60c",
@@ -732,7 +732,7 @@
     "server/role-permissions.js": "1af06a5da6c54141e6a762162457d0fcf0e61f0a4b6c52be181a803203a044c7",
     "server/security-mail.js": "feccafa4b7e2632dde53f31465ff09aa94184de16541d8675a4b6926528b3555",
     "server/security-policy.js": "5a80363a0ed8fa80a043c456008367b7bbb0201dc7ab872ec826c10884578809",
-    "server/station.js": "9fe4e6ccdc8520f831b371b0a5c8d499f8f33f0b2de140d0f550fe6c69a3ea6d",
+    "server/station.js": "fb4866bb824656dca01c1984e2bffcdbb5895eb0070f6ea141c8c720aeb2acb0",
     "server/totp.js": "6e6555452962bed7ed1e9a17819828c382f9451332301c44aa9bfb518e703981",
     "src/device-passkey-name.js": "6f3e249272d6e4b710e09ab5bcef46b1485319da3a8627ad9024c8c32416e93c",
     "src/portal-login.css": "bbeccd544ce1299c57bbc060a0348176123771f454d97013e9b8503110e411c7",
@@ -741,7 +741,7 @@
     "test/attendance-migration.test.js": "cf7bee5c6debc334217becbb76dfeeca052d74b210d8a695a02f41dd750f2c0e",
     "test/authentication.test.js": "f2678c3e6c4bdeb0eee668507a5ad78e7025848c9394b00ed954c5a235998d3d",
     "test/authenticator-migration.test.js": "e4f87e0899a46f0e7d7ac119f2e81c12d61879627e8415d39decebd57bdd36b7",
-    "test/da-config-flights.test.js": "a45b108da7d924e3f2844e857b61342f36cf7dc7c865f2fa758a14e46aa5d103",
+    "test/da-config-flights.test.js": "0f64ab9bda8cb0b2ef3f4886f66a334a80749277b73620f69e5716e03d10854c",
     "test/delegated-permissions.test.js": "dd056d8be82d54f7eaf2e6dca078c4a1039af8575935b26fc405faa98f54c044",
     "test/department-account-attachments.test.js": "22ad525eb8ac1fb034ac86e230ef6cc76e55f2d20c3edfb87fe454d0736caa5e",
     "test/department-role-access.test.js": "b658442211a882399d8089659ebbc550c86dae5e41608ba09b11fbc620ff850f",

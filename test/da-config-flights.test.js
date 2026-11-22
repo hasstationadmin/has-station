@@ -53,12 +53,13 @@ test('full day expands without overwriting data and writer syncs by movement typ
 });
 test('DA API returns persisted configured rows and concurrent openings do not duplicate flights',async()=>{
  const f=fixture(),employee={id:'sup',name:'Supervisor',position:'Supervisor',...scope,reportAdmin:true};
- const app=express(),reports=require('../migration-runtime/has/server/hasReports').registerHasReports(app,{employees:{db:f.db,get:()=>({accounts:[scope],employees:[employee]})},profiles:{linked:()=>employee},authenticate:async()=>({email:'lake@mu.com'}),reportDb:f.db});
+ const reportDb=new Database(':memory:');
+ const app=express(),reports=require('../migration-runtime/has/server/hasReports').registerHasReports(app,{employees:{db:reportDb,get:()=>({accounts:[scope],employees:[employee]})},profiles:{linked:()=>employee},authenticate:async()=>({email:'lake@mu.com'}),reportDb,pbbDb:f.db});
  const server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});
  try{
   const url='http://127.0.0.1:'+server.address().port+'/has-report-api/da/2026-11';
   const responses=await Promise.all([fetch(url),fetch(url)]);
   for(const response of responses){assert.equal(response.status,200);const data=await response.json();assert.equal(data.cells.C6.value,'MU583');assert.equal(data.cells.C7.value,'MU586');assert.equal(data.cells.E6.value,'');assert.equal(data.cells.G7.value,'');assert.equal(data.revision,1);}
   const response=await fetch(url);assert.equal((await response.json()).revision,1);
- }finally{reports.close();await new Promise(resolve=>server.close(resolve));f.db.close();}
+ }finally{reports.close();await new Promise(resolve=>server.close(resolve));reportDb.close();f.db.close();}
 });

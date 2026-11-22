@@ -47,7 +47,7 @@ async function template(kind,month,scope,extraRows={}){
  const accountCell=kind==='wwh'?'B1':'C4';cells[accountCell].value=scope.station+'/'+scope.account;cells[accountCell].editable=false;cells[accountCell].accountLocked=true;
  return {kind,month,rows,columns:wheelchair?16:columns,cells,days:kind==='da'?days(sheet):[],extraRows,merges:wheelchair?[...sheet.model.merges,'O4:P4']:sheet.model.merges,widths:Array.from({length:columns},(_,i)=>sheet.getColumn(i+1).width||12).concat(wheelchair?[12,12]:[]),hiddenColumns:Array.from({length:columns},(_,i)=>sheet.getColumn(i+1).hidden?i+1:0).filter(Boolean),heights:Array.from({length:rows},(_,i)=>sheet.getRow(i+1).height||20),sheetName:name,workbook};
 }
-function registerHasReports(app,{employees,profiles,authenticate,reportDb,liveHeartbeatMs}){
+function registerHasReports(app,{employees,profiles,authenticate,reportDb,pbbDb=employees.db,liveHeartbeatMs}){
  const {createReportTemplateCache,dataOnly}=require('./reportTemplateCache');
  const templateCache=createReportTemplateCache({load:template,version:kind=>{const stat=fs.statSync(path.join(templateDir,kind+'-2026.xlsx'));return stat.mtimeMs+':'+stat.size;}});
  const readTemplate=async(kind,...args)=>['da','wwh'].includes(kind)?templateCache.read(kind,...args):dataOnly(await template(kind,...args));
@@ -70,7 +70,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,liveHe
  const key=scope=>JSON.stringify([scope.station,scope.account]);
  const read=(scope,kind,month)=>{const row=database().prepare('SELECT data FROM has_reports WHERE scope=? AND kind=? AND month=?').get(key(scope),kind,month);const data=row?JSON.parse(row.data):{revision:0,values:{}};if(['da','wwh'].includes(kind))delete data.values[kind==='wwh'?'B1':'C4'];if(kind==='wwh')for(const [old,target] of [['A31','A32'],['A38','A39'],['A47','A48'],['A50','A51'],['A53','B54']]){const value=data.values[old];if(typeof value==='string'&&!data.values[target]&&!/^(?:ADDITIONAL\s+)?COMMENTS:\s*(?:NIL)?$/i.test(value.trim()))data.values[target]=value.replace(/^(?:ADDITIONAL\s+)?COMMENTS:\s*/i,'');}return data;};
  const live=require('./hasReportLive').createReportLive({context,read,heartbeatMs:liveHeartbeatMs});
- const ensureConfigFlights=require('./hasReportFlightConfig').createConfigFlightSync({pbbDatabase:employees.db,database,read,key,template:readTemplate,live});
+ const ensureConfigFlights=require('./hasReportFlightConfig').createConfigFlightSync({pbbDatabase:pbbDb,database,read,key,template:readTemplate,live});
  const daListeners=new Set(),publishReport=live.publish.bind(live);
  live.publish=(scope,kind,month)=>{publishReport(scope,kind,month);if(kind==='da')for(const listener of daListeners)Promise.resolve().then(()=>listener(scope,month)).catch(error=>console.error('DA PDF time update:',error.message));};
  const handler=fn=>async(req,res)=>{try{await fn(req,res);}catch(e){const infrastructure=['ENOENT','EACCES','EPERM','ENOTDIR'].includes(e.code)||String(e.code||'').startsWith('SQLITE_');if(infrastructure)console.error('HAS report request:',e);const status=infrastructure?503:e.status||400;if(status===503)res.set('Retry-After','30');res.status(status).json({error:infrastructure?'Reports are temporarily unavailable. Please retry later.':e.message});}};
