@@ -16,10 +16,12 @@ function flightTimeCell(model,values,record,fromDaSchedule=false){
  if(!model.cells[cell]?.editable)throw Error('The matching DA time cell is not editable.');
  return cell;
 }
-function createFlightTimeWriter({database,read,key,template,live}){
+function createFlightTimeWriter({database,read,key,template,live,ensureFlights=async()=>{}}){
  return async (record,isCurrent=()=>true)=>{
   if(!valid(record.blockTime)||!record.signatures?.driver)throw Error('A signed driver time is required.');
   const scope={station:record.station,account:record.account},month=record.date.slice(0,7);
+  if(!isCurrent())throw Error('Checklist changed before time synchronization.');
+  await ensureFlights(scope,month);
   // Template loading is asynchronous; retry if rows are inserted in the meantime.
   for(let attempt=0;attempt<3;attempt++){
    const snapshot=read(scope,'da',month),model=await template('da',month,scope,snapshot.extraRows);
@@ -29,7 +31,7 @@ function createFlightTimeWriter({database,read,key,template,live}){
     const source=record.id+':'+(record.resetToken||'')+':'+record.signatures.driver.at;
     const previous=latest.pbbTimeSources?.[source];
     if(previous)return {cell:previous.cell};
-    const cell=flightTimeCell(model,latest.values,record,true);
+    const cell=flightTimeCell(model,latest.values,record);
     const field=cell.startsWith('H')?'ATD':'ATA';
     const movement=JSON.stringify([record.date,normalize(record.flightNo),field]);
     const signedAt=record.signatures.driver.at;
