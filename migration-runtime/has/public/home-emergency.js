@@ -22,8 +22,15 @@
     const heading=document.createElement('div');heading.className='home-emergency-call-heading';
     const order=document.createElement('span');order.className='home-emergency-order';order.textContent=call.ordinal+' CALL';
     const title=document.createElement('strong');title.className='home-emergency-role';title.textContent=model.titleFor(call,contacts,data.directory);heading.append(order,title);row.append(heading);
-    if(call.name){const name=document.createElement('span');name.className='home-emergency-person';name.textContent=contacts[call.name]||'Name not set';row.append(name);}
-    const phone=document.createElement('a'),number=String(contacts[call.phone]||'').trim();phone.className='home-emergency-phone';phone.textContent=number||'Phone not set';phone.setAttribute('aria-label',call.ordinal+' call '+call.title+' phone number');if(/^[+\d() .-]+$/.test(number))phone.href='tel:'+number.replace(/[^+\d]/g,'');row.append(phone);list.append(row);
+    const number=String(contacts[call.phone]||'').trim(),dial=number.replace(/[^+\d]/g,''),canDial=/^\+?\d{3,}$/.test(dial),phone=document.createElement('a');phone.className='home-emergency-phone';phone.textContent=number||'Phone not set';phone.setAttribute('aria-label',call.ordinal+' call '+model.titleFor(call,contacts,data.directory)+' phone number');if(canDial)phone.href='tel:'+dial;
+    if(call.name){
+     const actions=document.createElement('div');actions.className='home-emergency-contact-actions';const name=String(contacts[call.name]||'').trim()||'Name not set',toggle=document.createElement('button'),dialLink=document.createElement('a');
+     phone.id='home-emergency-phone-'+call.number;phone.hidden=true;
+     toggle.type='button';toggle.className='home-emergency-person home-emergency-name-toggle';toggle.textContent=name;toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls',phone.id);toggle.onclick=()=>{phone.hidden=!phone.hidden;toggle.setAttribute('aria-expanded',String(!phone.hidden));};
+     dialLink.className='home-emergency-person home-emergency-name-call';dialLink.textContent=name;dialLink.setAttribute('aria-label','Call '+name);if(canDial)dialLink.href='tel:'+dial;else{dialLink.setAttribute('aria-disabled','true');dialLink.title='Phone not set';}
+     actions.append(toggle,dialLink,phone);row.append(actions);
+    }else row.append(phone);
+    list.append(row);
    }
    scope.textContent=data.scope.station+' / '+data.scope.account;status.hidden=true;contact.hidden=false;
   }catch(error){if(current===generation){if(error.status===403)panel.hidden=true;clear('Unable to load the emergency contact. Open Checklist to view the procedure.');}}
