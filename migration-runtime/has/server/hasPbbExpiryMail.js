@@ -25,8 +25,7 @@ function reminders(people,now){
  return [...result.values()];
 }
 function message(item){
- const reference='PBB-EXP-'+item.id.slice(0,20);
- return {to:item.to,subject:`PBB certificate expiry reminder - ${item.station}/${item.account} - ${reference}`,
+ return {to:item.to,subject:`PBB certificate expiry reminder - ${item.station}/${item.account}`,
   text:[`PBB qualification expires in less than 3 months.`,`Station / Account: ${item.station} / ${item.account}`,`Employee: ${item.name}`,`Certificate: ${item.kind}`,`PBB ID: ${item.certificate}`,`Valid through: ${item.expiry}`,'','Please arrange renewal and update the PBB ID and valid-through date in HAS-STATION.','PBB > Config > Employees','https://has-station.com/has-pbb.html','','This reminder is sent once per certificate and expiry date to the account Business Manager.'].join('\n')};
 }
 function createSender(getClient=()=>require('./hasPbbGmail').getClient()){
@@ -36,14 +35,16 @@ function createSender(getClient=()=>require('./hasPbbGmail').getClient()){
   const profile=await gmail.users.getProfile({userId},{timeout:30000});
   if(String(profile.data.emailAddress||'').toLowerCase()!==sender)throw Error('PBB Gmail sender mismatch.');
   const ref='PBB-EXP-'+key.slice(0,20);
-  const sent=await gmail.users.messages.list({userId,q:'in:sent to:'+item.to+' subject:'+ref,maxResults:20},{timeout:30000});
+  const sent=await gmail.users.messages.list({userId,q:'in:sent to:'+item.to+' {rfc822msgid:has-pbb-expiry-'+key+'@has-station.com subject:'+ref+' subject:"'+item.subject+'"}',maxResults:500},{timeout:30000});
   for(const candidate of sent.data.messages||[]){
-   const found=await gmail.users.messages.get({userId,id:candidate.id,format:'metadata',metadataHeaders:['Subject','To']},{timeout:30000});
+   const found=await gmail.users.messages.get({userId,id:candidate.id,format:'metadata',metadataHeaders:['Subject','To','Message-ID','X-HAS-Notification-ID']},{timeout:30000});
    const headers=Object.fromEntries((found.data.payload?.headers||[]).map(header=>[header.name.toLowerCase(),header.value]));
    const recipients=String(headers.to||'').toLowerCase().split(',').map(value=>value.match(/<([^>]+)>/)?.[1]||value.trim());
-   if(headers.subject===item.subject&&recipients.includes(item.to))return candidate.id;
+   if(recipients.includes(item.to)&&(headers['x-has-notification-id']===key||headers['message-id']==='<has-pbb-expiry-'+key+'@has-station.com>'||headers.subject===item.subject+' - '+ref))return candidate.id;
   }
-  const raw=['From: HAS Jet Bridge <'+sender+'>','To: '+item.to,'Subject: '+item.subject,'Message-ID: <has-pbb-expiry-'+key+'@has-station.com>','MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',Buffer.from(item.text).toString('base64').match(/.{1,76}/g).join('\r\n')].join('\r\n');
+  const html=require('./emailTemplate').render({category:'HAS-STATION / PBB QUALIFICATION',title:'PBB certificate expiry reminder',text:item.text,url:'https://has-station.com/has-pbb.html',button:'Review PBB certificates'});
+  const boundary='has_pbb_expiry_'+key,encoded=value=>Buffer.from(value).toString('base64').match(/.{1,76}/g).join('\r\n');
+  const raw=['From: HAS-STATION <'+sender+'>','To: '+item.to,'Subject: '+item.subject,'Message-ID: <has-pbb-expiry-'+key+'@has-station.com>','X-HAS-Notification-ID: '+key,'MIME-Version: 1.0','Content-Type: multipart/alternative; boundary="'+boundary+'"','','--'+boundary,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',encoded(item.text),'--'+boundary,'Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',encoded(html),'--'+boundary+'--'].join('\r\n');
   const response=await gmail.users.messages.send({userId,requestBody:{raw:Buffer.from(raw).toString('base64url')}},{timeout:30000,retry:false});
   if(!response.data.id)throw Error('No Gmail delivery acknowledgement.');return response.data.id;
  };
