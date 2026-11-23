@@ -1,6 +1,6 @@
 const crypto=require('node:crypto'),positions=require('../public/employee-positions'),groups=require('../public/employee-account-groups'),model=require('../public/organization-model');
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
-function registerEmployeePending(app,{store,onChange=()=>{},directory=require('./firebaseDirectory').createFirebaseDirectory()}){
+function registerEmployeePending(app,{store,onChange=()=>{},welcome,directory=require('./firebaseDirectory').createFirebaseDirectory()}){
  const db=store.db,normalize=value=>String(value||'').trim().toLowerCase(),{ADMIN_EMAILS}=require('./employees'),{organizationRows}=require('./employeeOrganization');
  db.exec(`CREATE TABLE IF NOT EXISTS employee_accounts(uid TEXT PRIMARY KEY,employee_id TEXT NOT NULL,provider TEXT NOT NULL,created_at TEXT NOT NULL);
  CREATE UNIQUE INDEX IF NOT EXISTS employee_google_account ON employee_accounts(employee_id) WHERE provider='google.com';
@@ -54,10 +54,10 @@ function registerEmployeePending(app,{store,onChange=()=>{},directory=require('.
   if(ADMIN_EMAILS.has(email)||email.endsWith('@mu.com'))fail('This sign-in address is reserved. Use the employee’s email address.');
   if(typeof password!=='string'||password.length<6||password.length>128)fail('Use a password with 6–128 characters. Firebase password policy also applies.');
   if(typeof body.operationId!=='string'||! /^[a-f0-9-]{36}$/i.test(body.operationId))fail('Start a new account creation form.');
-  const intent=JSON.stringify({email,employeeId:body.employeeId||'',name:String(body.name||'').trim(),station:body.station,account:body.account,position:body.position,reportsTo:body.reportsTo||''});
+  const intent=JSON.stringify({email,employeeId:body.employeeId||'',name:String(body.name||'').trim(),station:body.station,account:body.account,position:body.position,reportsTo:body.reportsTo||'',...(body.requestId?{requestId:body.requestId}:{})});
   let operation=db.prepare('SELECT * FROM employee_account_creation WHERE operation_id=?').get(body.operationId);
   if(operation&&(operation.actor!==actor||operation.intent!==intent))fail('This creation form was already used with different employee details. Start a new form.',409);
-  if(operation?.status==='complete'){const linked=db.prepare('SELECT employee_id FROM employee_accounts WHERE uid=?').get(operation.uid),remote=await directory.get(operation.uid);if(linked?.employee_id!==operation.employee_id||!remote||remote.disabled)fail('This previously created account has since been removed or disabled. Refresh Processing.',409);return {created:true,assigned:true,employeeId:operation.employee_id,email};}
+  if(operation?.status==='complete'){const linked=db.prepare('SELECT employee_id FROM employee_accounts WHERE uid=?').get(operation.uid),remote=await directory.get(operation.uid);if(linked?.employee_id!==operation.employee_id||!remote||remote.disabled)fail('This previously created account has since been removed or disabled. Refresh Processing.',409);welcome?.activate(body.operationId);await welcome?.flush();return {created:true,assigned:true,employeeId:operation.employee_id,email,welcomeEmail:welcome?.status(body.operationId)};}
   if(!operation){
    const candidate={uid:crypto.randomUUID(),email,providers:['password']},value=plan(body,candidate),rollback={};
    try{db.transaction(()=>{savePlan(value,req.employeeAdmin);throw rollback;})();}catch(error){if(error!==rollback)throw error;}
@@ -69,7 +69,7 @@ function registerEmployeePending(app,{store,onChange=()=>{},directory=require('.
   const lease=crypto.randomUUID();if(!db.prepare('UPDATE employee_account_creation SET lease_token=?,lease_until=? WHERE operation_id=? AND lease_until<?').run(lease,Date.now()+120000,body.operationId,Date.now()).changes)fail('This account is being processed. Wait a moment, then retry the same form.',409);
   const heartbeat=setInterval(()=>db.prepare('UPDATE employee_account_creation SET lease_until=? WHERE operation_id=? AND lease_token=?').run(Date.now()+120000,body.operationId,lease),20000);heartbeat.unref?.();
   try{
-   let user=await directory.get(operation.uid);if(operation.status==='linked'&&(!user||db.prepare('SELECT employee_id FROM employee_accounts WHERE uid=?').get(operation.uid)?.employee_id!==operation.employee_id))fail('The linked employee or login account has since been removed. Refresh Processing.',409);if(user&&normalize(user.email)!==email)fail('The reserved login account changed. Contact the system owner.',409);
+   let user=await directory.get(operation.uid);welcome?.prepare(operation,body,{reusePassword:Boolean(user)});if(operation.status==='linked'&&(!user||db.prepare('SELECT employee_id FROM employee_accounts WHERE uid=?').get(operation.uid)?.employee_id!==operation.employee_id))fail('The linked employee or login account has since been removed. Refresh Processing.',409);if(user&&normalize(user.email)!==email)fail('The reserved login account changed. Contact the system owner.',409);
    if(!user){if(await directory.getByEmail(email))fail('This email already has a Firebase account. Select its existing account in Processing.',409);try{user=await directory.create({uid:operation.uid,email,password,displayName:String(body.name).trim(),disabled:true});}catch(error){user=await directory.get(operation.uid);if(!user)throw error;}}
    if(normalize(user.email)!==email||user.uid!==operation.uid)fail('The reserved login account changed. Contact the system owner.',409);
    const latest=db.prepare('SELECT * FROM employee_account_creation WHERE operation_id=?').get(body.operationId);
@@ -77,7 +77,7 @@ function registerEmployeePending(app,{store,onChange=()=>{},directory=require('.
    try{await directory.setDisabled(operation.uid,false);}catch{const current=await directory.get(operation.uid);if(!current||current.disabled)fail('The employee is linked, but login activation is pending. Retry this same form to finish; the original password is retained.',503);}
    const activated=await directory.get(operation.uid);if(!activated||activated.disabled||normalize(activated.email)!==email)fail('Login activation could not be confirmed. Retry this same form.',503);if(!db.prepare('SELECT 1 FROM employee_accounts WHERE uid=?').get(operation.uid))fail('The employee link changed during activation. Refresh Processing.',409);
    db.prepare("UPDATE employee_account_creation SET status='complete',updated_at=? WHERE operation_id=?").run(new Date().toISOString(),body.operationId);
-   const result=db.prepare('SELECT employee_id FROM employee_account_creation WHERE operation_id=?').get(body.operationId);onChange();return {created:true,assigned:true,employeeId:result.employee_id,email};
+   const result=db.prepare('SELECT employee_id FROM employee_account_creation WHERE operation_id=?').get(body.operationId);welcome?.activate(body.operationId);await welcome?.flush();onChange();return {created:true,assigned:true,employeeId:result.employee_id,email,welcomeEmail:welcome?.status(body.operationId)};
   }finally{clearInterval(heartbeat);db.prepare("UPDATE employee_account_creation SET lease_token='',lease_until=0 WHERE operation_id=? AND lease_token=?").run(body.operationId,lease);}
  }));
 }

@@ -9,6 +9,10 @@
  const viewNames={pending:'Pending approvals',mine:'My requests',approved:'My approvals',all:'All requests'};
  dialog.querySelector('.request-manager-views').innerHTML=Object.entries(viewNames).map(([key,label])=>'<button type="button" data-request-view="'+key+'">'+label+'</button>').join('');
  dialog.querySelectorAll('[data-request-view]').forEach(button=>button.onclick=()=>choose(button.dataset.requestView));dialog.querySelector('.request-manager-close').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{if(active!=='new')choose('new');});
+ const viewFilters={approved:{query:'',account:'',expanded:new Set()},all:{query:'',account:'',expanded:new Set()}};
+ const requestScope=({kind,r})=>{const source=kind==='new-access'?r.fields:r.employee;return {station:String(source?.station||r.employee?.station||'').trim().toUpperCase(),account:String(source?.account||r.employee?.account||'').trim().toUpperCase()};};
+ const scopeKey=entry=>JSON.stringify(Object.values(requestScope(entry)));
+ const scopeLabel=entry=>Object.values(requestScope(entry)).filter(Boolean).join(' / ')||'Account unavailable';
  let active='new',data=window.RequestInbox?.data,openedLink=false,selectedKey=null;
  const mobile=matchMedia('(max-width:760px)'),sidebar=dialog.querySelector('.request-manager-sidebar'),detail=dialog.querySelector('.request-manager-detail'),detailBody=dialog.querySelector('.request-manager-detail-body');let detailOpen=false;
  const caption=document.createElement('h2');caption.className='request-manager-list-caption';caption.textContent='Case List';sidebar.prepend(caption);
@@ -22,7 +26,7 @@
 
  function clearDetail(){legacy.hidden=true;content.querySelectorAll('.incident-report,.expense-report,.terrific-report,.new-access-report').forEach(h=>h.hidden=true);document.querySelector('#uniform-new-request').hidden=true;}
  function choose(key){active=key;selectedKey=null;detailOpen=false;updatePanels();clearDetail();tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.requestTab===key)));dialog.querySelectorAll('[data-request-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.requestView===key)));picker.hidden=key!=='new'||document.body.hasAttribute('data-access-only');content.hidden=key!=='new';panel.hidden=key==='new';dialog.querySelector('.request-manager-empty').hidden=false;if(key==='new'){origin.after(content);if(dialog.open)dialog.close();document.querySelector('#request-type').value='';window.dispatchEvent(new Event('start-new-request'));}else{dialog.querySelector('.request-manager-detail-body').append(content);if(!dialog.open)dialog.showModal();}draw();}
- function openRecord(kind,r){const key=kind+':'+r.id;showDetail();if(selectedKey===key&&!content.hidden)return;selectedKey=key;detailBody.scrollTop=0;clearDetail();content.hidden=false;picker.hidden=true;dialog.querySelector('.request-manager-empty').hidden=true;panel.querySelectorAll('[data-request-key]').forEach(row=>{const selected=row.dataset.requestKey===key;row.classList.toggle('is-selected',selected);row.querySelector('button')?.setAttribute('aria-current',String(selected));});if(kind==='uniform'){legacy.hidden=false;window.dispatchEvent(new CustomEvent('open-uniform-request',{detail:r.id}));}else window.dispatchEvent(new CustomEvent('open-report-request',{detail:{kind,id:r.id}}));}
+ function openRecord(kind,r){const key=kind+':'+r.id;showDetail();if(selectedKey===key&&!content.hidden)return;selectedKey=key;const group=panel.querySelector('[data-request-key="'+CSS.escape(key)+'"]')?.closest('.request-account-group');if(group)group.open=true;detailBody.scrollTop=0;clearDetail();content.hidden=false;picker.hidden=true;dialog.querySelector('.request-manager-empty').hidden=true;panel.querySelectorAll('[data-request-key]').forEach(row=>{const selected=row.dataset.requestKey===key;row.classList.toggle('is-selected',selected);row.querySelector('button')?.setAttribute('aria-current',String(selected));});if(kind==='uniform'){legacy.hidden=false;window.dispatchEvent(new CustomEvent('open-uniform-request',{detail:r.id}));}else window.dispatchEvent(new CustomEvent('open-report-request',{detail:{kind,id:r.id}}));}
  function draw(){
   if(!data)return;
   const employeeId=data.profileId,rows=data.rows;
@@ -33,10 +37,28 @@
   if(active==='new')return;panel.replaceChildren();const heading=document.createElement('div');heading.className='profile-panel-title';const h=document.createElement('h2');h.textContent=viewNames[active];const refresh=document.createElement('button');refresh.type='button';refresh.textContent='Refresh';refresh.onclick=()=>window.RequestInbox.load().catch(()=>{});heading.append(h,refresh);panel.append(heading);
   const errors=data.groups.filter(g=>g.error);if(errors.length){const p=document.createElement('p');p.setAttribute('role','alert');p.textContent='Unable to load: '+errors.map(g=>g.name).join(', ')+'. Use Refresh to retry.';panel.append(p);}
   panel.classList.add('request-mailbox');
-  const search=document.createElement('input');search.type='search';search.className='request-mailbox-search';search.placeholder='Search requests';search.setAttribute('aria-label','Search requests');panel.append(search);
+  const grouped=Object.hasOwn(viewFilters,active),filter=grouped?viewFilters[active]:null;
+  const search=document.createElement('input');search.type='search';search.className='request-mailbox-search';search.placeholder='Search requests';search.setAttribute('aria-label','Search requests');search.value=filter?.query||'';panel.append(search);
   const list=document.createElement('div');list.className='request-mailbox-messages';panel.append(list);
   const subjects={'new-access':'Request New Access',uniform:'Uniform replacement',incident:'Incident Investigation',expense:'Expense report',terrific:'Terrific Ten'};
   const ordered=[...sets[active]].sort((a,b)=>String(b.r.updatedAt||b.r.submittedAt||'').localeCompare(String(a.r.updatedAt||a.r.submittedAt||'')));
+  const groups=new Map();let accountPicker;
+  if(grouped){
+   const label=document.createElement('label');label.className='request-account-filter';label.textContent='Station / Account';
+   accountPicker=document.createElement('select');accountPicker.setAttribute('aria-label','Filter requests by station and account');
+   const all=document.createElement('option');all.value='';all.textContent='All accounts';accountPicker.append(all);
+   for(const entry of ordered){const key=scopeKey(entry);if(!groups.has(key))groups.set(key,{label:scopeLabel(entry),entries:[]});groups.get(key).entries.push(entry);}
+   const sorted=[...groups.entries()].sort((a,b)=>a[1].label.localeCompare(b[1].label));
+   if(filter.account&&!groups.has(filter.account))filter.account='';
+   for(const [key,group] of sorted){
+    const option=document.createElement('option');option.value=key;option.textContent=group.label+' ('+group.entries.length+')';accountPicker.append(option);
+    const section=document.createElement('details');section.className='request-account-group';section.dataset.accountKey=key;section.open=filter.expanded.has(key)||filter.account===key||!!filter.query;
+    const heading=document.createElement('summary'),name=document.createElement('strong'),count=document.createElement('span');name.textContent=group.label;count.className='request-account-count';count.textContent=group.entries.length;heading.append(name,count);section.append(heading);
+    const records=document.createElement('div');records.className='request-account-records';section.append(records);list.append(section);Object.assign(group,{section,count,records});
+    section.addEventListener('toggle',()=>{if(!filter.query&&!filter.account){if(section.open)filter.expanded.add(key);else filter.expanded.delete(key);}});
+   }
+   accountPicker.value=filter.account;label.append(accountPicker);search.before(label);
+  }
   for(const {kind,r} of ordered){
    const row=document.createElement('article');row.className='request-summary-item request-message';row.dataset.requestKey=kind+':'+r.id;row.classList.toggle('is-selected',row.dataset.requestKey===selectedKey);
    const header=document.createElement('header');header.className='request-message-header';
@@ -47,12 +69,24 @@
    badge.textContent=r.needsRevision?'Needs revision':r.canComplete?'Complete request':({pending:'Pending',approved:'Approved',completed:'Completed',rejected:'Rejected',draft:'Draft'}[r.status]||r.status);header.append(badge);
    const button=document.createElement('button');button.type='button';button.className='request-summary-row request-message-open';
    const copy=document.createElement('span'),title=document.createElement('strong'),preview=document.createElement('small');title.textContent=subjects[kind]||'Request';
-   const scope=[r.employee?.station,r.employee?.account].filter(Boolean).join(' / '),detail=r.fields?.name||r.fields?.summary||r.reason||r.reference||'';
+   const scope=scopeLabel({kind,r}),detail=r.fields?.name||r.fields?.summary||r.reason||r.reference||'';
    preview.textContent=[scope,detail].filter(Boolean).join(' · ');copy.append(title,preview);button.append(copy);
    const arrow=document.createElement('span');arrow.className='request-message-arrow';arrow.textContent='→';arrow.setAttribute('aria-hidden','true');button.append(arrow);button.setAttribute('aria-current',String(row.dataset.requestKey===selectedKey));button.setAttribute('aria-label','Open '+title.textContent+' from '+(r.employee?.nickname||r.employee?.name||'employee'));button.onclick=()=>openRecord(kind,r);
-   row.append(header,button);row.onclick=event=>{if(!event.target.closest('button'))openRecord(kind,r);};list.append(row);
+   row.append(header,button);row.onclick=event=>{if(!event.target.closest('button'))openRecord(kind,r);};(grouped?groups.get(scopeKey({kind,r})).records:list).append(row);
   }
-  search.oninput=()=>{const query=search.value.trim().toLowerCase();for(const row of list.children)row.hidden=!row.textContent.toLowerCase().includes(query);};
+  const noMatches=document.createElement('p');noMatches.className='request-filter-empty';noMatches.setAttribute('role','status');noMatches.textContent='No requests match this account or search.';noMatches.hidden=true;panel.append(noMatches);
+  function applyFilters(){
+   const query=search.value.trim().toLowerCase();if(filter){filter.query=search.value;filter.account=accountPicker.value;}
+   let matches=0;
+   if(grouped)for(const [key,group] of groups){
+    const inAccount=!filter.account||filter.account===key;let count=0;
+    for(const row of group.records.children){row.hidden=!inAccount||!row.textContent.toLowerCase().includes(query);if(!row.hidden)count++;}
+    group.section.hidden=!count;group.count.textContent=count;matches+=count;
+    group.section.open=!!query||!!filter.account||filter.expanded.has(key);
+   }else for(const row of list.children){row.hidden=!row.textContent.toLowerCase().includes(query);if(!row.hidden)matches++;}
+   noMatches.hidden=matches>0||ordered.length===0;
+  }
+  search.oninput=applyFilters;if(accountPicker)accountPicker.onchange=applyFilters;applyFilters();
   if(selectedKey&&!rows.some(({kind,r})=>kind+':'+r.id===selectedKey)){selectedKey=null;clearDetail();content.hidden=true;dialog.querySelector('.request-manager-empty').hidden=false;if(mobile.matches)closeDetail();}
   if(!selectedKey&&ordered.length&&!mobile.matches)openRecord(ordered[0].kind,ordered[0].r);
   if(!sets[active].length&&!errors.length){const p=document.createElement('p');p.textContent={pending:'No requests awaiting your review.',mine:'No requests yet.',approved:'No requests approved by you yet.',all:'No requests yet.'}[active];panel.append(p);}

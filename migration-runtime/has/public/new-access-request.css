@@ -12,3 +12,5 @@
 @media(max-width:700px){.new-access-progress .request-node-workbench .oa-track li{display:block}.new-access-progress .oa-track strong{margin-right:0}.new-access-progress .oa-track .oa-badge{margin-top:0;margin-bottom:10px}}
 
 .new-access-remark{grid-column:1/-1}.new-access-remark small{font-size:11px;color:#819bbb}.new-access-report .new-access-remark textarea{height:94px;min-height:94px;max-height:94px;resize:none;overflow:auto;border-radius:12px;line-height:1.5}.new-access-report .new-access-remark textarea[readonly]{background:#f6f9fd}
+
+.request-review-controls [data-review-password-field]{display:grid;gap:8px;margin:0 0 16px;color:#5278a7;font-size:12px}.request-review-controls [data-review-password-field][hidden]{display:none!important}.request-review-controls [data-access-default-password]{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:10px 14px;border:1px solid #c9ddff;border-radius:12px;background:#fff;color:#254a78;font:inherit}.request-review-controls [data-review-password-field] small{font-weight:400;line-height:1.5;color:#7792b5}

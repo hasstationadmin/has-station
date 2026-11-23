@@ -149,7 +149,9 @@ const closers = [];
 closers.push(require('./has/server/hasPbbExpiryMail').createExpiryMailer({db:employees.db,employees}));
 rolePermissions.register(app, authenticate);
 app.post('/employee-admin-api/organization/permissions', (req, res) => res.status(410).json({ error: 'Individual permission overrides are disabled. Configure the employee role instead.' }));
-const options = { employees, authenticate };
+const accountWelcome = require('./has/server/accountWelcome').createAccountWelcome({db:employees.db,directory:require('./has/server/firebaseDirectory').createFirebaseDirectory(),origin,key:crypto.createHash('sha256').update(JSON.parse(fs.readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS,'utf8')).private_key).update('HAS-STATION-account-welcome-v1').digest()});
+closers.push(accountWelcome);
+const options = { employees, authenticate, accountWelcome };
 // Finance is registered after the existing report service.
 const profiles = require('./has/server/employeeProfiles').registerProfiles(app, options);
 Object.assign(options, { profiles });

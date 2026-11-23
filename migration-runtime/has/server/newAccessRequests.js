@@ -4,7 +4,7 @@ const {LOGIN_ID_ADMIN_EMAILS,ADMIN_EMAILS}=require('./employees');
 const normalize=value=>String(value||'').trim().toLowerCase();
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 
-function createNewAccessStore({employees,profiles,now=()=>new Date()}){
+function createNewAccessStore({employees,profiles,accountWelcome,now=()=>new Date()}){
  const db=employees.db;
  db.exec('CREATE TABLE IF NOT EXISTS new_access_requests(id TEXT PRIMARY KEY,data TEXT NOT NULL)');
  const employee=user=>{const linked=profiles.linked(user),e=require('./personalAccess').configured(linked)?require('./workspaceScope').reportActor(employees,profiles,user):linked;if(!e?.name)fail('Link your employee profile first.',403);return e;};
@@ -14,16 +14,16 @@ function createNewAccessStore({employees,profiles,now=()=>new Date()}){
  const get=id=>{const row=db.prepare('SELECT data FROM new_access_requests WHERE id=?').get(id);if(!row)fail('Request not found.',404);return JSON.parse(row.data);};
  const reviewer=(r,user,e)=>require('./personalAccess').permitted(e,'request.review',true,r.employee)&&(r.reviewerId?r.reviewerId===e.id:owner(user,e));
  const visible=(r,user,e)=>(require('./personalAccess').recordAllowed(e,'request.newAccess',r)||require('./personalAccess').recordAllowed(e,'request.review',r))&&r.status!=='deleted'&&(r.employee.id===e.id||administrator(user,e)||r.reviewerId===e.id||(r.history||[]).some(event=>event.action==='transfer'&&(event.employeeId===e.id||event.targetId===e.id)));
- const view=(r,user,e)=>({...r,employee:require('./requestEmployee')(r,employees),approvals:(r.approvals||[]).map(approval=>({...approval,...require('./requestPerson')(approval,employees)})),history:r.history.map(event=>({...event,...require('./requestPerson')(event,employees)})),viewerId:e.id,canEdit:r.status==='draft'&&r.employee.id===e.id,needsRevision:r.status==='draft'&&r.employee.id===e.id,canReview:r.status==='pending'&&reviewer(r,user,e),canComplete:r.status==='approved'&&r.employee.id===e.id,canDelete:r.status!=='deleted'&&(r.employee.id===e.id||administrator(user,e)),canRecall:['approved','rejected'].includes(r.status)&&r.approvals?.at(-1)?.employeeId===e.id&&reviewer(r,user,e),reviewer:r.reviewerId?{id:r.reviewerId,name:r.reviewerName,position:r.reviewerPosition,...require('./requestPerson')({id:r.reviewerId},employees)}:undefined,reviewDraft:r.reviewDraft?.employeeId===e.id?r.reviewDraft:undefined,autoCompleteAt:r.status==='approved'&&r.approvedAt?new Date(Date.parse(r.approvedAt)+7*86400000).toISOString():null});
+ const view=(r,user,e)=>{const welcome=accountWelcome?.summary(r.id,{includePassword:administrator(user,e)||r.employee.id===e.id});return ({...r,...(welcome?{welcomeEmail:welcome}:{}),employee:require('./requestEmployee')(r,employees),approvals:(r.approvals||[]).map(approval=>({...approval,...require('./requestPerson')(approval,employees)})),history:r.history.map(event=>({...event,...(event.action==='complete'&&welcome?{note:[event.note,welcome.status==='sent'?'Welcome email sent to '+welcome.email+(welcome.sentAt?' at '+new Date(welcome.sentAt).toLocaleString('en-US',{timeZone:'America/Los_Angeles'})+' PT':''):'Welcome email '+(welcome.status==='cancelled'?'cancelled':'pending delivery')+' for '+welcome.email,welcome.defaultPassword?'Default password: '+welcome.defaultPassword:''].filter(Boolean).join('\n')}:{}),...require('./requestPerson')(event,employees)})),viewerId:e.id,canEdit:r.status==='draft'&&r.employee.id===e.id,needsRevision:r.status==='draft'&&r.employee.id===e.id,canReview:r.status==='pending'&&reviewer(r,user,e),canComplete:false,canDelete:r.status!=='deleted'&&(r.employee.id===e.id||administrator(user,e)),canRecall:(['approved','rejected'].includes(r.status)||r.status==='completed'&&r.autoCompleted)&&r.approvals?.at(-1)?.employeeId===e.id&&reviewer(r,user,e),reviewer:r.reviewerId?{id:r.reviewerId,name:r.reviewerName,position:r.reviewerPosition,...require('./requestPerson')({id:r.reviewerId},employees)}:undefined,reviewDraft:r.reviewDraft?.employeeId===e.id?r.reviewDraft:undefined,autoCompleteAt:null});};
  const read=(user,id)=>{autoComplete();const e=employee(user),r=get(id);if(!(require('./personalAccess').recordAllowed(e,'request.newAccess',r)||require('./personalAccess').recordAllowed(e,'request.review',r)))fail('Request account access denied.',403);if(!visible(r,user,e))fail('Request not found.',404);return view(r,user,e);};
  const put=r=>{db.prepare('INSERT OR REPLACE INTO new_access_requests VALUES(?,?)').run(r.id,JSON.stringify(r));return r;};
  const event=(r,e,action,label,note='')=>{const at=now().toISOString();r.updatedAt=at;r.history.push({employeeId:e.id,name:e.name,action,label,note,at});return at;};
  const autoComplete=db.transaction(()=>{
-  let count=0;const current=now(),deadline=current.getTime()-7*86400000;
+  let count=0;
   for(const row of db.prepare('SELECT data FROM new_access_requests').all()){
    const r=JSON.parse(row.data),approved=Date.parse(r.approvedAt);
-   if(r.status!=='approved'||!Number.isFinite(approved)||approved>deadline)continue;
-   r.completedAt=event(r,{id:'system',name:'System'},'complete','Automatically completed after 7 days','Automatically completed because the requester did not confirm within 7 days.');r.status='completed';r.autoCompleted=true;r.revision++;put(r);count++;
+   if(r.status!=='approved'||!Number.isFinite(approved))continue;
+   r.completedAt=event(r,{id:'system',name:'System'},'complete','Completed automatically after approval','No requester confirmation required.');r.status='completed';r.autoCompleted=true;r.revision++;put(r);count++;
   }return count;
  });
  const cleanFields=(body,e)=>{
@@ -72,17 +72,17 @@ function createNewAccessStore({employees,profiles,now=()=>new Date()}){
     r.reviewerId=target.id;r.reviewerName=target.name;r.reviewerPosition=target.position;delete r.reviewDraft;r.revision++;put(r);return view(r,user,e);
    }
    if(body.action==='return'){event(r,e,'return','Returned to requester for revision',note);r.status='draft';r.returnedTo=r.employee.id;r.approvals=[];delete r.approvedAt;delete r.profileReview;delete r.reviewDraft;r.revision++;put(r);return view(r,user,e);}
-   const at=event(r,e,body.action,body.action==='approve'?'Approved — awaiting requester completion':'Rejected',note);
-   delete r.reviewDraft;delete r.autoCompleted;r.approvals.push({employeeId:e.id,name:e.name,position:e.position,action:body.action,note,at});r.status=body.action==='approve'?'approved':'rejected';if(r.status==='approved')r.approvedAt=at;r.revision++;
+   const at=event(r,e,body.action,body.action==='approve'?'Approved':'Rejected',note);
+   delete r.reviewDraft;delete r.autoCompleted;r.approvals.push({employeeId:e.id,name:e.name,position:e.position,action:body.action,note,at});r.status=body.action==='approve'?'approved':'rejected';if(r.status==='approved'){r.approvedAt=at;r.completedAt=event(r,{id:'system',name:'System'},'complete','Completed automatically after approval','No requester confirmation required.');r.autoCompleted=true;r.status='completed';}r.revision++;
    put(r);return view(r,user,e);
   }),
   recall:db.transaction((user,id,body)=>{
    autoComplete();const e=employee(user),r=get(id),approval=r.approvals?.at(-1);
    if(!reviewer(r,user,e)||approval?.employeeId!==e.id)fail('Only the person who submitted this review can recall it.',403);
    if(body.revision!==r.revision)fail('Request changed. Refresh before recalling.',409);
-   if(!['approved','rejected'].includes(r.status))fail('Only an unfinished review can be recalled.',409);
+   if(!['approved','rejected'].includes(r.status)&&!(r.status==='completed'&&r.autoCompleted))fail('Only an unfinished review can be recalled.',409);
    r.reviewDraft={employeeId:e.id,note:approval.note||'',action:approval.action};
-   event(r,e,'recall','Review recalled',approval.note||'');r.history.at(-1).previousReview={...approval};r.approvals.pop();r.status='pending';delete r.approvedAt;r.revision++;put(r);return view(r,user,e);
+   event(r,e,'recall','Review recalled',approval.note||'');r.history.at(-1).previousReview={...approval};r.approvals.pop();r.status='pending';delete r.completedAt;delete r.autoCompleted;delete r.approvedAt;r.revision++;put(r);return view(r,user,e);
   }),
   lifecycle:db.transaction((user,id,body)=>{
    const e=employee(user),r=get(id);if(!(require('./personalAccess').recordAllowed(e,'request.newAccess',r)||require('./personalAccess').recordAllowed(e,'request.review',r)))fail('Request account access denied.',403);
@@ -98,8 +98,8 @@ function createNewAccessStore({employees,profiles,now=()=>new Date()}){
   })
  };
 }
-function registerNewAccess(app,{employees,profiles,authenticate,now,firebaseDirectory}){
- const store=createNewAccessStore({employees,profiles,now});
+function registerNewAccess(app,{employees,profiles,authenticate,now,firebaseDirectory,accountWelcome}){
+ const store=createNewAccessStore({employees,profiles,now,accountWelcome});
  const existingAccounts=require('./newAccessExistingAccounts').createExistingAccountAssignments({employees,profiles});
  require('./approvalPush').attachPush(store,{db:employees.db,source:'new_access',read:(user,id)=>store.read(user,id),name:'New Access Request'});
  app.use('/new-access-api',require('express').json({limit:'16kb'}),async(req,res,next)=>{res.set('Cache-Control','private, no-store');try{req.newAccessUser=require('./workspaceScope').attachWorkspace(req,await authenticate(req));next();}catch{res.status(401).json({error:'Sign in required.'});}});

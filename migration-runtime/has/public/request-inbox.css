@@ -179,3 +179,18 @@
 .request-manager .request-message-header .request-person-chip>span:last-child{min-width:0;overflow-wrap:anywhere}
 .request-manager .request-message-open{grid-column:2;grid-row:1;margin:0!important;padding:0!important;min-width:0}
 .request-manager .request-message-open>span:first-child{min-width:0;width:100%;overflow-wrap:anywhere}
+
+/* Account folders keep approval history easy to scan. */
+.request-manager .request-account-filter{display:grid;gap:6px;margin:0 0 10px;font-size:11px;font-weight:600;color:#6280a7}
+.request-manager .request-account-filter select{box-sizing:border-box;width:100%;min-width:0;min-height:40px;padding:9px 12px;border:1px solid #d2e2f7;border-radius:12px;background:#f5f9ff;color:#315b90;font:inherit;font-size:12px}
+.request-manager .request-account-group{margin:0 0 10px;border:1px solid #cbdff6;border-radius:14px;background:#ffffff42;overflow:hidden}
+.request-manager .request-account-group>summary{display:flex;align-items:center;gap:9px;min-height:44px;padding:10px 12px;box-sizing:border-box;cursor:pointer;color:#315b90;list-style:none;font-size:13px}
+.request-manager .request-account-group>summary::-webkit-details-marker{display:none}
+.request-manager .request-account-group>summary:before{content:'›';font-size:22px;line-height:1;transition:transform .15s}
+.request-manager .request-account-group[open]>summary:before{transform:rotate(90deg)}
+.request-manager .request-account-group>summary strong{min-width:0;overflow-wrap:anywhere}
+.request-manager .request-account-count{margin-left:auto;flex:none;min-width:22px;padding:3px 6px;box-sizing:border-box;text-align:center;border-radius:20px;background:#e2edfc;color:#4f75a3;font-size:11px}
+.request-manager .request-account-records{padding:0 7px 5px}
+.request-manager .request-account-group .request-message{margin:0 0 5px}
+.request-manager .request-filter-empty{padding:12px 0;color:#6c86a8;font-size:12px}
+.request-manager .request-account-group[hidden],.request-manager .request-message[hidden],.request-manager .request-filter-empty[hidden]{display:none!important}
