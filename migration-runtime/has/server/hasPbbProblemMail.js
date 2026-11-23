@@ -39,6 +39,8 @@ function createProblemMailer({db,employees,now=()=>new Date(),sendEmail=createSe
   const id=hash(JSON.stringify([record.id,record.resetToken||'',role,itemId,report.reportId||report.at]));
   const item=require('../public/has-pbb-data').find(q=>q.id===itemId&&q.type===record.type),at=now().toISOString();
   const data={recordId:record.id,resetToken:record.resetToken||'',station:record.station,account:record.account,type:record.type,date:record.date,flightNo:record.flightNo,gate:record.gate,bridge:record.bridge,role,itemId,question:item?.text||itemId,...report};
+  const reporter=employees.get().employees.find(e=>e.id===report.employeeId);
+  if(reporter)data.reporterScope=groups.scope(reporter);
   db.prepare('INSERT OR IGNORE INTO has_pbb_problem_mail(id,data,created_at,next_attempt_at) VALUES(?,?,?,?)').run(id,JSON.stringify(data),at,at);return id;
  }
  async function tick(){if(process.env.HAS_PBB_PROBLEM_EMAIL!=='enabled'&&process.env.HAS_EXTERNAL_NOTIFICATIONS!=='enabled')return;
@@ -49,14 +51,21 @@ function createProblemMailer({db,employees,now=()=>new Date(),sendEmail=createSe
     const claimed=db.prepare("UPDATE has_pbb_problem_mail SET status='sending',lease_until=?,lease_owner=?,attempts=attempts+1 WHERE id=? AND status<>'sent' AND (lease_until IS NULL OR lease_until<=?)").run(lease(),owner,row.id,instant);if(!claimed.changes)continue;
     const report=JSON.parse(row.data),sent=JSON.parse(row.sent),errors=[];let waitingRecipient=false;
     try{
-     const managers=employees.get().employees.filter(e=>positions.normalize(e.position)==='Business Manager'&&!e.accountDisabled&&!groups.isHeadquarter(e)&&groups.same(groups.scope(e),report));
+     const roster=employees.get().employees;
+     const reporterScope=report.reporterScope||roster.find(e=>e.id===report.employeeId);
+     const ops={station:'LAX',account:'OPS'};
+     const scopes=[report];
+     if(reporterScope&&groups.same(reporterScope,ops)&&!groups.same(report,ops))scopes.push(ops);
+     const eligible=roster.filter(e=>positions.normalize(e.position)==='Business Manager'&&!e.accountDisabled&&!groups.isHeadquarter(e));
+     const managers=eligible.filter(e=>scopes.some(scope=>groups.same(groups.scope(e),scope)));
      const advocates=employees.get().employees.filter(e=>positions.normalize(e.position)==='Safety Advocate'&&!e.accountDisabled);
      const scopedAdvocates=advocates.filter(e=>groups.belongs(e,report));
      const safety=scopedAdvocates.length?scopedAdvocates:advocates.length===1?advocates:[];
      const cc=[...new Set(safety.map(e=>String(e.companyEmail||'').trim().toLowerCase()).filter(emailOK))];
      const recipients=[...new Set(managers.map(e=>String(e.companyEmail||'').trim().toLowerCase()).filter(emailOK))],missing=managers.filter(e=>!emailOK(String(e.companyEmail||'').trim()));
-     waitingRecipient=!managers.length||missing.length>0;
-     if(!managers.length)errors.push('No Business Manager configured for this station/account.');
+     const missingScopes=scopes.filter(scope=>!managers.some(e=>groups.same(groups.scope(e),scope)));
+     waitingRecipient=missingScopes.length>0||missing.length>0;
+     for(const scope of missingScopes)errors.push(`No Business Manager configured for ${scope.station}/${scope.account}.`);
      if(missing.length)errors.push('Business Manager HAS email is missing or invalid.');
      for(const to of recipients){if(sent[to])continue;if(closed)return;db.prepare('UPDATE has_pbb_problem_mail SET lease_until=? WHERE id=? AND lease_owner=?').run(lease(),row.id,owner);
       try{const messageId=await sendEmail(problemMessage(report,to,row.id,cc.filter(address=>address!==to)),hash(row.id+':'+to));if(!messageId)throw Error('No mail delivery acknowledgement.');if(closed)return;sent[to]=messageId;db.prepare('UPDATE has_pbb_problem_mail SET sent=? WHERE id=? AND lease_owner=?').run(JSON.stringify(sent),row.id,owner);}catch(error){errors.push(error.message||String(error));}
