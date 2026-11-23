@@ -55,11 +55,13 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  const permissionPage=require('./pagePermissions').pagePermissions;
  const qaPermissions=permissionPage(db,'qa',()=>employees.get().employees);
  const dashboardPermissions=permissionPage(db,'has-pbb-dashboard',()=>employees.get().employees.filter(row=>!employeeAccounts.isHeadquarter(row)));
+ const qaStation=user=>{const row=profiles.linked(user);return !require('./serverOwners').isOwner(user)&&employeePositions.normalize(row?.position)==='Safety Advocate'?String(row.station||'').trim().toUpperCase():null;};
+ const qaStationAllows=(user,scope)=>qaStation(user)===null||!!qaStation(user)&&qaStation(user)===String(scope?.station||'').trim().toUpperCase();
  const qaViewer=user=>{
   const row=profiles.linked(user);
   return require('./personalAccess').scopes(row,'qa.access')?.length>0||!require('./personalAccess').configured(row)&&qaPermissions.allows(user,row,globalDashboard(user)||employeePositions.normalize(row?.position)==='Quality Assurance Manager & Project Coordinator');
  };
- const qaOperationScopes=user=>dashboard(user)?null:require('./personalAccess').scopes(profiles.linked(user),'qa.operate')||[];
+ const qaOperationScopes=user=>dashboard(user)?null:(require('./personalAccess').scopes(profiles.linked(user),'qa.operate')||[]).filter(scope=>qaStationAllows(user,scope));
  const qaOperator=user=>dashboard(user)||qaOperationScopes(user).length>0;
  const dashboardViewer=user=>{
   const row=profiles.linked(user);
@@ -314,7 +316,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  };
  app.get('/has-pbb-api/records/:id/pdf',route((req,res)=>sendPdf(req,res,authorized(req,req.params.id),()=>authorized(req,req.params.id))));
  app.get('/has-pbb-api/dashboard/records/:id/pdf',route((req,res)=>{
-  const authorize=()=>{const r=get(req.params.id);if(!(req.pbbQa?qaViewer(req.hasUser):dashboardViewer(req.hasUser)))fail('Dashboard access denied.',403);if(!require('./personalAccess').permitted(profiles.linked(req.hasUser),req.pbbQa?'qa.access':'pbb.dashboard',true,r))fail('PDF account access denied.',403);if(employeeAccounts.isHeadquarter(r)||!req.pbbQa&&!stationManager(profiles.linked(req.hasUser))&&!same(employeeAccounts.scope(employee(req.hasUser,selectedHeader(req))),r))fail('You can only download your Main Account PDFs.',403);return r;};
+  const authorize=()=>{const r=get(req.params.id);if(req.pbbQa&&!qaStationAllows(req.hasUser,r))fail('QA access is limited to your station.',403);if(!(req.pbbQa?qaViewer(req.hasUser):dashboardViewer(req.hasUser)))fail('Dashboard access denied.',403);if(!require('./personalAccess').permitted(profiles.linked(req.hasUser),req.pbbQa?'qa.access':'pbb.dashboard',true,r))fail('PDF account access denied.',403);if(employeeAccounts.isHeadquarter(r)||!req.pbbQa&&!stationManager(profiles.linked(req.hasUser))&&!same(employeeAccounts.scope(employee(req.hasUser,selectedHeader(req))),r))fail('You can only download your Main Account PDFs.',403);return r;};
   return sendPdf(req,res,authorize(),authorize);
  }));
  app.get('/has-pbb-api/stream',route((req,res)=>{
@@ -329,11 +331,12 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const allowed=req.pbbQa||stationManager(profiles.linked(req.hasUser))?null:employeeAccounts.scope(employee(req.hasUser,selectedHeader(req)));
   const qaPolicy=req.pbbQa?qaAccountPolicy():null,hiddenQaAccounts=new Set((qaPolicy?.hidden||[]).map(employeeAccounts.key));
   const personalScopes=require('./personalAccess').scopes(profiles.linked(req.hasUser),req.pbbQa?'qa.access':'pbb.dashboard');
-  const visible=scope=>(!personalScopes||personalScopes.some(allowed=>same(allowed,scope)))&&!employeeAccounts.isHeadquarter(scope)&&(!allowed||same(allowed,scope))&&(!req.pbbQa||!hiddenQaAccounts.has(employeeAccounts.key(scope)));
+  const visible=scope=>(!req.pbbQa||qaStationAllows(req.hasUser,scope))&&(!personalScopes||personalScopes.some(allowed=>same(allowed,scope)))&&!employeeAccounts.isHeadquarter(scope)&&(!allowed||same(allowed,scope))&&(!req.pbbQa||!hiddenQaAccounts.has(employeeAccounts.key(scope)));
   const end=String(req.query.end||today());if(!validDate(end))fail('Select a valid end date.');
   const start=String(req.query.start||new Date(Date.parse(end)-6*86400000).toISOString().slice(0,10));
   if(!validDate(start)||!validDate(end)||start>end||(Date.parse(end)-Date.parse(start))/86400000>92)fail('Select a date range of up to 93 days.');
   const station=String(req.query.station||'ALL').toUpperCase(),account=String(req.query.account||'ALL').toUpperCase();
+  if(req.pbbQa&&station!=='ALL'&&!qaStationAllows(req.hasUser,{station}))fail('QA access is limited to your station.',403);
   if(allowed&&((station!=='ALL'&&station!==allowed.station)||(account!=='ALL'&&account!==allowed.account)))fail('You can only view your Main Account dashboard.',403);
   const rowStation=allowed?.station||station,rowAccount=allowed?.account||account;
   const rows=db.prepare("SELECT data FROM has_pbb_records WHERE (?='ALL' OR station=?) AND (?='ALL' OR account=?) AND date>=? AND date<=? ORDER BY date,station,account,flight,bridge").all(rowStation,rowStation,rowAccount,rowAccount,start,end).map(x=>JSON.parse(x.data)).filter(visible);

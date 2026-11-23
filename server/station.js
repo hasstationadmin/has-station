@@ -1,4 +1,3 @@
-import { rejectStaffSchedule } from './unavailable-modules.js';
 import express from 'express';
 import {createPbbDiscordClient} from './pbb-discord-client.js';
 import rateLimit from 'express-rate-limit';
@@ -140,11 +139,10 @@ app.use(async (req, res, next) => {
   catch (error) { res.status(error.status || 401).json({ error: error.status === 403 ? error.message : 'Please sign in to continue.', code: error.code || 'SIGN_IN_REQUIRED' }); }
 });
 employeePreview.register(app,baseAuthenticate);
-// Staff Schedule is removed, including its former request endpoints.
-app.use(rejectStaffSchedule);
-// Briefing and Read & Sign remain unavailable.
+// Staff Schedule and Briefing are excluded; the requests list retains its existing route.
 app.use((req, res, next) => {
   if (/^\/(?:has\/)?(?:briefing|schedule|read-sign)(?:[./-]|$)/i.test(req.path) && !req.path.endsWith('.js') && !req.path.endsWith('.css') || /^\/(?:briefing(?:-[a-z]+)?|read-sign)-api(?:\/|$)/.test(req.path)) return res.status(404).json({ error: 'This module is not available on HAS-STATION.' });
+  if (req.path.startsWith('/staff-schedule-api') && !req.path.startsWith('/staff-schedule-api/requests')) return res.status(404).json({ error: 'Staff Schedule has not been migrated.' });
   next();
 });
 const closers = [];
@@ -172,6 +170,7 @@ closers.push(require('./has/server/siteFeedback').registerSiteFeedback(app, opti
 require('./has/server/workspacePagePermissions').registerWorkspacePagePermissions(app, options);
 const push = require('./has/server/approvalPush').registerPush(app, options); closers.push(push);
 closers.push(require('./has/server/notificationCenter').registerNotificationCenter(app, { ...options, push, intervalMs: 30000 }));
+closers.push(require('./has/server/staffSchedule').registerStaffSchedule(app, options));
 closers.push(require('./has/server/uniformRequests').registerUniform(app, options));
 require('./has/server/newAccessRequests').registerNewAccess(app, options);
 const reports = require('./has/server/hasReports').registerHasReports(app, { ...options, pbbDb }); closers.push(reports); reports.startWheelchairMail();
