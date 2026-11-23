@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261123T221702565607Z",
+  "capturedAtUTC": "20261123T221814887537Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -334,7 +334,7 @@
     "migration-runtime/has/public/has-pbb-client.js": "910bda89f8d078e8767b77f4118b40fe24e2fcc28557f6138956fd3fb08da4a5",
     "migration-runtime/has/public/has-pbb-config.js": "9ad55bdf81b9459ad5c038b0d0f3de0ec97d29b65cb5acf5e6df7b904bb408af",
     "migration-runtime/has/public/has-pbb-dashboard.html": "f189660a574a8be02f9cb05ebc2aae9dbf09bce87ec1b03f3723dfdc64205200",
-    "migration-runtime/has/public/has-pbb-dashboard.js": "9d57ca23f9915e661c7c84c2d5208f6a5e430dca27a6ff6e7297b99a29c4108f",
+    "migration-runtime/has/public/has-pbb-dashboard.js": "f43da6a6442e9541e56d0dc091044e36599f05c244e6e0847a27c09d32d077b9",
     "migration-runtime/has/public/has-pbb-data.js": "dad5c1d448e8f100a999ec4d199234aacc72ce5c5437e2c50e7cd0b48b3b3057",
     "migration-runtime/has/public/has-pbb-nav.js": "287743ffa1a53c519a1e48d619785d1deb656aa76667fe3894e4c229f4496286",
     "migration-runtime/has/public/has-pbb-time.js": "d97d527e57e7e1526a322a9785e954f4aa776de0f828c7b0368bd8eaf9b58ee1",
@@ -434,7 +434,7 @@
     "migration-runtime/has/public/profile.js": "6a3668f7a515df39776108d17cf2f2768ddca634230eb63c748f9677bd243408",
     "migration-runtime/has/public/push-manifest.webmanifest": "05454f69acdc3a1461495a6092074ac66b22e87532d70836c3479b7860272361",
     "migration-runtime/has/public/push-notifications.js": "7d1b77dd78613969ffd03d3165c10937b9189ed55e8666953e09567aaa76ff7e",
-    "migration-runtime/has/public/qa.html": "4b5f3461a07c7e55334524477e81e9a5ba8035c76ef762c6fe3982f446280467",
+    "migration-runtime/has/public/qa.html": "f982e03b568bb812d3c4c814337378d4d1fd2ddf06b6a1d6894a66797f5dc5dc",
     "migration-runtime/has/public/read-sign.css": "23eb5cbd78b57386037e21fffecd68a50175c0511874d3e34716a3cb454a8460",
     "migration-runtime/has/public/read-sign.html": "847727ad37232d3dd4fa6b468e631c41153629ed241a4ad80ee1079bdabd9070",
     "migration-runtime/has/public/read-sign.js": "19fd5d8d287e9ff683a52f72945cf2aa06cb27c7cad13f5ba11511b7752c5469",
