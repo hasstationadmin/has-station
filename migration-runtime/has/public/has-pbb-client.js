@@ -36,11 +36,11 @@
  }
  const art=name=>'/assets/pbb/'+name;
  const savedFlightKey=()=>`has-pbb-flight:${context.employee.station}:${context.employee.account}:${context.employee.id}`;
- const flightChoices=()=>[...new Set(context.flightSchedule?.length?context.flightSchedule.flatMap(pair=>[pair.inbound.flightNo,pair.outbound.flightNo]):context.defaultFlights||[])].sort();
+ const flightChoices=()=>[...new Set(context.flightSchedule?.length?context.flightSchedule.flatMap(pair=>[pair.inbound.flightNo,pair.outbound.flightNo]).filter(Boolean):context.defaultFlights||[])].sort();
  function selectFlight(flightNo){
   draft.flightNo=flightNo.trim().toUpperCase();
   const pairs=context.flightSchedule||[],currentLeg=operation==='departure'?'outbound':'inbound';
-  if(!pairs.some(pair=>pair[currentLeg].flightNo===draft.flightNo)){
+  if(draft.flightNo&&!pairs.some(pair=>pair[currentLeg].flightNo===draft.flightNo)){
    if(pairs.some(pair=>pair.inbound.flightNo===draft.flightNo))operation='arrival';
    else if(pairs.some(pair=>pair.outbound.flightNo===draft.flightNo))operation='departure';
   }
@@ -51,7 +51,7 @@
   const pairs=context.flightSchedule||[],leg=operation==='departure'?'outbound':'inbound',target=next==='departure'?'outbound':'inbound';
   const pair=pairs.find(pair=>pair[leg].flightNo===draft.flightNo);
   operation=next;
-  selectFlight(pair?.[target].flightNo||pairs[0]?.[target].flightNo||draft.flightNo);
+  selectFlight(pairs.length?(pair?.[target].flightNo||pairs.find(p=>p[target].flightNo)?.[target].flightNo||''):draft.flightNo);
  }
  const heldGate=()=>context.gateLocks?.find(g=>g.flightNo===draft.flightNo.trim().toUpperCase()&&Date.parse(g.expiresAt)>Date.now()+serverOffset);
  function acceptGateState(state){if(state.gateEpoch&&state.gateEpoch===context.gateEpoch&&state.gateRevision<context.gateRevision)return false;context.gateEpoch=state.gateEpoch;context.gateRevision=state.gateRevision;serverOffset=Date.parse(state.serverTime)-Date.now();context.gateLocks=state.gateLocks;context.serverTime=state.serverTime;scheduleGateExpiry();return true;}

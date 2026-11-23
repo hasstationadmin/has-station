@@ -34,7 +34,7 @@
   function pairMarkup(pair, scope) {
     const station = pair.station || scope?.station || '';
     const account = pair.account || scope?.account || '';
-    const leg = (name, label) => `<div class="home-flight-leg-row" data-leg="${name}"><input name="flightNo" value="${esc(pair[name]?.flightNo || '')}" required maxlength="7" aria-label="${label} flight number" placeholder="${name === 'inbound' ? 'MU583' : 'MU586'}"><span class="home-flight-leg" data-kind="${name}">${label}</span><div class="home-flight-days" role="group" aria-label="${label} days">${days(name, pair[name]?.days)}</div></div>`;
+    const leg = (name, label) => `<div class="home-flight-leg-row" data-leg="${name}"><input name="flightNo" value="${esc(pair[name]?.flightNo || '')}" maxlength="7" aria-label="${label} flight number" placeholder="${name === 'inbound' ? 'No arrival flight' : 'No departure flight'}"><span class="home-flight-leg" data-kind="${name}">${label}</span><div class="home-flight-days" role="group" aria-label="${label} days">${days(name, pair[name]?.days)}</div></div>`;
     return `<section class="home-flight-pair" data-pair-id="${esc(pair.id || crypto.randomUUID())}" data-station="${esc(station)}" data-account="${esc(account)}"><button type="button" data-remove-pair>Remove</button>${leg('inbound', 'Arrival')}${leg('outbound', 'Departure')}</section>`;
   }
   function bind() {
@@ -78,7 +78,7 @@
       bind();
       panel.hidden = false;
       setEditable(body.readOnly !== true);
-      $('home-flight-status').textContent = pairs.length ? 'Saved schedule loaded.' : 'No schedules configured. Add a flight pair to begin.';
+      $('home-flight-status').textContent = pairs.length ? 'Saved schedule loaded. Leave an unused Arrival or Departure blank.' : 'No schedules configured. Add a flight schedule to begin.';
     } catch (error) {
       if (run !== generation) return;
       panel.hidden = false;
