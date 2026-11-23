@@ -224,6 +224,7 @@
     $('#person-permission').textContent=context.secondary?'Reporting line for '+label(key(reportingWorkspace))+'.':editable?'You can update this employee’s details and reporting line.':row.id===access?.employeeId?'Your title and reporting line are managed by your manager.':'View only · This person is outside your management responsibility.';
     form.elements.username.value=row.username||'';form.elements.username.disabled=!data.access?.isServerOwner||row.isAdministrator||row.isServerOwner;
     for(const field of ['name','nickname','email','companyEmail']){form.elements[field].value=row[field]||'';form.elements[field].disabled=!profileEditable;}
+    $('#person-pbb-msc').hidden=employeeAccountGroups.normalize(row.station)!=='LAX';
     for(const field of ['pbbId','pbbExpiry','pbbMscId','pbbMscExpiry']){form.elements[field].value=row[field]||'';form.elements[field].disabled=!profileEditable;}
     form.elements.name.disabled=!profileEditable;personTab('profile');renderPermissions(row,profileEditable);
     const titles=[...new Set([employeePositions.normalize(row.position),...model.titlesFor(row,access,data.employees)])];
