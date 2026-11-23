@@ -48,6 +48,7 @@ const admin=row=>require('./employees').ADMIN_EMAILS.has(String(row?.loginId||''
 function legacyDefault(row,key){
  const definition=byKey.get(key);if(!definition)return false;
  if(definition.ownerOnly)return false;
+ if(key==='qa.access'&&positions.normalize(row?.position)==='Safety Advocate')return true;
  if(key==='employee.access'){const role=positions.normalize(row?.position),stationRoles=positions.groups[0].positions;return stationRoles.indexOf(role)>=0&&stationRoles.indexOf(role)<=stationRoles.indexOf('Supervisor');}
  if(key==='admin.profileEdit')return ['Business Manager','Supervisor'].includes(positions.normalize(row?.position));
  if(key==='security.resetPassword')return positions.normalize(row?.position)==='Business Manager';
@@ -94,7 +95,7 @@ function createPersonalAccess({employees,now=()=>new Date()}){
   if(!byKey.has(key))return false;if(byKey.get(key).ownerOnly)return require('./serverOwners').isOwner(employee?.loginId)?undefined:false;if(!employee?.id)return undefined;
   const state=snapshot||snapshotFor(employee),{original,saved,defaults}=state;
   const inherited=stationScopes(original);
-  if(inherited!==null&&stationReadFeatures.has(key))return !original.accountDisabled&&!original.accountStatusPending&&inherited.some(value=>groups.same(value,scope)||!scope?.account&&groups.normalize(value.station)===groups.normalize(scope?.station));
+  if(inherited!==null&&stationReadFeatures.has(key))return (positions.normalize(original.position)!=='Safety Advocate'||roleDefault(original,key))&&!original.accountDisabled&&!original.accountStatusPending&&inherited.some(value=>groups.same(value,scope)||!scope?.account&&groups.normalize(value.station)===groups.normalize(scope?.station));
   if(!saved&&!defaults)return undefined;
   if(!original||original.accountDisabled||original.accountStatusPending)return false;
   if(admin(original))return undefined;

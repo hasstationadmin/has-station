@@ -3,8 +3,8 @@
 })(typeof globalThis==='object'?globalThis:this,function(positions){
  const normalize=value=>String(value||'').trim().toUpperCase();
  const headquarters=new Set(positions.groups.find(group=>group.label==='Headquarters').positions);
- const isHeadquarter=row=>headquarters.has(positions.normalize(row.position))||['HQ','HEADQUARTER','HEADQUARTERS'].includes(normalize(row.station))||['HQ','HEADQUARTER','HEADQUARTERS'].includes(normalize(row.account));
- const stationOnlyAllowed=row=>['Regional Manager','General Manager','Interim General Manager','Airport Manager','Airport Operations Manager'].includes(positions.normalize(row.position));
+ const isHeadquarter=row=>(headquarters.has(positions.normalize(row.position))&&positions.normalize(row.position)!=='Safety Advocate')||['HQ','HEADQUARTER','HEADQUARTERS'].includes(normalize(row.station))||['HQ','HEADQUARTER','HEADQUARTERS'].includes(normalize(row.account));
+ const stationOnlyAllowed=row=>['Regional Manager','General Manager','Interim General Manager','Airport Manager','Airport Operations Manager','Safety Advocate'].includes(positions.normalize(row.position));
  const scope=row=>({station:normalize(row.station||'LAX'),account:row.stationOnly?'':normalize(row.account||'MU')});
  const same=(a,b)=>normalize(a.station)===normalize(b.station)&&normalize(a.account)===normalize(b.account);
  const key=row=>JSON.stringify([scope(row).station,scope(row).account]);

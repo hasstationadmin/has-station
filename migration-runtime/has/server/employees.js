@@ -55,9 +55,9 @@ function createEmployeeStore(db,{seed,importCatalog=seed===undefined}={}){
   const ids=new Set(),discordIds=new Set(),loginIds=new Set();
   const employees=inputRows.map(input=>{
    const row={...input,...permissions(input)},old=current.employees.find(old=>old.id===row.id);
-   const stationOnly=row.stationOnly===undefined?old?.stationOnly===true:row.stationOnly===true;
+   const safety=employeePositions.normalize(row.position??old?.position)==='Safety Advocate',stationOnly=safety||(row.stationOnly===undefined?old?.stationOnly===true:row.stationOnly===true);
    if(row.stationOnly!==undefined&&typeof row.stationOnly!=='boolean')throw Error('Choose a valid station assignment.');
-   const station=String(row.station??old?.station??'LAX').trim().toUpperCase(),account=String(row.account??old?.account??'MU').trim().toUpperCase();
+   const station=String(row.station??old?.station??'LAX').trim().toUpperCase(),account=safety?'':String(row.account??old?.account??'MU').trim().toUpperCase();
    const pbbId=String(row.pbbId??old?.pbbId??'').trim(),pbbExpiry=String(row.pbbExpiry??old?.pbbExpiry??'');
    if(!/^[A-Z0-9-]{2,20}$/.test(station)||!(stationOnly?account==='':/^[A-Z0-9-]{1,20}$/.test(account)))throw new Error('Valid station and account are required');
    if(pbbId.length>80||/[^\x20-\x7e]/.test(pbbId)||Boolean(pbbId)!==Boolean(pbbExpiry)||pbbExpiry&&(!/^\d{4}-\d{2}-\d{2}$/.test(pbbExpiry)||Number.isNaN(Date.parse(pbbExpiry))||new Date(pbbExpiry).toISOString().slice(0,10)!==pbbExpiry))throw new Error('Enter a PBB ID and valid expiry date together');
@@ -75,7 +75,7 @@ function createEmployeeStore(db,{seed,importCatalog=seed===undefined}={}){
    if(!/^[a-zA-Z0-9-]{1,80}$/.test(id)||ids.has(id)||name.length>100||(discordId&&!/^\d{17,20}$/.test(discordId))||(discordId&&discordIds.has(discordId))||(typeof row.attach!=='boolean'||typeof row.detach!=='boolean')||typeof row.spotter!=='boolean'||((row.attach||row.detach||row.spotter)&&!name))throw new Error('Check employee names and unique Discord IDs');
    try{employeeFont.encodeText(name);}catch{throw new Error('Use employee names in English spelling for the original PDF');}
    ids.add(id);if(discordId)discordIds.add(discordId);if(loginId)loginIds.add(loginId);
-   const additionalAccounts=row.additionalAccounts===undefined?(old?.additionalAccounts||[]):row.additionalAccounts;
+   const additionalAccounts=safety?[]:row.additionalAccounts===undefined?(old?.additionalAccounts||[]):row.additionalAccounts;
    if(stationOnly&&Array.isArray(additionalAccounts)&&additionalAccounts.length)throw Error('Station-only managers cannot have account slots.');
    if(!Array.isArray(additionalAccounts)||additionalAccounts.length>2)throw Error('Choose at most two additional accounts.');
    if(additionalAccounts.some(a=>!a||typeof a.station!=='string'||typeof a.account!=='string'||!a.station.trim()||!a.account.trim()))throw Error('Choose existing additional accounts.');const normalizedAccounts=additionalAccounts.map(employeeAccounts.scope),memberships=[...(stationOnly||employeeAccounts.isHeadquarter({position,station,account})?[]:[{station,account}]),...normalizedAccounts];

@@ -78,6 +78,7 @@ function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseD
     if(access.mode!=='admin'&&Object.hasOwn(body.changes,'additionalAccounts'))fail('Only an administrator can change additional accounts.',403);
     if(Object.hasOwn(body.changes,'username')&&!require('./serverOwners').isOwner(req.employeeAdmin))fail('Only the system owner can change usernames.',403);
     const next={...original,...body.changes,...(loginEmail?{username:loginEmail,loginId:loginEmail}:{})};
+    if(positions.normalize(next.position)==='Safety Advocate'){next.stationOnly=true;next.account='';next.additionalAccounts=[];}
     if(next.stationOnly&&(next.account!==''||!accountGroups.stationOnlyAllowed(next)||(next.additionalAccounts||[]).length))fail('Station-only managers need a station management title and empty account slots.');
     if(Object.hasOwn(body.changes,'workspaceStations')){
       if(access.mode!=='admin')fail('Only an administrator can assign stations.',403);
