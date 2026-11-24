@@ -43,7 +43,7 @@
     const supervisorIds=new Map([...groups].flatMap(([id,members])=>members.map(member=>[member.id,id])));
     return [...rows.filter(row=>!supervisorIds.has(row.id)).map(row=>({...row,reportsTo:supervisorIds.get(row.reportsTo)||row.reportsTo})),...[...groups].map(([id,members])=>({id,members,name:'Supervisor team',position:'Supervisor',station:members[0].station,account:members[0].account,reportsTo:members[0].reportsTo}))];
   }
-  function drawConnections(){for(const surface of [$('#org-tree'),...$('#org-unassigned').querySelectorAll('.org-unassigned-tree')])drawSurfaceConnections(surface);}
+  function drawConnections(){if($('#person-dialog').open)return;for(const surface of [$('#org-tree'),...$('#org-unassigned').querySelectorAll('.org-unassigned-tree')])drawSurfaceConnections(surface);}
   function drawSurfaceConnections(tree){
     tree.querySelector('.org-connectors')?.remove();
     if(!tree.getClientRects().length)return;
@@ -75,6 +75,8 @@
     $('#add-hr-account').hidden=role()?.mode!=='admin';
     window.employeeAdminState={...data,access:role()};window.dispatchEvent(new CustomEvent('employee-admin-state',{detail:window.employeeAdminState}));
     $('#hr-pending-link').hidden=!(role()?.mode==='admin'&&role()?.canManagePending===true);
+    if(loaded&&!permissionManager&&new URLSearchParams(location.search).get('person')&&!requestedPersonOpened)openRequestedPerson();
+    if($('#person-dialog').open)return;
     const rows=scopedRows().map(chartRow),contexts=groupedRows(contextRows());
     $('#people-count').textContent=rows.length;
     $('#team-count').textContent=rows.filter(r=>r.reportsTo).length;
@@ -206,7 +208,8 @@
   async function mergePerson(){if(saving||!mergeId)return;const row=data.employees.find(person=>person.id===selected),target=data.employees.find(person=>person.id===mergeId);if(!canMerge(row)||!target)return;saving=true;$('#merge-person').disabled=true;$('#person-status').textContent='Merging…';try{data=await api({method:'POST',body:JSON.stringify({id:row.id,employeeId:target.id,revision:data.revision})},'/merge');showPerson(data.selectedId);$('#person-status').textContent='Merged into '+target.name+'.';}catch(error){$('#person-status').textContent=error.message;}finally{saving=false;$('#merge-person').disabled=false;}}
   $('#merge-person').onclick=()=>void mergePerson();
   window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==parent||event.data?.type!=='schedule-open-person'||!loaded)return;showPerson(String(event.data.id));});
-  function openRequestedPerson(){const id=new URLSearchParams(location.search).get('person');if(id&&data.employees.some(row=>row.id===id))showPerson(id);}
+  let requestedPersonOpened=false;
+  function openRequestedPerson(){if(requestedPersonOpened)return;const id=new URLSearchParams(location.search).get('person');if(id&&data.employees.some(row=>row.id===id)){requestedPersonOpened=true;showPerson(id);}}
   const assignments=window.createEmployeeAssignmentPanel({dialog:$('#person-dialog'),form:$('#person-form'),onChange:()=>{profileDirty=true;},status:message=>$('#person-status').textContent=message});
   function showPerson(id,requestedScope){
     if(permissionManager&&(personDirty||profileDirty)&&id!==selected){$('#person-status').textContent='Save your changes or discard edits before selecting another employee.';return;}personDirty=false;profileDirty=false;
@@ -244,7 +247,7 @@
     const direct=context.rows.filter(r=>model.reportingManagers(r,context.rows).some(manager=>manager.id===id));
     $('#person-reports').innerHTML=direct.length?`<h3>Direct reports · ${direct.length}</h3>`+direct.map(child=>`<button type="button" data-person="${escape(child.id)}">${escape(child.name)} <span>→</span></button>`).join(''):'';
     $('#person-status').textContent='';$('#save-person').hidden=!editable;$('#save-person').disabled=false;
-    if(!$('#person-dialog').open)$('#person-dialog').showModal();render();
+    if(!$('#person-dialog').open)$('#person-dialog').showModal();renderPermissionPeople();
   }
   let securityCapabilitiesRun=0,passwordSending=false;
   async function passwordApi(path,body){const identity=firebase.auth().currentUser;if(!identity)throw Error('Sign in required.');const response=await fetch((window.MU_API_BASE||location.origin).replace(/\/$/,'')+'/employee-security-api/'+path,{method:body?'POST':'GET',cache:'no-store',headers:{Authorization:'Bearer '+await identity.getIdToken(),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}),result=await response.json();if(identity!==firebase.auth().currentUser)throw Error('Your sign-in changed. Reload the page.');if(!response.ok)throw Object.assign(Error(result.error||'Security action unavailable.'),{code:result.code});return result;}

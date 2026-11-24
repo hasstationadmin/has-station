@@ -33,7 +33,12 @@
     return matches.length===1?{...row,reportsTo:matches[0].id}:row;
   });}
   function reportingManagers(row,rows){return isGroup(row.reportsTo)?rows.filter(manager=>!manager.unassigned&&!manager.accountDisabled&&normalize(manager.position)==='Supervisor'&&supervisorGroup(manager)===row.reportsTo):rows.filter(manager=>manager.id===row.reportsTo);}
-  function descendants(id,rows){const found=new Set(),queue=[id];while(queue.length){const parent=queue.shift();for(const row of rows)if(reportingManagers(row,rows).some(manager=>manager.id===parent)&&!found.has(row.id)&&row.id!==id){found.add(row.id);queue.push(row.id);}}return found;}
+  function descendants(id,rows){
+    const children=new Map(),teams=new Map();
+    for(const row of rows)if(!row.unassigned&&!row.accountDisabled&&normalize(row.position)==='Supervisor'){const key=supervisorGroup(row);if(!teams.has(key))teams.set(key,[]);teams.get(key).push(row.id);}
+    for(const row of rows){const managers=isGroup(row.reportsTo)?teams.get(row.reportsTo)||[]:[row.reportsTo];for(const manager of managers){if(!manager)continue;if(!children.has(manager))children.set(manager,[]);children.get(manager).push(row.id);}}
+    const found=new Set(),queue=[id];for(let i=0;i<queue.length;i++)for(const child of children.get(queue[i])||[])if(child!==id&&!found.has(child)){found.add(child);queue.push(child);}return found;
+  }
   function canEdit(row,access,rows){
     if(!row||!access||access.readOnly||access.operationScopes&&!access.operationScopes.some(scope=>scope.station===row.station&&scope.account===row.account)||row.id===access.employeeId&&!access.isServerOwner||access.mode!=='admin'&&row.isAdministrator)return false;
     if(access.mode==='admin')return true;
