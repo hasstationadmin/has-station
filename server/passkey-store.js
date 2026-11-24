@@ -161,7 +161,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
       if (!uid || !actor || String(reason).trim().length < 10) reject('Employee UID, operator and identity-verification ticket/method are required.');
       if (credentials(uid).length) reject('This account already has an authenticator. Verify it or use the documented recovery process.');
       db.transaction(() => {
-        const expires=now()+86400000;
+        const expires=now()+7*86400000;
         db.prepare('INSERT OR REPLACE INTO passkey_enrollment_grants VALUES(?,?,?,?)').run(uid,actor,String(reason).slice(0,500),expires);
         db.prepare('INSERT INTO passkey_enrollment_history(uid,actor,reason,authorized_at,expires) VALUES(?,?,?,?,?)').run(uid,actor,String(reason).slice(0,500),now(),expires);
         audit(uid,'enrollment_authorized',actor);
@@ -312,8 +312,8 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
         for (const table of ['passkey_credentials','passkey_sessions','passkey_challenges','passkey_recovery','passkey_attempts','passkey_totp','passkey_totp_pending','passkey_totp_replay','passkey_enrollment_grants']) db.prepare(`DELETE FROM ${table} WHERE uid=?`).run(uid);
         invalidatePending(uid);
         db.prepare('UPDATE passkey_accounts SET reset_after=? WHERE uid=?').run(Math.floor(now()/1000), uid);
-        db.prepare('INSERT OR REPLACE INTO passkey_enrollment_grants VALUES(?,?,?,?)').run(uid,actor,String(reason).slice(0,500),now()+86400000);
-        db.prepare('INSERT INTO passkey_enrollment_history(uid,actor,reason,authorized_at,expires) VALUES(?,?,?,?,?)').run(uid,actor,String(reason).slice(0,500),now(),now()+86400000);
+        db.prepare('INSERT OR REPLACE INTO passkey_enrollment_grants VALUES(?,?,?,?)').run(uid,actor,String(reason).slice(0,500),now()+7*86400000);
+        db.prepare('INSERT INTO passkey_enrollment_history(uid,actor,reason,authorized_at,expires) VALUES(?,?,?,?,?)').run(uid,actor,String(reason).slice(0,500),now(),now()+7*86400000);
         audit(uid, 'admin_reset: '+String(reason).slice(0,300), actor);
       })();
     },

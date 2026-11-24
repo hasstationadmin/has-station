@@ -48,3 +48,15 @@
 .has-recent-spotter{border-top:1px solid #c1d9ef;padding-top:14px;margin:14px 0;color:#24466f}.has-recent-spotter h3{font-size:14px;margin:0 0 10px}.has-recent-spotter ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}.has-recent-spotter li,.has-recent-spotter p{font-size:12px;line-height:1.7;margin:0;overflow-wrap:anywhere}
 
 .has-identity-history{display:grid;grid-template-columns:minmax(200px,.85fr) minmax(0,1.15fr);align-items:center;gap:24px;border-top:1px solid #99c8f0;margin-top:18px;padding:18px 0}.has-page .has-gate-unified .has-identity-history .has-current-account{margin:0;padding:0;border:0;min-width:0}.has-identity-scope{display:block;margin-top:5px;color:#4e7198;font-size:12px;line-height:1.6}.has-identity-history .has-recent-spotter{margin:0;padding:0;border:0;min-width:0}.has-identity-history:not(:has(.has-recent-spotter)){grid-template-columns:minmax(0,1fr)}@media(max-width:760px){.has-identity-history{grid-template-columns:minmax(0,1fr);gap:16px}.has-identity-history .has-recent-spotter{padding-top:14px;border-top:1px solid #c1d9ef}}
+
+/* Optional tow controls for this visit; ordinary movements remain the default. */
+.has-gate-heading-copy{flex:1;min-width:0}
+.has-gate-title-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.has-page .has-gate-unified .has-tow-toggle{flex:none;min-width:50px;min-height:32px;margin:0;padding:5px 10px;border:1px solid #c9cdd2;border-radius:8px;background:#e7e9ec;color:#858b93;font:inherit;font-size:12px;font-weight:800;line-height:1.2;cursor:pointer;box-shadow:none}
+.has-page .has-gate-unified .has-tow-toggle[aria-pressed=true]{border-color:#e77e14;background:#ff941f;color:#fff;box-shadow:0 3px 8px #dd791b26}
+.has-page .has-gate-unified .has-tow-toggle:focus-visible{outline:3px solid #2086dc;outline-offset:3px}
+.has-page .has-gate-unified #has-flight-number{appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center;padding-inline:28px}
+.has-page .has-gate-unified .has-flight-control:after{content:'▾';position:absolute;right:12px;top:50%;transform:translateY(-50%);color:#102b61;font-size:19px;pointer-events:none}
+@media(max-width:760px){.has-gate-title-row{gap:6px}.has-page .has-gate-unified .has-tow-toggle{min-width:46px;min-height:30px;padding:5px 7px;font-size:11px}}
+
+@media(max-width:380px){.has-page .has-gate-unified .has-gate-heading{gap:10px}.has-page .has-gate-unified .has-plane-mark{width:34px;height:34px}.has-page .has-gate-unified .has-gate-heading h2{font-size:18px!important}}

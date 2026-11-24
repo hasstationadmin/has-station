@@ -1,5 +1,5 @@
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.requestDownloadName=factory();})(typeof globalThis==='object'?globalThis:this,function(){
- const titles={uniform:'Uniform Replacement Request',incident:'Incident Investigation Report',expense:'Expense Report',terrific:'Terrific Ten Distribution Form',arrival:'HAS PBB Arrival',departure:'HAS PBB Departure'};
+ const titles={uniform:'Uniform Replacement Request',incident:'Incident Investigation Report',expense:'Expense Report',terrific:'Terrific Ten Distribution Form',arrival:'HAS PBB Arrival','tow-off':'HAS PBB Tow Off','tow-in':'HAS PBB Tow In',departure:'HAS PBB Departure'};
  const clean=value=>String(value||'Unknown').normalize('NFC').replace(/[<>:"/\\|?*\x00-\x1f]/g,'-').replace(/\s+/g,' ').trim().replace(/[. ]+$/,'').slice(0,100)||'Unknown';
  function filename(kind,r,ext='pdf'){
   const first=(r.timeline||[]).find(e=>e.action==='submit'),at=first?.at||r.submittedAt||r.createdAt||r.date;

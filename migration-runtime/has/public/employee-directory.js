@@ -15,6 +15,11 @@
    accounts.append(slot);
   }
   heading.append(accounts);
+  if(person.canViewProfile){
+   const view=el('button','View employee profile','employee-assign-accounts');view.type='button';
+   view.onclick=async()=>{if(busy)return;if(dirty){$('employee-profile-message').textContent='Save or discard changes before viewing this profile.';return;}busy=true;view.disabled=true;try{const response=await fetch('/employee-preview-api/'+encodeURIComponent(person.id),{cache:'no-store',headers:{Authorization:'Bearer '+await user.getIdToken()}}),result=await response.json();if(!response.ok)throw Error(result.error||'Unable to open employee profile.');const key='has-employee-preview',workspace='workspace-account:'+user.uid;if(!sessionStorage.getItem(key))sessionStorage.setItem(key+'-workspace',sessionStorage.getItem(workspace)||'');sessionStorage.setItem(key,result.id);sessionStorage.removeItem('has-role-preview');sessionStorage.removeItem(workspace);location.assign('/profile');}catch(error){$('employee-profile-message').textContent=error.message;busy=false;view.disabled=false;}};
+   heading.append(view);
+  }
   if(current.assignment?.available?.length){
    const assign=el('button','Assign accounts','employee-assign-accounts');assign.type='button';assign.setAttribute('aria-haspopup','dialog');
    assign.onclick=()=>{

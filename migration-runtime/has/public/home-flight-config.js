@@ -100,7 +100,6 @@
     if (!scope) return;
     const pairs = [...panel.querySelectorAll('[data-pair-id]')].map(section => ({
       id: section.dataset.pairId, station: scope.station, account: scope.account,
-      opsArrivalSpotter: Boolean((data.pairs || []).find(pair => pair.id === section.dataset.pairId)?.opsArrivalSpotter),
       ...Object.fromEntries(['inbound', 'outbound'].map(leg => {
         const field = section.querySelector('[data-leg="' + leg + '"]');
         return [leg, { flightNo: field.querySelector('[name="flightNo"]').value, days: [...field.querySelectorAll('input:checked')].map(input => Number(input.value)) }];

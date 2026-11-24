@@ -52,6 +52,6 @@ async function buildHasPbbPdf(r){
   await doc.attach(Buffer.from(report.reason,'utf8'),`problem-${role}-${itemId}.txt`,{mimeType:'text/plain',description:'Original problem explanation (UTF-8)'});
  }
  await doc.attach(Buffer.from(JSON.stringify({...r,pdfTemplate:{version:departure?'2026-11-01':'2026-11-01-rev1',type:template,ekOnly:{checked:ekAccount(r)&&r.answers?.spotter?.['ek-clear-'+r.type]===true,source:'Spotter EK-only answer'},gateConfirmedAt:r.gateConfirmedAt||null,communicationSource:'Driver/Spotter Ready handshake',checks}},null,2)),`HAS-PBB-${r.id}-audit.json`,{mimeType:'application/json',description:'Scoped checklist, qualification, readiness and signature audit'});
- doc.setTitle(`HAS PBB ${r.station} ${r.account} ${r.date} ${r.flightNo} ${r.bridge}`);return Buffer.from(await doc.save());
+ doc.setTitle(`HAS PBB ${r.movement||r.type} ${r.station} ${r.account} ${r.date} ${r.flightNo} ${r.bridge}`);return Buffer.from(await doc.save());
 }
 module.exports={buildHasPbbPdf,templateChecks};

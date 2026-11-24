@@ -13,7 +13,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_gates(station TEXT NOT NULL,account TEXT NOT NULL,flight TEXT NOT NULL,data TEXT NOT NULL,expires TEXT NOT NULL,PRIMARY KEY(station,account,flight))');
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_schedule(singleton INTEGER PRIMARY KEY CHECK(singleton=1),data TEXT NOT NULL)');
  db.prepare('INSERT OR IGNORE INTO has_pbb_schedule VALUES(1,?)').run(JSON.stringify({revision:1,pairs:[]}));
- const schedule=()=>JSON.parse(db.prepare('SELECT data FROM has_pbb_schedule WHERE singleton=1').get().data);
+ const schedule=()=>{const data=JSON.parse(db.prepare('SELECT data FROM has_pbb_schedule WHERE singleton=1').get().data);data.pairs=data.pairs.map(pair=>{const {opsArrivalSpotter,towMovements,...clean}=pair;return clean;});return data;};
  // QA display policy is independent of employee memberships and operational schedules.
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_qa_accounts(singleton INTEGER PRIMARY KEY CHECK(singleton=1),revision INTEGER NOT NULL,hidden TEXT NOT NULL)');
  const qaAccountOptions=()=>{
@@ -81,7 +81,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  const gateState=e=>({gateLocks:gateLocks(e),serverTime:stamp(),gateEpoch,gateRevision});
  function publishGates(e){gateRevision++;const state=gateState(e);for(const s of streams){try{const current=employee(s.user,s.scope);if(!same(current,s.scope)||!require('./personalAccess').permitted(current,'pbb.access',true)){s.res.end();continue;}if(same(current,e))s.res.write(`event: gates\ndata: ${JSON.stringify(state)}\n\n`);}catch{s.res.end();}}return state;}
  async function ensurePdf(record){
-  const fallback=resolvePdfTime?await resolvePdfTime(record):null;
+  const fallback=!['tow-off','tow-in'].includes(record.movement)&&resolvePdfTime?await resolvePdfTime(record):null;
   const source=fallback||null,cached=db.prepare('SELECT pdf FROM has_pbb_records WHERE id=?').get(record.id).pdf;
   if(cached&&['time','field','cell','month','station','account'].every(key=>record.pdfDaTime?.[key]===source?.[key]))return cached;
   const pdf=await buildPdf(fallback?{...record,blockTime:fallback.time,pdfDaTime:fallback}:record);
@@ -109,8 +109,8 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
      const channel=await client.channels.fetch('1559561919826890852');if(!current())return;
      if(!channel?.isTextBased())throw Error('Discord channel is unavailable');
      const line=value=>String(value??'').replace(/\s+/g,' ').trim();
-     const content=[`Jet Bridge ${line(r.type).toUpperCase()} | ${line(r.flightNo)} | ${line(r.date)} |`,`Gate ${line(r.gate)} | ${line(r.bridge)}`,`Driver: ${line(r.signatures.driver.name)} ✓`,`Spotter: ${line(r.signatures.spotter.name)} ✓`].join('\n');
-     const sent=await channel.send({content,files:[{attachment:pdf,name:require('../public/download-filename')(r.type,r)}],allowedMentions:{parse:[]},nonce:crypto.createHash('sha256').update('has-pbb:'+id+':'+generation).digest('hex').slice(0,24),enforceNonce:true});
+     const content=[`Jet Bridge ${line(r.movement||r.type).toUpperCase()} | ${line(r.flightNo)} | ${line(r.date)} |`,`Gate ${line(r.gate)} | ${line(r.bridge)}`,`Driver: ${line(r.signatures.driver.name)} ✓`,`Spotter: ${line(r.signatures.spotter.name)} ✓`].join('\n');
+     const sent=await channel.send({content,files:[{attachment:pdf,name:require('../public/download-filename')(r.movement||r.type,r)}],allowedMentions:{parse:[]},nonce:crypto.createHash('sha256').update('has-pbb:'+id+':'+generation).digest('hex').slice(0,24),enforceNonce:true});
      if(!current())return;r.discordDelivery={status:'sent',messageId:sent.id,channelId:'1559561919826890852'};
     }catch(error){r.discordDelivery={status:'failed',error:error.message};}
    }
@@ -173,11 +173,11 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   if(!configScopes(user).some(scope=>same(scope,selected)))fail('You can only configure your own station and accounts.',403);
   return [selected];
  };
- const configView=(user,data=schedule(),query)=>{const scopes=requestedConfigScopes(user,query);return scopes?{...data,scopes,pairs:data.pairs.filter(pair=>scopes.some(scope=>same(scope,pair)))}:data;};
+ const configView=(user,data=schedule(),query)=>{const scopes=requestedConfigScopes(user,query),pairs=data.pairs.map(pair=>{const {opsArrivalSpotter,towMovements,...clean}=pair;return clean;});return scopes?{...data,scopes,pairs:pairs.filter(pair=>scopes.some(scope=>same(scope,pair)))}:{...data,pairs};};
  app.get('/has-pbb-api/dashboard/config',route((req,res)=>res.json(configView(req.hasUser,schedule(),req.query))));
  const saveSchedule=db.transaction((body,user)=>{const current=schedule();if(body.revision!==current.revision)fail('Schedule changed. Reload Config before saving.',409);if(!Array.isArray(body.pairs)||body.pairs.length>200)fail('Enter up to 200 flight pairs.');const inbound=new Set(),outbound=new Set(),ids=new Set();
   const pairs=body.pairs.map(row=>{const station=String(row.station||'').trim().toUpperCase(),account=String(row.account||'').trim().toUpperCase(),id=String(row.id||crypto.randomUUID());if(!/^[A-Z0-9-]{2,20}$/.test(station)||!/^[A-Z0-9-]{1,20}$/.test(account)||!/^[a-zA-Z0-9-]{1,80}$/.test(id)||ids.has(id))fail('Check stations, accounts and unique flight pairs.');ids.add(id);
-   const leg=(value,seen)=>{const flightNo=String(value?.flightNo||'').trim().toUpperCase(),days=value?.days??[];if(!flightNo&&Array.isArray(days)&&!days.length)return {flightNo:'',days:[]};if(!/^[A-Z0-9]{2,3}\d{1,4}$/.test(flightNo)||!Array.isArray(days)||!days.length||days.length>7||new Set(days).size!==days.length||days.some(n=>!Number.isInteger(n)||n<1||n>7))fail('Each scheduled Arrival or Departure needs a flight number and at least one operating day.');const key=[station,account,flightNo].join('/');if(seen.has(key))fail('Duplicate flight in this station/account.');seen.add(key);return {flightNo,days:[...days].sort((a,b)=>a-b)};};const arrival=leg(row.inbound,inbound),departure=leg(row.outbound,outbound);if(!arrival.flightNo&&!departure.flightNo)fail('Enter at least one Arrival or Departure flight.');return {id,station,account,...(station==='LAX'&&arrival.flightNo&&row.opsArrivalSpotter===true?{opsArrivalSpotter:true}:{}),inbound:arrival,outbound:departure};
+   const leg=(value,seen)=>{const flightNo=String(value?.flightNo||'').trim().toUpperCase(),days=value?.days??[];if(!flightNo&&Array.isArray(days)&&!days.length)return {flightNo:'',days:[]};if(!/^[A-Z0-9]{2,3}\d{1,4}$/.test(flightNo)||!Array.isArray(days)||!days.length||days.length>7||new Set(days).size!==days.length||days.some(n=>!Number.isInteger(n)||n<1||n>7))fail('Each scheduled Arrival or Departure needs a flight number and at least one operating day.');const key=[station,account,flightNo].join('/');if(seen.has(key))fail('Duplicate flight in this station/account.');seen.add(key);return {flightNo,days:[...days].sort((a,b)=>a-b)};};const arrival=leg(row.inbound,inbound),departure=leg(row.outbound,outbound);if(!arrival.flightNo&&!departure.flightNo)fail('Enter at least one Arrival or Departure flight.');return {id,station,account,inbound:arrival,outbound:departure};
   });const next={revision:current.revision+1,pairs,updatedAt:stamp(),updatedBy:user.email};db.prepare('UPDATE has_pbb_schedule SET data=? WHERE singleton=1').run(JSON.stringify(next));return next;
  });
  const saveScopedSchedule=db.transaction((body,user,query)=>{
@@ -234,15 +234,17 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  }
  app.post('/has-pbb-api/records',route((req,res)=>{
   const e=req.hasEmployee;roleCheck(e,req.body.role);
-  const type=req.body.type||'arrival';if(!['arrival','departure'].includes(type))fail('Invalid operation');const flightNo=String(req.body.flightNo||'').trim().toUpperCase(),flightKey=flightNo+(type==='departure'?'|departure':''),gate=String(req.body.gate||'').trim().toUpperCase(),bridge=req.body.bridge,date=today();
+  const movement=req.body.movement||req.body.type||'arrival';if(!['arrival','tow-off','tow-in','departure'].includes(movement))fail('Invalid operation');const type=movement==='tow-off'||movement==='departure'?'departure':'arrival',flightNo=String(req.body.flightNo||'').trim().toUpperCase(),flightKey=movement==='arrival'?flightNo:flightNo+'|'+movement,gate=String(req.body.gate||'').trim().toUpperCase(),bridge=req.body.bridge,date=today();
   if(!/^[A-Z0-9]{2,3}\d{1,4}$/.test(flightNo)||! /^[A-Z0-9-]{1,20}$/.test(gate)||!['L1','L2','L3'].includes(bridge))fail('Confirm flight, gate number and L1/L2/L3.');
   roleCheck(e,req.body.role,date,gate);
   requireManualRole({station:e.station,account:e.account,flightNo,type},req.body.role);
+  const pair=schedule().pairs.find(p=>same(p,e)&&(p.inbound.flightNo===flightNo||p.outbound.flightNo===flightNo));
+  if(movement==='tow-off'&&(!pair||pair.inbound.flightNo!==flightNo)||movement==='tow-in'&&(!pair||pair.outbound.flightNo!==flightNo))fail('Select the scheduled arrival flight for Tow Off or departure flight for Tow In.',403);
   const heldGate=gateLocks(e).find(g=>g.flightNo===flightNo);if(heldGate&&heldGate.gate!==gate)fail('Gate number is locked. Clear gate number before changing it.',409);
   const create=db.transaction(()=>{const old=db.prepare('SELECT id FROM has_pbb_records WHERE station=? AND account=? AND date=? AND flight=? AND bridge=?').get(e.station,e.account,date,flightKey,bridge);if(old){const previous=get(old.id);if(previous.gate===gate){if(heldGate&&!previous.completedAt&&previous.gateConfirmedAt!==heldGate.confirmedAt){previous.gateConfirmedAt=heldGate.confirmedAt;previous.revision++;previous.updatedAt=stamp();put(previous);}if(!previous.completedAt&&opsArrival(previous)&&previous.signatures.spotter?.source!=='configured-ops-arrival'){applyOpsArrival(previous);previous.revision++;previous.updatedAt=stamp();put(previous);}return previous;}
-    const r={id:previous.id,station:e.station,account:e.account,date,flightNo,gate,bridge,type,gateConfirmedAt:heldGate?.confirmedAt||null,revision:previous.revision+1,createdAt:stamp(),updatedAt:stamp(),createdBy:e.id,resetAt:stamp(),resetToken:crypto.randomUUID(),answers:{driver:{},spotter:{}},ready:{driver:null,spotter:null},owners:{},signatures:{},delivery:{status:'pending'}};
+    const r={id:previous.id,station:e.station,account:e.account,date,flightNo,gate,bridge,type,movement,gateConfirmedAt:heldGate?.confirmedAt||null,revision:previous.revision+1,createdAt:stamp(),updatedAt:stamp(),createdBy:e.id,resetAt:stamp(),resetToken:crypto.randomUUID(),answers:{driver:{},spotter:{}},ready:{driver:null,spotter:null},owners:{},signatures:{},delivery:{status:'pending'}};
     applyOpsArrival(r);db.prepare('UPDATE has_pbb_records SET data=?,pdf=NULL WHERE id=?').run(JSON.stringify(r),r.id);return r;}
-   const r={id:crypto.randomUUID(),station:e.station,account:e.account,date,flightNo,gate,bridge,type,gateConfirmedAt:heldGate?.confirmedAt||null,revision:1,createdAt:stamp(),updatedAt:stamp(),createdBy:e.id,answers:{driver:{},spotter:{}},ready:{driver:null,spotter:null},owners:{},signatures:{},delivery:{status:'pending'}};
+   const r={id:crypto.randomUUID(),station:e.station,account:e.account,date,flightNo,gate,bridge,type,movement,gateConfirmedAt:heldGate?.confirmedAt||null,revision:1,createdAt:stamp(),updatedAt:stamp(),createdBy:e.id,answers:{driver:{},spotter:{}},ready:{driver:null,spotter:null},owners:{},signatures:{},delivery:{status:'pending'}};
    applyOpsArrival(r);db.prepare('INSERT INTO has_pbb_records(id,station,account,date,flight,bridge,data) VALUES(?,?,?,?,?,?,?)').run(r.id,e.station,e.account,date,flightKey,bridge,JSON.stringify(r));return r;
   });const r=create();publish(r);res.status(201).json(r);
  }));
@@ -251,7 +253,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const previous=authorized(req,req.params.id),e=req.hasEmployee;roleCheck(e,req.body.role);requireManualRole(previous,req.body.role);
   if(previous.date!==today())fail('This checklist is from a previous day.',409);
   if(req.body.revision!==previous.revision)fail('Checklist changed. Review the latest shared state before resetting.',409);
-  const r={id:previous.id,station:previous.station,account:previous.account,date:previous.date,flightNo:previous.flightNo,gate:previous.gate,bridge:previous.bridge,type:previous.type,gateConfirmedAt:previous.gateConfirmedAt||null,revision:previous.revision+1,createdAt:previous.createdAt,createdBy:previous.createdBy,updatedAt:stamp(),resetAt:stamp(),resetBy:e.id,resetToken:crypto.randomUUID(),answers:{driver:{},spotter:{}},ready:{driver:null,spotter:null},owners:{},signatures:{},delivery:{status:'pending'}};
+  const r={id:previous.id,station:previous.station,account:previous.account,date:previous.date,flightNo:previous.flightNo,gate:previous.gate,bridge:previous.bridge,type:previous.type,movement:previous.movement||previous.type,gateConfirmedAt:previous.gateConfirmedAt||null,revision:previous.revision+1,createdAt:previous.createdAt,createdBy:previous.createdBy,updatedAt:stamp(),resetAt:stamp(),resetBy:e.id,resetToken:crypto.randomUUID(),answers:{driver:{},spotter:{}},ready:{driver:null,spotter:null},owners:{},signatures:{},delivery:{status:'pending'}};
   applyOpsArrival(r);db.prepare('UPDATE has_pbb_records SET data=?,pdf=NULL WHERE id=?').run(JSON.stringify(r),r.id);return r;
  });
  app.post('/has-pbb-api/records/:id/reset',route((req,res)=>{const r=resetRecord(req);publish(r);res.json(r);}));
@@ -290,7 +292,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
     if(blockTime!==''&&!require('../public/has-pbb-time').valid(blockTime))fail('Enter a valid '+(r.type==='departure'?'Push Back Time':'Block Time')+' in HH:MM format.');
     if(r.type==='departure'&&b.finalConfirmed!==true)fail('Confirm all required departure checks before signing.');
     if(r.type==='departure')r.finalConfirmation={confirmed:true,employeeId:e.id,name:e.name,at:stamp()};
-    r.blockTime=blockTime;if(blockTime&&require('./reportApplicability').dailyActivityApplies(r))r.daTimeSync={status:'pending'};else delete r.daTimeSync;
+    r.blockTime=blockTime;if(!movementIsTow(r)&&blockTime&&require('./reportApplicability').dailyActivityApplies(r))r.daTimeSync={status:'pending'};else delete r.daTimeSync;
    }
    r.signatures[role]={employeeId:e.id,name:e.name,uid:req.hasUser.uid,strokes,at:stamp(),...(role==='driver'?{pbbId:terminalLicense.forGate(e,r.gate).id,pbbExpiry:terminalLicense.forGate(e,r.gate).expiry,pbbTerminal:terminalLicense.forGate(e,r.gate).terminal}:{})};
    if(r.signatures.driver&&r.signatures.spotter){r.completedAt=stamp();if(r.station==='LAX'&&r.account==='MU')r.discordDelivery={status:'pending'};}
@@ -306,7 +308,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
    const pdf=await buildPdf({...r,pdfScope:'spotter'}),latest=authorize();
    if(latest.revision!==r.revision||(latest.resetToken||'')!==(r.resetToken||''))fail('Checklist changed. Reload before downloading.',409);
    if(!pdfAvailable(latest,store.now()))fail('This PDF has expired after 90 days.',410);
-   return res.type('pdf').set('Cache-Control','no-store').set('Content-Disposition',require('../public/download-filename').disposition(latest.type,latest)).send(pdf);
+   return res.type('pdf').set('Cache-Control','no-store').set('Content-Disposition',require('../public/download-filename').disposition(latest.movement||latest.type,latest)).send(pdf);
   }
   if(r.completedAt&&!pdfAvailable(r,store.now()))fail('PDF downloads are retained for 90 days after checklist completion. This file has expired.',410);
   if(!r.completedAt)fail('Checklist is not submitted.',409);const generation=r.resetToken||'';
@@ -314,7 +316,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const latest=authorize();if(!latest.completedAt||(latest.resetToken||'')!==generation)fail('Checklist changed. Reload before downloading.',409);
   if(!pdfAvailable(latest,store.now())){db.prepare('UPDATE has_pbb_records SET pdf=NULL WHERE id=?').run(r.id);fail('This PDF has expired after 90 days.',410);}
   const pdf=db.prepare('SELECT pdf FROM has_pbb_records WHERE id=?').get(r.id).pdf;if(!pdf)fail('PDF is not ready. Please retry.',409);
-  res.type('pdf').set('Content-Disposition',require('../public/download-filename').disposition(latest.type,latest)).send(pdf);
+  res.type('pdf').set('Content-Disposition',require('../public/download-filename').disposition(latest.movement||latest.type,latest)).send(pdf);
  };
  app.get('/has-pbb-api/records/:id/pdf',route((req,res)=>sendPdf(req,res,authorized(req,req.params.id),()=>authorized(req,req.params.id))));
  app.get('/has-pbb-api/dashboard/records/:id/pdf',route((req,res)=>{
@@ -348,10 +350,10 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const roster=employees.get();
   const scopes=[...configured,...(req.pbbQa?roster.accounts||[]:[]),...roster.employees,...db.prepare('SELECT DISTINCT station,account FROM has_pbb_records').all()].map(e=>({station:e.station,account:e.account})).filter(visible).filter(scope=>!opsTeam||teamScopes.some(r=>same(scope,r))).filter((e,i,a)=>a.findIndex(x=>same(x,e))===i);
   const selectedScopes=scopes.filter(s=>(station==='ALL'||s.station===station)&&(account==='ALL'||s.account===account));
-  const flightIdentity=r=>[r.station,r.account,r.date,r.type||'arrival',r.flightNo].join('/');
-  const isScheduled=r=>{const weekday=new Date(r.date+'T12:00:00Z').getUTCDay()||7;return configured.some(pair=>{const leg=pair[(r.type||'arrival')==='departure'?'outbound':'inbound'];return same(pair,r)&&leg.flightNo===r.flightNo&&leg.days.includes(weekday);});};
+  const flightIdentity=r=>[r.station,r.account,r.date,r.movement||r.type||'arrival',r.flightNo].join('/');
+  const isScheduled=r=>{const weekday=new Date(r.date+'T12:00:00Z').getUTCDay()||7,move=r.movement||r.type||'arrival',leg=move==='tow-in'||move==='departure'?'outbound':'inbound';return configured.some(pair=>same(pair,r)&&pair[leg].flightNo===r.flightNo&&pair[leg].days.includes(weekday));};
   const counts=all=>{const done=all.filter(r=>r.completedAt);return {submittedFlights:new Set(done.map(flightIdentity)).size,coveredFlights:new Set(done.filter(isScheduled).map(flightIdentity)).size,submittedChecklists:done.length,pending:all.filter(r=>!r.completedAt).length};};
-  const expected=(date,scope)=>{const weekday=new Date(date+'T12:00:00Z').getUTCDay()||7;return configured.filter(pair=>same(pair,scope)).reduce((n,pair)=>n+Number(pair.inbound.days.includes(weekday))+Number(pair.outbound.days.includes(weekday)),0);};
+  const expected=(date,scope)=>{const weekday=new Date(date+'T12:00:00Z').getUTCDay()||7;return configured.filter(pair=>same(pair,scope)).reduce((n,pair)=>n+Number(pair.inbound.days.includes(weekday))+Number(pair.outbound.days.includes(weekday)),0)+new Set(rows.filter(r=>r.date===date&&same(r,scope)&&['tow-off','tow-in'].includes(r.movement)&&isScheduled(r)).map(flightIdentity)).size;};
   const daily=[];for(let d=Date.parse(start);d<=Date.parse(end);d+=86400000){const date=new Date(d).toISOString().slice(0,10);daily.push({date,expectedFlights:selectedScopes.reduce((n,s)=>n+expected(date,s),0),...counts(rows.filter(r=>r.date===date))});}
   const byScope=selectedScopes.map(s=>({...s,weeklyArrivals:configured.filter(pair=>same(pair,s)).reduce((n,pair)=>n+pair.inbound.days.length,0),weeklyDepartures:configured.filter(pair=>same(pair,s)).reduce((n,pair)=>n+pair.outbound.days.length,0),expectedFlights:daily.reduce((n,d)=>n+expected(d.date,s),0),...counts(rows.filter(r=>same(r,s)))}));
   const missing=[];
@@ -362,7 +364,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
     const weekday=new Date(date+'T12:00:00Z').getUTCDay()||7;
     for(const pair of pairs){
      for(const [type,leg] of [['arrival',pair.inbound],['departure',pair.outbound]]){
-      const flight={station,account,date,type,flightNo:leg.flightNo};
+      const flight={station,account,date,type,movement:type,flightNo:leg.flightNo};
       if(leg.days.includes(weekday)&&!covered.has(flightIdentity(flight)))missing.push({date,type,flightNo:leg.flightNo});
      }
     }
@@ -386,8 +388,9 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const job=backfillQueue.then(run);backfillQueue=job.catch(()=>{});return job;
  }
  const timeJobs=new Map();
+ const movementIsTow=r=>['tow-off','tow-in'].includes(r.movement);
  function syncTime(id){
-  if(!syncFlightTime)return Promise.resolve();if(timeJobs.has(id))return timeJobs.get(id);
+  if(!syncFlightTime||movementIsTow(get(id)))return Promise.resolve();if(timeJobs.has(id))return timeJobs.get(id);
   const r=get(id);if(!r.signatures?.driver||!r.blockTime||['saved','superseded'].includes(r.daTimeSync?.status))return Promise.resolve();
   const current=()=>{try{const latest=get(id);return latest.resetToken===r.resetToken&&latest.signatures?.driver?.at===r.signatures.driver.at&&latest.blockTime===r.blockTime;}catch{return false;}};
   const job=(async()=>{try{const result=await syncFlightTime(r,current);if(current()){const latest=get(id);latest.daTimeSync={status:result.superseded?'superseded':'saved',cell:result.cell,at:stamp()};put(latest);publish(latest);}}catch(error){if(current()){const latest=get(id);latest.daTimeSync={status:'failed',error:error.message};put(latest);publish(latest);}}finally{timeJobs.delete(id);}})();timeJobs.set(id,job);return job;

@@ -21,7 +21,12 @@
   const current=++generation;
   document.querySelectorAll('[data-report-access]').forEach(a=>a.hidden=true);
   publish({error:user?'Checking report access…':'Please sign in first.'});
-  if(!user)return;
+  if(!user){
+   if(/^\/has-report(?:-dashboard)?(?:\.html)?\/?$/.test(location.pathname)){
+    location.replace('/has-login.html?next='+encodeURIComponent(location.pathname+location.search));
+   }
+   return;
+  }
   await accountReady();
   if(current!==generation||auth.currentUser!==user)return;
   const scope=accountHeader();
