@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261124T163351587934Z",
+  "capturedAtUTC": "20261124T213533605855Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -431,7 +431,7 @@
     "migration-runtime/has/public/profile-terminal.css": "9bd232ff4ff27a438a4d15ae70ad8d1024c2c54d7c05229e0554f36845647dda",
     "migration-runtime/has/public/profile.css": "3a379a273e7082d33a47a0c9d1cf8494ba37797d569d9a33058c557cfea24139",
     "migration-runtime/has/public/profile.html": "33da8741635cba6beaef0f608fcacdc21062022b3af472e030dab1236aef169a",
-    "migration-runtime/has/public/profile.js": "d984888779f58b1fcec8182c79ffdefee42ff26c5f0c62aa1965817cf9f807d0",
+    "migration-runtime/has/public/profile.js": "494cd5bc02d72aaba8590b0806349d42f5723c63cd18fad2a4d46fd323a2aa85",
     "migration-runtime/has/public/push-manifest.webmanifest": "05454f69acdc3a1461495a6092074ac66b22e87532d70836c3479b7860272361",
     "migration-runtime/has/public/push-notifications.js": "7d1b77dd78613969ffd03d3165c10937b9189ed55e8666953e09567aaa76ff7e",
     "migration-runtime/has/public/qa.html": "f982e03b568bb812d3c4c814337378d4d1fd2ddf06b6a1d6894a66797f5dc5dc",
