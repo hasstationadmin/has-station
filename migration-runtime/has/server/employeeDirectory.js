@@ -8,12 +8,14 @@ function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange
  db.exec('CREATE TABLE IF NOT EXISTS employee_directory_audit(id INTEGER PRIMARY KEY AUTOINCREMENT,employee_id TEXT NOT NULL,actor TEXT NOT NULL,at TEXT NOT NULL,changes TEXT NOT NULL)');
  const {choices}=require('./newAccessExistingAccounts').createExistingAccountAssignments({employees,profiles});
  const actor=user=>profiles?.linked(user)||(user.email?people().find(row=>String(row.loginId||'').toLowerCase()===String(user.email).toLowerCase()):null);
- const enabled=canViewEmployeeDirectory;
+ const opsPbb=require('./pbbOpsAccess').createOpsPbbAccess({employees});
+ const enabled=(user,me)=>canViewEmployeeDirectory(user,me)||!user.previewEmployeeId&&opsPbb.manager(me);
  const lower=(me,row)=>{if(!me||!row||positions.same(me.position,row.position))return false;const a=model.rank(me.position),b=model.rank(row.position);if(a>=0&&b>=0)return a<b;return model.descendants(me.id,require('./employeeOrganization').organizationRows(employees)).has(row.id);};
- const visible=(me,row)=>row.id===me.id||lower(me,row);
+ const visible=(me,row)=>row.id===me.id||lower(me,row)||opsPbb.canEditPbb(me,row);
  const editable=(user,me,row)=>!user.previewEmployeeId&&row.id!==me.id&&lower(me,row)&&!owners.isOwner(row.loginId)&&!require('./employees').ADMIN_EMAILS.has(String(row.loginId||'').toLowerCase());
+ const editablePbb=(user,me,row)=>!user.previewEmployeeId&&(editable(user,me,row)||opsPbb.canEditPbb(me,row));
  const avatar=id=>db.prepare("SELECT 1 FROM sqlite_master WHERE name='employee_avatars'").get()?db.prepare('SELECT data FROM employee_avatars WHERE employee_id=?').get(id)?.data||'':'';
- const summary=(row,user,me)=>({id:row.id,name:row.name,nickname:row.nickname||'',position:positions.normalize(row.position),station:row.station,account:row.account,avatar:avatar(row.id),self:row.id===me.id,canEdit:editable(user,me,row),canViewProfile:!user.previewEmployeeId&&owners.isOwner(user)&&!row.accountDisabled});
+ const summary=(row,user,me)=>({id:row.id,name:row.name,nickname:row.nickname||'',position:positions.normalize(row.position),station:row.station,account:row.account,avatar:avatar(row.id),self:row.id===me.id,canEdit:editable(user,me,row),canEditPbb:editablePbb(user,me,row),canViewProfile:!user.previewEmployeeId&&owners.isOwner(user)&&!row.accountDisabled});
  const details=(row,user,me)=>({...summary(row,user,me),companyEmail:row.companyEmail||'',additionalAccounts:row.additionalAccounts||[],...Object.fromEntries(pbbFields.map(key=>[key,row[key]||'']))});
  function assignmentInfo(row,user,me){
   const stations=db.prepare("SELECT 1 FROM sqlite_master WHERE name='employee_workspace_access'").get()
@@ -32,7 +34,7 @@ function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange
  app.get('/employee-api/people',handle(async(req,res)=>{const {user,me}=await context(req),query=String(req.query.q||'').trim().toLowerCase();if(query.length>254)fail('Search must be 254 characters or fewer.');res.json({people:people().filter(row=>visible(me,row)&&[row.name,row.nickname,row.loginId,row.email,row.companyEmail].some(value=>String(value||'').toLowerCase().includes(query))).sort((a,b)=>a.name.localeCompare(b.name)).map(row=>summary(row,user,me))});}));
  app.get('/employee-api/people/:id',handle(async(req,res)=>{const {user,me}=await context(req),row=people().find(row=>row.id===req.params.id);if(!row||!visible(me,row))fail('Employee not found.',404);res.json(detailResponse(row,user,me));}));
  app.post('/employee-api/people/:id',handle(async(req,res)=>{const {user}=await context(req);if(user.previewEmployeeId)fail('Employee view is read-only.',403);
-  const result=db.transaction(()=>{const current=employees.get(),me=actor(user),row=current.employees.find(row=>row.id===req.params.id&&!row.mergedInto);if(!enabled(user,me)||!row||!editable(user,me,row))fail('Only lower-ranked employee profiles can be edited here.',403);if(req.body.revision!==current.revision)fail('Employee information changed. Reload before saving.',409);
+  const result=db.transaction(()=>{const current=employees.get(),me=actor(user),row=current.employees.find(row=>row.id===req.params.id&&!row.mergedInto);if(!enabled(user,me)||!row||!(req.body.section==='pbb'?editablePbb(user,me,row):editable(user,me,row)))fail('Only lower-ranked employee profiles can be edited here.',403);if(req.body.revision!==current.revision)fail('Employee information changed. Reload before saving.',409);
    const changes=req.body.changes,fields=req.body.section==='pbb'?pbbFields:req.body.section==='profile'?profileFields:null;if(!fields||!changes||Array.isArray(changes)||Object.keys(changes).some(key=>!fields.includes(key)))fail('Invalid profile changes.');
    for(const value of Object.values(changes))if(typeof value!=='string')fail('Profile fields must be text.');if('name' in changes&&!changes.name.trim())fail('Enter the employee name.');
    const next={...row,...Object.fromEntries(Object.entries(changes).map(([key,value])=>[key,value.trim()]))};
@@ -45,7 +47,7 @@ function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange
   const {user}=await context(req);
   const result=db.transaction(()=>{
    const current=employees.get(),me=actor(user),row=current.employees.find(person=>person.id===req.params.id&&!person.mergedInto);
-   if(!enabled(user,me)||!row||!editable(user,me,row))fail('Employee account assignment access is required.',403);
+   if(!enabled(user,me)||!row||!(req.body.section==='pbb'?editablePbb(user,me,row):editable(user,me,row)))fail('Employee account assignment access is required.',403);
    const settings=assignmentInfo(row,user,me);
    if(!settings.available.length)fail('Employee account assignment access is required.',403);
    const {revision,accounts,stations}=req.body||{};
