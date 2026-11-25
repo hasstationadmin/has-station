@@ -5,8 +5,8 @@ async function fixture(t){
  const db=new Database(':memory:');t.after(()=>db.close());let clock=Date.parse('2026-11-23T22:00:00Z');
  const people=[['owner','Lake','lake@mu.com'],['requester','Requester','requester@example.test'],['viewer','Other reviewer','other@example.test']].map(([id,name,loginId])=>({id,name,loginId,position:'Business Manager',station:'LAX',account:'OPS',attach:false,detach:false,spotter:false}));
  const store=require(base+'/employees').createEmployeeStore(db,{seed:people,importCatalog:false}),users=new Map(),sent=[],hooks={};
- const directory={list:async()=>[...users.values()],get:async uid=>users.get(uid)||null,getByEmail:async email=>[...users.values()].find(u=>u.email===email)||null,create:async u=>{if(hooks.create)hooks.create();const result={...u,providers:['password']};users.set(u.uid,result);return result;},setDisabled:async(uid,disabled)=>{if(hooks.activate)throw Error('Unavailable');users.get(uid).disabled=disabled;},remove:async uid=>users.delete(uid),verificationLink:async email=>'https://has-station.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=test&email='+encodeURIComponent(email)};
- const welcome=require(base+'/accountWelcome').createAccountWelcome({db,directory,key:Buffer.alloc(32,7),intervalMs:0,now:()=>clock,send:async message=>{if(hooks.send)throw Error('Unavailable');sent.push(message);return 'gmail-'+sent.length;}});t.after(()=>welcome.close());
+ const directory={list:async()=>[...users.values()],get:async uid=>users.get(uid)||null,getByEmail:async email=>[...users.values()].find(u=>u.email===email)||null,create:async u=>{if(hooks.create)hooks.create();const result={...u,providers:['password']};users.set(u.uid,result);return result;},setDisabled:async(uid,disabled)=>{if(hooks.activate)throw Error('Unavailable');users.get(uid).disabled=disabled;},remove:async uid=>{if(hooks.remove)throw Error('Removal unavailable');users.delete(uid);},verificationLink:async email=>'https://has-station.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=test&email='+encodeURIComponent(email)};
+ const welcome=require(base+'/accountWelcome').createAccountWelcome({db,directory,key:Buffer.alloc(32,7),failureGetClient:()=>({gmail:{users:{messages:{list:async()=>({data:{}}),get:async()=>({data:{payload:{headers:[{name:'Message-ID',value:'<test@mail.gmail.com>'}]}}}),send:async()=>({data:{id:'bm-notice'}})}}},userId:'me'}),intervalMs:0,now:()=>clock,send:async message=>{assert.equal(users.get(message.operationId)?.disabled??[...users.values()].find(u=>u.email===message.to)?.disabled,true);if(hooks.send)throw Error('Unavailable');sent.push(message);return 'gmail-'+sent.length;}});t.after(()=>welcome.close());
  const profiles={linked:u=>store.get().employees.find(p=>p.id===u.uid)},owner={uid:'owner',email:'lake@mu.com'},requester={uid:'requester',email:'requester@example.test'};
  const app=express();app.use(express.json());require(base+'/employees').registerEmployees(app,{store,profiles,accountWelcome:welcome,firebaseDirectory:directory,authenticate:async req=>req.get('Authorization')==='Bearer viewer'?{uid:'viewer',email:'other@example.test'}:owner});
  const server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});t.after(()=>new Promise(resolve=>server.close(resolve)));
@@ -27,12 +27,29 @@ test('creation sends the exact default password and verification link once; appr
  for(const table of ['new_access_requests','employee_account_creation','employee_pending_audit','account_welcome_mail'])assert(!JSON.stringify(f.db.prepare('SELECT * FROM '+table).all()).includes(f.body.password),table);
  assert(r.canRecall);const recalled=f.requestStore.recall(f.owner,r.id,{revision:r.revision});assert.equal(recalled.status,'pending');assert.equal(recalled.completedAt,undefined);
 });
-test('activation and mail failures retain the original password, retry safely and never mark an undelivered email as sent',async t=>{
- const f=await fixture(t);f.hooks.activate=true;assert.equal((await f.create()).status,503);assert.equal(f.sent.length,0);assert.equal(f.welcome.summary(f.r.id).status,'prepared');
- f.hooks.activate=false;f.hooks.send=true;assert.equal((await f.create({password:'Different-retry-123!'})).status,200);assert.equal(f.welcome.summary(f.r.id).status,'retry');assert.equal(f.welcome.summary(f.r.id).sentAt,null);
- const r=f.requestStore.decide(f.owner,f.r.id,{revision:f.r.revision,action:'approve'});assert.match(r.history.at(-1).note,/pending delivery/);assert(!r.history.at(-1).note.includes('Welcome email sent'));
- f.hooks.send=false;f.advance(31000);await f.welcome.flush();assert.equal(f.sent.length,1);assert.equal(f.sent[0].password,f.body.password);assert.equal(f.welcome.summary(f.r.id).status,'sent');await f.welcome.flush();assert.equal(f.sent.length,1);
+test('send failure removes Firebase and newly created employee, returns failure and does not replay',async t=>{
+ const f=await fixture(t);f.hooks.send=true;assert.equal((await f.create()).status,502);
+ assert.equal(f.users.size,0);assert(!f.store.get().employees.some(p=>p.loginId===f.body.email));
+ assert.equal(f.welcome.summary(f.r.id).status,'failed');assert.equal(f.welcome.summary(f.r.id,{includePassword:true}).defaultPassword,undefined);
+ assert.equal(f.db.prepare('SELECT count(*) n FROM employee_accounts').get().n,0);
+ assert.equal((await f.create()).status,409);await f.welcome.flush();assert.equal(f.sent.length,0);
 });
+test('activation failure after successful send keeps disabled login, retries activation without sending twice',async t=>{
+ const f=await fixture(t);f.hooks.activate=true;assert.equal((await f.create()).status,503);assert.equal(f.sent.length,1);
+ assert([...f.users.values()][0].disabled);f.hooks.activate=false;
+ assert.equal((await f.create({password:'Different-retry-123!'})).status,200);assert.equal(f.sent.length,1);assert(![...f.users.values()][0].disabled);
+});
+test('permanent bounce removes unused created identity, delays retain it, and used identities are protected',async t=>{
+ const f=await fixture(t);assert.equal((await f.create()).status,200);const op=f.body.operationId;
+ f.db.prepare('INSERT INTO account_welcome_failure VALUES(?,?,?)').run(op,'delayed','4.2.2');await f.welcome.flush();assert.equal(f.users.size,1);
+ f.db.prepare('INSERT INTO account_welcome_failure VALUES(?,?,?)').run(op,'failed','5.1.1');await f.welcome.flush();assert.equal(f.users.size,0);assert.equal(f.welcome.status(op).status,'failed');
+});
+test('permanent bounce never removes an account already used',async t=>{
+ const f=await fixture(t);assert.equal((await f.create()).status,200);[...f.users.values()][0].lastSignInTime='2026-11-25';
+ f.db.prepare('INSERT INTO account_welcome_failure VALUES(?,?,?)').run(f.body.operationId,'failed','5.1.1');await f.welcome.flush();assert.equal(f.users.size,1);
+ assert.equal(f.db.prepare('SELECT status FROM account_welcome_rollback').get().status,'protected');
+});
+
 test('existing awaiting-completion requests finish automatically without inventing sent-email or password information',async t=>{
  const f=await fixture(t),r=f.requestStore.get(f.r.id);r.status='approved';r.approvedAt=new Date().toISOString();f.db.prepare('UPDATE new_access_requests SET data=? WHERE id=?').run(JSON.stringify(r),r.id);
  assert.equal(f.requestStore.autoComplete(),1);const result=f.requestStore.read(f.requester,r.id);assert.equal(result.status,'completed');assert.equal(result.canComplete,false);assert.equal(result.welcomeEmail,undefined);assert(!JSON.stringify(result).includes('Welcome email sent'));
@@ -42,4 +59,16 @@ test('if failed assignment removed the login, retry emails the password actually
  const f=await fixture(t);f.hooks.create=()=>{const data=f.store.get();f.store.save({revision:data.revision,employees:data.employees},{email:'lake@mu.com'});};
  assert.equal((await f.create()).status,409);assert.equal(f.users.size,0);assert.equal(f.sent.length,0);
  f.hooks.create=null;const password='Replacement-password-123!';assert.equal((await f.create({revision:f.store.get().revision,password})).status,200);assert.equal(f.sent[0].password,password);
+});
+
+test('failed welcome preserves a pre-existing employee profile and removes only its new login',async t=>{
+ const f=await fixture(t);const data=f.store.get();const prior={id:'pre-existing',name:'Existing Employee',position:'Agent',station:'LAX',account:'OPS',email:f.body.email,loginId:'',username:'',attach:false,detach:false,spotter:false};f.store.save({revision:data.revision,employees:[...data.employees,prior]},f.owner);f.hooks.send=true;
+ assert.equal((await f.create({employeeId:prior.id,revision:f.store.get().revision})).status,502);
+ const kept=f.store.get().employees.find(p=>p.id===prior.id);assert(kept);assert.equal(kept.loginId,'');assert.equal(kept.email,prior.email);assert.equal(f.users.size,0);
+});
+test('Firebase removal failure keeps cleanup pending, disables login and finishes on retry',async t=>{
+ const f=await fixture(t);await f.create();f.hooks.remove=true;
+ f.db.prepare('INSERT INTO account_welcome_failure VALUES(?,?,?)').run(f.body.operationId,'failed','5.1.1');
+ await f.welcome.flush();assert.equal(f.users.size,1);assert([...f.users.values()][0].disabled);assert.equal(f.db.prepare('SELECT status FROM account_welcome_rollback').get().status,'pending');
+ f.hooks.remove=false;await f.welcome.flush();assert.equal(f.users.size,0);assert.equal(f.db.prepare('SELECT status FROM account_welcome_rollback').get().status,'removed');
 });
