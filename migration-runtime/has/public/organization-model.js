@@ -8,7 +8,9 @@
   const sameScope=(a,b)=>String(a?.station||'').toUpperCase()===String(b?.station||'').toUpperCase()&&String(a?.account||'').toUpperCase()===String(b?.account||'').toUpperCase();
   const membershipIndex=(row,scope)=>row.stationOnly&&(row.workspaceStations||[row.station]).includes(scope?.station)?0:[row,...(row.additionalAccounts||[])].findIndex(value=>sameScope(value,scope));
   function membershipView(row,rows,scope){
-    if(!scope)return row;const slot=membershipIndex(row,scope);if(slot<=0)return row;
+    if(!scope)return row;const slot=membershipIndex(row,scope);
+    if(row.stationOnly&&slot===0)return {...row,mainScope:{station:row.station,account:row.account},station:scope.station,account:''};
+    if(slot<=0)return row;
     const saved=(row.membershipReporting||[]).find(value=>sameScope(value,scope)),supervisors=rows.filter(person=>normalize(person.position)==='Supervisor'&&membershipIndex(person,scope)>=0&&!(sameScope(person,scope)?person.unassigned:(person.membershipReporting||[]).find(value=>sameScope(value,scope))?.unassigned));
     return {...row,mainScope:{station:row.station,account:row.account},station:scope.station,account:scope.account,membershipSlot:slot,reportsTo:saved?.reportsTo??(normalize(row.position)==='Agent'&&supervisors.length?supervisorGroup(scope):''),unassigned:saved?.unassigned??false,isInserted:false};
   }
@@ -45,6 +47,12 @@
     const me=rows.find(r=>r.id===access.employeeId);
     const unattachedSecondary=row.membershipSlot>0&&!row.reportsTo&&normalize(me?.position)==='Business Manager'&&sameScope(me,row);
     return !!me&&(unattachedSecondary||descendants(me.id,rows).has(row.id))&&(access.editablePositions||[]).includes(normalize(row.position))&&row.station===access.station&&row.account===access.account;
+  }
+  function canDelete(row,access,rows){
+    if(!row||!access||row.isServerOwner||row.id===access.employeeId||!canEdit(row,access,rows))return false;
+    if(access.isServerOwner&&access.mode==='admin')return true;
+    const actor=rows.find(person=>person.id===access.employeeId),level=rank(actor?.position);
+    return !actor?.accountDisabled&&level>=0&&level<=rank('Business Manager')&&!row.isAdministrator&&rank(row.position)>level;
   }
   function titlesFor(row,access,rows){
     if(!canEdit(row,access,rows))return [normalize(row.position)];
@@ -131,5 +139,5 @@
     for(const row of next)if(row.reportsTo)validateLine(row,row.reportsTo,next);
     return {employees:next};
   }
-  return {sameScope,membershipIndex,membershipView,forWorkspace,applyDefaultReporting,descendants,canEdit,titlesFor,validateLine,managersFor,rank,supervisorGroup,isGroup,reportingManagers,insertionPlan,mainAccountPlan,assignmentPlan,removalPlan,assignable};
+  return {sameScope,membershipIndex,membershipView,forWorkspace,applyDefaultReporting,descendants,canEdit,canDelete,titlesFor,validateLine,managersFor,rank,supervisorGroup,isGroup,reportingManagers,insertionPlan,mainAccountPlan,assignmentPlan,removalPlan,assignable};
 });

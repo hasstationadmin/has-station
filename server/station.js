@@ -1,4 +1,5 @@
 import express from 'express';
+import { retiredModuleRoutes } from './retired-modules.js';
 import {createPbbDiscordClient} from './pbb-discord-client.js';
 import rateLimit from 'express-rate-limit';
 import mufcSsoModule from './mufc-sso.cjs';
@@ -76,6 +77,7 @@ require('./has/server/pbbAuth').authenticate = authenticate;
 const app = express();
 app.set('trust proxy', 'loopback');
 app.disable('x-powered-by');
+app.use(retiredModuleRoutes);
 
 app.use(helmet({ contentSecurityPolicy: {
   directives: {
@@ -122,6 +124,7 @@ app.use(async (req, res, next) => {
   if (!/^\/[a-z-]+-api(?:\/|$)/.test(req.path)) return next();
   res.set('Cache-Control', 'private, no-store');
   if (req.method !== 'GET' && req.get('Origin') && req.get('Origin') !== origin) return res.status(403).json({ error: 'Cross-site request rejected.' });
+  if (/^\/has-report-api\/muwch\/\d{4}-\d{2}\/entries$/.test(req.path) && ['GET','POST'].includes(req.method)) return next();
   try {
     req.loginUser = await authenticate(req);
     // These routes can alter access or identity. A recent cryptographic MFA assertion is mandatory.
@@ -139,10 +142,9 @@ app.use(async (req, res, next) => {
   catch (error) { res.status(error.status || 401).json({ error: error.status === 403 ? error.message : 'Please sign in to continue.', code: error.code || 'SIGN_IN_REQUIRED' }); }
 });
 employeePreview.register(app,baseAuthenticate);
-// Staff Schedule and Briefing are excluded; the requests list retains its existing route.
+// Other modules excluded from this deployment remain unavailable.
 app.use((req, res, next) => {
-  if (/^\/(?:has\/)?(?:briefing|schedule|read-sign)(?:[./-]|$)/i.test(req.path) && !req.path.endsWith('.js') && !req.path.endsWith('.css') || /^\/(?:briefing(?:-[a-z]+)?|read-sign)-api(?:\/|$)/.test(req.path)) return res.status(404).json({ error: 'This module is not available on HAS-STATION.' });
-  if (req.path.startsWith('/staff-schedule-api') && !req.path.startsWith('/staff-schedule-api/requests')) return res.status(404).json({ error: 'Staff Schedule has not been migrated.' });
+  if (/^\/(?:has\/)?(?:briefing|read-sign)(?:[./-]|$)/i.test(req.path) && !req.path.endsWith('.js') && !req.path.endsWith('.css') || /^\/(?:briefing(?:-[a-z]+)?|read-sign)-api(?:\/|$)/.test(req.path)) return res.status(404).json({ error: 'This module is not available on HAS-STATION.' });
   next();
 });
 const closers = [];
@@ -172,16 +174,16 @@ closers.push(require('./has/server/siteFeedback').registerSiteFeedback(app, opti
 require('./has/server/workspacePagePermissions').registerWorkspacePagePermissions(app, options);
 const push = require('./has/server/approvalPush').registerPush(app, options); closers.push(push);
 closers.push(require('./has/server/notificationCenter').registerNotificationCenter(app, { ...options, push, intervalMs: 30000 }));
-closers.push(require('./has/server/staffSchedule').registerStaffSchedule(app, options));
+// Schedule and attendance are retired; historical data remains in storage.
 closers.push(require('./has/server/uniformRequests').registerUniform(app, options));
 require('./has/server/newAccessRequests').registerNewAccess(app, options);
 const reports = require('./has/server/hasReports').registerHasReports(app, { ...options, pbbDb }); closers.push(reports); reports.startWheelchairMail();
-closers.push(require('./has/server/finance').registerFinance(app, {...options,reports}));
+// The Finance management portal is retired; Report remains available.
 closers.push(require('./has/server/muReportSubmission').registerMuSubmissionPilot(app,{reports,employees}));
 require('./has/server/incidentReports').registerIncidentReports(app, options);
 require('./has/server/expenseReports').registerExpenseReports(app, options);
 require('./has/server/terrificReports').registerTerrificReports(app, options);
-require('./has/server/employees').registerEmployees(app, { ...options, store: employees });
+require('./has/server/employees').registerEmployees(app, { ...options, store: employees, deleteLoginCredentials: (uid,actor) => passkeys.deleteAccount(uid,actor) });
 require('./has/server/employeeDirectory').registerEmployeeDirectory(app, options);
 require('./has/server/employeePasskeyAdmin').registerEmployeePasskeyAdmin(app,{employees,passkeys,directory:require('./has/server/firebaseDirectory').createFirebaseDirectory(),authenticate,readToken:passkeyToken,profiles,sendPasswordReset:async email=>{
  const response=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key='+encodeURIComponent(publicConfig.apiKey),{method:'POST',headers:{'Content-Type':'application/json','Referer':origin+'/'},body:JSON.stringify({requestType:'PASSWORD_RESET',email}),signal:AbortSignal.timeout(15000)});
@@ -190,9 +192,7 @@ require('./has/server/employeePasskeyAdmin').registerEmployeePasskeyAdmin(app,{e
 const pbbService=require('./has/server/hasPbb').registerHasPbb(app, { ...options, client:createPbbDiscordClient(), syncFlightTime: reports.syncFlightTime, resolvePdfTime: reports.resolvePdfTime, store: { db: pbbDb, now: () => new Date() } }); closers.push(pbbService);
 reports.onDaChange((scope,month)=>pbbService.backfillPdfTimes(scope,month));
 void pbbService.backfillPdfTimes().then(result=>console.log('PBB PDF DA time backfill:',JSON.stringify(result))).catch(error=>console.error('PBB PDF DA time backfill:',error.message));
-const attendanceModule = require('./attendanceRequests');
-const attendanceStorage = attendanceModule.createSqliteStorage({ db: pbbDb });
-attendanceModule.registerAttendance(app, { ...options, db: pbbDb, storage: attendanceStorage });
+
 app.get('/', (req, res) => res.redirect('/has-login.html'));
 app.get(['/login', '/login.html'], (req, res) => res.redirect('/has-login.html'));
 app.get(['/admin', '/admin.html', '/hr', '/hr.html'], (req, res) => res.sendFile(path.join(publicRoot, 'hr.html')));
@@ -202,9 +202,6 @@ app.get(['/report', '/reports', '/REPORT'], (req, res) => res.redirect('/has-rep
 app.get(['/request', '/REQUEST'], (req, res) => res.redirect('/has-form'));
 app.get('/checklist', (req, res) => res.redirect('/has-checklist'));
 app.use((req, res, next) => { if (/has-login(?:\.html)?$/.test(req.path) || req.path.startsWith('/station-assets/')) res.set('Cache-Control', 'no-store'); next(); });
-app.get(['/finance','/finance.html'],(req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(publicRoot,'finance.html')));
-app.get(['/finance/report-center','/finance/report-center/','/finance/report-center.html'],(req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(publicRoot,'finance-report-center.html')));
-app.get(['/finance-report-center','/finance-report-center.html'],(req,res)=>res.redirect('/finance/report-center'));
 app.use('/has', express.static(publicRoot, { extensions: ['html'], index: false }));
 app.use(express.static(publicRoot, { extensions: ['html'], index: false }));
 app.use((req, res) => res.status(404).send('Page not found'));

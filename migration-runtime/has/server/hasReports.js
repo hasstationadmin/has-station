@@ -64,7 +64,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,pbbDb=
    db=candidate;ownsDatabase=owned;return db;
   }catch(error){if(owned&&candidate?.open)candidate.close();console.error('HAS report database initialization:',error);unavailable();}
  }
- app.use('/has-report-api',async(req,res,next)=>{res.set('Cache-Control','private, no-store');try{req.reportUser=require('./workspaceScope').attachWorkspace(req,await authenticate(req));next();}catch{res.status(401).json({error:'Sign in required.'});}});
+ app.use('/has-report-api',async(req,res,next)=>{res.set('Cache-Control','private, no-store');if(/^\/muwch\/\d{4}-\d{2}\/entries$/.test(req.path)&&['GET','POST'].includes(req.method))return next();try{req.reportUser=require('./workspaceScope').attachWorkspace(req,await authenticate(req));next();}catch{res.status(401).json({error:'Sign in required.'});}});
  const context=user=>{const employee=require('./workspaceScope').scopeReportEmployee(profiles.linked(user),user,user.workspaceScope,require('./workspaceScope').knownReportAccounts(employees));if(!employee)fail('Link your employee profile first.',403);return {employee,scope:groups.scope(employee),permissions:{...access(employee),terrific:canReportForm(employee,'terrific'),expense:canReportForm(employee,'expense')}};};
  const authorize=req=>{const ctx=context(req.reportUser);if(!['da','wwh',...forms.kinds].includes(req.params.kind))fail('Unknown report type.',404);if(!ctx.permissions[req.params.kind])fail('Report access denied for this account.',403);return ctx;};
  const key=scope=>JSON.stringify([scope.station,scope.account]);
@@ -93,10 +93,27 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,pbbDb=
    const from=+range[1],to=+(range[2]||range[1]);
    const start=source.days.find(day=>day.day===from)?.start,end=source.days.find(day=>day.day===to)?.end;
    if(!start)continue;
-   for(const [target,column] of [['Z','L'],['AA','K']]){
-    let value=0;for(let row=start;row<=end;row++){const address=column+row,cell=source.cells[address],n=cell?.formula?sourceResults[address]:cell?.value;if(isError(n)){value=n;break;}value+=Number(n)||0;}
-    Object.assign(model.cells[target+r],{value,editable:false,linked:true,sourceFormula:`SUM('DA Source'!${column}${start}:${column}${end})`});
-   }
+   const rangeFor=column=>`'DA Source'!${column}${start}:${column}${end}`;
+   const sumRows=(column,include=()=>true)=>{
+    let total=0;
+    for(let row=start;row<=end;row++){
+     if(!include(row))continue;
+     const address=column+row,cell=source.cells[address],value=cell?.formula?sourceResults[address]:cell?.value;
+     if(isError(value))return value;
+     total+=Number(value)||0;
+    }
+    return total;
+   };
+   const hasTime=(column,row)=>{
+    const cell=source.cells[column+row];
+    return cell?.formula||cell?.value!==undefined&&cell.value!==null&&cell.value!=='';
+   };
+   Object.assign(model.cells['Z'+r],{value:sumRows('L'),editable:false,linked:true,sourceFormula:`SUM(${rangeFor('L')})`});
+   const pax=rangeFor('K'), std=rangeFor('G'), atd=rangeFor('H');
+   Object.assign(model.cells['AA'+r],{
+    value:sumRows('K',row=>hasTime('G',row)||hasTime('H',row)),editable:false,linked:true,
+    sourceFormula:`SUMIF(${std},"<>",${pax})+SUMIFS(${pax},${std},"",${atd},"<>")`
+   });
   }
   model.daRevision=saved.revision;return source;
  };
@@ -142,6 +159,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,pbbDb=
   const data={...latest,formats:{...latest.formats,...formats},cleared:latest.cleared||false,revision:latest.revision+1,layoutRevision:latest.layoutRevision||0,extraRows:latest.extraRows||{},values:{...latest.values,...hoursValues(model),...body.values},updatedAt:at,updatedBy:name,history};
   db.prepare('INSERT OR REPLACE INTO has_reports VALUES(?,?,?,?)').run(key(ctx.scope),model.kind,model.month,JSON.stringify(data));return data;
  })();live.publish(ctx.scope,model.kind,model.month);return saved;};
+ require('./hasMuWheelchair').register(app,{database,read,key,template:readTemplate,apply,handler,pbbDb,ensureConfigFlights,live});
  app.post('/has-report-api/:kind/:month',handler(async(req,res)=>{const {ctx,model}=await build(req);res.json(write(ctx,model,req.reportUser,req.body));}));
  app.post('/has-report-api/:kind/:month/clear',handler(async(req,res)=>{
   const {ctx,model}=await build(req);if(!forms.kinds.includes(model.kind))fail('This report cannot be cleared.');
@@ -192,7 +210,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,pbbDb=
    const sourceName=month===model.month?'DA Source':'DA Source '+current.sheetName;
    if(source){const data=model.workbook.addWorksheet(sourceName,{state:'hidden'}),computed=calculate(source.cells);for(const [address,cell] of Object.entries(source.cells))if(!cell.webOnly)data.getCell(address).value=cell.formula?{formula:cell.formula,result:typeof computed[address]==='string'?{error:computed[address]}:computed[address]}:cell.value===''?null:cell.value;}
    // Template cells share style objects; clone before changing number formats.
-   for(const [address,cell] of Object.entries(current.cells)){if(cell.webOnly)continue;if(cell.sourceFormula)sheet.getCell(address).value={formula:cell.sourceFormula.replace("'DA Source'","'"+sourceName+"'"),result:typeof cell.value==='string'?{error:cell.value}:cell.value};else if(cell.formula)sheet.getCell(address).value={formula:cell.formula,result:typeof results[address]==='string'?{error:results[address]}:results[address]};else if(cell.linked||cell.editable||cell.accountLocked||model.kind==='wwh'&&['T4','U4','V4','W4','X4'].includes(address))sheet.getCell(address).value=cell.value===''?null:cell.value;if(cell.unit)sheet.getCell(address).style={...sheet.getCell(address).style,numFmt:cell.numFmt};if(cell.type==='time')sheet.getCell(address).style={...sheet.getCell(address).style,numFmt:'hh:mm'};if(cell.monthLabel)monthFormat(sheet.getCell(address),current.sheetName);}
+   for(const [address,cell] of Object.entries(current.cells)){if(cell.webOnly)continue;if(cell.sourceFormula)sheet.getCell(address).value={formula:cell.sourceFormula.replaceAll("'DA Source'","'"+sourceName+"'"),result:typeof cell.value==='string'?{error:cell.value}:cell.value};else if(cell.formula)sheet.getCell(address).value={formula:cell.formula,result:typeof results[address]==='string'?{error:results[address]}:results[address]};else if(cell.linked||cell.editable||cell.accountLocked||model.kind==='wwh'&&['T4','U4','V4','W4','X4'].includes(address))sheet.getCell(address).value=cell.value===''?null:cell.value;if(cell.unit)sheet.getCell(address).style={...sheet.getCell(address).style,numFmt:cell.numFmt};if(cell.type==='time')sheet.getCell(address).style={...sheet.getCell(address).style,numFmt:'hh:mm'};if(cell.monthLabel)monthFormat(sheet.getCell(address),current.sheetName);}
    // Cells in different dates can share template styles; band each cell independently.
    if(model.kind==='da')for(const day of current.days)for(let row=day.start;row<=day.end;row++)for(let column=1;column<=13;column++){const cell=sheet.getCell(row,column);cell.style={...cell.style,fill:{type:'pattern',pattern:'solid',fgColor:{argb:day.day%2?'FFFFFFFF':'FFEDF5FF'}}};}
    require('./hasReportFormatting').apply(sheet,stored.formats);if(model.kind==='da'){const summary=model.workbook.getWorksheet('Summary Page'),value=results['M'+current.rows];summary.getCell(m,2).value={formula:current.sheetName+'!M'+current.rows,result:typeof value==='string'?{error:value}:value};}
@@ -200,7 +218,8 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,pbbDb=
   model.workbook.calcProperties.fullCalcOnLoad=true;
   const bytes=await exportWorkbook(model.workbook,model.sheetName),latest=authorize(req);if(key(latest.scope)!==key(ctx.scope))fail('Account access changed.',403);res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').attachment(filename+'.xlsx').send(bytes);
  }));
+ const muEmailImporter=require('./hasMuEmail').createImporter({database,read,key,template:readTemplate,live});
  const wheelchairMailer=require('./hasWheelchairMail').createMailer({database,read,template:readTemplate});
- return {context,financeSource:require('./financeSource').createFinanceSource({database,read,template:readTemplate,scopedTemplate,exportTemplate,apply,linkDA}),onDaChange(listener){daListeners.add(listener);return ()=>daListeners.delete(listener);},resolvePdfTime:require('./hasPbbReportTime').createPdfTimeReader({read,template:readTemplate}),syncFlightTime:require('./hasPbbReportTime').createFlightTimeWriter({database,read,key,template:readTemplate,live,ensureFlights:ensureConfigFlights}),startWheelchairMail:()=>wheelchairMailer.start(),close(){templateCache.close();daListeners.clear();wheelchairMailer.close();live.close();if(ownsDatabase&&db?.open)db.close();db=undefined;ownsDatabase=false;}};
+ return {context,financeSource:require('./financeSource').createFinanceSource({database,read,template:readTemplate,scopedTemplate,exportTemplate,apply,linkDA}),onDaChange(listener){daListeners.add(listener);return ()=>daListeners.delete(listener);},resolvePdfTime:require('./hasPbbReportTime').createPdfTimeReader({read,template:readTemplate}),syncFlightTime:require('./hasPbbReportTime').createFlightTimeWriter({database,read,key,template:readTemplate,live,ensureFlights:ensureConfigFlights}),startWheelchairMail:()=>{wheelchairMailer.start();muEmailImporter.start();},close(){muEmailImporter.close();templateCache.close();daListeners.clear();wheelchairMailer.close();live.close();if(ownsDatabase&&db?.open)db.close();db=undefined;ownsDatabase=false;}};
 }
 module.exports={access,template,registerHasReports};

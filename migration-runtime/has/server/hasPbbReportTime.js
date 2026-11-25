@@ -47,10 +47,9 @@ function createFlightTimeWriter({database,read,key,template,live,ensureFlights=a
   throw Error('DA rows changed. Time synchronization will retry.');
  };
 }
-// Read only: a DA fallback never changes a signed operator answer or writes back to DA.
+// DA is the report time source; retain the signed operator answer for history.
 function createPdfTimeReader({read,template}){
  return async record=>{
-  if(valid(record.blockTime))return null;
   const scope={station:record.station,account:record.account},month=record.date.slice(0,7);
   const saved=read(scope,'da',month);if(!saved.updatedAt)return null;
   const model=await template('da',month,scope,saved.extraRows);

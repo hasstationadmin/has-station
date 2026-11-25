@@ -28,6 +28,11 @@ function planFlights(model,saved,pairs,records,scope,month){
    const record=records.filter(r=>r.station===scope.station&&r.account===scope.account&&r.date===date&&r.type===type&&normalize(r.flightNo)===normalize(leg.flightNo)&&r.signatures?.driver&&valid(r.blockTime)).sort((a,b)=>Date.parse(b.signatures.driver.at)-Date.parse(a.signatures.driver.at))[0];
    if(record)put(address,record.blockTime);
   }
+  if(scope.station==='LAX'&&scope.account==='MU'){
+   const outbound=new Set(legs.filter(([type])=>type==='departure').map(([,leg])=>normalize(leg.flightNo)));
+   let count=0;for(let row=day.start;row<=day.end;row++)if(outbound.has(normalize(value('C'+row)))||normalize(value('C'+row))&&['G','H'].some(c=>!blank(value(c+row))))count++;
+   if(count&&value('L'+day.start)!==count)put('L'+day.start,count);
+  }
  }
  return {values,changes};
 }

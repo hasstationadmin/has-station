@@ -35,7 +35,7 @@ function createNotificationCenter({db,employees,profiles,push,now=()=>new Date()
  const read=id=>{const row=db.prepare('SELECT * FROM hr_notification_reminders WHERE id=?').get(id);if(!row)fail('Reminder not found.',404);return {...JSON.parse(row.data),revision:row.revision,nextAt:row.next_at,enabled:!!row.enabled};};
  const eligible=(employee,r)=>accessPolicy.matches(employee,r.scope)&&(!r.positions.length||r.positions.includes(positions.normalize(employee.position)));
  function context(user){
-  const a=access(user);if(!a)fail('Notification management requires a company administrator, station manager or Business Manager.',403);
+  const a=access(user);if(!a)fail('Notification management is currently available only to the system owner.',403);
   const choices=accounts().filter(s=>accessPolicy.canManage(a,{type:'account',...s})).map(({station,account})=>({station,account}));
   return {access:a,accounts:choices,catalog,positions:positions.selectablePositions,categories,canManageHR:require('./employees').ADMIN_EMAILS.has(String(user.email||'').toLowerCase())||['Business Manager','Supervisor'].includes(positions.normalize(profiles.linked(user)?.position))};
  }
