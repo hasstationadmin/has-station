@@ -306,6 +306,13 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
     },
     rotateRecovery(user, token) { requireSession(user, token); return db.transaction(() => rotate(user))(); },
     logout(token) { if (token) db.prepare('DELETE FROM passkey_sessions WHERE id=?').run(hash(token)); },
+    deleteAccount(uid, actor) {
+      if (!uid || !actor) reject('UID and operator are required.');
+      db.transaction(() => {
+        for (const table of ['passkey_credentials','passkey_sessions','passkey_challenges','passkey_recovery','passkey_attempts','passkey_totp','passkey_totp_pending','passkey_totp_replay','passkey_enrollment_grants','passkey_accounts','passkey_security_mail']) db.prepare(`DELETE FROM ${table} WHERE uid=?`).run(uid);
+        audit(uid, 'employee_account_deleted', actor);
+      })();
+    },
     reset(uid, actor, reason) {
       if (!uid || !actor || String(reason).trim().length < 10) reject('UID, operator and an identity-verification reason are required.');
       db.transaction(() => {

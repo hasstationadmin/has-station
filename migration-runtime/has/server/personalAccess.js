@@ -56,7 +56,7 @@ function legacyDefault(row,key){
  if(definition.legacyKey)return rolePolicy.defaultAllowed(row,definition.legacyKey);
  if(key==='report.attachments')return ['report.da','report.wwh','report.recharge'].some(key=>rolePolicy.defaultAllowed(row,key));
  const role=positions.normalize(row?.position),demo=String(row?.loginId||'').toLowerCase()==='demo@hm.com';
- return key==='pbb.access'||key==='request.review'?true:key==='pbb.dashboard'?role==='Business Manager'||demo:key==='pbb.configure'?['Supervisor','Business Manager'].includes(role):key==='qa.access'?role==='Quality Assurance Manager & Project Coordinator'||demo:key==='finance.access'?financeRoles.has(role):['admin.access','admin.operate'].includes(key)?['Business Manager','Supervisor'].includes(role):false;
+ return key==='pbb.access'||key==='request.review'?true:key==='pbb.dashboard'?role==='Business Manager'||demo:key==='pbb.configure'?['Supervisor','Business Manager'].includes(role):key==='qa.access'?role==='Quality Assurance Manager & Project Coordinator'||demo:key==='finance.access'?financeRoles.has(role):['admin.access','admin.operate'].includes(key)?['Regional Manager','General Manager','Interim General Manager','Airport Manager','Airport Operations Manager','Business Manager','Supervisor'].includes(role):false;
 }
 const stationReadFeatures=new Set([...registry.filter(item=>item.group==='Report').map(item=>item.key),'employee.access','pbb.access','pbb.dashboard','qa.access','checklist.supervisor','request.newAccess','request.review']);
 let active=null;

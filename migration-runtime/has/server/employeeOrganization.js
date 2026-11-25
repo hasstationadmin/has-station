@@ -37,7 +37,7 @@ function saveMainAccountMove({store,current,original,next,access,all,user}){
  }
  if(plan.removedId)for(const table of ['employee_reporting','employee_organization_nodes','employee_membership_reporting'])db.prepare('DELETE FROM '+table+' WHERE employee_id=?').run(plan.removedId);
 }
-function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseDirectory}){
+function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseDirectory,deleteLoginCredentials}){
   const db=store.db;
   db.exec('CREATE TABLE IF NOT EXISTS employee_workspace_access(employee_id TEXT PRIMARY KEY,revision INTEGER NOT NULL,data TEXT NOT NULL)');
   require('./roleAccountAccess').configureIndividuals(id=>{const row=db.prepare('SELECT data FROM employee_workspace_access WHERE employee_id=?').get(id);return row?JSON.parse(row.data):null;});
@@ -53,7 +53,7 @@ function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseD
     for(const row of [...scoped.employees]){const workspace=access.mode!=='admin'&&(access.scopes||[access]).find(value=>model.membershipIndex(row,value)>=0),context=workspace?model.forWorkspace(all,workspace):all;let next=context.find(value=>value.id===row.id);const seen=new Set();while(next&&!seen.has(next.id)){seen.add(next.id);const parents=model.reportingManagers(next,context);for(const parent of parents)if(!scoped.employees.some(person=>person.id===parent.id))scoped.employees.push(all.find(value=>value.id===parent.id));next=parents.length===1?parents[0]:null;}}
     // Only fields needed by HR are returned; private contacts and sign-in credentials stay out of this view.
     const actor=all.find(row=>row.id===access.employeeId),profileEditableEmployeeIds=scoped.employees.filter(row=>require('./serverOwners').isOwner(actor?.loginId)||access.isServerOwner||require('./employeeProfilePermission').allowed(actor,row)).map(row=>row.id);
-    return {revision:data.revision,accounts:scoped.accounts.map(account=>({...account,employeeCount:all.filter(row=>require('../public/employee-account-groups').belongs(row,account)).length})),access:{...access,profileEditableEmployeeIds},employees:scoped.employees.map(({username,loginId,id,name,nickname,email,position,station,account,stationOnly,additionalAccounts,workspaceStations,membershipReporting,companyEmail,reportsTo,pbbId,pbbExpiry,pbbMscId,pbbMscExpiry,isInserted,createdForOrganization,unassigned,isAdministrator,isServerOwner,accountDisabled,accountStatusPending,permissionOverrides})=>({username:loginId||username||'',id,avatar:avatars.get(id)||'',name,nickname,email,position,station,account,stationOnly,additionalAccounts,workspaceStations,membershipReporting,companyEmail,reportsTo,pbbId,pbbExpiry,pbbMscId,pbbMscExpiry,isInserted,createdForOrganization,unassigned,isAdministrator,isServerOwner,accountDisabled,accountStatusPending,permissionOverrides,...(access.canManagePending?{hasGoogleLogin:googleIds.has(id)}:{})}))};
+    return {revision:data.revision,accounts:scoped.accounts.map(account=>({...account,employeeCount:all.filter(row=>require('../public/employee-account-groups').belongs(row,account)).length})),access:{...access,profileEditableEmployeeIds,deletableEmployeeIds:scoped.employees.filter(row=>model.canDelete(row,access,all)).map(row=>row.id)},employees:scoped.employees.map(({username,loginId,id,name,nickname,email,position,station,account,stationOnly,additionalAccounts,workspaceStations,membershipReporting,companyEmail,reportsTo,pbbId,pbbExpiry,pbbMscId,pbbMscExpiry,isInserted,createdForOrganization,unassigned,isAdministrator,isServerOwner,accountDisabled,accountStatusPending,permissionOverrides})=>({username:loginId||username||'',id,avatar:avatars.get(id)||'',name,nickname,email,position,station,account,stationOnly,additionalAccounts,workspaceStations,membershipReporting,companyEmail,reportsTo,pbbId,pbbExpiry,pbbMscId,pbbMscExpiry,isInserted,createdForOrganization,unassigned,isAdministrator,isServerOwner,accountDisabled,accountStatusPending,permissionOverrides,...(access.canManagePending?{hasGoogleLogin:googleIds.has(id)}:{})}))};
   };
   const accountStatus=require('./employeeAccountStatus').createAccountStatus({store,directory:firebaseDirectory||require('./firebaseDirectory').createFirebaseDirectory(),onChange});
   app.post('/employee-admin-api/organization/account-status',async(req,res)=>{try{
@@ -62,7 +62,7 @@ function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseD
    if(typeof body.disabled!=='boolean')fail('Choose the account status.');if(body.revision!==current.revision)fail('Employee data changed. Reload before changing account status.',409);
    await accountStatus.change(current.employees.find(person=>person.id===row.id),body.disabled,req.employeeAdmin.email||req.employeeAdmin.uid);res.json(view(access));
   }catch(error){res.status(error.status||400).json({error:error.message});}});
-  const deletion=require('./employeeDeletion').createEmployeeDeletion({store,directory:firebaseDirectory||require('./firebaseDirectory').createFirebaseDirectory(),rows,onChange});
+  const deletion=require('./employeeDeletion').createEmployeeDeletion({store,directory:firebaseDirectory||require('./firebaseDirectory').createFirebaseDirectory(),rows,onChange,deleteLoginCredentials});
   app.post('/employee-admin-api/organization/delete-employee',async(req,res)=>{try{const access=accessFor(req.employeeAdmin);await deletion.remove(req.body||{},req.employeeAdmin.email||req.employeeAdmin.uid,access);res.json(view(access));}catch(error){res.status(error.status||400).json({error:error.message});}});
   app.get('/employee-admin-api/organization',(req,res)=>res.json(view(req.employeeAccess)));
   const save=db.transaction((req,loginEmail)=>{
@@ -84,7 +84,8 @@ function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseD
       if(access.mode!=='admin')fail('Only an administrator can assign stations.',403);
       if(!Array.isArray(next.workspaceStations)||next.workspaceStations.length>200||next.workspaceStations.some(station=>typeof station!=='string'||!current.accounts.some(account=>account.station===station)))fail('Choose existing stations.');
       next.workspaceStations=[...new Set(next.workspaceStations)];
-      if(!next.workspaceStations.includes(next.station))fail('Assign the Main account station first.');
+      const headquartersManager=next.station==='HQ'&&next.account==='HQ'&&accountGroups.stationOnlyAllowed(next);
+      if(!headquartersManager&&!next.workspaceStations.includes(next.station))fail('Assign the Main account station first.');
       if((next.additionalAccounts||[]).some(scope=>!next.workspaceStations.includes(scope.station)))fail('Assign each account’s station first.');
     }
     if(accountGroups.normalize(next.station)!==accountGroups.normalize(original.station)&&!body.changes.workspaceStations?.includes(next.station))fail('Assign the destination station before moving the Main account.',403);

@@ -1,0 +1,99 @@
+const {mailBody}=require('./pbbEtab');
+const MONTHS='JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split(' ');
+const ZONE='America/Los_Angeles';
+const clean=s=>String(s||'').replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/\r/g,'').toUpperCase();
+function dateFor(day,month,received){
+ const ref=new Date(received),candidates=[];
+ for(let y=ref.getUTCFullYear()-1;y<=ref.getUTCFullYear()+1;y++)for(let m=0;m<12;m++){
+  if(month&&MONTHS[m]!==month)continue;
+  const d=new Date(Date.UTC(y,m,+day,12));if(d.getUTCMonth()===m)candidates.push(d);
+ }
+ candidates.sort((a,b)=>Math.abs(a-ref)-Math.abs(b-ref));
+ return candidates[0]&&Math.abs(candidates[0]-ref)<20*86400000?candidates[0].toISOString().slice(0,10):null;
+}
+function utcTime(raw,date){
+ const m=String(raw).match(/^(?:(\d{2}))?(\d{2})(\d{2})$/);if(!m||+m[2]>23||+m[3]>59)return null;
+ let d=new Date(date+'T12:00:00Z');
+ if(m[1]){const options=[-1,0,1].map(n=>new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+n,+m[1],+m[2],+m[3]))).filter(v=>v.getUTCDate()===+m[1]);options.sort((a,b)=>Math.abs(a-d)-Math.abs(b-d));d=options[0];if(!d)return null;}
+ else d=new Date(date+'T'+m[2]+':'+m[3]+':00Z');
+ const p=new Intl.DateTimeFormat('en-CA',{timeZone:ZONE,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d),get=k=>p.find(v=>v.type===k).value;
+ return {date:['year','month','day'].map(get).join('-'),time:get('hour')+':'+get('minute')};
+}
+function parseDelay(body){
+ const reasons=new Map();
+ for(const m of body.matchAll(/(?:^|\n)\s*(?:SI\s+)?(\d{2})\s*[-:]\s*([^\n]+)/g))reasons.set(m[1],m[2].trim());
+ const delays=[];
+ for(const m of body.matchAll(/(?:^|\n)\s*DL\s*([0-9/ \t]+)(?=\n|$)/g)){
+  const parts=m[1].replace(/\s/g,'').split('/'),codes=parts.filter(p=>/^\d{2}$/.test(p)),durations=parts.filter(p=>/^\d{4}$/.test(p));
+  if(codes.length!==durations.length)continue;
+  for(let i=0;i<codes.length;i++){const t=durations[i];if(+t.slice(2)>59)continue;const minutes=String(Number(t.slice(0,2))*60+Number(t.slice(2))).padStart(2,'0');delays.push(minutes+(delays.length?' MINS':'')+' ON '+codes[i]+(reasons.has(codes[i])?' '+reasons.get(codes[i]):''));}
+ }
+ return delays.length?'DELAY '+delays.join(', '):'';
+}
+function parseEmail(subject,text,received){
+ if(!Number.isFinite(Number(received)))return [];
+ const normalized=clean(text),start=normalized.search(/(?:^|\n)\s*(?:MVT\s*\n|\/*\s*E T A B|MU\d{3,4}\/\d{2}[A-Z]{3})/),body=(start>=0?normalized.slice(start):normalized).split(/REGARDS|\nON .+WROTE:/)[0],title=clean(subject),out=[];
+ if(/\bMVT\b/.test(title)&&/^\s*MVT\b/m.test(body)){
+  const h=body.match(/\b(MU\d{3,4})\/(\d{2})\.\s*B[.\-]?(\d{4,5})\.?\s*([A-Z]{3})\b/);if(!h||h[4]!=='LAX')return [];
+  const sm=title.match(/\bMU\d{3,4}[\s/]+(\d{2})([A-Z]{3})\b/),date=dateFor(h[2],sm?.[1]===h[2]?sm[2]:null,Number(received));if(!date)return [];
+  const actual=body.match(/\b(AA|AD)(\d{4}|\d{6})\/(\d{4}|\d{6})\b/);if(!actual)return [];
+  const a=utcTime(actual[2],date),b=utcTime(actual[3],date);if(!a||!b)return [];
+  const arrival=actual[1]==='AA',fields=arrival?{F:b.time}:{H:a.time,I:b.time};
+  const pax=body.match(/\bPX\s*(\d{1,3})\b/);if(pax)fields.K=+pax[1];
+  const delay=parseDelay(body);if(delay)fields.J=delay;
+  out.push({flightNo:h[1],date:arrival?b.date:a.date,fields,notes:{registration:'B-'+h[3],...(arrival?{touchdown:a.time}: {})},kind:'MVT'});
+ }else if(/\bETAB\b/.test(title)){
+  const segments=[...body.matchAll(/\b(MU\d{3,4})\/(\d{2})([A-Z]{3})\b/g)];
+  for(let i=0;i<segments.length;i++){
+   const h=segments[i],date=dateFor(h[2],h[3],Number(received));if(!date)continue;
+   const part=body.slice(h.index,segments[i+1]?.index||body.length),fields={},notes={};
+   const std=part.match(/\bSTD\s+(\d{2})(\d{2})L\b/),eta=part.match(/\bETA\s+(\d{2})(\d{2})L\b/);
+   for(const [m,target] of [[std,fields],[eta,notes]])if(m&&+m[1]<24&&+m[2]<60)target[m===std?'G':'eta']=m[1]+':'+m[2];
+   const reg=part.match(/\bB[.\-]?(\d{4,5})\b/),gate=part.match(/\bGATE\s+(\d{1,3}[A-Z]?)\b/),pax=part.match(/\bPAX\s+(\d{1,3})\s*\//);
+   
+   if(reg)notes.registration='B-'+reg[1];if(gate)notes.gate=gate[1];if(pax)fields.K=+pax[1];
+   if(Object.keys(fields).length||Object.keys(notes).length)out.push({flightNo:h[1],date,fields,notes,kind:'ETAB'});
+  }
+ }
+ return out;
+}
+function createImporter({database,read,key,template,live,getClient=()=>require('./hasPbbGmail').getClient(),now=Date.now,mailbox=process.env.HAS_MU_EMAIL_MAILBOX||'hasstationadmin@gmail.com'}){
+ let timer,busy=false;
+ const scope={station:'LAX',account:'MU'};
+ async function apply(record,id,received){
+  const month=record.date.slice(0,7),snapshot=read(scope,'da',month),model=await template('da',month,scope,snapshot.extraRows);
+  return database().transaction(()=>{
+   const latest=read(scope,'da',month);if((latest.layoutRevision||0)!==(snapshot.layoutRevision||0))throw Error('DA layout changed; retry later');
+   const db=database(),event='delay-v2|'+id+'|'+record.flightNo+'|'+record.date;
+   if(db.prepare('SELECT 1 FROM has_mu_email_events WHERE id=?').get(event))return;
+   const values={...latest.values},value=a=>values[a]??model.cells[a]?.value,day=model.days.find(d=>d.day===+record.date.slice(8));if(!day)throw Error('DA date unavailable');
+   const matches=[];for(let r=day.start;r<=day.end;r++)if(String(value('C'+r)||'').replace(/\s/g,'').toUpperCase()===record.flightNo)matches.push(r);
+   if(matches.length>1)throw Error('Ambiguous DA flight rows');
+   let row=matches[0];if(row===undefined)for(let r=day.start;r<=day.end;r++)if('CDEFGHIJKOP'.split('').every(c=>value(c+r)==null||value(c+r)==='')){row=r;break;}
+   if(row===undefined)throw Error('No empty DA row');
+   const changed=[],put=(a,v)=>{if(value(a)!==v){values[a]=v;changed.push(a);}};put('C'+row,record.flightNo);
+   for(const [column,v] of Object.entries(record.fields)){
+    const sourceKey=record.date+'|'+record.flightNo+'|'+column,old=db.prepare('SELECT * FROM has_mu_email_sources WHERE id=?').get(sourceKey),current=value(column+row);
+    if(old&&(old.received>received||old.received===received&&old.message>=id||old.kind==='MVT'&&record.kind==='ETAB'))continue;
+    // Preserve edits made by staff or signed checklists after an email import.
+    if(current!=null&&current!==''&&(!old||String(current)!==old.value))continue;
+    put(column+row,v);db.prepare('INSERT OR REPLACE INTO has_mu_email_sources VALUES(?,?,?,?,?)').run(sourceKey,received,id,record.kind,String(v));
+   }
+   let departures=0;for(let r=day.start;r<=day.end;r++)if(/^MU\d{3,4}$/.test(String(value('C'+r)||''))&&['G','H'].some(c=>value(c+r)!=null&&value(c+r)!==''))departures++;
+   if(departures)put('L'+day.start,departures);
+   if(changed.length){const at=new Date(now()).toISOString(),data={...latest,values,revision:latest.revision+1,updatedAt:at,updatedBy:'MU Email',history:[...(latest.history||[]),{at,name:'MU Email',action:record.kind+' '+record.flightNo+' '+record.date,cells:changed}].slice(-30)};db.prepare('INSERT OR REPLACE INTO has_reports VALUES(?,?,?,?)').run(key(scope),'da',month,JSON.stringify(data));}
+   db.prepare('INSERT INTO has_mu_email_events VALUES(?)').run(event);return changed.length;
+  })();
+ }
+ async function tick(){if(busy)return;busy=true;try{
+  const db=database();db.exec('CREATE TABLE IF NOT EXISTS has_mu_email_events(id TEXT PRIMARY KEY); CREATE TABLE IF NOT EXISTS has_mu_email_sources(id TEXT PRIMARY KEY,received INTEGER,message TEXT,kind TEXT,value TEXT)');
+  const {gmail,userId}=await getClient(),profile=await gmail.users.getProfile({userId},{timeout:15000});if(profile.data.emailAddress?.toLowerCase()!==mailbox.toLowerCase())throw Error('MU email mailbox does not match configured account');
+  const messages=[];let pageToken;
+  do{const r=await gmail.users.messages.list({userId,q:'in:anywhere -in:spam -in:trash newer_than:7d {subject:MVT subject:ETAB}',maxResults:100,...(pageToken?{pageToken}:{})},{timeout:15000});messages.push(...(r.data.messages||[]));pageToken=r.data.nextPageToken;}while(pageToken);
+  const full=[];for(const m of messages){const r=await gmail.users.messages.get({userId,id:m.id,format:'full'},{timeout:15000});full.push(r.data);}
+  full.sort((a,b)=>Number(a.internalDate)-Number(b.internalDate)||a.id.localeCompare(b.id));
+  for(const m of full){const subject=m.payload?.headers?.find(h=>h.name.toLowerCase()==='subject')?.value||'';for(const record of parseEmail(subject,mailBody(m.payload),m.internalDate)){try{if(await apply(record,m.id,Number(m.internalDate)))live.publish(scope,'da',record.date.slice(0,7));}catch(e){console.error('MU email flight import:',record.flightNo,record.date,e.message);}}}
+ }catch(e){console.error('MU email import:',e.message);}finally{busy=false;}}
+ return {tick,apply,start(){if(timer)return;void tick();timer=setInterval(()=>void tick(),600000);timer.unref?.();},close(){clearInterval(timer);timer=null;}};
+}
+module.exports={parseEmail,parseDelay,utcTime,createImporter};
