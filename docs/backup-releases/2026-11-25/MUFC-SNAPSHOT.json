@@ -1,0 +1,8 @@
+{
+  "source": "api.mufcapp.net deployed source",
+  "originalPath": "/home/ubuntu/DISCORD-MU-BOT/has/server/hasReports.js",
+  "purpose": "Backup only; this file is not loaded by HAS Station",
+  "files": {
+    "mufc/has/server/hasReports.js": "d8485f731f04d15a8ee6c5b733a472c90db5c527ed6cd8776b3ad6b6c9bfdc18"
+  }
+}
