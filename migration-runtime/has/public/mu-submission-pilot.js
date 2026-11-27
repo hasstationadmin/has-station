@@ -35,9 +35,8 @@ let current,data,panel,panelRail,table,message,stopWatch,clock,pending=false,inv
    else if(controls&&panelRail.parentElement!==controls.parentElement)controls.before(panelRail);
    document.body.classList.toggle('mu-pilot-side',!mobile);document.body.classList.toggle('mu-pilot-mobile',mobile);document.body.classList.toggle('mu-pilot-mobile-open',mobile&&mobileOpen);panel.inert=mobile&&!mobileOpen;if(mobileTab){mobileTab.hidden=!mobile;mobileTab.setAttribute('aria-expanded',String(mobileOpen));mobileTab.setAttribute('aria-label',mobileOpen?'Close submission dashboard':'Open submission dashboard')}if(mobileShade)mobileShade.hidden=!mobile||!mobileOpen;}}
  function paint(){if(!current||!data)return;window.hasReportMobile?.restore();
-  if(current.kind==='wwh')ensureColumn();else clearColumn();
+  clearColumn();
   for(const marker of document.querySelectorAll('#report-editor [data-mu-pilot-marker],.recharge-panel [data-mu-pilot-marker]'))marker.remove();
-  if(current.kind==='wwh')for(const period of data.weeks){const cell=current.host?.querySelector('[data-cell="A'+(period.week+4)+'"]');if(cell){const job={...period.wwh,kind:'wwh'};placeMarker(cell,checkbox(job,'Submit WWH Week '+period.week,()=>mark({kind:'wwh',week:period.week,checked:!checked(job)}),{allowed:job.allowed}))}}
   if(current.kind==='rechargeable'&&!department(current.scope)){const download=[...current.host.querySelectorAll(':scope > button')].find(b=>['Download','Download Excel'].includes(b.textContent)),wrap=checkbox({...data.rechargeable,kind:'rechargeable'},'Monthly Submit',monthly,{allowed:data.rechargeable.allowed});wrap.classList.add('mu-pilot-monthly');wrap.classList.toggle('is-completed',data.rechargeable.status==='submitted');wrap.querySelector('button').append(el('span',data.rechargeable.revisionRequested?'Resubmit':data.rechargeable.reviewed?'Reviewed':data.rechargeable.status==='submitted'?'Sent':'Monthly Submit'));if(download)download.after(wrap)}
   window.hasReportMobile?.enhance(current);tickLabels();paintRevisionTargets();revisionNotice();
  }
