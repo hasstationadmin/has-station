@@ -17,7 +17,7 @@
   <script defer src="/has/dashboard-charge.js?v=visible-charge-3"></script><script defer src="/has/has-pbb-dashboard.js?v=20261123-hide-uncovered"></script>
 <link rel="stylesheet" href="/has/page-permissions.css?v=workspace"><script defer src="/has/page-permissions.js?v=editor-visibility"></script>
 <link rel="stylesheet" href="/has/pbb-coverage.css?v=20261107-checklist-time-wrap">
-<meta name="apple-mobile-web-app-title" content="HAS-Station"><link rel="icon" type="image/png" sizes="32x32" href="/assets/station-icons/has-station-fullbleed-v3-32.png"><link rel="apple-touch-icon" sizes="180x180" href="/assets/station-icons/has-station-fullbleed-v3-180.png"></head>
+<meta name="apple-mobile-web-app-title" content="HAS-Station"><link rel="icon" type="image/png" sizes="32x32" href="/assets/station-icons/has-station-fullbleed-v3-32.png"><link rel="apple-touch-icon" sizes="180x180" href="/assets/station-icons/has-station-fullbleed-v3-180.png"><link rel="stylesheet" href="/qa-flight-schedule.css?v=20261126"><script defer src="/qa-flight-schedule.js?v=20261126"></script></head>
 <body class="home-page qa-workspace">
 <div class="app-frame">
   <header class="home-topbar profile-topbar">
@@ -29,13 +29,18 @@
   <button class="sidebar-scrim" aria-label="Close QA navigation" hidden></button>
   <aside class="home-sidebar" id="qa-sidebar" aria-label="QA navigation">
     <p class="sidebar-caption">QUALITY ASSURANCE</p>
-    <nav><a href="/QA" class="is-active" aria-current="page"><span class="art-icon icon-bridge" aria-hidden="true"></span><span>PBB</span></a></nav>
+    <nav><a href="/QA#flight-schedule" id="qa-flight-nav" hidden><span class="art-icon icon-schedule" aria-hidden="true"></span><span>Flight Schedule</span></a><a id="qa-pbb-nav" href="/QA" class="is-active" aria-current="page"><span class="art-icon icon-bridge" aria-hidden="true"></span><span>PBB</span></a></nav>
     <div class="sidebar-footer"><span class="footer-mark">HALLMARK</span><p>People. Operations. Together.</p><span class="footer-line"></span><small>Providing Peace of Mind.</small></div>
   </aside>
-  <main class="home-main has-coverage-main">
+  <main class="home-main has-coverage-main"><section id="qa-pbb-view">
     <header class="has-page-intro"><span class="eyebrow">QUALITY ASSURANCE</span><h1>PBB coverage</h1><p>Company → Station → Account</p><button type="button" id="qa-account-settings" hidden>Accounts shown</button><button type="button" data-page-permissions="/has-pbb-api/dashboard/qa-permissions" hidden>Permissions</button></header>
     <p id="has-status" role="status" aria-live="polite">Checking access…</p><section id="dashboard-panel" hidden><form id="dashboard-form" class="has-form"><label>Station<select id="dashboard-station"></select></label><label>Account<select id="dashboard-account"></select></label><label>Start date<input type="date" id="dashboard-start" required></label><label>End date<input type="date" id="dashboard-end" required></label><div><button class="primary">Refresh statistics</button></div></form><div id="dashboard-results"></div></section>
-  </main>
+  </section><section id="qa-flight-view" hidden aria-labelledby="qa-flight-title">
+    <header class="has-page-intro"><span class="eyebrow">QUALITY ASSURANCE</span><h1 id="qa-flight-title">Flight Schedule</h1><p>Configured flights by station · Local scheduled times</p></header>
+    <p id="qa-flight-status" role="status" aria-live="polite">Checking access…</p>
+    <div id="qa-station-tabs" class="qa-station-tabs" role="tablist" aria-label="Stations"></div>
+    <section id="qa-station-panel" role="tabpanel" tabindex="0"><div class="qa-flight-columns"><section class="qa-flight-column arrival"><h2>↘ Arrival <span id="qa-arrival-count"></span></h2><div id="qa-arrival-list"></div></section><section class="qa-flight-column departure"><h2>↗ Departure <span id="qa-departure-count"></span></h2><div id="qa-departure-list"></div></section></div></section>
+  </section></main>
 </div>
 </body>
 </html>

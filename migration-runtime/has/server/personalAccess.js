@@ -6,7 +6,7 @@ const rolePolicy=require('../public/employee-permissions');
 const roleAccounts=require('./roleAccountAccess');
 const crypto=require('node:crypto');
 const fs=require('node:fs'),path=require('node:path');
-const VERSION='20261121-finance-owner-employee-defaults';
+const VERSION='20261126-qa-flight-schedule';
 const feature=(key,label,group,legacyKey,description='View and edit in the selected account')=>({key,label,group,legacyKey,description});
 const registry=[
  feature('employee.access','Employee','Employee',null,'Supervisor and above: view your own profile and lower-ranked employees; existing profile editing and assignment restrictions remain.'),
@@ -27,6 +27,7 @@ const registry=[
  feature('report.attachments','Supporting attachments','Report',null,'View and upload the shared supporting files for this account’s submissions'),
  feature('request.newAccess','New Access Request','Request','request.newAccess','Submit access requests; does not grant permission to create login accounts directly'),
  feature('request.review','Assigned approvals','Request',null,'Review assigned approval steps only; existing approver and workflow restrictions still apply'),
+ feature('qa.flightSchedule','Flight Schedule','QA',null,'View configured flights by station and account'),
  feature('qa.access','View','QA',null,'View QA records and download PDFs in the selected account'),
  {...feature('qa.operate','Operate','QA',null,'Manage QA account visibility within the authorized accounts'),requires:['qa.access']},
  {...feature('finance.access','View','Finance',null,'System owner only; other employees cannot access Finance'),ownerOnly:true},
@@ -46,6 +47,7 @@ const scopeKey=scope=>groups.key(groups.scope(scope));
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const admin=row=>require('./employees').ADMIN_EMAILS.has(String(row?.loginId||'').trim().toLowerCase());
 function legacyDefault(row,key){
+ if(key==='qa.flightSchedule')return legacyDefault(row,'qa.access');
  const definition=byKey.get(key);if(!definition)return false;
  if(definition.ownerOnly)return false;
  if(key==='qa.access'&&positions.normalize(row?.position)==='Safety Advocate')return true;
@@ -58,13 +60,13 @@ function legacyDefault(row,key){
  const role=positions.normalize(row?.position),demo=String(row?.loginId||'').toLowerCase()==='demo@hm.com';
  return key==='pbb.access'||key==='request.review'?true:key==='pbb.dashboard'?role==='Business Manager'||demo:key==='pbb.configure'?['Supervisor','Business Manager'].includes(role):key==='qa.access'?role==='Quality Assurance Manager & Project Coordinator'||demo:key==='finance.access'?financeRoles.has(role):['admin.access','admin.operate'].includes(key)?['Regional Manager','General Manager','Interim General Manager','Airport Manager','Airport Operations Manager','Business Manager','Supervisor'].includes(role):false;
 }
-const stationReadFeatures=new Set([...registry.filter(item=>item.group==='Report').map(item=>item.key),'employee.access','pbb.access','pbb.dashboard','qa.access','checklist.supervisor','request.newAccess','request.review']);
+const stationReadFeatures=new Set([...registry.filter(item=>item.group==='Report').map(item=>item.key),'employee.access','pbb.access','pbb.dashboard','qa.access','qa.flightSchedule','checklist.supervisor','request.newAccess','request.review']);
 let active=null;
 function createPersonalAccess({employees,now=()=>new Date()}){
  const db=employees.db;
  db.exec('CREATE TABLE IF NOT EXISTS personal_access_settings(employee_id TEXT PRIMARY KEY,revision INTEGER NOT NULL,data TEXT NOT NULL,updated_by TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS personal_access_audit(id INTEGER PRIMARY KEY,employee_id TEXT NOT NULL,revision INTEGER NOT NULL,actor_uid TEXT NOT NULL,actor_email TEXT NOT NULL,before_data TEXT NOT NULL,after_data TEXT NOT NULL,at TEXT NOT NULL)');
  db.exec('CREATE TABLE IF NOT EXISTS personal_role_defaults(role TEXT PRIMARY KEY,revision INTEGER NOT NULL,data TEXT NOT NULL,updated_by TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS personal_role_audit(id INTEGER PRIMARY KEY,role TEXT NOT NULL,revision INTEGER NOT NULL,actor_uid TEXT NOT NULL,actor_email TEXT NOT NULL,before_data TEXT NOT NULL,after_data TEXT NOT NULL,at TEXT NOT NULL)');
- const readRole=role=>{const row=db.prepare('SELECT revision,data,updated_by,updated_at FROM personal_role_defaults WHERE role=?').get(positions.normalize(role));if(!row)return null;const data=JSON.parse(row.data);if(!Object.hasOwn(data.permissions,'admin.profileEdit'))data.permissions['admin.profileEdit']=['Business Manager','Supervisor'].includes(positions.normalize(role));if(!Object.hasOwn(data.permissions,'security.resetPassword'))data.permissions['security.resetPassword']=positions.normalize(role)==='Business Manager';return {revision:row.revision,...data,updatedBy:row.updated_by,updatedAt:row.updated_at};};
+ const readRole=role=>{const row=db.prepare('SELECT revision,data,updated_by,updated_at FROM personal_role_defaults WHERE role=?').get(positions.normalize(role));if(!row)return null;const data=JSON.parse(row.data);if(!Object.hasOwn(data.permissions,'qa.flightSchedule'))data.permissions['qa.flightSchedule']=data.permissions['qa.access']===true;if(!Object.hasOwn(data.permissions,'admin.profileEdit'))data.permissions['admin.profileEdit']=['Business Manager','Supervisor'].includes(positions.normalize(role));if(!Object.hasOwn(data.permissions,'security.resetPassword'))data.permissions['security.resetPassword']=positions.normalize(role)==='Business Manager';return {revision:row.revision,...data,updatedBy:row.updated_by,updatedAt:row.updated_at};};
  const roleDefault=(employee,key)=>{if(!byKey.has(key))return rolePolicy.defaultAllowed(employee,key);const row=readRole(employee?.position);return row?row.permissions[key]===true:legacyDefault(employee,key);};
  const people=()=>((employees.getAll||employees.get).call(employees).employees||[]).filter(row=>!row.mergedInto);
  const directory=()=>employees.get().accounts.map(groups.scope);
@@ -83,6 +85,7 @@ function createPersonalAccess({employees,now=()=>new Date()}){
    }
    saved={...old,schemaVersion:2,rules,featureKeys:[...old.featureKeys.filter(key=>key!=='finance.configure'),'qa.operate','admin.operate','finance.operate'],migrationNotice:reviewFinance?'Finance View access is retained. Assign Operate explicitly to enable Finance changes.':''};
   }
+  if(!saved.featureKeys.includes('qa.flightSchedule')){saved={...saved,featureKeys:[...saved.featureKeys,'qa.flightSchedule'],rules:[...saved.rules,...saved.rules.filter(rule=>rule.feature==='qa.access').map(rule=>({...rule,feature:'qa.flightSchedule'}))]};}
   return {revision:value.revision,...saved,updatedBy:value.updated_by,updatedAt:value.updated_at};
  };
  const find=id=>people().find(row=>row.id===id);
