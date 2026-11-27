@@ -34,10 +34,12 @@
   function pairMarkup(pair, scope) {
     const station = pair.station || scope?.station || '';
     const account = pair.account || scope?.account || '';
-    const leg = (name, label) => `<div class="home-flight-leg-row" data-leg="${name}"><input name="flightNo" value="${esc(pair[name]?.flightNo || '')}" maxlength="7" aria-label="${label} flight number" placeholder="${name === 'inbound' ? 'No arrival flight' : 'No departure flight'}"><span class="home-flight-leg" data-kind="${name}">${label}</span><div class="home-flight-days" role="group" aria-label="${label} days">${days(name, pair[name]?.days)}</div></div>`;
+    const leg = (name, label) => `<div class="home-flight-leg-row" data-leg="${name}"><input name="flightNo" value="${esc(pair[name]?.flightNo || '')}" maxlength="7" aria-label="${label} flight number" placeholder="${name === 'inbound' ? 'No arrival flight' : 'No departure flight'}">${['standardTime','daylightTime'].map((key,i)=>`<label class="flight-clock">${name==='inbound'?'STA':'STD'} ${i?'Summer':'Winter'}<input type="text" inputmode="numeric" name="${key}" value="${esc(pair[name]?.[key]||'')}" placeholder="${i?'12:30':'11:30'}" maxlength="5" pattern="([01][0-9]|2[0-3]):?[0-5][0-9]" aria-label="${name==='inbound'?'STA':'STD'} ${i?'summer daylight time':'winter standard time'}"></label>`).join('')}<span class="home-flight-leg" data-kind="${name}">${label}</span><div class="home-flight-days" role="group" aria-label="${label} days">${days(name, pair[name]?.days)}</div></div>`;
     return `<section class="home-flight-pair" data-pair-id="${esc(pair.id || crypto.randomUUID())}" data-station="${esc(station)}" data-account="${esc(account)}"><button type="button" data-remove-pair>Remove</button>${leg('inbound', 'Arrival')}${leg('outbound', 'Departure')}</section>`;
   }
   function bind() {
+ panel.querySelectorAll('[name=standardTime],[name=daylightTime]').forEach(input=>input.onblur=()=>{input.value=input.value.trim().replace(/^(\d{2})(\d{2})$/,'$1:$2');});
+
     panel.querySelectorAll('[data-remove-pair]').forEach(button => button.onclick = () => { button.closest('[data-pair-id]').remove(); dirty = true; summary(); });
     panel.querySelectorAll('.home-flight-days input').forEach(input => input.onchange = () => input.parentElement.classList.toggle('is-on', input.checked));
     summary();
@@ -70,6 +72,7 @@
       const body = await response.json();
       if (!response.ok) throw Error(body.error || 'Flight configuration is unavailable.');
       data = body;
+      confirmButton.textContent = `Save & confirm ${body.season?.label || "next season"} (${body.season?.start || ""})`;
       const pairs = (body.pairs || []).filter(pair => String(pair.station || scope.station).toUpperCase() === scope.station && String(pair.account || scope.account).toUpperCase() === scope.account);
       $('home-flight-account').textContent = scope.station + ' / ' + scope.account;
       $('home-flight-pairs').innerHTML = pairs.map(pair => pairMarkup(pair, scope)).join('');
@@ -93,7 +96,8 @@
   };
   $('home-flight-form').oninput = () => { dirty = true; summary(); };
   $('home-flight-reload').onclick = () => { if (!dirty || confirm('Discard unsaved schedule changes?')) load(); };
-  $('home-flight-form').onsubmit = async event => {
+  const confirmButton=document.createElement('button');confirmButton.type='submit';confirmButton.textContent='Save & confirm next season';confirmButton.dataset.confirmSeason='true';$('home-flight-form').append(confirmButton);
+ $('home-flight-form').onsubmit = async event => {
     event.preventDefault();
     if (saving || !data) return;
     const scope = selectedAccount();
@@ -102,14 +106,14 @@
       id: section.dataset.pairId, station: scope.station, account: scope.account,
       ...Object.fromEntries(['inbound', 'outbound'].map(leg => {
         const field = section.querySelector('[data-leg="' + leg + '"]');
-        return [leg, { flightNo: field.querySelector('[name="flightNo"]').value, days: [...field.querySelectorAll('input:checked')].map(input => Number(input.value)) }];
+        return [leg, { flightNo: field.querySelector('[name="flightNo"]').value, standardTime:field.querySelector('[name=standardTime]').value,daylightTime:field.querySelector('[name=daylightTime]').value, days: [...field.querySelectorAll('input:checked')].map(input => Number(input.value)) }];
       })),
     }));
     saving = true; setEditable(false);
     try {
       const query = '?' + new URLSearchParams({ station: scope.station, account: scope.account });
       const user = firebase.auth().currentUser;
-      const response = await fetch((window.MU_API_BASE || location.origin).replace(/\/$/, '') + '/has-pbb-api/dashboard/config' + query, { method: 'POST', cache: 'no-store', headers: { Authorization: 'Bearer ' + await user.getIdToken(), 'Content-Type': 'application/json', ...(window.workspaceHeaders?.() || {}) }, body: JSON.stringify({ revision: data.revision, pairs }) });
+      const response = await fetch((window.MU_API_BASE || location.origin).replace(/\/$/, '') + '/has-pbb-api/dashboard/config' + query, { method: 'POST', cache: 'no-store', headers: { Authorization: 'Bearer ' + await user.getIdToken(), 'Content-Type': 'application/json', ...(window.workspaceHeaders?.() || {}) }, body: JSON.stringify({ revision: data.revision, confirmSeason:event.submitter?.dataset.confirmSeason?data.season?.id:undefined, pairs }) });
       const body = await response.json();
       if (!response.ok) throw Error(body.error || 'Unable to save the flight schedule.');
       dirty = false;

@@ -190,6 +190,7 @@ require('./has/server/employeePasskeyAdmin').registerEmployeePasskeyAdmin(app,{e
  if(!response.ok)throw Error('Firebase reset email request failed');
 }});
 const pbbService=require('./has/server/hasPbb').registerHasPbb(app, { ...options, client:createPbbDiscordClient(), syncFlightTime: reports.syncFlightTime, resolvePdfTime: reports.resolvePdfTime, store: { db: pbbDb, now: () => new Date() } }); closers.push(pbbService);
+closers.push(require('./has/server/flightSeasonMail').createSeasonMailer({db:pbbDb,employees,schedule:()=>JSON.parse(pbbDb.prepare('SELECT data FROM has_pbb_schedule WHERE singleton=1').get().data)}));
 reports.onDaChange((scope,month)=>pbbService.backfillPdfTimes(scope,month));
 void pbbService.backfillPdfTimes().then(result=>console.log('PBB PDF DA time backfill:',JSON.stringify(result))).catch(error=>console.error('PBB PDF DA time backfill:',error.message));
 

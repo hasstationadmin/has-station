@@ -1,3 +1,4 @@
+const {scheduledTime}=require('./flightScheduleTime');
 const {valid}=require('../public/has-pbb-time');
 const {moveValues,validateRows}=require('./hasReportRows');
 const normalize=value=>String(value??'').replace(/\s/g,'').toUpperCase();
@@ -23,6 +24,8 @@ function planFlights(model,saved,pairs,records,scope,month){
     put('C'+row,leg.flightNo);
    }
    used.add(row);
+   const scheduledAddress=(type==='departure'?'G':'E')+row,scheduled=scheduledTime(leg,date,scope.station);
+   if(scheduled&&blank(value(scheduledAddress)))put(scheduledAddress,scheduled);
    const address=(type==='departure'?'H':'F')+row;
    if(!blank(value(address)))continue;
    const record=records.filter(r=>r.station===scope.station&&r.account===scope.account&&r.date===date&&r.type===type&&normalize(r.flightNo)===normalize(leg.flightNo)&&r.signatures?.driver&&valid(r.blockTime)).sort((a,b)=>Date.parse(b.signatures.driver.at)-Date.parse(a.signatures.driver.at))[0];
@@ -61,7 +64,7 @@ function createConfigFlightSync({pbbDatabase,database,read,key,template,live}){
    const written=database().transaction(()=>{
     const latest=read(scope,'da',month);
     if(latest.revision!==snapshot.revision||pbbDatabase.prepare('SELECT data FROM has_pbb_schedule WHERE singleton=1').get()?.data!==schedule.data)return false;
-    const at=new Date().toISOString(),data={...saved,values:plan.values,revision:latest.revision+1,updatedAt:at,updatedBy:'Flight Config',history:[...(latest.history||[]),{at,name:'Flight Config',action:'Filled configured Arrival / Departure flights and available ATA / ATD',cells:Object.keys(plan.changes)}].slice(-30)};
+    const at=new Date().toISOString(),data={...saved,values:plan.values,revision:latest.revision+1,updatedAt:at,updatedBy:'Flight Config',history:[...(latest.history||[]),{at,name:'Flight Config',action:'Filled configured flights, STA / STD and available ATA / ATD',cells:Object.keys(plan.changes)}].slice(-30)};
     database().prepare('INSERT OR REPLACE INTO has_reports VALUES(?,?,?,?)').run(key(scope),'da',month,JSON.stringify(data));return true;
    })();
    if(written){live.publish(scope,'da',month);return;}

@@ -54,3 +54,5 @@
 #home-flight-panel .home-flight-metric--departure .home-flight-metric-icon{background:transparent url(/assets/flight-departure-3d-v3.webp) center/contain no-repeat!important}
 
 #home-flight-panel .home-flight-metric-icon{filter:none!important;box-shadow:none!important}
+
+#home-flight-panel .home-flight-leg-row{grid-template-columns:minmax(70px,1fr) 78px 78px 77px;align-items:center}#home-flight-panel .home-flight-days{grid-column:1/-1}.flight-clock{display:grid;gap:3px;font-size:10px;color:#55769b}.flight-clock input{width:100%;min-width:0;padding:7px!important;font-size:14px!important}.flight-clocks{display:flex;gap:12px}.flight-clocks .flight-clock{max-width:125px}@media(max-width:480px){#home-flight-panel .home-flight-leg-row{grid-template-columns:minmax(65px,1fr) 70px 70px}#home-flight-panel .home-flight-leg{grid-column:1/-1}}
