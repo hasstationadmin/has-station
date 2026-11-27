@@ -82,3 +82,6 @@
 @container(max-width:420px){#home-flight-panel .home-flight-leg-row{grid-template-columns:58px 78px minmax(0,1fr)}#home-flight-panel .home-flight-days{grid-column:1/-1}}
 
 #home-flight-panel .flight-clock input:placeholder-shown{font-size:12px!important}
+
+#home-flight-panel .flight-clock input:placeholder-shown{font-size:10px!important;font-weight:500;letter-spacing:0;padding:0 3px!important}
+#home-flight-panel .flight-clock input::placeholder{font-family:inherit;font-size:10px;font-weight:500;letter-spacing:0;color:#8799ad;opacity:1}
