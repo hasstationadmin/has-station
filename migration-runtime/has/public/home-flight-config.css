@@ -89,3 +89,11 @@
 #home-flight-panel .flight-clock>span{box-sizing:border-box;flex:0 0 20px;width:20px;text-align:left}
 #home-flight-panel .home-flight-pair input[name=flightNo],#home-flight-panel .flight-clock input:not(:placeholder-shown){box-sizing:border-box;height:30px;margin:0!important;padding:0!important;border:0!important;border-radius:0;background:transparent;font-family:inherit;font-size:18px!important;font-weight:750;letter-spacing:-.3px;line-height:30px;color:#16365f}
 #home-flight-panel .flight-clock{height:30px;line-height:30px}
+
+/* Keep the entire flight number visible, including seven-character flights. */
+#home-flight-panel .home-flight-leg-row{grid-template-columns:100px 80px 74px minmax(0,1fr);gap:8px}
+#home-flight-panel .home-flight-pair input[name=flightNo]{width:100%;min-width:0;text-overflow:clip}
+#home-flight-panel .flight-clock{min-width:0;gap:4px}
+#home-flight-panel .home-flight-days{gap:3px}
+#home-flight-panel .home-flight-days label{font-size:9px;min-width:0;padding-left:0;padding-right:0}
+@container(max-width:450px){#home-flight-panel .home-flight-leg-row{grid-template-columns:100px 80px minmax(0,1fr)}#home-flight-panel .home-flight-days{grid-column:1/-1}}

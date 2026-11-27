@@ -2,7 +2,7 @@
   const panel = document.getElementById('home-flight-panel');
   if (!panel) return;
   const $ = id => document.getElementById(id);
-  const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const weekdays = ['M', 'T', 'W', 'TH', 'F', 'SA', 'SU'];
   let data, dirty = false, saving = false, generation = 0, shownScope = '';
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   function selectedAccount() {
@@ -29,7 +29,7 @@
     $('home-flight-departures').textContent = departures;
   }
   function days(name, selected) {
-    return weekdays.map((day, index) => `<label class="${(selected || []).includes(index + 1) ? 'is-on' : ''}"><input type="checkbox" value="${index + 1}" ${(selected || []).includes(index + 1) ? 'checked' : ''}>${day}</label>`).join('');
+    return weekdays.map((day, index) => `<label title="${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][index]}" class="${(selected || []).includes(index + 1) ? 'is-on' : ''}"><input type="checkbox" aria-label="${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][index]}" value="${index + 1}" ${(selected || []).includes(index + 1) ? 'checked' : ''}>${day}</label>`).join('');
   }
   function pairMarkup(pair, scope) {
     const station = pair.station || scope?.station || '';
