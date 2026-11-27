@@ -2,29 +2,51 @@
  const $=id=>document.getElementById(id),nav=$('qa-flight-nav');if(!nav)return;
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const days=['M','T','W','TH','F','SA','SU'],fullDays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
- let active=false,station='',data=null,version=0,busy=false,canViewPbb=true,canViewFlights=false;
+ let active=false,station='',airline='',data=null,version=0,controller=null,retryTimer=null,stopped=false,connecting=false,retryDelay=1000,canViewPbb=true,canViewFlights=false;
  function switchView(flights,updateURL=true){
   active=flights&&canViewFlights;$('qa-flight-view').hidden=!active;$('qa-pbb-view').hidden=active;
   for(const [node,selected] of [[nav,active],[$('qa-pbb-nav'),!active]]){node.classList.toggle('is-active',selected);if(selected)node.setAttribute('aria-current','page');else node.removeAttribute('aria-current');}
   if(!active&&!canViewPbb)$('qa-pbb-view').hidden=true;
   if(updateURL)history.replaceState(null,'',active?'/QA#flight-schedule':'/QA');
   document.title=active?'QA · Flight Schedule':'QA · PBB';
-  if(active)refresh();
+  if(active&&data)render();
   document.body.classList.remove('sidebar-open');const menu=document.querySelector('.menu-toggle');menu?.setAttribute('aria-expanded','false');document.querySelector('.sidebar-scrim').hidden=true;
  }
- function card(flight){return `<article class="qa-flight-card"><div class="qa-flight-info"><span class="qa-flight-account">${esc(flight.account)}</span><strong>${esc(flight.flightNo)}</strong><span class="qa-flight-time"><small>${flight.type==='arrival'?'STA':'STD'}</small><b>${esc(flight.time||'—')}</b></span></div><div class="qa-flight-days" aria-label="Operating days">${days.map((day,i)=>`<span class="${flight.days.includes(i+1)?'is-on':''}" title="${fullDays[i]}${flight.days.includes(i+1)?' · Operates':' · No flight'}" aria-label="${fullDays[i]}${flight.days.includes(i+1)?', operates':', no flight'}">${day}</span>`).join('')}</div></article>`;}
+ function card(flight){return `<article class="qa-flight-card"><time class="qa-flight-time" aria-label="${flight.type==='arrival'?'STA':'STD'} ${esc(flight.time||'not configured')}">${esc(flight.time||'—')}</time><div class="qa-flight-info"><span class="qa-flight-mini ${flight.type}" aria-hidden="true">✈</span><strong>${esc(flight.flightNo)}</strong><span class="qa-flight-account">${esc(flight.account)}</span></div><span class="qa-flight-type">${flight.type==='arrival'?'Arrival':'Departure'}</span><div class="qa-flight-days" aria-label="Operating days">${days.map((day,i)=>`<span class="${flight.days.includes(i+1)?'is-on':''}" title="${fullDays[i]}${flight.days.includes(i+1)?' · Operates':' · No flight'}" aria-label="${fullDays[i]}${flight.days.includes(i+1)?', operates':', no flight'}">${day}</span>`).join('')}</div></article>`;}
+
  function render(){
   const preferred=['LAX','SFO','JFK','DFW'];const rank=name=>{const index=preferred.indexOf(name);return index<0?preferred.length:index;};const stations=[...data.stations].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b));if(!stations.includes(station))station=stations[0]||'';
   const tabs=$('qa-station-tabs');
   if(tabs.dataset.stations!==JSON.stringify(stations)){tabs.dataset.stations=JSON.stringify(stations);tabs.innerHTML=stations.map((name,i)=>`<button type="button" role="tab" id="qa-station-${i}" aria-controls="qa-station-panel" data-station="${esc(name)}">${esc(name)}</button>`).join('');}
   for(const button of tabs.querySelectorAll('[data-station]')){const chosen=button.dataset.station===station;button.setAttribute('aria-selected',String(chosen));button.tabIndex=chosen?0:-1;if(chosen)$('qa-station-panel').setAttribute('aria-labelledby',button.id);}
-  for(const type of ['arrival','departure']){const flights=data.flights.filter(f=>f.station===station&&f.type===type);$('qa-'+type+'-count').textContent=String(flights.length);$('qa-'+type+'-list').innerHTML=flights.map(card).join('')||`<p class="qa-flight-empty">No ${type} flights configured${station?' for '+esc(station):''}.</p>`;}
-  $('qa-flight-status').textContent=stations.length?`${station} · Updated ${new Date(data.updatedAt).toLocaleTimeString('en-US')}`:'No flight schedules available within your permitted accounts.';
+  const accounts=[...new Set(data.flights.filter(f=>f.station===station).map(f=>f.account))].sort();
+  if(!accounts.includes(airline))airline='';
+  const filter=$('qa-airline-filter');if(filter.dataset.accounts!==JSON.stringify(accounts)){filter.dataset.accounts=JSON.stringify(accounts);filter.innerHTML='<option value="">All</option>'+accounts.map(account=>`<option value="${esc(account)}">${esc(account)}</option>`).join('');}filter.value=airline;
+  const unconfigured=(data.unconfigured||[]).filter(scope=>scope.station===station),codes=$('qa-unconfigured');codes.hidden=!unconfigured.length;codes.innerHTML=unconfigured.length?'<span>Not configured</span>'+unconfigured.map(scope=>`<span class="qa-airline-code">${esc(scope.account)}</span>`).join(''):'';
+  for(const type of ['arrival','departure']){const flights=data.flights.filter(f=>f.station===station&&f.type===type&&(!airline||f.account===airline)).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')||a.flightNo.localeCompare(b.flightNo));$('qa-'+type+'-count').textContent=String(flights.length);$('qa-'+type+'-list').innerHTML=flights.map(card).join('')||`<p class="qa-flight-empty">No ${type} flights configured${station?' for '+esc(station):''}.</p>`;}
+  $('qa-flight-status').textContent=stations.length?`${station} · Synced with Flight Configuration`:'No flight schedules available within your permitted accounts.';
  }
- async function refresh(){if(!active||busy)return;busy=true;const run=++version;try{const body=await apiJson('/has-pbb-api/dashboard/qa-flight-schedule');if(run!==version)return;data=body;render();}catch(error){if(run!==version)return;$('qa-flight-status').textContent=error.message;if(error.status===401||error.status===403){data=null;$('qa-station-tabs').replaceChildren();$('qa-arrival-list').replaceChildren();$('qa-departure-list').replaceChildren();$('qa-arrival-count').textContent='';$('qa-departure-count').textContent='';}}finally{busy=false;}}
+ function clearSchedule(){data=null;$('qa-unconfigured').replaceChildren();$('qa-unconfigured').hidden=true;$('qa-airline-filter').innerHTML='<option value="">All</option>';delete $('qa-airline-filter').dataset.accounts;$('qa-station-tabs').replaceChildren();delete $('qa-station-tabs').dataset.stations;for(const type of ['arrival','departure']){$('qa-'+type+'-list').replaceChildren();$('qa-'+type+'-count').textContent='';}}
+ async function connect(){
+  if(stopped||connecting||!canViewFlights)return;connecting=true;const run=++version;controller=new AbortController();
+  try{
+   const response=await fetch(resolveApiBase()+'/has-pbb-api/dashboard/qa-flight-schedule/events',{headers:await authHeaders(),signal:controller.signal,cache:'no-store'});
+   if(!response.ok){if(response.status===401||response.status===403){clearSchedule();canViewFlights=false;nav.hidden=true;$('qa-flight-status').textContent='Flight Schedule access is unavailable.';return;}throw Error('Background connection unavailable.');}
+   const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';retryDelay=1000;
+   while(!stopped&&run===version){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true}).replace(/\r/g,'');let end;
+    while((end=buffer.indexOf('\n\n'))>=0){const frame=buffer.slice(0,end);buffer=buffer.slice(end+2);const event=frame.split('\n').find(line=>line.startsWith('event:'))?.slice(6).trim();const payload=frame.split('\n').filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trim()).join('\n');
+     if(event==='access-revoked'){clearSchedule();canViewFlights=false;nav.hidden=true;$('qa-flight-status').textContent='Flight Schedule permission was removed.';controller.abort();return;}
+     if(event==='schedule'&&payload){data=JSON.parse(payload);render();}
+    }
+   }
+  }catch(error){if(stopped||error.name==='AbortError')return;if(!data)$('qa-flight-status').textContent='Connecting to the saved flight schedule…';}
+  finally{connecting=false;if(!stopped&&canViewFlights&&run===version){retryTimer=setTimeout(connect,retryDelay);retryDelay=Math.min(retryDelay*2,30000);}}
+ }
+
  nav.onclick=event=>{event.preventDefault();switchView(true);};$('qa-pbb-nav').onclick=event=>{event.preventDefault();switchView(false);};
  $('qa-station-tabs').onclick=event=>{const button=event.target.closest('[data-station]');if(!button||!data)return;station=button.dataset.station;render();};
+ $('qa-airline-filter').onchange=()=>{airline=$('qa-airline-filter').value;if(data)render();};
  $('qa-station-tabs').onkeydown=event=>{const buttons=[...$('qa-station-tabs').querySelectorAll('[data-station]')],index=buttons.indexOf(document.activeElement);if(index<0||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;buttons[next].click();buttons[next].focus();};
- requireServiceLogin(async()=>{try{const access=await apiJson('/has-pbb-api/dashboard/qa-access');canViewPbb=!!access.canView;canViewFlights=!!access.canViewFlightSchedule;nav.hidden=!canViewFlights;$('qa-pbb-nav').hidden=!canViewPbb;switchView(canViewFlights&&(location.hash==='#flight-schedule'||!canViewPbb),false);}catch(error){nav.hidden=true;$('qa-flight-status').textContent=error.message;}});
- window.addEventListener('hashchange',()=>switchView(location.hash==='#flight-schedule',false));window.addEventListener('pagehide',()=>{version++;});
+ requireServiceLogin(async()=>{try{const access=await apiJson('/has-pbb-api/dashboard/qa-access');canViewPbb=!!access.canView;canViewFlights=!!access.canViewFlightSchedule;nav.hidden=!canViewFlights;$('qa-pbb-nav').hidden=!canViewPbb;if(canViewFlights)connect();switchView(canViewFlights&&(location.hash==='#flight-schedule'||!canViewPbb),false);}catch(error){nav.hidden=true;$('qa-flight-status').textContent=error.message;}});
+ window.addEventListener('hashchange',()=>switchView(location.hash==='#flight-schedule',false));window.addEventListener('pagehide',()=>{stopped=true;version++;clearTimeout(retryTimer);controller?.abort();});window.addEventListener('pageshow',event=>{if(event.persisted){stopped=false;connect();}});
 })();

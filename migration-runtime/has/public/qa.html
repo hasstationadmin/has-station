@@ -15,9 +15,9 @@
   <script defer src="/department-access.js?v=20261112-employee-nav"></script>
   <script defer src="/download-filename.js"></script>
   <script defer src="/has/dashboard-charge.js?v=visible-charge-3"></script><script defer src="/has/has-pbb-dashboard.js?v=20261123-hide-uncovered"></script>
-<link rel="stylesheet" href="/has/page-permissions.css?v=workspace"><script defer src="/has/page-permissions.js?v=editor-visibility"></script>
+<link rel="stylesheet" href="/has/page-permissions.css?v=workspace"><script defer src="/has/page-permissions.js?v=20261126-multiple-buttons"></script>
 <link rel="stylesheet" href="/has/pbb-coverage.css?v=20261107-checklist-time-wrap">
-<meta name="apple-mobile-web-app-title" content="HAS-Station"><link rel="icon" type="image/png" sizes="32x32" href="/assets/station-icons/has-station-fullbleed-v3-32.png"><link rel="apple-touch-icon" sizes="180x180" href="/assets/station-icons/has-station-fullbleed-v3-180.png"><link rel="stylesheet" href="/qa-flight-schedule.css?v=20261126"><script defer src="/qa-flight-schedule.js?v=20261126-entry-refresh"></script></head>
+<meta name="apple-mobile-web-app-title" content="HAS-Station"><link rel="icon" type="image/png" sizes="32x32" href="/assets/station-icons/has-station-fullbleed-v3-32.png"><link rel="apple-touch-icon" sizes="180x180" href="/assets/station-icons/has-station-fullbleed-v3-180.png"><link rel="stylesheet" href="/qa-flight-schedule.css?v=20261126-timeline"><script defer src="/qa-flight-schedule.js?v=20261126-live"></script></head>
 <body class="home-page qa-workspace">
 <div class="app-frame">
   <header class="home-topbar profile-topbar">
@@ -36,10 +36,10 @@
     <header class="has-page-intro"><span class="eyebrow">QUALITY ASSURANCE</span><h1>PBB coverage</h1><p>Company → Station → Account</p><button type="button" id="qa-account-settings" hidden>Accounts shown</button><button type="button" data-page-permissions="/has-pbb-api/dashboard/qa-permissions" hidden>Permissions</button></header>
     <p id="has-status" role="status" aria-live="polite">Checking access…</p><section id="dashboard-panel" hidden><form id="dashboard-form" class="has-form"><label>Station<select id="dashboard-station"></select></label><label>Account<select id="dashboard-account"></select></label><label>Start date<input type="date" id="dashboard-start" required></label><label>End date<input type="date" id="dashboard-end" required></label><div><button class="primary">Refresh statistics</button></div></form><div id="dashboard-results"></div></section>
   </section><section id="qa-flight-view" hidden aria-labelledby="qa-flight-title">
-    <header class="has-page-intro"><span class="eyebrow">QUALITY ASSURANCE</span><h1 id="qa-flight-title">Flight Schedule</h1><p>Configured flights by station · Local scheduled times</p></header>
+    <header class="has-page-intro"><span class="eyebrow">QUALITY ASSURANCE</span><h1 id="qa-flight-title">Flight Schedule by Time</h1><p>Chronological station operation view</p><button type="button" data-page-permissions="/has-pbb-api/dashboard/qa-flight-schedule-permissions" hidden>Permissions</button></header>
     <p id="qa-flight-status" role="status" aria-live="polite">Checking access…</p>
-    <div id="qa-station-tabs" class="qa-station-tabs" role="tablist" aria-label="Stations"></div>
-    <section id="qa-station-panel" role="tabpanel" tabindex="0"><div class="qa-flight-columns"><section class="qa-flight-column arrival"><h2>↘ Arrival <span id="qa-arrival-count"></span></h2><div id="qa-arrival-list"></div></section><section class="qa-flight-column departure"><h2>↗ Departure <span id="qa-departure-count"></span></h2><div id="qa-departure-list"></div></section></div></section>
+    <div class="qa-flight-toolbar"><div id="qa-station-tabs" class="qa-station-tabs" role="tablist" aria-label="Stations"></div><label class="qa-airline-filter"><span aria-hidden="true">✈</span> Airline<select id="qa-airline-filter" aria-label="Airline"><option value="">All</option></select></label></div><div id="qa-unconfigured" class="qa-unconfigured" hidden></div>
+    <section id="qa-station-panel" role="tabpanel" tabindex="0"><div class="qa-flight-columns"><section class="qa-flight-column arrival"><h2>↘ Arrivals (STA) <span id="qa-arrival-count"></span></h2><div class="qa-flight-table-head" aria-hidden="true"><span>TIME (STA)</span><span>FLIGHT</span><span>TYPE</span><span>DAYS</span></div><div id="qa-arrival-list"></div></section><section class="qa-flight-column departure"><h2>↗ Departures (STD) <span id="qa-departure-count"></span></h2><div class="qa-flight-table-head" aria-hidden="true"><span>TIME (STD)</span><span>FLIGHT</span><span>TYPE</span><span>DAYS</span></div><div id="qa-departure-list"></div></section></div></section>
   </section></main>
 </div>
 </body>
