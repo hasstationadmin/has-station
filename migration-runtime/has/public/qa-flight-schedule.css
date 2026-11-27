@@ -60,3 +60,11 @@
 @container(max-width:620px){.qa-flight-table-head,.qa-flight-card{grid-template-columns:68px 126px 48px minmax(110px,1fr);gap:6px}.qa-flight-type,.qa-flight-table-head>span:nth-child(4){display:none}.qa-flight-table-head>span:nth-child(3),.qa-flight-table-head>span:last-child{display:block}.qa-flight-days{grid-column:auto;max-width:none}.qa-flight-time{align-self:center;line-height:normal}.qa-flight-mini{width:32px;height:27px}.qa-flight-info{gap:8px}.qa-flight-info>strong{font-size:12px}.qa-flight-account{font-size:9px;padding:4px 6px}}
 @container(max-width:440px){.qa-flight-table-head,.qa-flight-card{grid-template-columns:64px minmax(108px,1fr) 48px;gap:7px;padding-left:30px;padding-right:10px}.qa-flight-table-head>span:last-child{display:none}.qa-flight-days{grid-column:2/-1;max-width:250px}.qa-flight-card{row-gap:8px;padding-top:9px;padding-bottom:9px}.qa-flight-card::before{left:12px}.qa-flight-card::after{left:8px;top:22px;transform:none}.qa-flight-time{align-self:start;line-height:27px}}
 @container(max-width:290px){.qa-flight-table-head,.qa-flight-card{grid-template-columns:52px minmax(86px,1fr) 38px;padding-left:22px;padding-right:6px;gap:4px}.qa-flight-card::before{left:8px}.qa-flight-card::after{left:4px}.qa-flight-info{gap:4px}.qa-flight-mini{width:26px;height:24px;flex-basis:26px}.qa-flight-info>strong{font-size:11px}.qa-flight-account{font-size:8px;padding:3px}}
+
+/* The FLIGHT label and flight numbers share one text column after the aircraft slot. */
+.qa-flight-info{display:grid;grid-template-columns:32px minmax(0,1fr);column-gap:9px;justify-items:start;align-items:center}
+.qa-flight-info>strong{justify-self:start;text-align:left}
+.qa-flight-table-head>span:nth-child(2){padding-left:41px}
+@container(max-width:620px){.qa-flight-info{grid-template-columns:32px minmax(0,1fr);column-gap:8px}.qa-flight-table-head>span:nth-child(2){padding-left:40px}}
+@container(max-width:440px){.qa-flight-info{grid-template-columns:32px minmax(0,1fr);column-gap:8px}.qa-flight-table-head>span:nth-child(2){padding-left:40px}}
+@container(max-width:290px){.qa-flight-info{grid-template-columns:26px minmax(0,1fr);column-gap:4px}.qa-flight-table-head>span:nth-child(2){padding-left:30px}}
