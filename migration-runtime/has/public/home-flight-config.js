@@ -34,11 +34,11 @@
   function pairMarkup(pair, scope) {
     const station = pair.station || scope?.station || '';
     const account = pair.account || scope?.account || '';
-    const leg = (name, label) => `<div class="home-flight-leg-row" data-leg="${name}"><input name="flightNo" value="${esc(pair[name]?.flightNo || '')}" maxlength="7" aria-label="${label} flight number" placeholder="${name === 'inbound' ? 'No arrival flight' : 'No departure flight'}">${['standardTime','daylightTime'].map((key,i)=>`<label class="flight-clock">${name==='inbound'?'STA':'STD'} ${i?'Summer':'Winter'}<input type="text" inputmode="numeric" name="${key}" value="${esc(pair[name]?.[key]||'')}" placeholder="${i?'12:30':'11:30'}" maxlength="5" pattern="([01][0-9]|2[0-3]):?[0-5][0-9]" aria-label="${name==='inbound'?'STA':'STD'} ${i?'summer daylight time':'winter standard time'}"></label>`).join('')}<span class="home-flight-leg" data-kind="${name}">${label}</span><div class="home-flight-days" role="group" aria-label="${label} days">${days(name, pair[name]?.days)}</div></div>`;
+    const leg = (name, label) => `<div class="home-flight-leg-row" data-leg="${name}"><input name="flightNo" value="${esc(pair[name]?.flightNo || '')}" maxlength="7" aria-label="${label} flight number" placeholder="${name === 'inbound' ? 'No arrival flight' : 'No departure flight'}"><label class="flight-clock"><span>${name==='inbound'?'STA':'STD'}</span><input type="text" inputmode="numeric" name="time" value="${esc(pair[name]?.time??pair[name]?.standardTime??'')}" placeholder="HH:MM" maxlength="5" pattern="([01][0-9]|2[0-3]):?[0-5][0-9]" aria-label="${name==='inbound'?'STA':'STD'}"></label><span class="home-flight-leg" data-kind="${name}">${label}</span><div class="home-flight-days" role="group" aria-label="${label} days">${days(name, pair[name]?.days)}</div></div>`;
     return `<section class="home-flight-pair" data-pair-id="${esc(pair.id || crypto.randomUUID())}" data-station="${esc(station)}" data-account="${esc(account)}"><button type="button" data-remove-pair>Remove</button>${leg('inbound', 'Arrival')}${leg('outbound', 'Departure')}</section>`;
   }
   function bind() {
- panel.querySelectorAll('[name=standardTime],[name=daylightTime]').forEach(input=>input.onblur=()=>{input.value=input.value.trim().replace(/^(\d{2})(\d{2})$/,'$1:$2');});
+ panel.querySelectorAll('[name=time]').forEach(input=>input.onblur=()=>{input.value=input.value.trim().replace(/^(\d{2})(\d{2})$/,'$1:$2');});
 
     panel.querySelectorAll('[data-remove-pair]').forEach(button => button.onclick = () => { button.closest('[data-pair-id]').remove(); dirty = true; summary(); });
     panel.querySelectorAll('.home-flight-days input').forEach(input => input.onchange = () => input.parentElement.classList.toggle('is-on', input.checked));
@@ -72,7 +72,7 @@
       const body = await response.json();
       if (!response.ok) throw Error(body.error || 'Flight configuration is unavailable.');
       data = body;
-      confirmButton.textContent = `Save & confirm ${body.season?.label || "next season"} (${body.season?.start || ""})`;
+      confirmButton.textContent='Confirm next season';confirmButton.title=body.season?.start||'';confirmButton.hidden=!body.season||body.season.days>7;
       const pairs = (body.pairs || []).filter(pair => String(pair.station || scope.station).toUpperCase() === scope.station && String(pair.account || scope.account).toUpperCase() === scope.account);
       $('home-flight-account').textContent = scope.station + ' / ' + scope.account;
       $('home-flight-pairs').innerHTML = pairs.map(pair => pairMarkup(pair, scope)).join('');
@@ -96,7 +96,7 @@
   };
   $('home-flight-form').oninput = () => { dirty = true; summary(); };
   $('home-flight-reload').onclick = () => { if (!dirty || confirm('Discard unsaved schedule changes?')) load(); };
-  const confirmButton=document.createElement('button');confirmButton.type='submit';confirmButton.textContent='Save & confirm next season';confirmButton.dataset.confirmSeason='true';$('home-flight-form').append(confirmButton);
+  const confirmButton=document.createElement('button');confirmButton.type='submit';confirmButton.textContent='Save & confirm next season';confirmButton.dataset.confirmSeason='true';confirmButton.hidden=true;confirmButton.className=$('home-flight-save').className;confirmButton.style.cssText='border:1px solid #bad2ec;border-radius:10px;background:#edf5ff;color:#245581;padding:9px 14px;font:inherit;font-size:12px;cursor:pointer';$('home-flight-save').after(confirmButton);
  $('home-flight-form').onsubmit = async event => {
     event.preventDefault();
     if (saving || !data) return;
@@ -106,7 +106,7 @@
       id: section.dataset.pairId, station: scope.station, account: scope.account,
       ...Object.fromEntries(['inbound', 'outbound'].map(leg => {
         const field = section.querySelector('[data-leg="' + leg + '"]');
-        return [leg, { flightNo: field.querySelector('[name="flightNo"]').value, standardTime:field.querySelector('[name=standardTime]').value,daylightTime:field.querySelector('[name=daylightTime]').value, days: [...field.querySelectorAll('input:checked')].map(input => Number(input.value)) }];
+        return [leg, { flightNo: field.querySelector('[name="flightNo"]').value, time:field.querySelector('[name=time]').value, days: [...field.querySelectorAll('input:checked')].map(input => Number(input.value)) }];
       })),
     }));
     saving = true; setEditable(false);
