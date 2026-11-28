@@ -1,3 +1,4 @@
+import { createIdentityFlight } from './identity-flight.js';
 import express from 'express';
 import { retiredModuleRoutes } from './retired-modules.js';
 import {createPbbDiscordClient} from './pbb-discord-client.js';
@@ -41,18 +42,21 @@ delete process.env.HAS_REPORT_DB_PATH;
 const employees = require('./has/server/employeeDatabase').openEmployeeDatabase(pbbDb, { seed: [] });
 const accountStatus = require('./has/server/employeeAccountStatus');
 const rolePermissions = createRolePermissions({ accounts: () => employees.get().accounts || [], db: employees.db, policy: require('./has/public/employee-permissions'), positions: require('./has/public/employee-positions'), isAdmin: user => require('./has/server/employees').ADMIN_EMAILS.has(String(user.email || '').toLowerCase()) });
+const identityFlight=createIdentityFlight();
 async function verifyIdentity(req) {
   const match = /^Bearer ([^\s]+)$/.exec(req.get('Authorization') || '');
   if (!match) throw new Error('Sign in required');
   const cacheKey = crypto.createHash('sha256').update(match[1]).digest('hex');
   let cached = identityCache.get(cacheKey);
   if (!cached || cached.until < Date.now()) {
+    cached=await identityFlight(cacheKey,async()=>{
     const token = await firebase.verifyIdToken(match[1], true);
     const passwordless = token.firebase?.sign_in_provider === 'custom' && token.hasPasskeyLogin === true && /^[a-f0-9]{64}$/.test(token.hasPasskeySession || '');
     if (token.firebase?.sign_in_provider !== 'password' && !passwordless) throw new Error('Sign in required');
     cached = { until: Math.min(Date.now() + 15000, token.exp * 1000), sessionHash: passwordless ? token.hasPasskeySession : null, user: { uid: token.uid, email: token.email || '', emailVerified: token.email_verified === true, provider: passwordless ? 'passkey' : 'password', authTime: token.auth_time } };
     if (identityCache.size > 500) identityCache.clear();
-    identityCache.set(cacheKey, cached);
+    identityCache.set(cacheKey, cached);return cached;
+    });
   }
   if (cached.sessionHash && (crypto.createHash('sha256').update(passkeyToken(req) || '').digest('hex') !== cached.sessionHash || !passkeys.validSession(cached.user, passkeyToken(req)))) throw new Error('Passkey session expired');
   if (accountStatus.blocked(employees.db, cached.user)) { if (passkeys.db.prepare('SELECT 1 FROM passkey_sessions WHERE uid=?').get(cached.user.uid)) passkeys.revokeSessions(cached.user.uid, 'account-status'); throw new Error('Account disabled'); }
@@ -185,6 +189,7 @@ require('./has/server/expenseReports').registerExpenseReports(app, options);
 require('./has/server/terrificReports').registerTerrificReports(app, options);
 require('./has/server/employees').registerEmployees(app, { ...options, store: employees, deleteLoginCredentials: (uid,actor) => passkeys.deleteAccount(uid,actor) });
 require('./has/server/employeeDirectory').registerEmployeeDirectory(app, options);
+require('./has/server/adminAccounts').registerAdminAccounts(app,{...options,passkeys});
 require('./has/server/employeePasskeyAdmin').registerEmployeePasskeyAdmin(app,{employees,passkeys,directory:require('./has/server/firebaseDirectory').createFirebaseDirectory(),authenticate,readToken:passkeyToken,profiles,sendPasswordReset:async email=>{
  const response=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key='+encodeURIComponent(publicConfig.apiKey),{method:'POST',headers:{'Content-Type':'application/json','Referer':origin+'/'},body:JSON.stringify({requestType:'PASSWORD_RESET',email}),signal:AbortSignal.timeout(15000)});
  if(!response.ok)throw Error('Firebase reset email request failed');

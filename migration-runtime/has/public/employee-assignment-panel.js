@@ -8,7 +8,7 @@
   const zone=document.createElement('section');zone.className='hr-station-drop';zone.tabIndex=0;zone.setAttribute('aria-label','Assigned stations. Drop a station here.');
   form.elements.scope.closest('label').before(zone);
   const mobile=window.matchMedia?.('(max-width:760px)');
-  function placeAssignments(){const settings=form.querySelector('.hr-management-settings');if(mobile?.matches&&settings)settings.before(aside);else dialog.append(aside);}
+  function placeAssignments(){const settings=form.querySelector('.hr-management-settings');if((mobile?.matches||dialog.classList.contains('account-inline-editor'))&&settings)settings.before(aside);else dialog.append(aside);}
   placeAssignments();mobile?.addEventListener('change',placeAssignments);
   function button(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=!editable;b.onclick=fn;return b;}
   function changed(){onChange();render();}
@@ -63,6 +63,6 @@
    }
    renderAside();
   }
-  return {load(row,accounts,canEdit){catalog=accounts;stationOnly=row.stationOnly===true||safety();homeStation=row.station;stations=[...new Set(row.workspaceStations??[row.station,...(row.additionalAccounts||[]).map(a=>a.station)])];editable=canEdit;chosen=stations[0]||catalog[0]?.station||'';render();},stations:()=>[...stations],isStationOnly:()=>stationOnly,homeStation:()=>homeStation,setBusy(value){busy=value;aside.inert=value;zone.inert=value;for(const name of names)form.elements[name].closest('label').inert=value;}};
+  return {load(row,accounts,canEdit){placeAssignments();catalog=accounts;stationOnly=row.stationOnly===true||safety();homeStation=row.station;stations=[...new Set(row.workspaceStations??[row.station,...(row.additionalAccounts||[]).map(a=>a.station)])];editable=canEdit;chosen=stations[0]||catalog[0]?.station||'';render();},stations:()=>[...stations],isStationOnly:()=>stationOnly,homeStation:()=>homeStation,setBusy(value){busy=value;aside.inert=value;zone.inert=value;for(const name of names)form.elements[name].closest('label').inert=value;}};
  };
 })(window);
