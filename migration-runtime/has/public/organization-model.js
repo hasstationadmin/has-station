@@ -12,12 +12,12 @@
     if(row.stationOnly&&slot===0)return {...row,mainScope:{station:row.station,account:row.account},station:scope.station,account:''};
     if(slot<=0)return row;
     const saved=(row.membershipReporting||[]).find(value=>sameScope(value,scope)),supervisors=rows.filter(person=>normalize(person.position)==='Supervisor'&&membershipIndex(person,scope)>=0&&!(sameScope(person,scope)?person.unassigned:(person.membershipReporting||[]).find(value=>sameScope(value,scope))?.unassigned));
-    return {...row,mainScope:{station:row.station,account:row.account},station:scope.station,account:scope.account,membershipSlot:slot,reportsTo:saved?.reportsTo??(normalize(row.position)==='Agent'&&supervisors.length?supervisorGroup(scope):''),unassigned:saved?.unassigned??false,isInserted:false};
+    return {...row,mainScope:{station:row.station,account:row.account},station:scope.station,account:scope.account,membershipSlot:slot,reportsTo:saved?.reportsTo??(['Agent','Lead'].includes(normalize(row.position))&&supervisors.length?supervisorGroup(scope):''),unassigned:saved?.unassigned??false,isInserted:false};
   }
   const forWorkspace=(rows,scope)=>applyDefaultReporting(rows.map(row=>membershipView(row,rows,scope)));
   function applyDefaultReporting(rows){
     const agents=rows.map(row=>{
-      if(row.reportsTo||row.unassigned||normalize(row.position)!=='Agent')return row;
+      if(row.reportsTo||row.unassigned||!['Agent','Lead'].includes(normalize(row.position)))return row;
       try{validateLine(row,supervisorGroup(row),rows);return {...row,reportsTo:supervisorGroup(row)};}catch{return row;}
     });
     const defaults=agents.map(row=>{
@@ -51,6 +51,7 @@
   function canDelete(row,access,rows){
     if(!row||!access||row.isServerOwner||row.id===access.employeeId||!canEdit(row,access,rows))return false;
     if(access.isServerOwner&&access.mode==='admin')return true;
+    if(row.membershipSlot>0||!sameScope(row.mainScope||row,access))return false;
     const actor=rows.find(person=>person.id===access.employeeId),level=rank(actor?.position);
     return !actor?.accountDisabled&&level>=0&&level<=rank('Business Manager')&&!row.isAdministrator&&rank(row.position)>level;
   }

@@ -119,7 +119,10 @@ function registerNewAccess(app,{employees,profiles,authenticate,now,firebaseDire
  app.post('/new-access-api/:id/recall',handle(req=>store.recall(req.newAccessUser,req.params.id,req.body)));
  app.post('/new-access-api/:id/lifecycle',handle(req=>store.lifecycle(req.newAccessUser,req.params.id,req.body)));
  app.post('/new-access-api/:id/complete',handle(req=>store.complete(req.newAccessUser,req.params.id,req.body)));
- store.autoComplete();const timer=setInterval(()=>{try{store.autoComplete();}catch(error){console.error('New access auto-completion failed:',error.message);}},60000);timer.unref();
- return {store,close:()=>clearInterval(timer)};
+ const manualNotices=require('./newAccessManualNotice').createManualNotices({employees,now});
+ const finishProvisioning=store.finishProvisioning;store.finishProvisioning=(...args)=>{const result=finishProvisioning(...args);try{manualNotices.tick();}catch(error){console.error('Manual creation notice pending:',error.message);}return result;};
+ store.autoComplete();manualNotices.tick();const timer=setInterval(()=>{try{store.autoComplete();manualNotices.tick();}catch(error){console.error('New access auto-completion failed:',error.message);}},60000);timer.unref();
+ return {store,close:()=>{clearInterval(timer);manualNotices.close();}};
 }
 module.exports={createNewAccessStore,registerNewAccess};
+

@@ -25,6 +25,13 @@ function registerAdminAccounts(app,options){
  app.use('/admin-accounts-api',async(req,res,next)=>{res.set('Cache-Control','private, no-store');try{const user=req.loginUser||await options.authenticate(req),access=policy.accountAccess(options,user);if(!access.owner&&!access.scopes.length)return res.status(403).json({error:'Account View permission is required in your assigned account.'});req.accountAccess=access;next();}catch{return res.status(401).json({error:'Sign in required.'});}});
  const handle=fn=>async(req,res)=>{try{res.json(await fn(req));}catch(error){res.status(error.status||503).json({error:error.status?error.message:'Account information is temporarily unavailable. Refresh to retry.'});}};
  app.get('/admin-accounts-api',handle(async req=>{const access=req.accountAccess;if(access.owner){const result=await service.list(req.query.refresh==='1');return {...result,showAudit:true,accounts:result.accounts.map(row=>({...row,showAudit:true}))};}return {accounts:people(access).map(row=>personEntry(row,access)),showAudit:false,updatedAt:new Date().toISOString()};}));
+ app.post('/admin-accounts-api/export',async(req,res)=>{try{
+  if(!req.accountAccess.owner)return res.status(403).json({error:'Only the system owner can export Admin login accounts.'});
+  const uids=req.body?.uids;if(!Array.isArray(uids)||!uids.length||uids.length>10000||uids.some(uid=>typeof uid!=='string')||new Set(uids).size!==uids.length)return res.status(400).json({error:'Choose the current login accounts to export.'});
+  const result=await service.list(),byId=new Map(result.accounts.map(row=>[row.uid,row]));if(uids.some(uid=>!byId.has(uid)))return res.status(409).json({error:'Login accounts changed. Refresh the list before downloading.'});
+  const buffer=await require('./adminAccountExport').workbook(uids.map(uid=>byId.get(uid)));
+  res.set('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');res.set('Content-Disposition','attachment; filename="HAS-Admin-'+new Date().toISOString().slice(0,10)+'.xlsx"');res.send(Buffer.from(buffer));
+ }catch{res.status(503).json({error:'Excel download is temporarily unavailable. Refresh to retry.'});}});
  app.get('/admin-accounts-api/:uid',handle(async req=>{const access=req.accountAccess;if(access.owner)return {...await service.detail(req.params.uid),showAudit:true};const id=req.params.uid.startsWith('employee:')?req.params.uid.slice(9):null,row=people(access).find(row=>row.id===id);if(!row)throw Object.assign(Error('Employee not found in your account.'),{status:404});return personEntry(row,access);}));return service;
 }
 module.exports={createAdminAccountDirectory,registerAdminAccounts};

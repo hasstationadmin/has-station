@@ -1,0 +1,104 @@
+.top-nav .glass-nav-menu{position:relative;align-self:stretch;display:flex;align-items:center;color:inherit}
+.top-nav .glass-nav-menu[hidden],.top-nav .glass-nav-panel [hidden]{display:none!important}
+.top-nav .glass-nav-menu>summary{display:flex;align-items:center;gap:6px;padding:20px 8px;cursor:pointer;list-style:none;font:inherit;color:#516c9e;white-space:nowrap}
+.top-nav summary::-webkit-details-marker{display:none}.top-nav summary::marker{content:''}
+.top-nav .glass-down{font-size:15px;transition:transform .18s}.top-nav .glass-nav-menu[open]>summary .glass-down{transform:rotate(180deg)}
+.top-nav .glass-nav-menu[open]>summary,.top-nav .glass-nav-menu>summary:hover{color:#574aff}
+.top-nav .glass-nav-panel{position:absolute;left:0;top:100%;width:218px;padding:9px;border:1px solid #ffffffaa;border-radius:14px;background:linear-gradient(135deg,#ffffff70,#e9eeff38);box-shadow:0 12px 35px #283e7e1c;backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);z-index:120;color:#294579}
+.top-nav .glass-nav-panel a,.top-nav .glass-nav-sub>summary{display:flex;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box;min-width:0;padding:12px 14px;margin:0;border:0;border-radius:8px;color:#294579;background:transparent;font:600 14px/1.35 'Segoe UI',sans-serif;text-decoration:none;letter-spacing:.02em;white-space:nowrap;cursor:pointer;text-align:left}
+.top-nav .glass-nav-panel a::after{display:none!important}.top-nav .glass-nav-panel a:hover,.top-nav .glass-nav-sub>summary:hover,.top-nav .glass-nav-sub[open]>summary{background:#ffffff70;color:#5142ef}
+.top-nav .glass-nav-sub{position:relative}.top-nav .glass-nav-sub>summary svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;margin-left:16px}
+.top-nav .glass-nav-flyout{left:100%;top:-10px;margin-left:0;width:220px}
+.top-nav .glass-nav-menu:not([open])>.glass-nav-panel,.top-nav .glass-nav-sub:not([open])>.glass-nav-panel{display:none}
+.top-nav summary:focus-visible,.top-nav .glass-nav-panel a:focus-visible{outline:2px solid #665bff;outline-offset:2px}
+.home-topbar:has(.glass-nav-menu){position:relative;z-index:100;overflow:visible}.top-nav:has(.glass-nav-menu){overflow:visible;gap:22px}
+/* Personnel pages use the former navigation rail for their content. */
+.hr-page #hr-sidebar,.hr-page>.app-frame>.menu-toggle{display:none!important}
+.hr-page .home-topbar>.menu-toggle{display:none!important}
+.hr-page .hr-main{margin-left:0!important;max-width:none!important;width:auto;padding-left:24px;padding-right:24px}
+.hr-page .account-workspace{grid-template-columns:205px minmax(220px,280px) minmax(0,1fr)}
+@media(max-width:1100px){.top-nav:has(.glass-nav-menu){gap:10px}}
+@media(max-width:760px){.top-nav:has(.glass-nav-menu){display:flex;flex-wrap:wrap;gap:4px 14px;overflow:visible!important}.top-nav .glass-nav-menu>summary{padding:10px 0;font-size:13px}.top-nav .glass-nav-panel{position:fixed;top:auto;left:16px;right:16px;width:auto;max-height:65dvh;overflow:auto}.top-nav .glass-nav-flyout{position:static;width:auto;margin:2px 0 4px 12px;padding:3px 5px;background:#ffffff30;box-shadow:none;border-color:#ffffff70;max-height:none;overflow:visible}.top-nav .glass-nav-sub>summary svg{transform:rotate(90deg)}.hr-page .hr-main{padding-left:12px;padding-right:12px}.hr-page .account-workspace{grid-template-columns:1fr}.home-topbar:has(.glass-nav-menu){height:auto;min-height:90px;flex-wrap:wrap}.home-topbar:has(.glass-nav-menu)>.top-nav{order:10;flex-basis:100%;justify-content:center}}
+.top-nav .glass-down svg{display:block;width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.6}
+
+/* Match Employee in the shared top navigation. */
+.home-topbar .top-nav>.glass-nav-menu>summary{font-family:inherit;font-size:17px;font-weight:600;line-height:normal}
+@media(max-width:760px){.home-topbar .top-nav>.glass-nav-menu>summary{font-size:13px}}
+
+/* Remove the grid track as well as the hidden navigation on management pages. */
+body.hr-page .app-frame,
+body.request-page .app-frame{--home-sidebar-width:0px;grid-template-columns:minmax(0,1fr)!important}
+body.hr-page .app-frame>.home-topbar,
+body.request-page .app-frame>.home-topbar{grid-column:1/-1!important}
+body.hr-page .app-frame>.hr-main,
+body.request-page.workspace-glass .app-frame>main.profile-shell{grid-column:1/-1!important;min-width:0;width:auto;max-width:none;margin-left:0!important;margin-right:0!important;padding-left:24px!important;padding-right:24px!important;box-sizing:border-box}
+body.request-page .app-frame>.home-sidebar,
+body.request-page .app-frame>.sidebar-scrim,
+body.request-page .home-topbar>.menu-toggle{display:none!important}
+/* Let complete timestamps wrap within their columns instead of clipping. */
+body.hr-page .audit-sheet{max-width:100%;overflow-x:auto;scrollbar-gutter:stable}
+body.hr-page .audit-sheet table{table-layout:auto;min-width:100%;width:max-content}
+body.hr-page .audit-sheet :is(th,td):nth-child(n+10){min-width:174px;max-width:210px;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:normal;line-height:1.6}
+body.hr-page .audit-expanded-content{max-width:min(1100px,calc(100vw - 120px))}
+@media(max-width:760px){body.hr-page .app-frame>.hr-main,body.request-page.workspace-glass .app-frame>main.profile-shell{padding-left:12px!important;padding-right:12px!important}body.hr-page .audit-expanded-content{max-width:100%}}
+
+/* Compact job title column in Admin. */
+body.hr-page .audit-sheet :is(th,td):nth-child(3){width:150px;min-width:120px;max-width:180px;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+
+/* Allow the employee editor and directory to grow with their content. */
+body.hr-page #account-detail{max-height:none!important;height:auto!important;overflow:visible!important}
+body.hr-page #account-people-list{max-height:none!important;height:auto!important;overflow:visible!important}
+body.hr-page #account-editor-host{height:auto!important;max-height:none!important;overflow:visible!important}
+body.hr-page #account-detail .account-editor-actions:empty{display:none}
+
+/* Isolate shared menus from each page's header and form styles. */
+.home-topbar .top-nav>.glass-nav-menu{align-self:center;height:48px;font-family:'Segoe UI',Arial,sans-serif;font-size:17px;font-weight:600;line-height:1.35}
+.home-topbar .top-nav>.glass-nav-menu>summary{height:48px;box-sizing:border-box;padding:0 8px;font-family:inherit;font-size:inherit;font-weight:inherit;line-height:1.35}
+.home-topbar .top-nav .glass-down{opacity:0;transition:opacity .15s,transform .18s}
+.home-topbar .top-nav>.glass-nav-menu:hover>summary .glass-down,.home-topbar .top-nav>.glass-nav-menu>summary:focus-visible .glass-down{opacity:1}
+.home-topbar .top-nav .glass-nav-panel{box-sizing:border-box;width:238px;padding:9px;border:1px solid #ffffffbb;border-radius:14px;background:rgba(243,246,255,.86);box-shadow:0 12px 35px #283e7e1c;backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);font:600 14px/1.35 'Segoe UI',Arial,sans-serif;color:#294579;text-align:left}
+.home-topbar .top-nav>.glass-nav-menu>.glass-nav-panel{top:calc(100% + 8px)}
+.home-topbar .top-nav .glass-nav-panel a,.home-topbar .top-nav .glass-nav-sub>summary{box-sizing:border-box;height:auto;min-height:44px;min-width:0;padding:12px 14px;margin:0;font:600 14px/1.35 'Segoe UI',Arial,sans-serif;color:#294579;letter-spacing:.02em}
+.home-topbar .top-nav .glass-nav-flyout{top:-10px;left:100%;width:238px}
+/* Preserve a continuous pointer path to the dropdown. */
+.home-topbar .top-nav>.glass-nav-menu>.glass-nav-panel:before{content:'';position:absolute;left:0;right:0;top:-10px;height:10px}
+@media(max-width:760px){.home-topbar .top-nav>.glass-nav-menu{height:38px;font-size:13px}.home-topbar .top-nav>.glass-nav-menu>summary{height:38px;padding:0}.home-topbar .top-nav>.glass-nav-menu>.glass-nav-panel{top:auto;width:auto}.home-topbar .top-nav .glass-nav-flyout{position:static;width:auto;background:rgba(255,255,255,.3)}}
+
+/* Opaque menu surface prevents underlying report text showing through. */
+.home-topbar .top-nav .glass-nav-panel,.home-topbar .top-nav .glass-nav-flyout{background:#f3f5ff!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;opacity:1}
+
+/* Keep all five navigation entries together on narrow screens. */
+@media(max-width:760px){
+ .home-topbar .top-nav:has(.glass-nav-menu),.workspace-glass .home-topbar .top-nav:has(.glass-nav-menu){display:flex!important;flex-wrap:nowrap!important;justify-content:space-between!important;gap:0!important;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+ .home-topbar .top-nav:has(.glass-nav-menu)>a,.home-topbar .top-nav:has(.glass-nav-menu)>.glass-nav-menu{flex:1 1 0!important;min-width:0!important;width:auto!important;justify-content:center;font-size:13px!important;text-align:center}
+ .home-topbar .top-nav>.glass-nav-menu>summary{font-size:13px!important;padding:0 2px!important;gap:2px;justify-content:center}
+ .home-topbar .top-nav .glass-down svg{width:10px;height:10px}
+ body.hr-page #admin-account-panel #account-detail{display:none}
+ body.hr-page dialog.mobile-person-detail #account-detail{display:block;padding:0;border:0}
+}
+.mobile-person-detail{box-sizing:border-box;width:min(94vw,720px);max-width:94vw;max-height:85dvh;padding:40px 18px 20px;border:1px solid white;border-radius:22px;background:#f1f5ff;color:#203b60;overflow:auto;box-shadow:0 20px 70px #172d6660}
+.mobile-person-detail::backdrop,.home-emergency-editor::backdrop{background:#172b6655;backdrop-filter:blur(5px)}
+.mobile-person-close{position:absolute;right:12px;top:8px;width:32px;height:32px;border:0;border-radius:50%;font-size:26px;background:#e1e8ff;color:#38588a;cursor:pointer}
+body.mobile-person-open{overflow:hidden}
+.home-emergency-edit{padding:7px 13px;border:1px solid #cad6ff;border-radius:9px;background:#f6f8ff;color:#5146e6;font:600 12px 'Segoe UI',sans-serif;cursor:pointer;flex:none}
+.home-emergency-edit[hidden]{display:none!important}
+.home-emergency-editor{box-sizing:border-box;width:min(700px,94vw);max-width:94vw;max-height:88dvh;border:1px solid white;border-radius:22px;padding:24px;background:#f3f6ff;color:#203b60;overflow:auto;box-shadow:0 20px 70px #172d6660}
+.home-emergency-editor h2{font-size:22px;margin:0 0 10px}.home-emergency-editor>p{color:#768bad}
+.home-emergency-edit-form fieldset{display:grid;grid-template-columns:1fr 1fr;gap:12px;border:1px solid #d4def4;border-radius:12px;padding:14px;margin:18px 0}
+.home-emergency-edit-form legend{padding:0 7px;font-weight:600;font-size:14px}.home-emergency-edit-form label{display:grid;gap:6px;font-size:13px}.home-emergency-edit-form label:has(select){grid-column:1/-1}
+.home-emergency-edit-form input,.home-emergency-edit-form select{box-sizing:border-box;width:100%;min-width:0;padding:11px;border:1px solid #ced9f1;border-radius:9px;background:white;color:#284775;font:16px 'Segoe UI',sans-serif}
+.home-emergency-edit-actions{display:flex;justify-content:flex-end;gap:10px;position:sticky;bottom:-24px;padding:14px 0;background:#f3f6ff}.home-emergency-edit-actions button{padding:10px 16px;border:1px solid #cbd6f2;border-radius:10px;background:white;color:#475f94;cursor:pointer}.home-emergency-edit-actions button[type=submit]{background:#6559ee;color:white;border-color:#6559ee}
+nav a[href^="/has-checklist"],.shortcuts a[href^="/has-checklist"],#home-emergency-setup{display:none!important}
+@media(max-width:480px){.home-emergency-edit-form fieldset{grid-template-columns:1fr}.home-emergency-editor{padding:18px}.home-emergency-edit-actions{bottom:-18px}}
+
+/* Keep destructive actions in the profile content, separate from Save / Close. */
+#person-dialog.account-inline-editor #person-profile-panel>#delete-employee{position:static!important;display:inline-flex;margin:24px 0 12px!important;padding:11px 16px;border-radius:10px}
+#person-dialog.account-inline-editor #person-profile-panel>#delete-employee[hidden]{display:none!important}
+#person-dialog.account-inline-editor .hr-drawer-actions{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-end!important;gap:10px!important}
+#person-dialog.account-inline-editor .hr-drawer-actions #cancel-person,#person-dialog.account-inline-editor .hr-drawer-actions #save-person{flex:0 1 auto!important;margin:0!important;min-width:0!important;white-space:nowrap}
+.mobile-person-detail #person-dialog.account-inline-editor{overflow:visible!important;min-height:0!important}
+.mobile-person-detail #person-form{display:block!important;height:auto!important;min-height:0!important;padding-top:12px!important;max-width:100%;box-sizing:border-box}
+.mobile-person-detail .account-detail-heading,.mobile-person-detail .account-profile-card{max-width:100%;min-width:0;box-sizing:border-box}
+.mobile-person-detail .account-detail-heading p,.mobile-person-detail .account-detail-heading h2{overflow-wrap:anywhere;white-space:normal;max-width:100%}
+.mobile-person-detail #person-form input,.mobile-person-detail #person-form select,.mobile-person-detail .hr-person-fields>label{min-width:0!important;max-width:100%!important;box-sizing:border-box}
+.mobile-person-detail #person-form input,.mobile-person-detail #person-form select{width:100%!important}

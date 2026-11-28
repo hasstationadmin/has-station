@@ -1,11 +1,12 @@
 (() => {
  if(window.departmentAccessStarted)return;window.departmentAccessStarted=true;
+ const menus=document.createElement('script');menus.src='/top-navigation.js?v=20261128-glass';document.head.append(menus);
  let auth=null,generation=0,employeeAccess=false,organizationAccess=false;
  function organizationLinks(){
   for(const link of document.querySelectorAll('.top-nav [data-organization-nav],.home-sidebar nav [data-organization-nav],.profile-sidebar nav [data-organization-nav]'))link.remove();
   for(const menu of document.querySelectorAll('.login-menu')){let link=menu.querySelector('[data-organization-nav]');if(!link){link=document.createElement('button');link.type='button';link.textContent='Organization';link.dataset.organizationNav='';link.onclick=()=>location.assign('/organization');menu.append(link);}link.hidden=!organizationAccess;}
  }
- function employeeLinks(){organizationLinks();for(const nav of document.querySelectorAll('.top-nav')){if(nav.querySelector('[data-employee-nav]'))continue;const link=document.createElement('a');link.href='/employee';link.textContent='Employee';link.dataset.employeeNav='';link.hidden=!employeeAccess;const admin=nav.querySelector('[data-department="hr"]');if(admin)admin.after(link);else nav.append(link);}}
+ function employeeLinks(){organizationLinks();for(const nav of document.querySelectorAll('.top-nav')){if(nav.querySelector('[data-employee-nav]'))continue;const link=document.createElement('a');link.href='/employee';link.textContent='Employee';link.dataset.employeeNav='';link.hidden=!employeeAccess;const admin=nav.querySelector('[data-top-admin]')||nav.querySelector('[data-department="hr"]');if(admin)admin.after(link);else nav.append(link);}}
  new MutationObserver(employeeLinks).observe(document.body,{childList:true,subtree:true});employeeLinks();
  const hr=()=>document.querySelectorAll('[data-department="hr"],#profile-admin-nav');
  const qa=()=>document.querySelectorAll('a[data-department="qa"]');
@@ -27,3 +28,4 @@
  setInterval(()=>{if(auth?.currentUser)void refresh();},30000);
  setAccess(false,false);
 })();
+

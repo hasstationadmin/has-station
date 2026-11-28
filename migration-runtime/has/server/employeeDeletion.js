@@ -8,7 +8,7 @@ function createEmployeeDeletion({store,directory,rows,onChange=()=>{},deleteLogi
  const status=createAccountStatus({store,directory,onChange});
  async function remove(body,actor,access){
   const all=rows(),row=all.find(person=>person.id===body.id),current=store.get();
-  if(!model.canDelete(row,{...access,isServerOwner:require('./serverOwners').isOwner(actor)},all))fail('Only Business Managers and above can delete lower-ranked employees within their management scope. Server owners cannot be deleted.',403);
+  if(!model.canDelete(row,{...access,isServerOwner:require('./serverOwners').isOwner(actor)},all))fail('Only Business Managers and above can delete lower-ranked employees whose Main account is within their management scope. Server owners cannot be deleted.',403);
   if(body.revision!==current.revision)fail('Employee data changed. Reload before deleting.',409);
   if(body.confirmation!==row.name)fail('Confirm the employee name before deleting.');
   if(busy.has(row.id))fail('This employee is already being deleted.',409);busy.add(row.id);
