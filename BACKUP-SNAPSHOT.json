@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261128T012339355276Z",
+  "capturedAtUTC": "20261128T012453877708Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -641,7 +641,7 @@
     "migration-runtime/has/server/pbbPdf.js": "dba6b6f206b8876e92841de9451a93c223f4eda684462fc8f1d7bfc7699f179a",
     "migration-runtime/has/server/pbbSignals.js": "7e2f562046c57baa85d4ada4d12f4906eeab0fa3c24fb9cead92600da2022376",
     "migration-runtime/has/server/permissionDelegation.js": "19248407e930af1c03486686e04a332737de4ab91b167527d8293ea73d92dd5f",
-    "migration-runtime/has/server/personalAccess.js": "3ab1358d221b44b0f41faa43eb74a6ae4fc42744be276d6da99383995a67cf4d",
+    "migration-runtime/has/server/personalAccess.js": "049b000e4ab96df131e3e8ee46273a91f6ec63a97cb2d92a931b60f5911b3ff6",
     "migration-runtime/has/server/pushDevice.js": "25726869da2eda18d0c8bb141746ece1fb5950203787969ca108d0070c1ec92f",
     "migration-runtime/has/server/pushMessage.js": "f9509147dee6ab3325e0853c44c5edfa5c15bda24d16694cebc232726d3cb6e3",
     "migration-runtime/has/server/readSign.js": "5d2150fed4099bff237bc95b824959cc095bffde1f5d50bcfd714c7dc14fd054",
