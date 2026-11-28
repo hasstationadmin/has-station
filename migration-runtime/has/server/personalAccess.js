@@ -9,8 +9,9 @@ const fs=require('node:fs'),path=require('node:path');
 const VERSION='20261126-qa-flight-schedule';
 const feature=(key,label,group,legacyKey,description='View and edit in the selected account')=>({key,label,group,legacyKey,description});
 const registry=[
+ {...feature('account.audit','Login status & history','Account',null,'System owner only: login, verification, passkeys, creation history and Login support'),ownerOnly:true},
  feature('employee.access','Employee','Employee',null,'Supervisor and above: view your own profile and lower-ranked employees; existing profile editing and assignment restrictions remain.'),
- {...feature('admin.profileEdit','Edit profile','Admin',null,'Edit profiles within existing title and reporting-line restrictions'),requires:['admin.access','admin.operate']},
+ {...feature('admin.profileEdit','Edit profile','Account',null,'Edit profiles within existing title and reporting-line restrictions'),requires:['admin.access','admin.operate']},
  {...feature('security.resetPassword','Reset password','Security',null,'Send a Firebase password reset email for a lower-ranked employee in the authorized account'),requires:['admin.access']},
  {...feature('security.resetPasskey','Reset passkey','Security',null,'System owner only; cannot be delegated through roles or personal grants'),ownerOnly:true},
  feature('report.da','DA','Report','report.da'),
@@ -36,8 +37,8 @@ const registry=[
  feature('pbb.dashboard','PBB dashboard','PBB / Operations',null,'View checklist records and PDFs in the selected account'),
  feature('pbb.configure','PBB flight configuration','PBB / Operations',null,'Change flight configuration only within the selected account'),
  feature('checklist.supervisor','View & Edit','Checklist','checklist.supervisor','View Bomb Threat Checklist, Emergency Procedure Notification and Incident / Occurrence Report Package; edit emergency contacts'),
- feature('admin.access','View','Admin',null,'View employee information within authorized accounts'),
- {...feature('admin.operate','Operate','Admin',null,'Manage employees within existing reporting-line and title restrictions; permission delegation requires a higher title and is limited to permissions the manager holds'),requires:['admin.access']}
+ feature('admin.access','View','Account',null,'View Account employee profiles in your assigned accounts; General Managers can view everyone. Login status and creation history remain owner-only'),
+ {...feature('admin.operate','Operate','Account',null,'Manage employees within existing reporting-line and title restrictions; permission delegation requires a higher title and is limited to permissions the manager holds'),requires:['admin.access']}
 ];
 const byKey=new Map(registry.map(item=>[item.key,item]));
 if(byKey.size!==registry.length)throw Error('Duplicate personal permission key');
