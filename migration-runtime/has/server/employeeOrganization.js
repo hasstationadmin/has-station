@@ -37,7 +37,7 @@ function saveMainAccountMove({store,current,original,next,access,all,user}){
  }
  if(plan.removedId)for(const table of ['employee_reporting','employee_organization_nodes','employee_membership_reporting'])db.prepare('DELETE FROM '+table+' WHERE employee_id=?').run(plan.removedId);
 }
-function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseDirectory,deleteLoginCredentials}){
+function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseDirectory,deleteLoginCredentials,authenticate,profiles}){
   const db=store.db;
   db.exec('CREATE TABLE IF NOT EXISTS employee_workspace_access(employee_id TEXT PRIMARY KEY,revision INTEGER NOT NULL,data TEXT NOT NULL)');
   require('./roleAccountAccess').configureIndividuals(id=>{const row=db.prepare('SELECT data FROM employee_workspace_access WHERE employee_id=?').get(id);return row?JSON.parse(row.data):null;});
@@ -65,6 +65,11 @@ function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseD
   const deletion=require('./employeeDeletion').createEmployeeDeletion({store,directory:firebaseDirectory||require('./firebaseDirectory').createFirebaseDirectory(),rows,onChange,deleteLoginCredentials});
   app.post('/employee-admin-api/organization/delete-employee',async(req,res)=>{try{const access=accessFor(req.employeeAdmin);await deletion.remove(req.body||{},req.employeeAdmin.email||req.employeeAdmin.uid,access);res.json(view(access));}catch(error){res.status(error.status||400).json({error:error.message});}});
   app.get('/employee-admin-api/organization',(req,res)=>res.json(view(req.employeeAccess)));
+  const organizationView=require('./organizationView').createOrganizationView({store,profiles,accessFor,rows});
+  const organizationRoute=fn=>async(req,res)=>{res.set('Cache-Control','private, no-store');try{res.json(fn(req.loginUser||await authenticate(req)));}catch(error){res.status(error.status||401).json({error:error.status?error.message:'Sign in required.'});}};
+  app.get('/organization-api/access',organizationRoute(user=>({canAccess:organizationView.canAccess(user)})));
+  app.get('/organization-api',organizationRoute(user=>organizationView.view(user)));
+
   const save=db.transaction((req,loginEmail)=>{
     const current=store.get(),access=accessFor(req.employeeAdmin),all=rows(),body=req.body;
     if(!access)fail('Employee administrator access required.',403);

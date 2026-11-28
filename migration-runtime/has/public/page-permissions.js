@@ -2,9 +2,9 @@
  if ((sessionStorage.getItem('has-role-preview')||sessionStorage.getItem('has-employee-preview')) && document.body.dataset.workspacePage !== 'home') {
   const style = document.createElement('link');
   style.rel = 'stylesheet';
-  style.href = '/home-role-preview.css?v=20261127-account-browse';
+  style.href = '/home-role-preview.css?v=20261127-organization-scope';
   document.head.append(style);
-  import('/home-role-preview.js?v=20261127-account-browse');
+  import('/home-role-preview.js?v=20261127-organization-scope');
  }
  const page=document.body.dataset.workspacePage,auth=window.firebase?.apps?.length&&firebase.auth();
  let button=document.querySelector('[data-page-permissions]');
@@ -19,7 +19,7 @@
  dialog.querySelector('.permission-close').onclick=()=>dialog.close();dialog.querySelector('.permission-discard').onclick=()=>dialog.close();
  button.onclick=async()=>{status.textContent='Loading…';dialog.showModal();try{render(await request(endpoint));status.textContent='';}catch(e){status.textContent=e.message;}};
  form.onsubmit=async event=>{event.preventDefault();const save=form.querySelector('[type=submit]');save.disabled=true;try{render(await request(endpoint,{revision,restricted:form.elements.restricted.checked,roles:[...choices.querySelectorAll('input:checked')].map(i=>i.value),members:[],accounts:[]}));status.textContent='Role access saved.';}catch(e){status.textContent=e.message;}finally{save.disabled=false;}};
- auth.onAuthStateChanged(async user=>{button.hidden=true;if(!user){document.body.removeAttribute('data-permission-pending');return;}if(page){try{const data=await request('/has-page-api/'+page+'/access');if(data.canAccess)document.body.removeAttribute('data-permission-pending');else{let notice=document.querySelector('.workspace-permission-notice')||document.createElement('p');notice.className='workspace-permission-notice';notice.textContent='Your Role does not have access to this page.';document.body.append(notice);}}catch{document.body.removeAttribute('data-permission-pending');}}
+ auth.onAuthStateChanged(async user=>{button.hidden=true;if(!user){document.body.removeAttribute('data-permission-pending');return;}if(page){try{const data=await request(page==='organization'?'/organization-api/access':'/has-page-api/'+page+'/access');if(data.canAccess)document.body.removeAttribute('data-permission-pending');else{let notice=document.querySelector('.workspace-permission-notice')||document.createElement('p');notice.className='workspace-permission-notice';notice.textContent='Your Role does not have access to this page.';document.body.append(notice);}}catch{document.body.removeAttribute('data-permission-pending');}}
  try{await request('/role-permissions-api');button.hidden=false;}catch{}
  });
  }

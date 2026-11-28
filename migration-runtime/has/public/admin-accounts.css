@@ -8,3 +8,44 @@
 .account-avatar img{position:absolute;inset:0;border-radius:50%;z-index:0}.account-avatar i{z-index:1}
 
 .account-restricted .account-stations>label,.account-restricted #account-scope-search,.account-restricted #account-groups>.account-group-button{display:none!important}
+
+/* Desktop employee editor: profile and drop zones on the left, assignment palette on the right. */
+@media(min-width:761px){
+ #person-dialog.account-inline-editor.account-profile-tab{display:grid!important;grid-template-columns:minmax(0,1fr) 250px;align-items:start;gap:24px}
+ #person-dialog.account-inline-editor #person-form{grid-column:1;grid-row:1;min-width:0}
+ #person-dialog.account-inline-editor>.hr-assignment-panel{display:none}
+ #person-dialog.account-inline-editor.account-profile-tab>.hr-assignment-panel{display:block;grid-column:2;grid-row:1;position:sticky;top:0;box-sizing:border-box;min-width:0;width:250px;max-height:calc(100dvh - 200px);overflow:auto;padding:20px 16px;border-left:1px solid white;background:#dbeaffb0}
+}
+.org-card:disabled{cursor:default;opacity:1}
+
+.account-heading-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.account-mobile-scope[hidden]{display:none!important}
+.account-scope-dialog{box-sizing:border-box;width:min(440px,calc(100vw - 20px));max-height:calc(100dvh - 24px);padding:0;border:1px solid white;border-radius:22px;background:#edf5ff;color:#234b79;box-shadow:0 20px 60px #25466e55;font-family:inherit}
+.account-scope-dialog::backdrop{background:#24476b65;backdrop-filter:blur(3px)}
+.account-scope-dialog>header{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:18px 20px;border-bottom:1px solid #d5e4f6}
+.account-scope-dialog>header small{font-size:10px;letter-spacing:1.2px;color:#7595ba}.account-scope-dialog h2{margin:6px 0 0;font-size:21px}.account-scope-dialog>header button{width:38px;height:38px;border:1px solid #ccdef4;border-radius:12px;background:#ffffffb3;color:#426991;font-size:24px}
+.account-scope-dialog .account-scope-options{box-sizing:border-box;padding:16px 18px;max-height:calc(100dvh - 135px);overflow:auto;border:0;background:transparent}
+.account-scope-dialog #account-groups{max-height:none;overflow:visible}.account-scope-dialog input,.account-scope-dialog select{min-height:44px;font-size:16px}
+.account-scope-dialog .account-group-button{min-height:46px}
+@media(min-width:761px){
+ #person-dialog.account-inline-editor.account-profile-tab>.hr-editor-side{grid-column:2;grid-row:1;position:sticky;top:0;display:flex;flex-direction:column;min-width:0;max-height:calc(100dvh - 185px)}
+ #person-dialog.account-inline-editor .hr-editor-side>.hr-assignment-panel{position:static;display:block;box-sizing:border-box;width:250px;min-height:0;max-height:none;overflow:auto;padding:20px 16px;border-left:1px solid white;background:#dbeaffb0}
+ .hr-sidebar-actions{display:flex;justify-content:flex-end;flex-shrink:0;gap:10px;padding-top:12px}
+ .hr-sidebar-actions button{min-height:40px;padding:9px 12px;border:1px solid #c9def5;border-radius:11px;background:#f8fbff;color:#6482a4;cursor:pointer;font:inherit;font-size:12px;font-weight:600}
+ .hr-sidebar-actions button.hr-primary{background:#3288f3;color:white;border-color:#3288f3;box-shadow:0 5px 14px #2d7de42b}
+}
+@media(max-width:600px){
+ .account-heading{display:block;margin-bottom:18px}.account-heading>div:first-child{width:100%;min-width:0}.account-heading h1{font-size:25px;line-height:1.15;letter-spacing:-.5px;margin:0 0 10px}.account-heading>div>p{max-width:none;font-size:12px;line-height:1.6}
+ .account-heading-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px;margin-top:16px}.account-heading-actions button{box-sizing:border-box;width:100%;min-height:42px;padding:10px 8px;font-size:12px;line-height:1.3}
+ #account-status{font-size:11px;line-height:1.6;margin-bottom:14px}.account-workspace>.account-stations{padding:12px;border-bottom:1px solid #d4e4f8}
+ .account-mobile-scope{display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;width:100%;min-height:58px;padding:11px 13px;border:1px solid #c8ddf7;border-radius:13px;background:linear-gradient(135deg,#ffffffdf,#e7f1ff);color:#315d90;text-align:left}
+ .account-mobile-scope>span:first-child{display:grid;gap:5px;min-width:0}.account-mobile-scope small{font-size:10px;font-weight:500;color:#7c96b7}.account-mobile-scope strong{font-size:14px}.account-mobile-change{white-space:nowrap;font-size:12px;color:#2477d4}
+ .account-people>header{padding:14px}.account-scope-dialog{margin:auto 10px 12px;max-height:calc(100dvh - 24px)}
+ #person-dialog.account-inline-editor .hr-drawer-actions{position:sticky!important;bottom:0;z-index:6;margin-top:18px;padding:12px 0 calc(12px + env(safe-area-inset-bottom));border-top:1px solid #d2e3f7;background:#edf5fff2;backdrop-filter:blur(10px);display:flex;gap:10px;justify-content:flex-end}
+ #person-dialog.account-inline-editor .hr-drawer-actions #cancel-person,#person-dialog.account-inline-editor .hr-drawer-actions #save-person{min-height:44px}
+}
+
+.account-scope-dialog .account-scope-options>label{display:grid;gap:8px;margin:0 0 12px;color:#7c96b7;font-size:11px}
+.account-scope-dialog .account-scope-options>input{margin:0 0 12px}
+.account-scope-dialog input,.account-scope-dialog select{box-sizing:border-box;width:100%;min-height:44px;padding:11px 12px;border:1px solid #cbdff5;border-radius:12px;background:#ffffffd9;color:#315b88;font-family:inherit;font-size:16px;line-height:1.4}
+.account-scope-dialog input:focus,.account-scope-dialog select:focus{outline:2px solid #78b6ff;outline-offset:1px}

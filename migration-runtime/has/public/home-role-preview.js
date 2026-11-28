@@ -29,7 +29,7 @@
   const tools=document.createElement('div');tools.className='home-preview-toolbar';tools.hidden=true;const toolsToggle=document.createElement('button');toolsToggle.type='button';toolsToggle.className='home-preview-toggle';toolsToggle.textContent='View ▾';toolsToggle.setAttribute('aria-expanded','false');const quickExit=document.createElement('button');quickExit.type='button';quickExit.className='home-preview-quick-exit';quickExit.textContent='×';quickExit.title='Exit preview';quickExit.setAttribute('aria-label','Exit preview');quickExit.hidden=true;quickExit.onclick=()=>{clearEmployee();sessionStorage.removeItem(storageKey);location.reload()};const toolsPanel=document.createElement('div');toolsPanel.className='home-preview-menu';toolsPanel.hidden=true;toolsPanel.append(selector,employeeButton,notice,previewHome,employeeExit);tools.append(toolsToggle,quickExit,toolsPanel);document.body.append(tools,employeeDialog);toolsToggle.onclick=()=>{toolsPanel.hidden=!toolsPanel.hidden;toolsToggle.setAttribute('aria-expanded',String(!toolsPanel.hidden))};document.addEventListener('click',event=>{if(!event.target.closest('.home-preview-toolbar')){toolsPanel.hidden=true;toolsToggle.setAttribute('aria-expanded','false')}});document.addEventListener('keydown',event=>{if(event.key==='Escape'){toolsPanel.hidden=true;toolsToggle.setAttribute('aria-expanded','false')}});
 
   const previewPages = new Set([
-    'home', 'admin', 'account-settings', 'approval-workflow', 'attendance-request',
+    'home', 'organization', 'admin', 'account-settings', 'approval-workflow', 'attendance-request',
     'attendance', 'briefing', 'has-checklist', 'has-form', 'has-pbb',
     'has-pbb-dashboard', 'has-report', 'has-report-dashboard', 'hr', 'info',
     'my-approvals', 'profile', 'qa', 'read-sign', 'schedule', 'uniform', 'finance', 'finance/report-center', 'finance-report-center', 'employee'
@@ -75,6 +75,7 @@
   }
 
   function readRule(destination) {
+    if(destination==='organization'){const allowed=!employee?.disabled;pageRules[destination]={restricted:!allowed,roles:allowed?[employee?.role||selector.value]:[]};return Promise.resolve();}
     if(destination==='employee'){const allowed=Boolean(employee&&!employee.disabled&&employee.permissions?.['employee.access']);pageRules[destination]={restricted:!allowed,roles:allowed?[employee.role]:[]};return Promise.resolve();}
     if(['finance','finance/report-center','finance-report-center'].includes(destination)){const allowed=Boolean(employee&&!employee.disabled&&employee.permissions?.['finance.access']);pageRules[destination]={restricted:!allowed,roles:allowed?[employee.role]:[]};return Promise.resolve();}
     if (destination === 'has-pbb') return Promise.resolve();

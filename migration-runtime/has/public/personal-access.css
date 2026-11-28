@@ -58,3 +58,23 @@
 .personal-access-dialog.pa-embedded{position:static;inset:auto;display:block;width:100%;max-width:none;height:auto;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;background:transparent;overflow:visible}.pa-embedded .pa-body{overflow:visible;padding:0}.pa-embedded .pa-columns{grid-template-columns:repeat(2,minmax(0,1fr))}.pa-embedded .pa-footer{position:static;padding:16px 0;background:transparent}.pa-embedded .pa-status{padding-inline:0}.pa-embedded[hidden],.pa-embedded:not([open]){display:none!important}@media(max-width:760px){.pa-embedded .pa-columns{grid-template-columns:minmax(0,1fr)}.pa-embedded .pa-add-account{grid-template-columns:minmax(0,1fr)}.pa-embedded .pa-scope-panel{padding:12px}}
 
 .personal-access-dialog .pa-person-picker{grid-template-columns:minmax(0,1fr)}.personal-access-dialog .pa-person-picker>label{min-width:0}.personal-access-dialog .pa-person-picker .searchable-select-options>button{min-height:40px}
+
+/* Match the Station & Account editor: current grants on the left, permission palette on the right. */
+.personal-access-dialog .pa-sidebar[hidden]{display:none!important}
+.personal-access-dialog .pa-sidebar .pa-footer{padding:12px 0 0;border:0;background:transparent;gap:8px}.personal-access-dialog .pa-sidebar .pa-footer>button{min-height:38px;padding:9px 11px}
+@media(min-width:761px){
+ .personal-access-dialog .pa-body{display:grid;grid-template-columns:minmax(0,1fr) 250px;align-items:start;column-gap:24px;row-gap:16px}
+ .personal-access-dialog .pa-body>.pa-target,.personal-access-dialog .pa-body>.pa-person-picker,.personal-access-dialog .pa-body>.pa-warning,.personal-access-dialog .pa-body>.pa-review,.personal-access-dialog .pa-body>.pa-audit{grid-column:1;min-width:0}
+ .personal-access-dialog .pa-body>[data-editor],.personal-access-dialog .pa-columns{display:contents}
+ .personal-access-dialog .pa-body>[data-editor][hidden]{display:none!important}
+ .personal-access-dialog .pa-scope-panel,.personal-access-dialog .pa-granted{grid-column:1;min-width:0}
+ .personal-access-dialog .pa-sidebar{grid-column:2;grid-row:1/span 12;position:sticky;top:0;display:flex;flex-direction:column;max-height:calc(100dvh - 210px);min-height:0;min-width:0}
+ .personal-access-dialog .pa-sidebar .pa-library{min-height:0;overflow:auto;padding:20px 16px;border-left:1px solid white;background:#dbeaffb0}
+ .personal-access-dialog .pa-sidebar .pa-library h3{font-size:16px;margin-top:0}.personal-access-dialog .pa-sidebar .pa-library>p{font-size:11px;line-height:1.6}
+ .personal-access-dialog .pa-sidebar .pa-library details{padding:12px 0}.personal-access-dialog .pa-sidebar .pa-library details>summary{font-size:12px}
+ .personal-access-dialog .pa-sidebar .pa-chips{gap:7px}.personal-access-dialog .pa-sidebar .pa-chips button{min-height:35px;padding:8px 10px;border-radius:10px;border-color:#fff;background:#ffffffba;font-size:11px;line-height:1.35}
+ .personal-access-dialog .pa-drop{min-height:260px;background:#ffffffdf;border-color:#a8c9f3}
+}
+@media(max-width:760px){
+ .personal-access-dialog .pa-body{display:block}.personal-access-dialog .pa-columns{display:block}.personal-access-dialog .pa-sidebar{margin-top:18px}.personal-access-dialog .pa-sidebar .pa-library{border:1px solid #d6e5f8;border-radius:15px;padding:14px;background:#e5f0ff}.personal-access-dialog .pa-sidebar .pa-library details{padding:12px 0}.personal-access-dialog .pa-sidebar .pa-footer{position:sticky;bottom:0;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:#edf5fff2;backdrop-filter:blur(10px)}.personal-access-dialog .pa-sidebar .pa-footer>button{min-height:44px;flex:1}.personal-access-dialog .pa-drop{min-height:180px}
+}

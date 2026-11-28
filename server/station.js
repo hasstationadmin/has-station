@@ -169,7 +169,7 @@ app.use(async (req,res,next)=>{
   let user;try{user=await authenticate(req);}catch{return next();}
   if(require('./has/server/serverOwners').isOwner(user))return next();
   const row=profiles.linked(user),role=require('./has/public/employee-positions').normalize(row?.position);
-  if((management&&['Agent','Lead','Supervisor'].includes(role))||(request&&['Agent','Lead'].includes(role)))return res.status(403).json({error:'This page is unavailable for your role.'});
+  if((management&&(['Agent','Lead'].includes(role)||role==='Supervisor'&&!/^\/employee-admin-api(?:\/|$)/.test(pathname)))||(request&&['Agent','Lead'].includes(role)))return res.status(403).json({error:'This page is unavailable for your role.'});
   next();
 });
 
