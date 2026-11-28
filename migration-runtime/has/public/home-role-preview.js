@@ -47,7 +47,19 @@
   }
   setActive(active);
 
-  const frontlineRoles = new Set(['Agent', 'Lead', 'Supervisor']);
+  // Preview controls remain interactive; API writes never leave the browser.
+  const previewFetch=window.fetch.bind(window);
+  window.fetch=(input,options={})=>{
+    const method=String(options.method||(typeof input==='object'&&input.method)||'GET').toUpperCase();
+    if(active&&!['GET','HEAD','OPTIONS'].includes(method)){
+      const url=new URL(typeof input==='string'?input:input.url,location.href);
+      if(url.origin===location.origin&&/\/[a-z-]+-api(?:\/|$)/.test(url.pathname))return Promise.resolve(new Response(JSON.stringify({error:'Preview is read-only. Exit preview to save changes.'}),{status:403,headers:{'Content-Type':'application/json'}}));
+    }
+    return previewFetch(input,options);
+  };
+
+
+  const frontlineRoles = new Set(['Agent', 'Lead']);
   const managementPages = /^(?:admin|hr|employees?|qa|reports?|has-report(?:-dashboard)?|finance(?:-report-center|\/report-center)?)$/i;
   function permitsPage(destination, url, role) {
     if (frontlineRoles.has(role) && managementPages.test(destination)) return false;
@@ -78,7 +90,9 @@
     if(event.target.closest('.has-account-confirm [data-confirm-selector],.has-account-confirm [data-confirm-account]'))return;
     if(employee&&event.target.closest('.employee-person-button,[data-employee-tab],#employee-search'))return;
     if(employee&&document.body.classList.contains('finance-page')&&event.target.closest('.finance-account-row,.finance-station,.finance-week-button,.finance-report-tabs button,.finance-download,.finance-text-button,.finance-dialog-close,[data-finance-filter],[data-month-step],#finance-week-all,#finance-account-search,#finance-month'))return;
+    if(event.type==='submit'){event.preventDefault();return;}
     const link = event.target.closest('a[href]');
+    if(!link)return;
     if (event.target.closest('.home-preview-toolbar,.home-role-preview, .home-role-preview-back,.home-employee-preview,.home-employee-exit,.home-employee-preview-dialog,summary,.mu-pilot-mobile-tab,.mu-pilot-mobile-shade'+(employee?',.workspace-account':''))) return;
     if (event.type === 'keydown' && event.key === 'Enter' && link) return;
     if (event.type === 'click' && link?.matches('[data-mobile-view]') && link.hash) return;

@@ -4,7 +4,7 @@
 @media(max-width:760px){.home-role-preview{top:auto;bottom:calc(86px + env(safe-area-inset-bottom));right:12px}.home-role-preview-notice{top:auto;bottom:calc(128px + env(safe-area-inset-bottom))}}
 
 .home-role-preview-back{position:fixed;top:86px;right:12px;z-index:41;padding:7px 12px;border-radius:9px;background:#f6fbff;color:#173f6c;font-size:12px}
-[data-role-preview-active] :is(button,select,input,textarea,[contenteditable]):not(.home-role-preview){pointer-events:none}
+
 [data-role-preview-active] .workspace-permission-button{visibility:hidden}
 [data-role-preview-denied] > :not(.home-role-preview,.home-role-preview-notice,.home-role-preview-back,.home-employee-preview,.home-employee-exit,.home-employee-preview-dialog,.home-preview-toolbar){display:none!important}
 @media(max-width:760px){.home-role-preview-back{top:auto;bottom:calc(159px + env(safe-area-inset-bottom))}}
@@ -32,3 +32,4 @@
 }
 
 [data-home-role-preview~="admin"] [data-mobile-module="admin"],[data-home-role-preview~="management"] [data-mobile-module="admin"]{display:none!important}
+
