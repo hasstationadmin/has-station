@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261128T003055805989Z",
+  "capturedAtUTC": "20261128T003321178882Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -538,7 +538,7 @@
     "migration-runtime/has/server/accountWelcome.js": "5ea24853b08a21479dc962a86204a33fb079aacc26df3eddbcbdab03fa198880",
     "migration-runtime/has/server/accountWelcomeFailure.js": "cff16a6f86eaa6b8965afe6ab945fa7c46509a9e6a37b9b8e38991cfcb80c1d8",
     "migration-runtime/has/server/accountWelcomeRollback.js": "e05f074e948aa8de3f403c10f856e4508f7e4a59dc3110fbcf491b431498bb6e",
-    "migration-runtime/has/server/adminAccounts.js": "c71683cd45499d11848f2d031e25e147c0d34989fece0c63eaccb0f04bdf4179",
+    "migration-runtime/has/server/adminAccounts.js": "3877f1b93e87dc5effb09b954f0e30b10d65fde49de32717afc1308a0663c2ae",
     "migration-runtime/has/server/approvalAccountScope.js": "5df31eebf48826f012c94557e47622d8e9c1edfc661b89867a61a3b15a220bf0",
     "migration-runtime/has/server/approvalPush.js": "44222d2b64d6eb7d4990fb69b58d5a49d807a7e40454d9bad5ec4bbbded9a786",
     "migration-runtime/has/server/autoAccessProvisioning.js": "154e6b4856a1fee0d7ed8e6fe41c747963bad8e60080a1824bc6d61bf92af0d2",
@@ -762,7 +762,7 @@
     "src/portal-login.js": "622d1e41c0b80b5e52e3da8987c685f486df490c107db42634b52a17593083bc",
     "test/account-processing.test.js": "2e4cc7d39d091122b7ebb46bdb769c3546f8c4fec05da08c2675615901289e6c",
     "test/account-welcome.test.cjs": "dc4955d9ceec41374fff4b0a45edf2a336be5893c6bff02096f1c0d909975e14",
-    "test/admin-accounts.test.cjs": "9b7629f2a0e6d0e911cca394725063c5e28765170782708ff14f4cfa87cce483",
+    "test/admin-accounts.test.cjs": "cad351a105ecc46f5c547d615160f3e3f6c1616f6156b0a3b89c8afb6e436a45",
     "test/attendance-migration.test.js": "cf7bee5c6debc334217becbb76dfeeca052d74b210d8a695a02f41dd750f2c0e",
     "test/authentication.test.js": "f2678c3e6c4bdeb0eee668507a5ad78e7025848c9394b00ed954c5a235998d3d",
     "test/authenticator-migration.test.js": "e4f87e0899a46f0e7d7ac119f2e81c12d61879627e8415d39decebd57bdd36b7",
