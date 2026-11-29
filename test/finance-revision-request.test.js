@@ -11,6 +11,7 @@ test('Finance returns the exact reporting week to its Business Manager and accep
  const delivered=[],f=await fixture({revisionSend:async m=>{delivered.push(m);return 'ack';}}),p=createPilot({source:f.reports.financeSource});
  const {store}=f.finance,mark=body=>p.mark(month,{revision:p.revision(month),...body},'lake@mu.com');
  f.data.employees.push({id:'manager',name:'Example Manager',position:'Business Manager',station:'LAX',account:'QF',additionalAccounts:[scope],companyEmail:'manager@example.test'},{id:'wrong',name:'Other Manager',position:'Business Manager',station:'LAX',account:'QF',companyEmail:'other@example.test'});
+ f.data.employees.push({id:'duty-mu',name:'Duty Manager',position:'Duty Manager',...scope,companyEmail:'duty-mu@example.test'},{id:'duty-qf',name:'Other Duty',position:'Duty Manager',station:'LAX',account:'QF',companyEmail:'duty-qf@example.test'});
  const inbox=createNotificationCenter({db:f.db,employees:f.employees,profiles:f.profiles});
  try{
   await mark({kind:'wwh',week:1,checked:true});
@@ -24,7 +25,7 @@ test('Finance returns the exact reporting week to its Business Manager and accep
   const reply=await f.call(route,{body:{reason,expectedEvent:1}});assert.equal(reply.status,200,await reply.clone().text());
   const result=await reply.json();assert.deepEqual(result.delivery,{total:1,sent:1,pending:0,cancelled:0});
   assert.equal((await (await f.call(route,{body:{reason,expectedEvent:1}})).json()).id,result.id);
-  assert.equal(delivered.length,1);assert.equal(delivered[0].to,'manager@example.test');assert.match(delivered[0].url,/kind=wwh&month=2026-11&station=LAX&account=MU/);
+  assert.equal(delivered.length,1);assert.deepEqual(delivered[0].cc,['duty-mu@example.test']);assert.equal(delivered[0].to,'manager@example.test');assert.match(delivered[0].url,/kind=wwh&month=2026-11&station=LAX&account=MU/);
   assert.match(render(delivered[0]),/actual AE hours &lt;REG&gt;/);
   const notices=inbox.messages({uid:'manager'}).messages;assert.equal(notices.length,1);assert.match(notices[0].body,/correct actual AE hours/);assert.equal(inbox.messages({uid:'wrong'}).messages.length,0);
   assert.equal(inbox.readMessages({uid:'wrong'},{ids:[notices[0].id]}).messages.length,0);

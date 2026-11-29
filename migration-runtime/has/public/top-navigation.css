@@ -35,15 +35,8 @@ body.request-page.workspace-glass .app-frame>main.profile-shell{grid-column:1/-1
 body.request-page .app-frame>.home-sidebar,
 body.request-page .app-frame>.sidebar-scrim,
 body.request-page .home-topbar>.menu-toggle{display:none!important}
-/* Let complete timestamps wrap within their columns instead of clipping. */
-body.hr-page .audit-sheet{max-width:100%;overflow-x:auto;scrollbar-gutter:stable}
-body.hr-page .audit-sheet table{table-layout:auto;min-width:100%;width:max-content}
-body.hr-page .audit-sheet :is(th,td):nth-child(n+10){min-width:174px;max-width:210px;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:normal;line-height:1.6}
-body.hr-page .audit-expanded-content{max-width:min(1100px,calc(100vw - 120px))}
 @media(max-width:760px){body.hr-page .app-frame>.hr-main,body.request-page.workspace-glass .app-frame>main.profile-shell{padding-left:12px!important;padding-right:12px!important}body.hr-page .audit-expanded-content{max-width:100%}}
 
-/* Compact job title column in Admin. */
-body.hr-page .audit-sheet :is(th,td):nth-child(3){width:150px;min-width:120px;max-width:180px;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
 
 /* Allow the employee editor and directory to grow with their content. */
 body.hr-page #account-detail{max-height:none!important;height:auto!important;overflow:visible!important}

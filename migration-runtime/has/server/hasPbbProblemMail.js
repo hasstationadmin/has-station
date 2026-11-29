@@ -68,7 +68,7 @@ function createProblemMailer({db,employees,now=()=>new Date(),sendEmail=createSe
      for(const scope of missingScopes)errors.push(`No Business Manager configured for ${scope.station}/${scope.account}.`);
      if(missing.length)errors.push('Business Manager HAS email is missing or invalid.');
      for(const to of recipients){if(sent[to])continue;if(closed)return;db.prepare('UPDATE has_pbb_problem_mail SET lease_until=? WHERE id=? AND lease_owner=?').run(lease(),row.id,owner);
-      try{const messageId=await sendEmail(problemMessage(report,to,row.id,cc.filter(address=>address!==to)),hash(row.id+':'+to));if(!messageId)throw Error('No mail delivery acknowledgement.');if(closed)return;sent[to]=messageId;db.prepare('UPDATE has_pbb_problem_mail SET sent=? WHERE id=? AND lease_owner=?').run(JSON.stringify(sent),row.id,owner);}catch(error){errors.push(error.message||String(error));}
+      try{const messageId=await sendEmail(problemMessage(report,to,row.id,require('./businessManagerMailCc').forAccount(roster,scopes.filter(scope=>managers.some(manager=>groups.same(groups.scope(manager),scope)&&String(manager.companyEmail||'').trim().toLowerCase()===to)),to,cc)),hash(row.id+':'+to));if(!messageId)throw Error('No mail delivery acknowledgement.');if(closed)return;sent[to]=messageId;db.prepare('UPDATE has_pbb_problem_mail SET sent=? WHERE id=? AND lease_owner=?').run(JSON.stringify(sent),row.id,owner);}catch(error){errors.push(error.message||String(error));}
      }
     }catch(error){errors.push(error.message||String(error));}
     if(closed)return;const done=!errors.length,next=new Date(now().getTime()+(done?0:waitingRecipient?60000:Math.min(900000,60000*Math.pow(2,Math.min(row.attempts,4))))).toISOString();

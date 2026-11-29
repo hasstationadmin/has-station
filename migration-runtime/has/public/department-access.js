@@ -1,6 +1,6 @@
 (() => {
  if(window.departmentAccessStarted)return;window.departmentAccessStarted=true;
- const menus=document.createElement('script');menus.src='/top-navigation.js?v=20261128-qa-dropdown';document.head.append(menus);
+ const menus=document.createElement('script');menus.src='/top-navigation.js?v=20261128-fit-page';document.head.append(menus);
  let auth=null,generation=0,employeeAccess=false,organizationAccess=false;
  function organizationLinks(){
   for(const link of document.querySelectorAll('.top-nav [data-organization-nav],.home-sidebar nav [data-organization-nav],.profile-sidebar nav [data-organization-nav]'))link.remove();

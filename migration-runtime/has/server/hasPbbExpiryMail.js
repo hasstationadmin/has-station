@@ -19,13 +19,13 @@ function reminders(people,now){
   for(const scope of groups.memberships(row))for(const manager of managers.filter(manager=>groups.same(groups.scope(manager),scope))){
    const to=String(manager.companyEmail||'').trim().toLowerCase();if(!emailOK(to))continue;
    const id=hash(JSON.stringify([row.id,idKey,certificate,expiry,groups.key(scope),to]));
-   result.set(id,{id,to,name:row.name,kind,certificate,expiry,...scope});
+   result.set(id,{id,to,cc:require('./businessManagerMailCc').forAccount(people,scope,to),name:row.name,kind,certificate,expiry,...scope});
   }
  }
  return [...result.values()];
 }
 function message(item){
- return {to:item.to,subject:`PBB certificate expiry reminder - ${item.station}/${item.account}`,
+ return {to:item.to,cc:item.cc||[],subject:`PBB certificate expiry reminder - ${item.station}/${item.account}`,
   text:[`PBB qualification expires in less than 3 months.`,`Station / Account: ${item.station} / ${item.account}`,`Employee: ${item.name}`,`Certificate: ${item.kind}`,`PBB ID: ${item.certificate}`,`Valid through: ${item.expiry}`,'','Please arrange renewal and update the PBB ID and valid-through date in HAS-STATION.','PBB > Config > Employees','https://has-station.com/has-pbb.html','','This reminder is sent once per certificate and expiry date to the account Business Manager.'].join('\n')};
 }
 function createSender(getClient=()=>require('./hasPbbGmail').getClient()){
@@ -44,7 +44,7 @@ function createSender(getClient=()=>require('./hasPbbGmail').getClient()){
   }
   const html=require('./emailTemplate').render({category:'HAS-STATION / PBB QUALIFICATION',title:'PBB certificate expiry reminder',text:item.text,url:'https://has-station.com/has-pbb.html',button:'Review PBB certificates'});
   const boundary='has_pbb_expiry_'+key,encoded=value=>Buffer.from(value).toString('base64').match(/.{1,76}/g).join('\r\n');
-  const raw=['From: HAS-STATION <'+sender+'>','To: '+item.to,'Subject: '+item.subject,'Message-ID: <has-pbb-expiry-'+key+'@has-station.com>','X-HAS-Notification-ID: '+key,'MIME-Version: 1.0','Content-Type: multipart/alternative; boundary="'+boundary+'"','','--'+boundary,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',encoded(item.text),'--'+boundary,'Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',encoded(html),'--'+boundary+'--'].join('\r\n');
+  const raw=['From: HAS-STATION <'+sender+'>','To: '+item.to,...require('./businessManagerMailCc').headers(item.cc,item.to),'Subject: '+item.subject,'Message-ID: <has-pbb-expiry-'+key+'@has-station.com>','X-HAS-Notification-ID: '+key,'MIME-Version: 1.0','Content-Type: multipart/alternative; boundary="'+boundary+'"','','--'+boundary,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',encoded(item.text),'--'+boundary,'Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',encoded(html),'--'+boundary+'--'].join('\r\n');
   const response=await gmail.users.messages.send({userId,requestBody:{raw:Buffer.from(raw).toString('base64url')}},{timeout:30000,retry:false});
   if(!response.data.id)throw Error('No Gmail delivery acknowledgement.');return response.data.id;
  };

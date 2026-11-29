@@ -18,12 +18,12 @@ function reminders(people,now,schedule){
   for(const manager of people.filter(row=>active(row)&&positions.normalize(row.position)==='Business Manager'&&groups.same(groups.scope(row),scope))){
    const to=String(manager.companyEmail||'').trim().toLowerCase();if(!emailOK(to))continue;
    const id=hash(JSON.stringify([season.id,stage,groups.key(scope),to]));
-   result.set(id,{id,to,...scope,season,stage,pairs:(schedule.pairs||[]).filter(p=>groups.same(p,scope))});
+   result.set(id,{id,to,cc:require('./businessManagerMailCc').forAccount(people,scope,to),...scope,season,stage,pairs:(schedule.pairs||[]).filter(p=>groups.same(p,scope))});
   }
  }
  return [...result.values()];
 }
-function message(item){return {to:item.to,subject:`Confirm ${item.season.label} flight schedule - ${item.station}/${item.account}`,text:[`The new ${item.season.label} season starts on ${item.season.start}.`,`Station / Account: ${item.station} / ${item.account}`,'','Please review flight numbers, operating days, STA / STD in Flight Configuration.',...item.pairs.flatMap(pair=>[['STA',pair.inbound],['STD',pair.outbound]].filter(([,leg])=>leg?.flightNo).map(([label,leg])=>`${leg.flightNo} | ${label}: ${require('./flightScheduleTime').scheduledTime(leg,item.season.start,item.station)||'Not set'} | Days: ${leg.days.join(', ')}`)),'','Select Save & confirm next season after reviewing the new timetable. Confirmation stops further reminders for this season.','https://has-station.com/home.html'].join('\n')};}
+function message(item){return {to:item.to,cc:item.cc||[],subject:`Confirm ${item.season.label} flight schedule - ${item.station}/${item.account}`,text:[`The new ${item.season.label} season starts on ${item.season.start}.`,`Station / Account: ${item.station} / ${item.account}`,'','Please review flight numbers, operating days, STA / STD in Flight Configuration.',...item.pairs.flatMap(pair=>[['STA',pair.inbound],['STD',pair.outbound]].filter(([,leg])=>leg?.flightNo).map(([label,leg])=>`${leg.flightNo} | ${label}: ${require('./flightScheduleTime').scheduledTime(leg,item.season.start,item.station)||'Not set'} | Days: ${leg.days.join(', ')}`)),'','Select Save & confirm next season after reviewing the new timetable. Confirmation stops further reminders for this season.','https://has-station.com/home.html'].join('\n')};}
 function createSender(getClient=()=>require('./hasPbbGmail').getClient()){
  return async(item,key)=>{
   if(!emailOK(item.to)||/[\r\n]/.test(item.subject))throw Error('Invalid expiry email.');
@@ -40,7 +40,7 @@ function createSender(getClient=()=>require('./hasPbbGmail').getClient()){
   }
   const html=require('./emailTemplate').render({category:'HAS-STATION / FLIGHT SCHEDULE',title:'Flight schedule confirmation',text:item.text,url:'https://has-station.com/home.html',button:'Review flight schedule'});
   const boundary='has_flight_season_'+key,encoded=value=>Buffer.from(value).toString('base64').match(/.{1,76}/g).join('\r\n');
-  const raw=['From: HAS-STATION <'+sender+'>','To: '+item.to,'Subject: '+item.subject,'Message-ID: <has-flight-season-'+key+'@has-station.com>','X-HAS-Notification-ID: '+key,'MIME-Version: 1.0','Content-Type: multipart/alternative; boundary="'+boundary+'"','','--'+boundary,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',encoded(item.text),'--'+boundary,'Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',encoded(html),'--'+boundary+'--'].join('\r\n');
+  const raw=['From: HAS-STATION <'+sender+'>','To: '+item.to,...require('./businessManagerMailCc').headers(item.cc,item.to),'Subject: '+item.subject,'Message-ID: <has-flight-season-'+key+'@has-station.com>','X-HAS-Notification-ID: '+key,'MIME-Version: 1.0','Content-Type: multipart/alternative; boundary="'+boundary+'"','','--'+boundary,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',encoded(item.text),'--'+boundary,'Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',encoded(html),'--'+boundary+'--'].join('\r\n');
   const response=await gmail.users.messages.send({userId,requestBody:{raw:Buffer.from(raw).toString('base64url')}},{timeout:30000,retry:false});
   if(!response.data.id)throw Error('No Gmail delivery acknowledgement.');return response.data.id;
  };
