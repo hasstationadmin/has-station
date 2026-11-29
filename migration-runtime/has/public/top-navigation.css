@@ -102,3 +102,6 @@ nav a[href^="/has-checklist"],.shortcuts a[href^="/has-checklist"],#home-emergen
 .mobile-person-detail .account-detail-heading p,.mobile-person-detail .account-detail-heading h2{overflow-wrap:anywhere;white-space:normal;max-width:100%}
 .mobile-person-detail #person-form input,.mobile-person-detail #person-form select,.mobile-person-detail .hr-person-fields>label{min-width:0!important;max-width:100%!important;box-sizing:border-box}
 .mobile-person-detail #person-form input,.mobile-person-detail #person-form select{width:100%!important}
+
+/* QA retains its active indicator when its destinations move into the menu. */
+.top-nav [data-top-qa]>summary{position:relative}.top-nav [data-top-qa]>summary[aria-current="page"]{color:#0866f1}.top-nav [data-top-qa]>summary[aria-current="page"]::after{content:"";position:absolute;bottom:3px;left:8px;right:8px;height:2px;border-radius:3px;background:#3987ff;box-shadow:0 2px 6px #3987ff66}
