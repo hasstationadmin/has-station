@@ -11,9 +11,8 @@
  const avatar=r=>esc(r.name.split(/\s+/).slice(0,2).map(v=>v[0]).join(''))+(r.avatar?'<img src="'+esc(r.avatar)+'" alt="" loading="lazy">':'');
  document.addEventListener('error',event=>{if(event.target.matches?.('.account-avatar img'))event.target.remove();},true);
  const status=(text,error=false)=>{$('account-status').textContent=text;$('account-status').classList.toggle('is-error',error);};
- let pendingSummary=null;
- function api(path='',timeout=30000){if(path!=='?summary=1')return request(path,timeout);if(pendingSummary?.identity===user)return pendingSummary.promise;const task={identity:user};task.promise=request(path,timeout).finally(()=>{if(pendingSummary===task)pendingSummary=null;});pendingSummary=task;return task.promise;}
- async function request(path='',timeout=30000){const identity=user;if(!identity)throw Error('Please sign in.');const response=await fetch('/admin-accounts-api'+path,{cache:'no-store',headers:{Authorization:'Bearer '+await identity.getIdToken()},signal:AbortSignal.timeout(timeout)}),value=await response.json();if(user!==identity)throw Error('Your sign-in changed.');if(!response.ok)throw Error(value.error||'Unable to load accounts.');return value;}
+ const sharedRequest=window.hasAdminDirectoryRequest||(window.hasAdminDirectoryRequest=(()=>{const pending=new Map();return(identity,path,timeout=30000)=>{const key=identity.uid+'|'+path;if(pending.has(key))return pending.get(key);const task=(async()=>{const response=await fetch('/admin-accounts-api'+path,{cache:'no-store',headers:{Authorization:'Bearer '+await identity.getIdToken()},signal:AbortSignal.timeout(timeout)}),result=await response.json();if(!response.ok)throw Error(result.error||'Admin information is unavailable.');return result;})();pending.set(key,task);task.finally(()=>{if(pending.get(key)===task)pending.delete(key);}).catch(()=>{});return task;};})());
+ async function api(path='',timeout=30000){const identity=user;if(!identity)throw Error('Please sign in.');const result=await sharedRequest(identity,path,timeout);if(user!==identity)throw Error('Your sign-in changed.');return result;}
 
  const scopeAside=panel.querySelector('.account-stations'),scopeNodes=[...scopeAside.childNodes],scopeMedia=window.matchMedia?.('(max-width:600px)');
  const scopeToggle=document.createElement('button');scopeToggle.type='button';scopeToggle.className='account-mobile-scope';scopeToggle.setAttribute('aria-haspopup','dialog');scopeToggle.innerHTML='<span><small>Account</small><strong data-mobile-scope-label>All accounts</strong></span><span class="account-mobile-change">Change ▾</span>';scopeAside.prepend(scopeToggle);
@@ -79,10 +78,9 @@
  window.firebase?.auth?.().onAuthStateChanged(next=>{if(next?.uid===user?.uid)return;user=next;++authRun;avatarCache.clear();avatarObserver?.disconnect();loadRun++;detailRun++;loading=false;loaded=false;rows=[];selected=null;if(!next){allowed=false;$('account-create').hidden=true;active=false;panel.hidden=true;$('account-people-list').replaceChildren();$('account-detail').replaceChildren();editor()?.close();}else void authorize(next);});
  async function authorize(identity){
   const run=++authRun;
-  try{const result=await api('?summary=1');if(run!==authRun||user!==identity)return;
-   allowed=Array.isArray(result.accounts);showAudit=result.showAudit===true;
+  try{const result=await api('/access');if(run!==authRun||user!==identity)return;
+   allowed=result.access?.canViewAccount===true;showAudit=result.access?.isServerOwner===true;
    document.body.classList.toggle('account-restricted',!showAudit);$('account-create').hidden=!showAudit;
-   if(allowed&&!loaded)await load(false,result);
    if(allowed&&(location.hash==='#account'||(!location.hash&&!new URLSearchParams(location.search).has('person')&&!new URLSearchParams(location.search).has('view'))))show();
   }catch(error){if(run===authRun&&user===identity)status(error.message,true);}
  }
