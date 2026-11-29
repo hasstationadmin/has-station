@@ -2,3 +2,22 @@
 @media(max-width:600px){.audit-heading{gap:14px}.audit-heading h1{font-size:27px}.audit-heading p{font-size:12px;line-height:1.6}.audit-heading-actions button{min-height:44px}.audit-toolbar{display:grid;grid-template-columns:1fr}.audit-toolbar input,.audit-toolbar select{width:100%;min-width:0;font-size:16px}.audit-toolbar>span{margin:0}.audit-sheet{max-height:calc(100dvh - 340px);min-height:300px;border-radius:14px}.audit-sheet th,.audit-sheet td{padding:12px}.audit-expanded-content{min-width:0;width:calc(100vw - 95px);max-width:none}.audit-sheet .audit-detail-row>td{padding:14px}}
 
 .audit-heading-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}.audit-heading-actions button:disabled{opacity:.55;cursor:default}@media(max-width:600px){.audit-heading{flex-wrap:wrap}.audit-heading-actions{justify-content:flex-start}}
+
+/* Compact dates retain a complete timestamp in the cell tooltip. */
+.audit-sheet th,.audit-sheet td{padding:10px 8px}
+.audit-time{display:inline-flex;flex-direction:column;gap:2px;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.3;min-width:58px}
+.audit-time>span:last-child{color:#6484a9}
+@media(min-width:1800px){.audit-time{flex-direction:row;gap:6px}}
+.audit-sheet .audit-name-cell{min-width:166px}
+.audit-sheet .audit-name-cell .audit-expand{min-width:150px;max-width:190px;white-space:normal;overflow-wrap:normal;word-break:normal}
+.audit-sheet .audit-data-row>td:nth-child(2){min-width:200px;width:220px;max-width:220px;white-space:normal;overflow-wrap:anywhere}
+.audit-sheet .audit-data-row>td:nth-child(3){min-width:120px;max-width:140px;white-space:normal;overflow-wrap:normal;word-break:normal}
+.audit-sheet .audit-data-row>td:nth-child(10){min-width:100px;max-width:140px;white-space:normal;overflow-wrap:normal;word-break:normal}
+/* Keep the last HAS activity visible while the other audit columns scroll. */
+.audit-sheet thead th:nth-child(13){right:0;z-index:5;box-shadow:-5px 0 8px #4878a815}
+.audit-sheet .audit-data-row>td:nth-child(13){position:sticky;right:0;z-index:2;min-width:108px;background:#f1f7ff;box-shadow:-5px 0 8px #4878a815}
+/* Keep every column reachable even when global styling hides scrollbar tracks. */
+.audit-sheet{scrollbar-width:auto!important;-ms-overflow-style:auto!important}
+.audit-sheet::-webkit-scrollbar{display:block!important;height:11px!important;width:11px!important}
+.audit-sheet::-webkit-scrollbar-track{background:#e4eefb;border-radius:8px}
+.audit-sheet::-webkit-scrollbar-thumb{background:#91b5e2;border:2px solid #e4eefb;border-radius:8px}

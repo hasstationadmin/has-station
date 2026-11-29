@@ -3,7 +3,7 @@ const date=value=>value&&Number.isFinite(Date.parse(value))?new Date(value).toLo
 function value(row,key){
  if(key==='requestedBy')return row.requestedBy||'—';
  if(key==='enabled')return row.missingAccount?'Removed':row.disabled?'Disabled':'Enabled';
- if(key==='signedIn')return row.hasLoggedIn?'Has signed in':'No recorded login';
+ if(key==='signedIn')return row.hasLoggedIn?'Signed In':'No recorded login';
  if(key==='verified')return row.emailVerified?'Verified':'Unverified';
  if(/(?:At|Login|SignIn)$/.test(key))return date(row[key]);
  return row[key]??'';
