@@ -85,6 +85,7 @@
     $('#hr-pending-link').hidden=!(role()?.mode==='admin'&&role()?.canManagePending===true);
     if(loaded&&!permissionManager&&new URLSearchParams(location.search).get('person')&&!requestedPersonOpened)openRequestedPerson();
     if($('#person-dialog').open)return;
+    if(!organizationOnly&&$('#hr-admin-content').hidden&&!permissionManager)return;
     const rows=scopedRows().map(chartRow),contexts=groupedRows(contextRows());
     $('#people-count').textContent=rows.length;
     $('#team-count').textContent=rows.filter(r=>r.reportsTo).length;
@@ -394,6 +395,6 @@
     document.querySelectorAll('a[href="/home"],a[href="/admin"]').forEach(link=>link.href+='?preview=1');
   }else if(window.firebase?.apps?.length){
     const accountScript=document.createElement('script');accountScript.src='/flight-account.js?v=20261127-supervisor-personnel';document.head.append(accountScript);
-    firebase.auth().onAuthStateChanged(async current=>{user=current;$('#person-dialog').close();if(accountEditorHost){document.body.append($('#person-dialog'));$('#person-dialog').classList.remove('account-inline-editor');accountEditorHost=null;}permissionManager=false;personDirty=false;$('#person-dialog').classList.remove('hr-permission-manager');data={employees:[],accounts:[],access:null};loaded=false;render();if(!user){$('#hr-status').innerHTML='Sign in to view HR. <a href="/login.html">Sign in →</a>';return;}try{data=await api();loaded=true;populateScopes();chooseScope(scope);openRequestedPerson();}catch(error){$('#hr-status').textContent=error.message;}});
+    firebase.auth().onAuthStateChanged(async current=>{user=current;$('#person-dialog').close();if(accountEditorHost){document.body.append($('#person-dialog'));$('#person-dialog').classList.remove('account-inline-editor');accountEditorHost=null;}permissionManager=false;personDirty=false;$('#person-dialog').classList.remove('hr-permission-manager');data={employees:[],accounts:[],access:null};loaded=false;render();if(!user){$('#hr-status').innerHTML='Sign in to view HR. <a href="/login.html">Sign in →</a>';return;}try{data=await api(undefined,organizationOnly?'':'?summary=1');loaded=true;populateScopes();chooseScope(scope);openRequestedPerson();}catch(error){$('#hr-status').textContent=error.message;}});
   }else{$('#hr-status').innerHTML='Sign in to view HR. <a href="/login.html">Sign in →</a>';}
 })();

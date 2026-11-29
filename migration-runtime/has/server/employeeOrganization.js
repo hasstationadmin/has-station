@@ -47,8 +47,8 @@ function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseD
   db.exec('CREATE TABLE IF NOT EXISTS employee_organization_nodes(employee_id TEXT PRIMARY KEY,created INTEGER NOT NULL DEFAULT 0,inserted INTEGER NOT NULL DEFAULT 0,unassigned INTEGER NOT NULL DEFAULT 0)');
   db.exec('CREATE TABLE IF NOT EXISTS employee_membership_reporting(employee_id TEXT NOT NULL,station TEXT NOT NULL,account TEXT NOT NULL,manager_id TEXT NOT NULL,unassigned INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(employee_id,station,account))');
   const rows=()=>organizationRows(store);
-  const view=access=>{
-    const avatars=new Map(db.prepare("SELECT 1 FROM sqlite_master WHERE name='employee_avatars'").get()?db.prepare('SELECT employee_id,data FROM employee_avatars').all().map(row=>[row.employee_id,row.data]):[]);
+  const view=(access,{includeAvatars=true}={})=>{
+    const avatars=new Map(includeAvatars&&db.prepare("SELECT 1 FROM sqlite_master WHERE name='employee_avatars'").get()?db.prepare('SELECT employee_id,data FROM employee_avatars').all().map(row=>[row.employee_id,row.data]):[]);
     const data=store.get(),all=rows(),scoped=scopedView({...data,employees:all},access),googleIds=new Set(access.canManagePending?googleAccounts().map(link=>link.employee_id):[]);
     for(const row of access.accountDirectory?[]:[...scoped.employees]){const workspace=access.mode!=='admin'&&(access.scopes||[access]).find(value=>model.membershipIndex(row,value)>=0),context=workspace?model.forWorkspace(all,workspace):all;let next=context.find(value=>value.id===row.id);const seen=new Set();while(next&&!seen.has(next.id)){seen.add(next.id);const parents=model.reportingManagers(next,context);for(const parent of parents)if(!scoped.employees.some(person=>person.id===parent.id))scoped.employees.push(all.find(value=>value.id===parent.id));next=parents.length===1?parents[0]:null;}}
     // Only fields needed by HR are returned; private contacts and sign-in credentials stay out of this view.
@@ -64,7 +64,7 @@ function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseD
   }catch(error){res.status(error.status||400).json({error:error.message});}});
   const deletion=require('./employeeDeletion').createEmployeeDeletion({store,directory:firebaseDirectory||require('./firebaseDirectory').createFirebaseDirectory(),rows,onChange,deleteLoginCredentials});
   app.post('/employee-admin-api/organization/delete-employee',async(req,res)=>{try{const access=accessFor(req.employeeAdmin);await deletion.remove(req.body||{},req.employeeAdmin.email||req.employeeAdmin.uid,access);res.json(view(access));}catch(error){res.status(error.status||400).json({error:error.message});}});
-  app.get('/employee-admin-api/organization',(req,res)=>res.json(view(req.employeeAccess)));
+  app.get('/employee-admin-api/organization',(req,res)=>res.json(view(req.employeeAccess,{includeAvatars:req.query.summary!=='1'})));
   const organizationView=require('./organizationView').createOrganizationView({store,profiles,accessFor,rows});
   const organizationRoute=fn=>async(req,res)=>{res.set('Cache-Control','private, no-store');try{res.json(fn(req.loginUser||await authenticate(req)));}catch(error){res.status(error.status||401).json({error:error.status?error.message:'Sign in required.'});}};
   app.get('/organization-api/access',organizationRoute(user=>({canAccess:organizationView.canAccess(user)})));

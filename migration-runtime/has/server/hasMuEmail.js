@@ -57,7 +57,7 @@ function parseEmail(subject,text,received){
  }
  return out;
 }
-function createImporter({database,read,key,template,live,getClient=()=>require('./hasPbbGmail').getClient(),now=Date.now,mailbox=process.env.HAS_MU_EMAIL_MAILBOX||'hasstationadmin@gmail.com'}){
+function createImporter({database,read,key,template,live,getClient=()=>require('./hasPbbGmail').getClient(),now=Date.now,mailbox=process.env.HAS_MU_EMAIL_MAILBOX||require('./hasPbbGmail').sender}){
  let timer,busy=false;
  const scope={station:'LAX',account:'MU'};
  async function apply(record,id,received){
@@ -97,3 +97,4 @@ function createImporter({database,read,key,template,live,getClient=()=>require('
  return {tick,apply,start(){if(timer)return;void tick();timer=setInterval(()=>void tick(),600000);timer.unref?.();},close(){clearInterval(timer);timer=null;}};
 }
 module.exports={parseEmail,parseDelay,utcTime,createImporter};
+

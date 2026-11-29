@@ -1,6 +1,6 @@
 const fs=require('node:fs');
 const {google}=require('googleapis');
-const sender='hasstationadmin@gmail.com';
+const sender='admin@has-station.com';
 function getClient(){
  const file=process.env.HAS_PBB_GMAIL_CONFIG||'/etc/has-station/pbb-gmail-oauth.json';
  if(!fs.existsSync(file))throw Error('PBB Gmail authorization is not configured.');
@@ -11,3 +11,4 @@ function getClient(){
  return {gmail:google.gmail({version:'v1',auth}),userId:'me',sender};
 }
 module.exports={getClient,sender};
+

@@ -1,6 +1,6 @@
 import { devicePasskeyName } from './device-passkey-name.js';
 import { initializeApp } from 'firebase/app';
-import { getAuth, signOut, signInWithEmailAndPassword, signInWithCustomToken, onAuthStateChanged, setPersistence, browserSessionPersistence, sendEmailVerification, sendPasswordResetEmail } from 'firebase/auth';
+import { getAuth, signOut, signInWithEmailAndPassword, signInWithCustomToken, onAuthStateChanged, setPersistence, browserSessionPersistence, sendEmailVerification } from 'firebase/auth';
 import './portal-login.css';
 
 async function resolveLogin(identifier) {
@@ -428,7 +428,7 @@ form.onsubmit = async event => {
 $('verify-email').onclick = () => sendVerificationEmail();
 $('reset-password').onclick = async () => {
   if (!email.value.trim() || !email.reportValidity()) { email.focus(); return; }
-  try { await sendPasswordResetEmail(auth, email.value.trim()); message('If this account exists, a password reset email has been sent.'); } catch { message('Unable to send password reset email. Please try again later.', true); }
+  try { const response=await fetch('/auth-api/password-reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:await resolveLogin(email.value.trim())})}); if(!response.ok)throw Error('Unable to send'); message('If this account exists, a password reset email has been sent.'); } catch { message('Unable to send password reset email. Please try again later.', true); }
 };
 try {
   const response = await fetch('/__/firebase/init.json'); if (!response.ok) throw new Error('Configuration unavailable');

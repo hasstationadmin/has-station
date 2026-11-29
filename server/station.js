@@ -15,6 +15,7 @@ import { getAuth } from 'firebase-admin/auth';
 import Database from 'better-sqlite3';
 import { createAuthenticator, createPasskeyAuthenticator } from './authentication.js';
 import { sensitiveOperation } from './security-policy.js';
+import { createPasswordResetMailer, registerPasswordReset } from './password-reset-mail.js';
 import { createSecurityMailer } from './security-mail.js';
 import { createPasskeyStore } from './passkey-store.js';
 import { createEmployeeEnrollmentPolicy } from './employee-enrollment-policy.js';
@@ -96,6 +97,8 @@ app.use(helmet({ contentSecurityPolicy: {
   },
 }, crossOriginEmbedderPolicy: false }));
 app.use(express.json({ limit: '12mb' }));
+const sendPasswordReset=createPasswordResetMailer({firebase,origin});
+registerPasswordReset(app,{send:sendPasswordReset,rateLimit,origin});
 app.post('/auth-api/resolve-login',rateLimit({windowMs:60000,limit:20,standardHeaders:true,legacyHeaders:false}), (req,res)=>{
   const identifier=String(req.body?.identifier||'').trim().toLowerCase();
   if(!identifier||identifier.length>254)return res.status(400).json({error:'Enter your username or email address.'});
@@ -190,10 +193,7 @@ require('./has/server/terrificReports').registerTerrificReports(app, options);
 require('./has/server/employees').registerEmployees(app, { ...options, store: employees, deleteLoginCredentials: (uid,actor) => passkeys.deleteAccount(uid,actor) });
 require('./has/server/employeeDirectory').registerEmployeeDirectory(app, options);
 require('./has/server/adminAccounts').registerAdminAccounts(app,{...options,passkeys});
-require('./has/server/employeePasskeyAdmin').registerEmployeePasskeyAdmin(app,{employees,passkeys,directory:require('./has/server/firebaseDirectory').createFirebaseDirectory(),authenticate,readToken:passkeyToken,profiles,sendPasswordReset:async email=>{
- const response=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key='+encodeURIComponent(publicConfig.apiKey),{method:'POST',headers:{'Content-Type':'application/json','Referer':origin+'/'},body:JSON.stringify({requestType:'PASSWORD_RESET',email}),signal:AbortSignal.timeout(15000)});
- if(!response.ok)throw Error('Firebase reset email request failed');
-}});
+require('./has/server/employeePasskeyAdmin').registerEmployeePasskeyAdmin(app,{employees,passkeys,directory:require('./has/server/firebaseDirectory').createFirebaseDirectory(),authenticate,readToken:passkeyToken,profiles,sendPasswordReset});
 const pbbService=require('./has/server/hasPbb').registerHasPbb(app, { ...options, client:createPbbDiscordClient(), syncFlightTime: reports.syncFlightTime, resolvePdfTime: reports.resolvePdfTime, store: { db: pbbDb, now: () => new Date() } }); closers.push(pbbService);
 closers.push(require('./has/server/flightSeasonMail').createSeasonMailer({db:pbbDb,employees,schedule:()=>JSON.parse(pbbDb.prepare('SELECT data FROM has_pbb_schedule WHERE singleton=1').get().data)}));
 reports.onDaChange((scope,month)=>pbbService.backfillPdfTimes(scope,month));

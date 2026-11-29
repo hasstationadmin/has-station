@@ -14,9 +14,9 @@
 .audit-time{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:100%;font-variant-numeric:tabular-nums;line-height:1.35}
 .audit-time>span:last-child{color:#6484a9}
 .audit-expanded-content{width:100%;max-width:100%;min-width:0}
-.audit-sheet thead th:nth-child(1){width:12%}
-.audit-sheet thead th:nth-child(2){width:16%}
-.audit-sheet thead th:nth-child(3){width:8%}
+.audit-sheet thead th:nth-child(1){width:14%}
+.audit-sheet thead th:nth-child(2){width:19%}
+.audit-sheet thead th:nth-child(3){width:9.5%}
 .audit-sheet thead th:nth-child(4){width:4%}
 .audit-sheet thead th:nth-child(5){width:4%}
 .audit-sheet thead th:nth-child(6){width:5%}
@@ -27,7 +27,7 @@
 .audit-sheet thead th:nth-child(11){width:6.5%}
 .audit-sheet thead th:nth-child(12){width:6.5%}
 .audit-sheet thead th:nth-child(13){width:6.5%}
-.audit-sheet thead th:nth-child(14){width:6.5%}
+
 @media(max-width:1100px){
  .audit-sheet{overflow-x:hidden}.audit-sheet table,.audit-sheet tbody{display:block;width:100%}.audit-sheet thead{display:none}
  .audit-sheet .audit-data-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:10px;border:1px solid #d8e5f7;border-radius:12px;overflow:hidden;background:#f1f7ff}
