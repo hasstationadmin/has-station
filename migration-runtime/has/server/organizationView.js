@@ -22,7 +22,7 @@ function createOrganizationView({store,profiles,accessFor,rows}){
    const memberships=groups.memberships(row).filter(inside),main=memberships[0]||{station:row.station,account:row.account};
    return {id:row.id,avatar:avatars.get(row.id)||'',name:row.name,nickname:row.nickname||'',position:row.position,station:main.station,account:main.account,additionalAccounts:memberships.slice(1),workspaceStations:[...new Set(memberships.map(value=>value.station))],membershipReporting:(row.membershipReporting||[]).filter(inside).map(value=>({...value,reportsTo:ids.has(value.reportsTo)?value.reportsTo:''})),reportsTo:ids.has(row.reportsTo)?row.reportsTo:'',isInserted:row.isInserted,createdForOrganization:row.createdForOrganization,unassigned:row.unassigned};
   });
-  return {revision:store.get().revision,accounts:scopes.map(scope=>({...scope,employeeCount:employees.filter(row=>groups.memberships(row).some(value=>groups.same(value,scope))).length})),employees,access:{mode:'organization-viewer',employeeId:me.id,canViewOrganization:true,canViewAccount:false,canOpenPersonnel,readOnly:true,scopes,editableEmployeeIds:[],profileEditableEmployeeIds:[],deletableEmployeeIds:[]}};
+  return {revision:store.get().revision,accounts:scopes.map(scope=>({...scope,employeeCount:employees.filter(row=>groups.memberships(row).some(value=>groups.same(value,scope))).length})),employees,access:{mode:'organization-viewer',employeeId:me.id,canViewOrganization:true,canViewAccount:false,canOpenPersonnel,canManageAccounts:administrator,readOnly:true,scopes,editableEmployeeIds:[],profileEditableEmployeeIds:[],deletableEmployeeIds:[]}};
  }
  return {canAccess:user=>Boolean(context(user)),view};
 }

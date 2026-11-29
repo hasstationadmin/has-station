@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import Database from 'better-sqlite3';
+import express from 'express';
+const require=createRequire(import.meta.url);
+const {createEmployeeStore,registerEmployees}=require('../migration-runtime/has/server/employees');
+test('Organization grants only owners account management and preserves account mutation safeguards',async t=>{
+ const db=new Database(':memory:');t.after(()=>db.close());
+ const scope={station:'LAX',account:'MU'},store=createEmployeeStore(db,{importCatalog:false,seed:[
+ {id:'owner',name:'Owner',loginId:'lake@mu.com',position:'Business Manager',...scope},
+ {id:'agent',name:'Agent',loginId:'agent@example.test',position:'Agent',...scope},
+ {id:'manager',name:'Manager',loginId:'manager@example.test',position:'Business Manager',...scope}
+ ].map(row=>({attach:false,detach:false,spotter:false,...row}))});
+ const people=()=>store.get().employees,profiles={linked:user=>people().find(row=>row.id===user.uid)},authenticate=async req=>{const row=people().find(row=>row.id===req.get('X-Test-User'));if(!row)throw Error('Sign in required');return {uid:row.id,email:row.loginId};};
+ const app=express();app.use(express.json());registerEmployees(app,{store,profiles,authenticate,firebaseDirectory:{}});
+ const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));t.after(async()=>{server.closeAllConnections();await new Promise(r=>server.close(r));});
+ const request=async(user,path,body)=>{const response=await fetch('http://127.0.0.1:'+server.address().port+path,{method:body?'POST':'GET',headers:{'X-Test-User':user,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});return {status:response.status,data:await response.json()};};
+ let view=await request('owner','/organization-api');assert.equal(view.status,200);assert.equal(view.data.access.canManageAccounts,true);assert.equal(view.data.access.mode,'organization-viewer');assert.equal(view.data.access.readOnly,true);assert.deepEqual(view.data.access.editableEmployeeIds,[]);
+ for(const user of ['agent','manager']){const other=await request(user,'/organization-api');assert.equal(other.status,200);assert.equal(other.data.access.canManageAccounts,false);assert.equal(other.data.access.readOnly,true);assert.equal((await request(user,'/employee-admin-api/accounts',{station:'SFO',account:'ZZ',revision:store.get().revision})).status,403);}
+ assert.equal((await request('owner','/employee-admin-api/accounts',{station:'SFO',account:'ZZ',revision:0})).status,409);
+ assert.equal((await request('owner','/employee-admin-api/accounts',{station:'SFO',account:'ZZ',revision:store.get().revision})).status,200);
+ view=await request('owner','/organization-api');assert(view.data.accounts.some(row=>row.station==='SFO'&&row.account==='ZZ'));
+ assert.equal((await request('owner','/employee-admin-api/accounts/delete',{...scope,revision:view.data.revision})).status,409);
+ assert.equal((await request('owner','/employee-admin-api/accounts/delete',{station:'SFO',account:'ZZ',revision:view.data.revision})).status,200);
+ view=await request('owner','/organization-api');assert(!view.data.accounts.some(row=>row.station==='SFO'&&row.account==='ZZ'));
+});
