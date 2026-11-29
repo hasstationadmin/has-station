@@ -10,12 +10,12 @@ export function createRolePermissions({ db, policy, positions, isAdmin, accounts
   const catalog=policy.catalog.filter(item=>!/^(briefing|schedule|readSign)\./.test(item.key)),keys=new Set(catalog.map(item=>item.key));
   const choices=()=>[...new Map(accounts().map(row=>{const scope={station:String(row.station).trim().toUpperCase(),account:String(row.account).trim().toUpperCase()};return [JSON.stringify(scope),scope];})).values()].sort((a,b)=>a.station.localeCompare(b.station)||a.account.localeCompare(b.account));
   const snapshot=()=>({revision:saved.revision,overrides,accountAccess});
-  const view=()=>({...snapshot(),catalog,accounts:choices(),roles:positions.selectablePositions.map(role=>({role,canViewForm:policy.defaultAllowed({position:role},'schedule.edit')||policy.defaultAllowed({position:role},'request.newAccess')||positions.normalize(role)==='Lead',permissions:Object.fromEntries(catalog.map(item=>[item.key,require('../migration-runtime/has/server/personalAccess').roleDefault({position:role},item.key)])),accountAccess:accountAccess[positions.normalize(role)]||{mode:'assigned',accounts:[]}}))});
+  const view=()=>({...snapshot(),catalog,accounts:choices(),roles:positions.selectablePositions.map(role=>({role,canViewForm:policy.defaultAllowed({position:role},'schedule.edit')||policy.defaultAllowed({position:role},'request.newAccess')||positions.normalize(role)==='Lead',permissions:Object.fromEntries(catalog.map(item=>[item.key,require('../migration-runtime/has/server/personalAccess').roleDefault({position:role},item.key)])),accountAccess:accountAccess[positions.permissionRole(role)]||{mode:'assigned',accounts:[]}}))});
   const invalid=message=>Object.assign(Error(message),{status:400});
   const save=db.transaction(body=>{
     if(body.revision!==saved.revision)throw Object.assign(Error('Role permissions changed. Reload before saving.'),{status:409});
     if(!positions.selectablePositions.includes(body.role)||!body.permissions||Array.isArray(body.permissions)||typeof body.permissions!=='object'||Object.entries(body.permissions).some(([key,value])=>!keys.has(key)||typeof value!=='boolean'))throw invalid('Choose a valid role and permissions.');
-    const role=positions.normalize(body.role),next={...overrides,[role]:{...overrides[role],...body.permissions}};let nextAccess=accountAccess;
+    const role=positions.permissionRole(body.role),next={...overrides,[role]:{...overrides[role],...body.permissions}};let nextAccess=accountAccess;
     if(body.accountAccess!==undefined){
       const access=body.accountAccess;if(!access||!['assigned','selected','all'].includes(access.mode)||!Array.isArray(access.accounts)||access.accounts.length>2000)throw invalid('Choose a valid Station / Account access setting.');
       const known=choices(),selected=[];

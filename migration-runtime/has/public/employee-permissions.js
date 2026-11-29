@@ -21,8 +21,8 @@
  let roleOverrides={},personalDecision=()=>undefined;
  function configurePersonal(resolve){personalDecision=resolve||(()=>undefined);}
  function configureRoles(values){roleOverrides=values||{};}
- function baseAllowed(row,key){const item=catalog.find(item=>item.key===key);return !!item&&(isOwner(row)||item.roles.includes(positions.normalize(row?.position)));}
- function defaultAllowed(row,key){if(isOwner(row))return baseAllowed(row,key);const role=positions.normalize(row?.position);if(['Agent','Lead','Supervisor'].includes(role)&&key.startsWith('report.'))return false;if(role==='Agent'&&key==='home.updates')return false;const values=roleOverrides[role]||globalThis.HAS_ROLE_PERMISSIONS?.[role]||{};return typeof values[key]==='boolean'?values[key]:baseAllowed(row,key);}
+ function baseAllowed(row,key){const item=catalog.find(item=>item.key===key);return !!item&&(isOwner(row)||item.roles.includes(positions.permissionRole(row?.position)));}
+ function defaultAllowed(row,key){if(isOwner(row))return baseAllowed(row,key);const role=positions.permissionRole(row?.position);if(['Agent','Lead','Supervisor'].includes(role)&&key.startsWith('report.'))return false;if(role==='Agent'&&key==='home.updates')return false;const values=roleOverrides[role]||globalThis.HAS_ROLE_PERMISSIONS?.[role]||{};return typeof values[key]==='boolean'?values[key]:baseAllowed(row,key);}
  function allowed(row,key,fallback){if(row?.accountDisabled)return false;const personal=personalDecision(row,key);if(typeof personal==='boolean')return personal;return catalog.some(item=>item.key===key)?defaultAllowed(row,key):!!fallback;}
  return {catalog,allowed,defaultAllowed,baseAllowed,configureRoles,configurePersonal};
 });

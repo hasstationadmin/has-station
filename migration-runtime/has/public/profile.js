@@ -11,7 +11,7 @@
  function show(result){
   data=result;avatar=undefined;dirty=false;
   const p=data.profile;p.phone=window.formatEmployeePhone(p.phone);field('profile-content').hidden=false;field('profile-link').hidden=true;
-  field('profile-admin-nav').hidden=!(adminEmails.has((auth.currentUser?.email||'').trim().toLowerCase())||['Business Manager','Manager','Supervisor'].includes(p.position));
+  field('profile-admin-nav').hidden=!(adminEmails.has((auth.currentUser?.email||'').trim().toLowerCase())||['Business Manager','Manager','Senior Supervisor','Supervisor'].includes(p.position));
   field('profile-station').textContent=[p.station,p.account].filter(Boolean).join(' / ')||'—';field('full-name').value=p.name;field('nickname').value=p.nickname;field('personal-email').value=p.email||'';field('has-company-email').value=p.companyEmail||'';
   for(const key of ['station','account','pbbId','pbbExpiry','pbbMscId','pbbMscExpiry']){field(key).value=p[key]||'';if(field('view-'+key))field('view-'+key).textContent=p[key]||'—';}
   document.querySelectorAll('[data-msc-profile]').forEach(el=>el.hidden=p.station!=='LAX');field('profile-pbb-label').textContent=p.station==='LAX'?'TBIT PBB ID':'PBB ID';

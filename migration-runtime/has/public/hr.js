@@ -330,7 +330,7 @@
     try{
       if(!window.personalAccessEditor?.open){
         container.textContent='Loading the permission editor…';
-        if(!permissionLoader)permissionLoader=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/personal-access.js?v=20261127-permission-sidebar';script.dataset.personalAccessRetry='true';script.onload=()=>window.personalAccessEditor?.open?resolve():reject(Error('The permission editor could not start. Please retry.'));script.onerror=()=>reject(Error('Unable to load the permission editor. Please retry.'));document.head.append(script);}).finally(()=>{permissionLoader=null;});
+        if(!permissionLoader)permissionLoader=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/personal-access.js?v=20261128-senior-business-manager';script.dataset.personalAccessRetry='true';script.onload=()=>window.personalAccessEditor?.open?resolve():reject(Error('The permission editor could not start. Please retry.'));script.onerror=()=>reject(Error('Unable to load the permission editor. Please retry.'));document.head.append(script);}).finally(()=>{permissionLoader=null;});
         await permissionLoader;
       }
       if(generation!==permissionMount||selected!==employeeId||!container.isConnected||$('#person-permission-tab').getAttribute('aria-selected')!=='true')return;

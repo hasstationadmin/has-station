@@ -37,7 +37,7 @@ function createNotificationCenter({db,employees,profiles,push,now=()=>new Date()
  function context(user){
   const a=access(user);if(!a)fail('Notification management is currently available only to the system owner.',403);
   const choices=accounts().filter(s=>accessPolicy.canManage(a,{type:'account',...s})).map(({station,account})=>({station,account}));
-  return {access:a,accounts:choices,catalog,positions:positions.selectablePositions,categories,canManageHR:require('./employees').ADMIN_EMAILS.has(String(user.email||'').toLowerCase())||['Business Manager','Supervisor'].includes(positions.normalize(profiles.linked(user)?.position))};
+  return {access:a,accounts:choices,catalog,positions:positions.selectablePositions,categories,canManageHR:require('./employees').ADMIN_EMAILS.has(String(user.email||'').toLowerCase())||['Business Manager','Supervisor'].includes(positions.permissionRole(profiles.linked(user)?.position))};
  }
  function getPolicy(scope){const row=db.prepare('SELECT * FROM hr_notification_policies WHERE scope_key=?').get(scopeKey(scope));return {revision:row?.revision||0,settings:row?JSON.parse(row.data):{}};}
  function scopesFor(scope){return [{type:'company'},...(scope.type!=='company'?[{type:'station',station:scope.station}]:[]),...(scope.type==='account'?[scope]:[])];}

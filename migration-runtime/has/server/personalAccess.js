@@ -48,6 +48,7 @@ const scopeKey=scope=>groups.key(groups.scope(scope));
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const admin=row=>require('./employees').ADMIN_EMAILS.has(String(row?.loginId||'').trim().toLowerCase());
 function legacyDefault(row,key){
+ row={...row,position:positions.permissionRole(row?.position)};
  if(key==='qa.flightSchedule')return legacyDefault(row,'qa.access');
  const definition=byKey.get(key);if(!definition)return false;
  if(definition.ownerOnly)return false;
@@ -68,7 +69,7 @@ function createPersonalAccess({employees,now=()=>new Date()}){
  const db=employees.db;
  db.exec('CREATE TABLE IF NOT EXISTS personal_access_settings(employee_id TEXT PRIMARY KEY,revision INTEGER NOT NULL,data TEXT NOT NULL,updated_by TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS personal_access_audit(id INTEGER PRIMARY KEY,employee_id TEXT NOT NULL,revision INTEGER NOT NULL,actor_uid TEXT NOT NULL,actor_email TEXT NOT NULL,before_data TEXT NOT NULL,after_data TEXT NOT NULL,at TEXT NOT NULL)');
  db.exec('CREATE TABLE IF NOT EXISTS personal_role_defaults(role TEXT PRIMARY KEY,revision INTEGER NOT NULL,data TEXT NOT NULL,updated_by TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS personal_role_audit(id INTEGER PRIMARY KEY,role TEXT NOT NULL,revision INTEGER NOT NULL,actor_uid TEXT NOT NULL,actor_email TEXT NOT NULL,before_data TEXT NOT NULL,after_data TEXT NOT NULL,at TEXT NOT NULL)');
- const readRole=role=>{const row=db.prepare('SELECT revision,data,updated_by,updated_at FROM personal_role_defaults WHERE role=?').get(positions.normalize(role));if(!row)return null;const data=JSON.parse(row.data);if(!Object.hasOwn(data.permissions,'qa.flightSchedule'))data.permissions['qa.flightSchedule']=data.permissions['qa.access']===true;if(!Object.hasOwn(data.permissions,'admin.profileEdit'))data.permissions['admin.profileEdit']=['Business Manager','Supervisor'].includes(positions.normalize(role));if(!Object.hasOwn(data.permissions,'security.resetPassword'))data.permissions['security.resetPassword']=positions.normalize(role)==='Business Manager';return {revision:row.revision,...data,updatedBy:row.updated_by,updatedAt:row.updated_at};};
+ const readRole=role=>{const row=db.prepare('SELECT revision,data,updated_by,updated_at FROM personal_role_defaults WHERE role=?').get(positions.permissionRole(role));if(!row)return null;const data=JSON.parse(row.data);if(!Object.hasOwn(data.permissions,'qa.flightSchedule'))data.permissions['qa.flightSchedule']=data.permissions['qa.access']===true;if(!Object.hasOwn(data.permissions,'admin.profileEdit'))data.permissions['admin.profileEdit']=['Business Manager','Supervisor'].includes(positions.normalize(role));if(!Object.hasOwn(data.permissions,'security.resetPassword'))data.permissions['security.resetPassword']=positions.normalize(role)==='Business Manager';return {revision:row.revision,...data,updatedBy:row.updated_by,updatedAt:row.updated_at};};
  const roleDefault=(employee,key)=>{if(!byKey.has(key))return rolePolicy.defaultAllowed(employee,key);const row=readRole(employee?.position);return row?row.permissions[key]===true:legacyDefault(employee,key);};
  const people=()=>((employees.getAll||employees.get).call(employees).employees||[]).filter(row=>!row.mergedInto);
  const directory=()=>employees.get().accounts.map(groups.scope);
@@ -156,11 +157,11 @@ function createPersonalAccess({employees,now=()=>new Date()}){
  function roleState(role){
   role=positions.normalize(role);if(!positions.selectablePositions.includes(role))fail('Choose a valid role.',404);
   const saved=readRole(role),scope={station:'Assigned',account:'accounts'},row={position:role};
-  return {kind:'role',role,id:role,name:role,position:role,revision:saved?.revision||0,configured:!!saved,main:scope,accounts:[scope],currentAccounts:[scope],inheritedAccounts:[scope],rules:saved?registry.map(feature=>({...scope,feature:feature.key,effect:saved.permissions[feature.key]===true?'allow':'deny'})):[],roleDefaults:Object.fromEntries(registry.map(feature=>[feature.key,saved?saved.permissions[feature.key]===true:legacyDefault(row,feature.key)])),featureKeys:registry.map(feature=>feature.key),protected:false,disabled:false};
+  return {kind:'role',role,...(positions.permissionRole(role)==='Business Manager'?{sharedRoles:['Business Manager','Senior Supervisor']}:{}),id:role,name:role,position:role,revision:saved?.revision||0,configured:!!saved,main:scope,accounts:[scope],currentAccounts:[scope],inheritedAccounts:[scope],rules:saved?registry.map(feature=>({...scope,feature:feature.key,effect:saved.permissions[feature.key]===true?'allow':'deny'})):[],roleDefaults:Object.fromEntries(registry.map(feature=>[feature.key,saved?saved.permissions[feature.key]===true:legacyDefault(row,feature.key)])),featureKeys:registry.map(feature=>feature.key),protected:false,disabled:false};
  }
  const saveRole=db.transaction((body,actor)=>{
   if(body?.registryVersion!==VERSION)fail('Available permissions changed. Reload before saving.',409);
-  const role=positions.normalize(body.role);if(!positions.selectablePositions.includes(role))fail('Choose a valid role.');
+  const role=positions.permissionRole(body.role);if(!positions.selectablePositions.includes(role))fail('Choose a valid role.');
   const before=readRole(role);if(!Number.isSafeInteger(body.revision)||body.revision!==(before?.revision||0))fail('Role defaults changed. Reload before saving.',409);
   if(!body.permissions||Array.isArray(body.permissions)||typeof body.permissions!=='object'||Object.entries(body.permissions).some(([key,value])=>!byKey.has(key)||typeof value!=='boolean'))fail('Choose registered role permissions.');
   for(const feature of registry)if(feature.ownerOnly&&body.permissions[feature.key]===true)fail(feature.group+' '+feature.label+' cannot be assigned to a role.',403);
@@ -169,7 +170,7 @@ function createPersonalAccess({employees,now=()=>new Date()}){
   const data={schemaVersion:1,permissions},revision=(before?.revision||0)+1,stamp=now().toISOString(),text=JSON.stringify(data);
   db.prepare('INSERT INTO personal_role_defaults VALUES(?,?,?,?,?) ON CONFLICT(role) DO UPDATE SET revision=excluded.revision,data=excluded.data,updated_by=excluded.updated_by,updated_at=excluded.updated_at').run(role,revision,text,String(actor.email||''),stamp);
   db.prepare('INSERT INTO personal_role_audit(role,revision,actor_uid,actor_email,before_data,after_data,at) VALUES(?,?,?,?,?,?,?)').run(role,revision,String(actor.uid||''),String(actor.email||''),JSON.stringify(before?.permissions||null),text,stamp);
-  return roleState(role);
+  return roleState(body.role);
  });
  // Preserve the employee’s permission choices when an authorized assignment adds a membership.
  function updateMembershipScopes(before,after,added,removed,actor){
@@ -180,7 +181,7 @@ function createPersonalAccess({employees,now=()=>new Date()}){
   db.prepare('UPDATE personal_access_settings SET revision=?,data=?,updated_by=?,updated_at=? WHERE employee_id=?').run(revision,JSON.stringify(data),email,stamp,before.id);
   db.prepare('INSERT INTO personal_access_audit(employee_id,revision,actor_uid,actor_email,before_data,after_data,at) VALUES(?,?,?,?,?,?,?)').run(before.id,revision,String(actor.uid||''),email,JSON.stringify({accounts:saved.accounts,rules:saved.rules}),JSON.stringify(data),stamp);
  }
- const roleAudit=role=>db.prepare('SELECT revision,actor_email AS actor,at FROM personal_role_audit WHERE role=? ORDER BY id DESC LIMIT 50').all(role);
+ const roleAudit=role=>db.prepare('SELECT revision,actor_email AS actor,at FROM personal_role_audit WHERE role=? ORDER BY id DESC LIMIT 50').all(positions.permissionRole(role));
  const service={decision,permitted,hasConfiguration,scopes,read,state,view,save,audit,readRole,roleDefault,roleState,saveRole,roleAudit,accountSettings,updateMembershipScopes};
  return service;
 }

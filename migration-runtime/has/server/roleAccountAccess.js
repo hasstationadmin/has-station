@@ -6,7 +6,7 @@ function configureIndividuals(resolve){individual=resolve;}
 function stationAccounts(employee,catalog){if(!groups.stationOnlyAllowed(employee))return null;const saved=individual(employee.id),stations=new Set((saved?saved.stations:[employee.station]).map(groups.normalize));return catalog.filter(scope=>stations.has(scope.station));}
 const unique=rows=>[...new Map((rows||[]).map(row=>{const scope=groups.scope(row);return [groups.key(scope),scope];})).values()];
 function configure(next={},accounts=directory){policies=next;directory=accounts;}
-function rule(employee){return policies[positions.normalize(employee?.position)]||{mode:'assigned',accounts:[]};}
+function rule(employee){return policies[positions.permissionRole(employee?.position)]||{mode:'assigned',accounts:[]};}
 function accounts(employee,known=directory(),{admin=false,assigned}={}){
  if(!employee)return [];
  const owned=unique(assigned||groups.memberships(employee)),catalog=unique(known),access=rule(employee);

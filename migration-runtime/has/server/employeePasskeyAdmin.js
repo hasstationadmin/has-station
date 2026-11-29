@@ -20,7 +20,7 @@ function registerEmployeePasskeyAdmin(app,{employees,passkeys,directory,authenti
   if(user.previewEmployeeId||protectedRow(row))return false;if(isOwner(user))return true;
   const me=profiles?.linked(user),titles=positions.groups[0].positions,a=titles.indexOf(positions.normalize(me?.position)),b=titles.indexOf(positions.normalize(row.position));
   if(!me||me.accountDisabled||me.accountStatusPending||me.id===row.id||a<0||b<0||a>=b)return false;
-  return groups.memberships(row).some(scope=>{const assigned=groups.memberships(me).some(value=>groups.same(value,scope));return personal.permitted(me,'admin.access',assigned&&['Business Manager','Supervisor'].includes(positions.normalize(me.position)),scope)&&personal.permitted(me,'security.resetPassword',assigned&&positions.normalize(me.position)==='Business Manager',scope);});
+  return groups.memberships(row).some(scope=>{const assigned=groups.memberships(me).some(value=>groups.same(value,scope));return personal.permitted(me,'admin.access',assigned&&['Business Manager','Supervisor'].includes(positions.permissionRole(me.position)),scope)&&personal.permitted(me,'security.resetPassword',assigned&&positions.permissionRole(me.position)==='Business Manager',scope);});
  }
  const identity=async req=>req.loginUser||await authenticate(req);
  employees.db.exec("CREATE TABLE IF NOT EXISTS employee_password_reset_audit(id INTEGER PRIMARY KEY,employee_id TEXT NOT NULL,actor_uid TEXT NOT NULL,at INTEGER NOT NULL,status TEXT NOT NULL)");
