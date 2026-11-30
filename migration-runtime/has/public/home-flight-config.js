@@ -4,6 +4,18 @@
   const $ = id => document.getElementById(id);
   const weekdays = ['M', 'T', 'W', 'TH', 'F', 'SA', 'SU'];
   let data, dirty = false, saving = false, generation = 0, shownScope = '';
+  const transient = response => [502,503,504].includes(response.status);
+  async function responseData(response, savingSchedule = false) {
+    let body;
+    try { body = await response.json(); }
+    catch {
+      throw Error(savingSchedule
+        ? 'The server could not confirm the save. Your changes are kept. Reload saved to check before saving again.'
+        : 'The schedule service is temporarily unavailable. Click Reload saved to retry.');
+    }
+    if (!response.ok) throw Error(body.error || (savingSchedule ? 'Unable to save the flight schedule.' : 'Flight configuration is unavailable.'));
+    return body;
+  }
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   function selectedAccount() {
     try {
@@ -56,7 +68,17 @@
     if (dirty && shownScope && shownScope !== scope.station + '/' + scope.account && !confirm('Discard unsaved schedule changes for the previous account?')) return;
     const query = '?' + new URLSearchParams({ station: scope.station, account: scope.account });
     try {
-      const response = await fetch((window.MU_API_BASE || location.origin).replace(/\/$/, '') + '/has-pbb-api/dashboard/config' + query, { cache: 'no-store', headers: { Authorization: 'Bearer ' + await user.getIdToken(), ...(window.workspaceHeaders?.() || {}) } });
+      const url = (window.MU_API_BASE || location.origin).replace(/\/$/, '') + '/has-pbb-api/dashboard/config' + query;
+      const options = { cache: 'no-store', headers: { Authorization: 'Bearer ' + await user.getIdToken(), ...(window.workspaceHeaders?.() || {}) } };
+      let response;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        response = await fetch(url, options);
+        if (run !== generation) return;
+        if (!transient(response) || attempt === 2) break;
+        $('home-flight-status').textContent = 'Reconnecting to the schedule service…';
+        await new Promise(resolve => setTimeout(resolve, (attempt + 1) * 700));
+        if (run !== generation) return;
+      }
       if (run !== generation) return;
       if (response.status === 401 || response.status === 403) {
         panel.hidden = true;
@@ -70,8 +92,7 @@
           : 'Your account does not have permission to view Flight Configuration. Contact your administrator.';
         return;
       }
-      const body = await response.json();
-      if (!response.ok) throw Error(body.error || 'Flight configuration is unavailable.');
+      const body = await responseData(response);
       data = body;
       confirmButton.textContent='Confirm next season';confirmButton.title=body.season?.start||'';confirmButton.hidden=!body.season||body.season.days>7;
       const pairs = (body.pairs || []).filter(pair => String(pair.station || scope.station).toUpperCase() === scope.station && String(pair.account || scope.account).toUpperCase() === scope.account);
@@ -115,8 +136,7 @@
       const query = '?' + new URLSearchParams({ station: scope.station, account: scope.account });
       const user = firebase.auth().currentUser;
       const response = await fetch((window.MU_API_BASE || location.origin).replace(/\/$/, '') + '/has-pbb-api/dashboard/config' + query, { method: 'POST', cache: 'no-store', headers: { Authorization: 'Bearer ' + await user.getIdToken(), 'Content-Type': 'application/json', ...(window.workspaceHeaders?.() || {}) }, body: JSON.stringify({ revision: data.revision, confirmSeason:event.submitter?.dataset.confirmSeason?data.season?.id:undefined, pairs }) });
-      const body = await response.json();
-      if (!response.ok) throw Error(body.error || 'Unable to save the flight schedule.');
+      const body = await responseData(response, true);
       dirty = false;
       $('home-flight-status').textContent = 'Flight schedule saved.';
       await load();
