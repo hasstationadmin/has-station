@@ -1,0 +1,44 @@
+#!/bin/bash
+# Installed as /usr/local/sbin/has-station-offsite-pack. Runs as root (ExecStartPre=+ in
+# has-station-offsite-backup.service). Encrypts the newest SQLite backup (databases and
+# /etc/has-station configuration) plus the newest PostgreSQL dump with the backup PUBLIC
+# key only. The private key is kept off the server, so the server cannot decrypt
+# what it uploads. Restore steps: docs/BACKUP-RESTORE.md.
+set -euo pipefail
+umask 077
+keydir=/etc/has-station-offsite
+out=/home/ubuntu/has-station-backups/offsite
+fingerprint=$(tr -d '[:space:]' < "$keydir/fingerprint")
+[[ $fingerprint =~ ^[0-9A-F]{40}$ ]] || { echo 'Invalid backup key fingerprint' >&2; exit 1; }
+
+sqlite=$(find /var/backups/has-station-sqlite -mindepth 1 -maxdepth 1 -type d -name '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z' -printf '%f\n' | sort | tail -n 1)
+[[ -n $sqlite ]] || { echo 'No SQLite backup found' >&2; exit 1; }
+dump=$(find /var/backups/has-station -maxdepth 1 -type f -name 'has_station-*.dump' -printf '%f\n' | sort | tail -n 1)
+globals=$(find /var/backups/has-station -maxdepth 1 -type f -name 'globals-*.sql' -printf '%f\n' | sort | tail -n 1)
+
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+name="HAS-STATION-DB-$stamp.tar.gz.gpg"
+install -d -m 700 -o ubuntu -g ubuntu "$out"
+gnupg=$(mktemp -d)
+trap 'gpgconf --homedir "$gnupg" --kill all 2>/dev/null || true; rm -rf -- "$gnupg" "$out/$name.partial"' EXIT
+gpg --batch --quiet --homedir "$gnupg" --import "$keydir/backup-public.asc"
+
+members=(-C /var/backups/has-station-sqlite "$sqlite")
+[[ -n $dump ]] && members+=(-C /var/backups/has-station "$dump")
+[[ -n $globals ]] && members+=(-C /var/backups/has-station "$globals")
+tar -czf - "${members[@]}" \
+  | gpg --batch --quiet --homedir "$gnupg" --trust-model always --compress-algo none \
+        --recipient "$fingerprint" --encrypt --output "$out/$name.partial"
+mv -- "$out/$name.partial" "$out/$name"
+
+size=$(stat -c %s "$out/$name")
+md5=$(md5sum "$out/$name" | cut -d' ' -f1)
+sha256=$(sha256sum "$out/$name" | cut -d' ' -f1)
+printf '{"archive":"%s","createdAtUtc":"%s","size":%s,"md5":"%s","sha256":"%s","sqliteSnapshot":"%s","postgresDump":"%s","keyFingerprint":"%s"}\n' \
+  "$out/$name" "$stamp" "$size" "$md5" "$sha256" "$sqlite" "$dump" "$fingerprint" > "$out/$name.json"
+chown ubuntu:ubuntu "$out/$name" "$out/$name.json"
+
+# Local encrypted copies are only a hand-off to the uploader; drop anything older than 3 days
+# (normally the uploader deletes each one as soon as Drive has verified it).
+find "$out" -maxdepth 1 -type f -name 'HAS-STATION-DB-*' -mtime +2 -delete
+echo "Encrypted off-site archive ready: $name ($size bytes)"

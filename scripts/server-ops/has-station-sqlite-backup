@@ -1,0 +1,43 @@
+#!/usr/bin/python3
+# Installed as /usr/local/sbin/has-station-sqlite-backup (run by has-station-sqlite-backup.timer
+# and before deployments). Copies the live SQLite databases and /etc/has-station.
+import sqlite3,pathlib,datetime,os,shutil,fcntl
+base=pathlib.Path('/var/backups/has-station-sqlite')
+lock=(base/'.backup.lock').open('a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+os.umask(0o077)
+now=datetime.datetime.now(datetime.timezone.utc)
+stamp=now.strftime('%Y%m%dT%H%M%SZ')
+stage=base/('.partial-'+stamp);stage.mkdir(mode=0o700)
+try:
+ for name in ['EP.DB','pbb.db','authentication.db','passkeys.db']:
+  source=pathlib.Path('/var/lib/has-station')/name
+  src=sqlite3.connect('file:'+str(source)+'?mode=ro',uri=True)
+  dst=sqlite3.connect(str(stage/name));src.backup(dst);src.close()
+  if dst.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise RuntimeError('Backup integrity check failed')
+  dst.close()
+ shutil.copytree('/etc/has-station',stage/'private-configuration')
+ stage.rename(base/stamp)
+except Exception:
+ shutil.rmtree(stage);raise
+
+# Tiered retention: everything from the last 3 days, then the newest backup of each day
+# up to 14 days, then the newest of each ISO week up to 8 weeks. Off-site copies live in
+# Google Drive (has-station-offsite-backup).
+snapshots=[]
+for p in base.iterdir():
+ if p.is_dir() and len(p.name)==16 and p.name.endswith('Z'):
+  try:snapshots.append((datetime.datetime.strptime(p.name,'%Y%m%dT%H%M%SZ').replace(tzinfo=datetime.timezone.utc),p))
+  except ValueError:continue
+snapshots.sort(reverse=True)
+days,weeks=set(),set()
+for instant,p in snapshots:
+ age=now-instant
+ if age<datetime.timedelta(days=3):continue
+ if age<datetime.timedelta(days=14):
+  key=instant.date()
+  if key not in days:days.add(key);continue
+ elif age<datetime.timedelta(weeks=8):
+  key=instant.isocalendar()[:2]
+  if key not in weeks:weeks.add(key);continue
+ shutil.rmtree(p)
+print('HAS-STATION SQLite databases and private configuration backed up:',stamp)

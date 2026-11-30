@@ -1,0 +1,21 @@
+[Unit]
+Description=HAS-STATION encrypted database backup to Google Drive
+Wants=network-online.target
+After=network-online.target has-station-sqlite-backup.service has-station-db-backup.service
+ConditionPathExists=/etc/has-station-offsite/backup-public.asc
+ConditionPathExists=/home/ubuntu/has-station-backups/drive-backup-tools/drive-oauth.json
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+UMask=0077
+# "+" runs the packing step as root: it must read /var/backups/has-station (postgres-owned).
+ExecStartPre=+/usr/local/sbin/has-station-offsite-pack
+ExecStart=/usr/bin/flock -n /home/ubuntu/has-station-backups/drive-backup-tools/offsite.lock /usr/bin/node --max-old-space-size=256 /home/ubuntu/has-station-backups/drive-backup-tools/offsite-upload.cjs
+TimeoutStartSec=45min
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/ubuntu/has-station-backups/drive-backup-tools /home/ubuntu/has-station-backups/offsite

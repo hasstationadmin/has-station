@@ -9,6 +9,8 @@ snapshot=$(python3 scripts/package-server-backup.py)
 archive=$(printf '%s' "$snapshot" | python3 -c 'import json,sys; print(json.load(sys.stdin)["archive"])')
 case "$archive" in /home/ubuntu/has-station-backups/source-*.tar.gz) ;; *) echo 'Unexpected snapshot path' >&2; exit 1 ;; esac
 checkout=$(mktemp -d /home/ubuntu/has-station-backups/github-backup-XXXXXXXX)
+# The checkout is only a staging area; GitHub keeps the result.
+trap 'cd / && rm -rf -- "$checkout"' EXIT
 git clone --branch main --single-branch --quiet "$remote" "$checkout"
 cd "$checkout"
 # This is a newly created isolated checkout, never the live service directory.

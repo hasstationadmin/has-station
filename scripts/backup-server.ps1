@@ -16,6 +16,7 @@ $snapshot = ($snapshotText -join "`n") | ConvertFrom-Json
 if ($snapshot.archive -notmatch '^/home/ubuntu/has-station-backups/source-[0-9TZ]+\.tar\.gz$') { throw 'Unexpected snapshot path.' }
 $staging = Join-Path $workspace ('private-migration\github-backup-' + $snapshot.timestamp + '-' + [guid]::NewGuid().ToString('N').Substring(0,8))
 New-Item -ItemType Directory -Path $staging -Force | Out-Null
+try {
 $archive = Join-Path $staging 'source.tar.gz'
 & scp -i $identity "${server}:$($snapshot.archive)" $archive
 Check-Command 'Downloading deployed snapshot'
@@ -43,4 +44,10 @@ Check-Command 'Saving backup commit'
 & git -C $checkout push origin main
 Check-Command 'Uploading GitHub backup (no force push; retry if another backup advanced main)'
 Write-Host "GitHub backup complete: $($snapshot.files) deployed files, $($snapshot.timestamp)."
-Write-Host "Local snapshot retained at $archive"
+} finally {
+    # Staging holds a full clone; GitHub and the server keep the snapshot.
+    $stagingRoot = [IO.Path]::GetFullPath((Join-Path $workspace 'private-migration')) + [IO.Path]::DirectorySeparatorChar
+    if ([IO.Path]::GetFullPath($staging).StartsWith($stagingRoot, [StringComparison]::OrdinalIgnoreCase)) {
+        Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
