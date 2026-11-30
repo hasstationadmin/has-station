@@ -70,6 +70,14 @@ function registerAdminAccounts(app,options){
   return {avatar:personEntry(row,req.accountAccess).avatar};
  }));
  app.get('/admin-accounts-api',handle(async req=>{const access=req.accountAccess;if(access.owner){const result=await service.list(req.query.refresh==='1',{includeAvatars:req.query.summary!=='1'});return {...result,showAudit:true,accounts:result.accounts.map(row=>({...row,showAudit:true}))};}return {accounts:people(access).map(row=>personEntry(row,access,req.query.summary!=='1')),showAudit:false,updatedAt:new Date().toISOString()};}));
+ app.get('/admin-accounts-api/lookup',handle(async req=>{
+  if(!req.accountAccess.owner)throw Object.assign(Error('Only the system owner can view login account status.'),{status:403});
+  const employeeId=typeof req.query.employeeId==='string'?req.query.employeeId:'',email=typeof req.query.email==='string'?normal(req.query.email):'';
+  if(!employeeId&&!email)throw Object.assign(Error('Select an employee or provide a login email.'),{status:400});
+  const result=await service.list(false,{includeAvatars:false}),matches=result.accounts.filter(row=>employeeId?row.employeeId===employeeId:normal(row.email)===email);
+  if(matches.length>1)throw Object.assign(Error('Multiple login accounts match. Review the employee in Admin.'),{status:409});
+  return {account:matches[0]||null,matchedBy:employeeId?'employee':'email'};
+ }));
  app.post('/admin-accounts-api/export',async(req,res)=>{try{
   if(!req.accountAccess.owner)return res.status(403).json({error:'Only the system owner can export Admin login accounts.'});
   const uids=req.body?.uids;if(!Array.isArray(uids)||!uids.length||uids.length>10000||uids.some(uid=>typeof uid!=='string')||new Set(uids).size!==uids.length)return res.status(400).json({error:'Choose the current login accounts to export.'});

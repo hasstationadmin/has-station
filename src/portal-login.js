@@ -168,6 +168,11 @@ function refreshPasskeyButton() {
   $('passkey-action').disabled = !browserSupportsWebAuthn() || Boolean(enrolling && !factorState.deviceEnrollment && !factorState.enrollmentApproved);
 }
 async function friendlyError(error) {
+  const creationCancelled=error.passkeyOperation==='create'&&(error.name==='NotAllowedError'||['PASSKEY_WAIT_TIMEOUT','PASSKEY_WAIT_CANCELLED','ERROR_CEREMONY_ABORTED'].includes(error.code)||error.cause?.name==='NotAllowedError');
+  if(creationCancelled){
+    message('Passkey creation was cancelled or timed out. '+(/GSA\//i.test(navigator.userAgent||'')?'Open HAS-Station directly in Safari, sign in with your email and password, then create the passkey again.':'Try again and allow your device’s passkey prompt. On iPhone, check your password and passkey provider settings.'),true);
+    return;
+  }
   if (error.code === 'PASSKEY_WAIT_TIMEOUT' || error.code === 'PASSKEY_WAIT_CANCELLED') {
     message(error.code === 'PASSKEY_WAIT_TIMEOUT' ? 'Your device did not finish the passkey request. Try again, or choose another sign-in method.' : 'Passkey request cancelled. Try again, or choose another sign-in method.', true);
     return;
@@ -241,9 +246,12 @@ async function register(name, otherDevice = false, securityKey = false, deviceEn
   if (mobilePasskey && !otherDevice) { request.options.authenticatorSelection = { ...request.options.authenticatorSelection, authenticatorAttachment: 'platform' }; request.options.hints = ['client-device']; }
   if (otherDevice) { request.options.authenticatorSelection = { ...request.options.authenticatorSelection, authenticatorAttachment: 'cross-platform' }; request.options.hints = securityKey ? ['security-key'] : ['hybrid', 'security-key']; }
   const timeoutMs = otherDevice ? 120000 : 60000;
-  const response = mobilePasskey
-    ? await mobileRegistration(request.options, timeoutMs)
-    : await ceremony(() => startRegistration({ optionsJSON: request.options }), timeoutMs);
+  let response;
+  try {
+    response = mobilePasskey
+      ? await mobileRegistration(request.options, timeoutMs)
+      : await ceremony(() => startRegistration({ optionsJSON: request.options }), timeoutMs);
+  } catch(error) { error.passkeyOperation='create';throw error; }
   const result = await api(prefix + '/verify', { requestId: request.requestId, response, name });
   rememberMobilePasskey(true);
   rebindPasskey = false;

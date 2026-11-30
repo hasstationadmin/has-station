@@ -66,7 +66,7 @@
    const at=r.updatedAt||r.submittedAt||r.createdAt;
    if(at&&!Number.isNaN(Date.parse(at))){const date=document.createElement('time');date.dateTime=at;date.textContent=new Date(at).toLocaleString('en-US',{timeZone:'America/Los_Angeles',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' PT';header.append(date);}
    const badge=document.createElement('span');badge.className='request-message-state';badge.dataset.state=r.needsRevision?'revision':r.status;
-   badge.textContent=r.needsRevision?'Needs revision':r.canComplete?'Complete request':({pending:'Pending',approved:'Approved',completed:'Completed',rejected:'Rejected',draft:'Draft'}[r.status]||r.status);header.append(badge);
+   badge.textContent=r.closure?'Case closed':r.needsRevision?'Needs revision':r.canComplete?'Complete request':({pending:'Pending',approved:'Approved',completed:'Completed',rejected:'Rejected',draft:'Draft'}[r.status]||r.status);header.append(badge);
    const button=document.createElement('button');button.type='button';button.className='request-summary-row request-message-open';
    const copy=document.createElement('span'),title=document.createElement('strong'),preview=document.createElement('small');title.textContent=subjects[kind]||'Request';
    const scope=scopeLabel({kind,r}),detail=r.fields?.name||r.fields?.summary||r.reason||r.reference||'';

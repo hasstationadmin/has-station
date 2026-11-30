@@ -1,6 +1,17 @@
 const test=require('node:test'),assert=require('node:assert/strict'),Database=require('better-sqlite3'),express=require('express');
 const {createAdminAccountDirectory,registerAdminAccounts:registerImpl}=require('../migration-runtime/has/server/adminAccounts');
 const registered=[];function registerAdminAccounts(...args){const service=registerImpl(...args);registered.push(service);return service;}test.afterEach(()=>{for(const service of registered.splice(0))service.close();});
+test('recovery account lookup returns one exact match and remains owner-only',async t=>{
+ const f=fixture(t),app=express();registerAdminAccounts(app,{employees:f.employees,passkeys:{db:f.security},directory:f.directory,authenticate:async req=>({uid:'actor',email:req.get('Authorization')==='owner'?'lake@mu.com':'ordinary@example.test',...(req.get('X-Preview')?{previewEmployeeId:'p1'}:{})})});
+ const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));t.after(()=>{server.closeAllConnections();server.close();});
+ const url='http://127.0.0.1:'+server.address().port+'/admin-accounts-api/lookup',call=(query,headers={Authorization:'owner'})=>fetch(url+query,{headers});
+ assert.equal((await call('?email=amparo@example.test',{Authorization:'viewer'})).status,403);
+ assert.equal((await call('?employeeId=p1',{Authorization:'owner','X-Preview':'p1'})).status,403);
+ let response=await call('?email=AMPARO%40example.test');assert.equal(response.status,200);let body=await response.json();assert.equal(body.account.uid,'u1');assert.equal(body.matchedBy,'email');
+ body=await(await call('?employeeId=p1')).json();assert.equal(body.account.employeeId,'p1');assert.equal(body.matchedBy,'employee');
+ assert.equal((await(await call('?email=unknown@example.test')).json()).account,null);
+ assert.equal((await call('')).status,400);
+});
 test('first verified passkey registration is a HAS sign-in; password-only activity is not',async t=>{
  const f=fixture(t);f.security.prepare('DELETE FROM passkey_audit').run();f.security.prepare('UPDATE passkey_credentials SET last_used=NULL').run();
  let row=(await f.service.list()).accounts[0];assert(row.lastFirebaseSignIn);assert.equal(row.lastHasLogin,null);

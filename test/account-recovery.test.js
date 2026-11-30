@@ -16,6 +16,34 @@ const require=createRequire(import.meta.url),Database=require('better-sqlite3');
 const owner={uid:'owner',email:'lake@mu.com'},origin='https://has-station.com';
 const fields=(changes={})=>({requestId:crypto.randomUUID(),email:'employee@example.test',fullName:'Test Employee',station:'LAX',account:'OPS',eid:'100001',reason:'Unable to use my email to sign in.',issue:'email-access',...changes});
 function basic(t){const db=new Database(':memory:');t.after(()=>db.close());const store=createRecoveryStore({db,isAdmin:u=>u.email===owner.email});return{db,store};}
+test('Case close records a separate resolution without approval, account recovery or additional mail',t=>{
+ const f=basic(t),record=f.store.create(fields({issue:'other'})),queued=f.db.prepare('SELECT COUNT(*) n FROM account_recovery_mail').get().n;
+ assert.equal(f.store.read(owner,record.id).canClose,true);
+ const closed=f.store.close(owner,record.id,{revision:record.revision,note:'Handled separately with the employee.'},{id:'owner-profile',name:'Owner'});
+ assert.equal(closed.status,'completed');assert.equal(closed.canClose,false);assert.equal(closed.canReview,false);assert.equal(closed.history.at(-1).action,'close');assert.equal(closed.closure.actorUid,owner.uid);assert.equal(closed.identityVerification,'required');assert.equal(closed.rebuild,undefined);assert.equal(closed.emailChange,undefined);assert.equal(f.db.prepare('SELECT COUNT(*) n FROM account_recovery_mail').get().n,queued);
+ assert.throws(()=>f.store.close(owner,record.id,{revision:record.revision,note:'Already handled separately.'}),{status:409});
+});
+test('Case close rejects unauthorized, stale, incomplete and active recovery operations',t=>{
+ const f=basic(t),record=f.store.create(fields({issue:'other'})),body={revision:record.revision,note:'Handled separately with the employee.'};
+ assert.throws(()=>f.store.close({uid:'other',email:'other@example.test'},record.id,body),{status:403});assert.throws(()=>f.store.close({...owner,previewEmployeeId:'employee'},record.id,body),{status:403});assert.throws(()=>f.store.close(owner,record.id,{...body,revision:999}),{status:409});assert.throws(()=>f.store.close(owner,record.id,{...body,note:'short'}),{status:400});
+ for(const state of [{automation:{status:'checking'}},{rebuild:{state:'queued'}},{emailChange:{state:'awaiting-verification'}},{passkeyReset:{state:'awaiting-confirmation'}}]){const next={...record,...state};f.store.put(next);assert.equal(f.store.read(owner,record.id).canClose,false);assert.throws(()=>f.store.close(owner,record.id,body),{status:409});}
+});
+test('Case close HTTP requires the real owner and a fresh passkey, and only updates the case',async t=>{
+ const f=setup(t),record=f.store.create(fields({issue:'other'})),app=express();app.use(express.json());
+ f.passkeys.recentPasskey=(_,token)=>{if(token!=='fresh')throw Object.assign(Error('Verify your passkey again.'),{status:401,code:'PASSKEY_REAUTH_REQUIRED'});};
+ registerRecoveryReview(app,{...f,authenticate:async req=>req.get('viewer')?{uid:'other',email:'other@example.test'}:{...owner,...(req.get('preview')?{previewEmployeeId:'employee'}:{})},readToken:req=>req.get('recent'),flush:async()=>{throw Error('Closing must not start recovery work');}});
+ const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));t.after(()=>{server.closeAllConnections();server.close();});
+ const call=(headers={})=>fetch('http://127.0.0.1:'+server.address().port+'/account-recovery-api/'+record.id+'/close',{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify({revision:record.revision,note:'Already resolved with the employee separately.'})});
+ assert.equal((await call({viewer:'other',recent:'fresh'})).status,403);assert.equal((await call({preview:'1',recent:'fresh'})).status,403);assert.equal((await call()).status,401);
+ const response=await call({recent:'fresh'});assert.equal(response.status,200);assert.equal((await response.json()).status,'completed');assert(f.users.has('old'));assert.equal(f.sent.length,0);assert.equal((await call({recent:'fresh'})).status,409);
+});
+test('manual Case close can be reopened with full history and no recovery side effects',t=>{
+ const f=basic(t),record=f.store.create(fields({issue:'other'})),closed=f.store.close(owner,record.id,{revision:record.revision,note:'Handled separately with the employee.'}),queued=f.db.prepare('SELECT COUNT(*) n FROM account_recovery_mail').get().n;
+ assert.equal(closed.canReopen,true);assert.throws(()=>f.store.reopen({uid:'other',email:'other@example.test'},record.id,{revision:closed.revision}),{status:403});assert.throws(()=>f.store.reopen({...owner,previewEmployeeId:'employee'},record.id,{revision:closed.revision}),{status:403});assert.throws(()=>f.store.reopen(owner,record.id,{revision:record.revision}),{status:409});
+ const reopened=f.store.reopen(owner,record.id,{revision:closed.revision});assert.equal(reopened.status,'pending');assert.equal(reopened.automation.status,'manual');assert.equal(reopened.canClose,true);assert.equal(reopened.canReopen,false);assert.equal(reopened.canReview,true);assert.equal(reopened.closure,undefined);assert.deepEqual(reopened.history.slice(-2).map(event=>event.action),['close','reopen']);assert.equal(f.db.prepare('SELECT COUNT(*) n FROM account_recovery_mail').get().n,queued);
+ assert.throws(()=>f.store.reopen(owner,record.id,{revision:reopened.revision}),{status:409});const closedAgain=f.store.close(owner,record.id,{revision:reopened.revision,note:'Resolved separately after the follow-up.'});assert.equal(closedAgain.canReopen,true);assert.deepEqual(closedAgain.history.slice(-3).map(event=>event.action),['close','reopen','close']);
+ delete closedAgain.closure;f.store.put(closedAgain);assert.equal(f.store.read(owner,record.id).canReopen,false);assert.throws(()=>f.store.reopen(owner,record.id,{revision:closedAgain.revision}),{status:409});
+});
 function setup(t){
  const db=new Database(':memory:');t.after(()=>db.close());
  const employees=require('../migration-runtime/has/server/employees').createEmployeeStore(db,{seed:[{id:'owner',name:'Owner',loginId:owner.email,position:'Business Manager',station:'LAX',account:'OPS',attach:false,detach:false,spotter:false},{id:'employee',name:'Test Employee',code:'100001',loginId:'employee@example.test',email:'employee@example.test',username:'employee@example.test',position:'Agent',station:'LAX',account:'OPS',attach:false,detach:false,spotter:false}],importCatalog:false});

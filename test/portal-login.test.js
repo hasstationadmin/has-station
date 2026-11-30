@@ -43,6 +43,11 @@ async function loginFixture(result = { ok: true, body: { verified: true } }, loc
   await vm.runInNewContext(`(async () => {${source}\n})()`, context);
   return { document, requests, destinations, user, authChanged, local, session };
 }
+test('cancelled passkey creation explains the creation stage and offers Safari for Google App',async()=>{
+ const f=await loginFixture(url=>({ok:true,json:async()=>url==='/auth-api/status'?{enrolled:false,verified:false,enrollmentApproved:true}:url.endsWith('/options')?{options:{},requestId:'create'}:{}}),[],{userAgent:'Google App GSA/448',startRegistration:async()=>{throw Object.assign(Error('Not allowed'),{name:'NotAllowedError'});}});
+ await f.document.getElementById('has-login-form').onsubmit({preventDefault(){}});await f.document.getElementById('passkey-action').onclick();
+ const message=f.document.getElementById('has-login-status').textContent;assert.match(message,/Passkey creation was cancelled or timed out/);assert.match(message,/Safari/);assert.doesNotMatch(message,/lost all passkeys|security reset/);assert.equal(f.requests.some(r=>r.url.endsWith('/register/verify')),false);
+});
 
 test('mobile passkey signs in with a custom token without submitting a password or second factor', async () => {
   const f = await loginFixture(url => ({ ok: true, json: async () => url === '/auth-api/login/options'

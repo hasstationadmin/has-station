@@ -1,4 +1,4 @@
-// src/passkey-ceremony.js
+// recovery-admin-row/src/passkey-ceremony.js
 async function e(e, { abort: t, onCancel: n, timeoutMs: r = 6e4 }) {
 	let i, a = !1, o, s = (e) => {
 		if (!a) {
@@ -16,12 +16,12 @@ async function e(e, { abort: t, onCancel: n, timeoutMs: r = 6e4 }) {
 		a = !0, clearTimeout(i), n(null);
 	}
 }
-// src/device-passkey-name.js
+// recovery-admin-row/src/device-passkey-name.js
 function t(e = globalThis.navigator || {}) {
 	let t = String(e.userAgent || ""), n = /iPad/i.test(t) || /Macintosh/i.test(t) && Number(e.maxTouchPoints) > 1 ? "iPad" : /iPhone/i.test(t) ? "iPhone" : /Android/i.test(t) ? "Android" : /Windows/i.test(t) ? "Windows" : /Mac/i.test(t) ? "Mac" : /CrOS/i.test(t) ? "Chromebook" : /Linux/i.test(t) ? "Linux" : "This device", r = /Edg(?:A|iOS)?\//i.test(t) ? "Edge" : /SamsungBrowser\//i.test(t) ? "Samsung Internet" : /Firefox\/|FxiOS\//i.test(t) ? "Firefox" : /Chrome\/|CriOS\//i.test(t) ? "Chrome" : /Safari\//i.test(t) ? "Safari" : "";
 	return r ? `${n} · ${r}` : n;
 }
-// node_modules/@firebase/util/dist/postinstall.mjs
+// ../../HAS-STATION/node_modules/@firebase/util/dist/postinstall.mjs
 var n = () => void 0, r = function(e) {
 	let t = [], n = 0;
 	for (let r = 0; r < e.length; r++) {
@@ -364,7 +364,7 @@ function Te(e) {
 async function Ee(e) {
 	return (await fetch(e, { credentials: "include" })).ok;
 }
-// node_modules/@firebase/component/dist/esm/index.esm.js
+// ../../HAS-STATION/node_modules/@firebase/component/dist/esm/index.esm.js
 var De = class {
 	constructor(e, t, n) {
 		this.name = e, this.instanceFactory = t, this.type = n, this.multipleInstances = !1, this.serviceProps = {}, this.instantiationMode = "LAZY", this.onInstanceCreated = null;
@@ -660,7 +660,7 @@ function y(e) {
 	return t !== e && (Ke.set(e, t), qe.set(t, e)), t;
 }
 var et = (e) => qe.get(e);
-// node_modules/idb/build/index.js
+// ../../HAS-STATION/node_modules/idb/build/index.js
 function tt(e, t, { blocked: n, upgrade: r, blocking: i, terminated: a } = {}) {
 	let o = indexedDB.open(e, t), s = y(o);
 	return r && o.addEventListener("upgradeneeded", (e) => {
@@ -697,7 +697,7 @@ Ze((e) => ({
 	get: (t, n, r) => at(t, n) || e.get(t, n, r),
 	has: (t, n) => !!at(t, n) || e.has(t, n)
 }));
-// node_modules/@firebase/app/dist/esm/index.esm.js
+// ../../HAS-STATION/node_modules/@firebase/app/dist/esm/index.esm.js
 var ot = class {
 	constructor(e) {
 		this.container = e;
@@ -1012,9 +1012,9 @@ function pn(e) {
 function mn(e) {
 	Wt(new De("platform-logger", (e) => new ot(e), "PRIVATE")), Wt(new De("heartbeat", (e) => new cn(e), "PRIVATE")), Xt(ct, lt, e), Xt(ct, lt, "esm2020"), Xt("fire-js", "");
 }
-// node_modules/firebase/app/dist/esm/index.esm.js
+// ../../HAS-STATION/node_modules/firebase/app/dist/esm/index.esm.js
 mn(""), Xt("firebase", "13.2.0", "app");
-// node_modules/@firebase/auth/dist/esm/index-Bz2J43nW.js
+// ../../HAS-STATION/node_modules/@firebase/auth/dist/esm/index-Bz2J43nW.js
 function hn() {
 	return { "dependent-sdk-initialized-before-auth": "Another Firebase SDK was initialized and is trying to use Auth before Auth is initialized. Please be sure to call `initializeAuth` or `getAuth` before starting any other Firebase SDK." };
 }
@@ -3693,24 +3693,24 @@ Nr({
 	recaptchaV2Script: "https://www.google.com/recaptcha/api.js",
 	recaptchaEnterpriseScript: "https://www.google.com/recaptcha/enterprise.js?render="
 }), _o("Browser");
-// node_modules/@simplewebauthn/browser/esm/helpers/bufferToBase64URLString.js
+// ../../HAS-STATION/node_modules/@simplewebauthn/browser/esm/helpers/bufferToBase64URLString.js
 function F(e) {
 	let t = new Uint8Array(e), n = "";
 	for (let e of t) n += String.fromCharCode(e);
 	return btoa(n).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
 }
-// node_modules/@simplewebauthn/browser/esm/helpers/base64URLStringToBuffer.js
+// ../../HAS-STATION/node_modules/@simplewebauthn/browser/esm/helpers/base64URLStringToBuffer.js
 function Co(e) {
 	let t = e.replace(/-/g, "+").replace(/_/g, "/"), n = (4 - t.length % 4) % 4, r = t.padEnd(t.length + n, "="), i = atob(r), a = new ArrayBuffer(i.length), o = new Uint8Array(a);
 	for (let e = 0; e < i.length; e++) o[e] = i.charCodeAt(e);
 	return a;
 }
-// node_modules/@simplewebauthn/browser/esm/helpers/browserSupportsWebAuthn.js
+// ../../HAS-STATION/node_modules/@simplewebauthn/browser/esm/helpers/browserSupportsWebAuthn.js
 function I() {
 	return wo.stubThis(globalThis?.PublicKeyCredential !== void 0 && typeof globalThis.PublicKeyCredential == "function");
 }
 var wo = { stubThis: (e) => e };
-// node_modules/@simplewebauthn/browser/esm/helpers/toPublicKeyCredentialDescriptor.js
+// ../../HAS-STATION/node_modules/@simplewebauthn/browser/esm/helpers/toPublicKeyCredentialDescriptor.js
 function To(e) {
 	let { id: t } = e;
 	return {
@@ -3720,11 +3720,11 @@ function To(e) {
 		type: e.type
 	};
 }
-// node_modules/@simplewebauthn/browser/esm/helpers/isValidDomain.js
+// ../../HAS-STATION/node_modules/@simplewebauthn/browser/esm/helpers/isValidDomain.js
 function Eo(e) {
 	return e === "localhost" || /^((xn--[a-z0-9-]+|[a-z0-9]+(-[a-z0-9]+)*)\.)+([a-z]{2,}|xn--[a-z0-9-]+)$/i.test(e);
 }
-// node_modules/@simplewebauthn/browser/esm/helpers/webAuthnError.js
+// ../../HAS-STATION/node_modules/@simplewebauthn/browser/esm/helpers/webAuthnError.js
 var L = class extends Error {
 	constructor({ message: e, code: t, cause: n, name: r }) {
 		super(e, { cause: n }), Object.defineProperty(this, "code", {
@@ -3735,7 +3735,7 @@ var L = class extends Error {
 		}), this.name = r ?? n.name, this.code = t;
 	}
 };
-// node_modules/@simplewebauthn/browser/esm/helpers/identifyRegistrationError.js
+// ../../HAS-STATION/node_modules/@simplewebauthn/browser/esm/helpers/identifyRegistrationError.js
 function Do({ error: e, options: t }) {
 	let { publicKey: n } = t;
 	if (!n) throw Error("options was missing required publicKey property");
@@ -3832,7 +3832,7 @@ var Oo = new class {
 function Ao(e) {
 	if (e && !(ko.indexOf(e) < 0)) return e;
 }
-// node_modules/@simplewebauthn/browser/esm/methods/startRegistration.js
+// ../../HAS-STATION/node_modules/@simplewebauthn/browser/esm/methods/startRegistration.js
 async function jo(e) {
 	!e.optionsJSON && e.challenge && (console.warn("startRegistration() was not called correctly. It will try to continue with the provided options, but this call should be refactored to use the expected call structure instead. See https://simplewebauthn.dev/docs/packages/browser#typeerror-cannot-read-properties-of-undefined-reading-challenge for more information."), e = { optionsJSON: e });
 	let { optionsJSON: t, useAutoRegister: n = !1 } = e;
@@ -3897,14 +3897,14 @@ async function jo(e) {
 function Mo(e, t) {
 	console.warn(`The browser extension that intercepted this WebAuthn API call incorrectly implemented ${e}. You should report this error to them.\n`, t);
 }
-// node_modules/@simplewebauthn/browser/esm/helpers/browserSupportsWebAuthnAutofill.js
+// ../../HAS-STATION/node_modules/@simplewebauthn/browser/esm/helpers/browserSupportsWebAuthnAutofill.js
 function No() {
 	if (!I()) return Po.stubThis(new Promise((e) => e(!1)));
 	let e = globalThis.PublicKeyCredential;
 	return e?.isConditionalMediationAvailable === void 0 ? Po.stubThis(new Promise((e) => e(!1))) : Po.stubThis(e.isConditionalMediationAvailable());
 }
 var Po = { stubThis: (e) => e };
-// node_modules/@simplewebauthn/browser/esm/helpers/identifyAuthenticationError.js
+// ../../HAS-STATION/node_modules/@simplewebauthn/browser/esm/helpers/identifyAuthenticationError.js
 function Fo({ error: e, options: t }) {
 	let { publicKey: n } = t;
 	if (!n) throw Error("options was missing required publicKey property");
@@ -3938,7 +3938,7 @@ function Fo({ error: e, options: t }) {
 	});
 	return e;
 }
-// node_modules/@simplewebauthn/browser/esm/methods/startAuthentication.js
+// ../../HAS-STATION/node_modules/@simplewebauthn/browser/esm/methods/startAuthentication.js
 async function Io(e) {
 	!e.optionsJSON && e.challenge && (console.warn("startAuthentication() was not called correctly. It will try to continue with the provided options, but this call should be refactored to use the expected call structure instead. See https://simplewebauthn.dev/docs/packages/browser#typeerror-cannot-read-properties-of-undefined-reading-challenge for more information."), e = { optionsJSON: e });
 	let { optionsJSON: t, useBrowserAutofill: n = !1, verifyBrowserAutofillInput: r = !0 } = e;
@@ -3981,7 +3981,7 @@ async function Io(e) {
 		authenticatorAttachment: Ao(s.authenticatorAttachment)
 	};
 }
-// src/portal-login.js
+// recovery-admin-row/src/portal-login.js
 async function Lo(e) {
 	let t = await fetch("/auth-api/resolve-login", {
 		method: "POST",
@@ -4104,6 +4104,14 @@ function cs() {
 	z("passkey-action").disabled = !I() || !(!K || Y.deviceEnrollment || Y.enrollmentApproved);
 }
 async function ls(e) {
+	if (e.passkeyOperation === "create" && (e.name === "NotAllowedError" || [
+		"PASSKEY_WAIT_TIMEOUT",
+		"PASSKEY_WAIT_CANCELLED",
+		"ERROR_CEREMONY_ABORTED"
+	].includes(e.code) || e.cause?.name === "NotAllowedError")) {
+		X("Passkey creation was cancelled or timed out. " + (/GSA\//i.test(navigator.userAgent || "") ? "Open HAS-Station directly in Safari, sign in with your email and password, then create the passkey again." : "Try again and allow your device’s passkey prompt. On iPhone, check your password and passkey provider settings."), !0);
+		return;
+	}
 	if (e.code === "PASSKEY_WAIT_TIMEOUT" || e.code === "PASSKEY_WAIT_CANCELLED") {
 		X(e.code === "PASSKEY_WAIT_TIMEOUT" ? "Your device did not finish the passkey request. Try again, or choose another sign-in method." : "Passkey request cancelled. Try again, or choose another sign-in method.", !0);
 		return;
@@ -4173,7 +4181,13 @@ async function ps(e, t = !1, n = !1, r = !1) {
 		...a.options.authenticatorSelection,
 		authenticatorAttachment: "cross-platform"
 	}, a.options.hints = n ? ["security-key"] : ["hybrid", "security-key"]);
-	let o = t ? 12e4 : 6e4, s = R ? await fs(a.options, o) : await qo(() => jo({ optionsJSON: a.options }), o), c = await $(i + "/verify", {
+	let o = t ? 12e4 : 6e4, s;
+	try {
+		s = R ? await fs(a.options, o) : await qo(() => jo({ optionsJSON: a.options }), o);
+	} catch (e) {
+		throw e.passkeyOperation = "create", e;
+	}
+	let c = await $(i + "/verify", {
 		requestId: a.requestId,
 		response: s,
 		name: e

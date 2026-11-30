@@ -2,3 +2,7 @@
 
 .request-page .request-type-picker:not([hidden]){display:block!important}.request-manager .account-recovery-report,.account-recovery-report{width:100%;max-width:none;grid-column:1/-1;box-sizing:border-box}
 #uniform-content>.account-recovery-report{margin-top:28px}
+
+.recovery-admin-status{margin:24px 0;padding:18px 0;border-top:1px solid #dce6f2;border-bottom:1px solid #dce6f2;min-width:0}.recovery-admin-status h3{margin:0 0 12px}.recovery-account-match,.recovery-admin-status>p{font-size:12px;line-height:1.6;color:#6d819d}.recovery-admin-table{width:100%;overflow-x:auto;border:1px solid #d7e5f5;border-radius:12px}.recovery-admin-table table{width:100%;min-width:1220px;border-collapse:collapse;color:#25476f;font-size:11px}.recovery-admin-table th,.recovery-admin-table td{text-align:left;padding:12px 10px;border-bottom:1px solid #d7e5f5;white-space:nowrap}.recovery-admin-table th{background:#e4efff;font-weight:600}.recovery-admin-table tbody tr:last-child td{border-bottom:0}.recovery-admin-table [data-login-support]{border:0;background:none;padding:0;color:#1263c4;font:inherit;cursor:pointer}.recovery-admin-login-support{margin-top:18px}
+
+.recovery-review-actions [data-close]{background:#edf4ff;color:#315f9a}@media(max-width:600px){.recovery-review-actions{flex-wrap:wrap}.recovery-review-actions [data-close]{flex-basis:100%}}

@@ -47,8 +47,24 @@ export function createRecoveryStore({ db, now = Date.now, isAdmin }) {
   const all = () => db.prepare('SELECT data FROM account_recovery_requests').all().map(row => JSON.parse(row.data));
   const queue = (record, kind, suffix = kind) => db.prepare("INSERT OR IGNORE INTO account_recovery_mail(id,request_id,kind,status) VALUES(?,?,?,'pending')").run(record.id + '-' + suffix, record.id, kind);
   const checkAdmin = user => { if (!user || user.previewEmployeeId || !isAdmin(user)) fail('Only the system administrator can review account recovery requests.', 403); };
-  const view = (record, user, profile) => ({ ...record, viewerId: profile?.id || user.uid, canReview: record.passkeyReset?.state==='awaiting-confirmation' ? false : record.rebuild?.state === 'failed' || record.status === 'pending' && record.automation?.status !== 'checking' && !record.rebuild?.oldDeleted, canRetryRebuild: record.rebuild?.state==='failed'&&(!record.rebuild.automatic||(record.rebuild.oldDeleted||record.rebuild.deletionStartedAt)), canDelete: false, canComplete: false, needsRevision: false, canRetryEmailSync: record.emailChange?.state === 'awaiting-verification' && record.emailChange.sync?.status === 'failed', canResendVerification: record.emailChange?.state === 'awaiting-verification' && !record.emailChange.verificationConfirmedAt });
+  const canClose=record=>record.status==='pending'&&record.automation?.status!=='checking'&&!record.rebuild&&!record.emailChange&&!record.passkeyReset;
+  const view = (record, user, profile) => ({ ...record, viewerId: profile?.id || user.uid, canReview: record.passkeyReset?.state==='awaiting-confirmation' ? false : record.rebuild?.state === 'failed' || record.status === 'pending' && record.automation?.status !== 'checking' && !record.rebuild?.oldDeleted, canRetryRebuild: record.rebuild?.state==='failed'&&(!record.rebuild.automatic||(record.rebuild.oldDeleted||record.rebuild.deletionStartedAt)), canClose:canClose(record),canReopen:record.status==='completed'&&!!record.closure,canDelete: false, canComplete: false, needsRevision: false, canRetryEmailSync: record.emailChange?.state === 'awaiting-verification' && record.emailChange.sync?.status === 'failed', canResendVerification: record.emailChange?.state === 'awaiting-verification' && !record.emailChange.verificationConfirmedAt });
   return { db, get, all, put, queue, checkAdmin,
+    reopen:db.transaction((user,id,body,profile)=>{
+      checkAdmin(user);const record=get(id);
+      if(body.revision!==record.revision||record.status!=='completed'||!record.closure)fail('Only a manually closed case can be reopened. Refresh its current status.',409);
+      const at=new Date(now()).toISOString();record.status='pending';delete record.closure;record.revision++;record.updatedAt=at;
+      record.automation={status:'manual',reason:'Case reopened for administrator review.',at};
+      record.history.push({employeeId:profile?.id||user.uid,actorUid:user.uid,name:profile?.name||user.email,position:'System Admin',action:'reopen',label:'Case reopened',note:'Reopened for further review.',at});put(record);return view(record,user,profile);
+    }),
+    close:db.transaction((user,id,body,profile)=>{
+      checkAdmin(user);const record=get(id);
+      if(body.revision!==record.revision||!canClose(record))fail('This case changed or has a recovery operation in progress. Refresh before closing.',409);
+      const note=String(body.note||'').trim();if(note.length<10||note.length>2000||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(note))fail('Enter a closure note (10–2,000 characters).');
+      const at=new Date(now()).toISOString(),event={employeeId:profile?.id||user.uid,actorUid:user.uid,name:profile?.name||user.email,position:'System Admin',action:'close',note,at};
+      record.status='completed';record.closure={at,note,actorUid:user.uid};record.revision++;record.updatedAt=at;record.approvals.push(event);record.history.push({...event,label:'Case closed · handled separately'});put(record);
+      return view(record,user,profile);
+    }),
     autoApprove: db.transaction((id, rebuild) => {
       const record=get(id);if(record.status!=='pending'||record.automation?.status!=='checking'||rebuild.automatic!==true)fail('The recovery request changed.',409);
       const at=new Date(now()).toISOString();record.status='approved';record.rebuild=rebuild;record.identityVerification='system-verified';record.automation={status:'verified',at};record.revision++;record.updatedAt=at;
@@ -132,6 +148,8 @@ export function registerRecoveryReview(app, { store, authenticate, profiles, emp
   app.get('/account-recovery-api',handler((req,user)=>store.list(user,profile(user))));
   app.get('/account-recovery-api/:id',handler((req,user)=>store.read(user,req.params.id,profile(user))));
   app.get('/account-recovery-api/:id/targets',handler((req,user)=>{store.read(user,req.params.id,profile(user));return {employees:targets().map(row=>({id:row.id,name:row.name,eid:row.code,station:row.station,account:row.account,email:row.loginId}))};}));
+  app.post('/account-recovery-api/:id/close',handler((req,user)=>{passkeys.recentPasskey(user,readToken(req));return store.close(user,req.params.id,req.body||{},profile(user));}));
+  app.post('/account-recovery-api/:id/reopen',handler((req,user)=>{passkeys.recentPasskey(user,readToken(req));return store.reopen(user,req.params.id,req.body||{},profile(user));}));
   app.post('/account-recovery-api/:id/decision',handler(async(req,user)=>{
     passkeys.recentPasskey(user,readToken(req));
     const body=req.body||{},record=store.read(user,req.params.id,profile(user));let emailChange,rebuild;
