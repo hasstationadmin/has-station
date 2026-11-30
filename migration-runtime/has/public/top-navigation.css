@@ -101,3 +101,6 @@ nav a[href^="/has-checklist"],.shortcuts a[href^="/has-checklist"],#home-emergen
 
 /* This QA role uses Flight Schedule on Home and has no Admin entry. */
 html[data-qa-home-role] :is([data-top-admin],[data-department="hr"],#profile-admin-nav,[data-mobile-module="admin"],a[href="/admin"],a[href^="/admin#"],a[href^="/admin?"],a[href="/hr"]){display:none!important}
+
+/* Safety Advocate does not have a Report navigation entry, including role preview. */
+html[data-safety-report-hidden] :is([data-top-report],a[href^="/has-report"],a[href^="/has/has-report"]){display:none!important}
