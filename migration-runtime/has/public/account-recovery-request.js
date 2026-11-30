@@ -27,6 +27,11 @@
       finally { busy = false; buttons.forEach(button=>button.disabled=false); }
     }
     const review = host.querySelector('form');
+    const employeeSelect = review?.querySelector('select[name="employeeId"]');
+    if (employeeSelect) window.createSearchableSelect(employeeSelect, {
+      placeholder: 'Search name, employee ID, email, station or account',
+      noMatches: 'No matching employee accounts', emptyPlaceholder: true, matchTokens: true
+    });
     function decide(action) {
       const data=Object.fromEntries(new FormData(review));data.identityVerified=review.elements.identityVerified.checked;data.recreateConfirmed=review.elements.recreateConfirmed?.checked===true;
       if (String(data.note||'').trim().length < 10) { host.querySelector('.recovery-review-feedback').textContent='Enter a response or resolution note (at least 10 characters).'; return; }
