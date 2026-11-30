@@ -34,7 +34,7 @@
  async function connect(){
   if(stopped||connecting||!canViewFlights)return;connecting=true;const run=++version;controller=new AbortController();
   try{
-   const response=await fetch(apiBase()+'/has-pbb-api/dashboard/qa-flight-schedule/events',{headers:await requestHeaders(),signal:controller.signal,cache:'no-store'});
+   const response=await fetch(apiBase()+'/has-pbb-api/dashboard/'+(embedded?'home-flight-schedule':'qa-flight-schedule')+'/events',{headers:await requestHeaders(),signal:controller.signal,cache:'no-store'});
    if(!response.ok){if(response.status===401||response.status===403){clearSchedule();canViewFlights=false;if(nav)nav.hidden=true;$('qa-flight-status').textContent='Flight Schedule access is unavailable.';return;}throw Error('Background connection unavailable.');}
    const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';retryDelay=1000;
    while(!stopped&&run===version){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true}).replace(/\r/g,'');let end;
@@ -55,7 +55,9 @@
   async function showHome(detail=window.workspaceProfile){
    const profile=window.hasPreviewProfile||detail?.profile,user=detail?.user;
    const role=String(profile?.position||'').trim().toLowerCase();
-   const allowed=role==='quality assurance manager & project coordinator';
+   const manager=['regional manager','general manager','interim general manager'].includes(role);
+   const allowed=manager||role==='quality assurance manager & project coordinator';
+   const eyebrow=$('qa-flight-view').querySelector('.eyebrow');if(eyebrow)eyebrow.textContent=manager?'STATION OPERATIONS':'QUALITY ASSURANCE';
    const key=JSON.stringify([user?.uid,detail?.profile?.id,role,window.workspaceHeaders?.()]);
    if(key===homeKey)return;homeKey=key;const run=++homeVersion;homeUser=user;
    stopped=true;version++;clearTimeout(retryTimer);controller?.abort();canViewFlights=false;clearSchedule();switchView(false);
@@ -63,7 +65,7 @@
    try{
     const response=await fetch(apiBase()+'/has-pbb-api/dashboard/qa-access',{headers:await requestHeaders(),cache:'no-store'});
     if(run!==homeVersion)return;if(!response.ok)return;const access=await response.json();if(run!==homeVersion)return;
-    canViewFlights=access.canViewFlightSchedule===true;stopped=false;switchView(true);
+    canViewFlights=access.canViewHomeFlightSchedule===true;stopped=false;switchView(true);
     if(canViewFlights){$('qa-flight-status').textContent='Loading flight schedule…';connect();}
    }catch{if(run===homeVersion)$('qa-flight-status').textContent='Flight Schedule could not be loaded. Refresh to retry.';homeKey='';}
   }

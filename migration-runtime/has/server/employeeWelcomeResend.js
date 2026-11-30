@@ -1,7 +1,7 @@
 const crypto=require('node:crypto');
 async function sendWelcome({directory,email,name}){
  const origin='https://has-station.com',settings={url:origin+'/has-login.html'};
- const reset=await require('firebase-admin/auth').getAuth().generatePasswordResetLink(email,settings);
+ const reset=require('./passwordSetupLink').passwordSetupLink(await require('firebase-admin/auth').getAuth().generatePasswordResetLink(email,settings),origin);
  const nativeVerification=await directory.verificationLink(email,{url:origin+'/verify-email.html'});
  const verification=require('./accountSetupLink').accountSetupLink(nativeVerification,reset,origin);
  const body=`Welcome to HAS-Station.\n\nLogin email: ${email}\n\n1. Verify your email using the Verify email button. Complete verification to open password setup directly.\n2. Set your password using this link: ${reset}\n3. Open ${origin}/has-login.html and sign in with your new password.\n4. On your first sign-in, create a passkey using Face ID, fingerprint, Windows Hello, device PIN, or a security key on a device you control.\n5. Complete passkey verification to enter HAS-Station. If you already have a passkey, use it to continue. Resetting your password does not replace passkey verification.\n\nCan't Login ? ${origin}/cant-login`;

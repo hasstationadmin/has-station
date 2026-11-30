@@ -9,7 +9,7 @@ export function createEmailVerificationFlow({firebase,apiKey,authDomain,origin='
  }
  // Checking a code (resetPassword without newPassword) does not consume it.
  const inspect=async(oobCode,type)=>{try{const data=await action('resetPassword',{oobCode});return data.requestType===type&&data.email?data:null;}catch(error){if(error.status===400)return null;throw error;}};
- const setupUrl=passwordCode=>{const url=new URL('https://'+authDomain+'/__/auth/action');url.search=new URLSearchParams({apiKey,mode:'resetPassword',oobCode:passwordCode,continueUrl:origin+'/has-login.html',lang:'en'}).toString();return url.href;};
+ const setupUrl=passwordCode=>origin+'/reset-password.html#'+new URLSearchParams({oobCode:passwordCode}).toString();
  return async body=>{
   const passwordCode=code(body.passwordCode),verificationCode=code(body.verificationCode);
   // The password link expires much sooner than the verification link, and most people open the

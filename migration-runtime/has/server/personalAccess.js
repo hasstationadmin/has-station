@@ -101,6 +101,7 @@ function createPersonalAccess({employees,now=()=>new Date()}){
   if(!byKey.has(key))return false;if(byKey.get(key).ownerOnly)return require('./serverOwners').isOwner(employee?.loginId)?undefined:false;if(!employee?.id)return undefined;
   const state=snapshot||snapshotFor(employee),{original,saved,defaults}=state;
   const inherited=stationScopes(original);
+  if(inherited!==null&&key==='admin.access'&&['Regional Manager','General Manager','Interim General Manager'].includes(positions.normalize(original.position))&&!saved)return roleDefault(original,key)&&!original.accountDisabled&&!original.accountStatusPending&&inherited.some(value=>groups.same(value,scope));
   if(inherited!==null&&stationReadFeatures.has(key))return (positions.normalize(original.position)!=='Safety Advocate'||roleDefault(original,key))&&!original.accountDisabled&&!original.accountStatusPending&&inherited.some(value=>groups.same(value,scope)||!scope?.account&&groups.normalize(value.station)===groups.normalize(scope?.station));
   if(!saved&&!defaults)return undefined;
   if(!original||original.accountDisabled||original.accountStatusPending)return false;

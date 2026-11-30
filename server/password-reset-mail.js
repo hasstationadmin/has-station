@@ -4,7 +4,7 @@ export function createPasswordResetMailer({firebase,getClient=()=>require('../mi
  return async email=>{
   const user=await firebase.getUserByEmail(email);
   if(user.disabled)throw Error('Account unavailable');
-  const link=await firebase.generatePasswordResetLink(user.email,{url:origin+'/has-login.html'});
+  const link=require('../migration-runtime/has/server/passwordSetupLink').passwordSetupLink(await firebase.generatePasswordResetLink(user.email,{url:origin+'/has-login.html'}),origin);
   const {gmail,userId,sender}=getClient();
   const text=`A password reset was requested for your HAS-Station account.\n\nUse this link to choose a new password:\n${link}\n\nIf you did not request this, ignore this email. Your password has not changed.\n\nHAS-Station`;
   const raw=[`From: HAS-Station <${sender}>`,`To: ${user.email}`,'Subject: Reset your HAS-Station password','MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',Buffer.from(text).toString('base64')].join('\r\n');
