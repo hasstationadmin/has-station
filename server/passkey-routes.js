@@ -70,10 +70,9 @@ export function passkeyRoutes({ primaryAuthenticate, store, origin, issueLoginTo
   router.post('/authenticate/options', handle(req => store.authenticationOptions(req.loginUser, req.passkeyFlow)));
   router.post('/authenticate/verify', handle(req => store.authenticate(req.loginUser, req.passkeyFlow, req.body || {})));
   router.post(['/totp/enroll','/totp/confirm','/totp/verify','/totp/reset'], (_req,res) => res.status(410).json({ error: 'Authenticator has been retired. Sign in with a passkey or complete first-time passkey setup.', code: 'AUTHENTICATOR_RETIRED' }));
-  router.post('/recovery', handle(req => store.recover(req.loginUser, req.body?.code)));
+  router.post(['/recovery','/recovery/rotate','/recovery/confirm'], (_req,res) => res.status(410).json({ error: 'Recovery codes are no longer supported. Contact your administrator for an identity check and security reset.', code: 'RECOVERY_CODES_RETIRED' }));
   router.get('/credentials', handle(req => store.list(req.loginUser, passkeyToken(req))));
   router.post('/credentials/remove', handle(req => { store.remove(req.loginUser, passkeyToken(req), req.body?.id); return { ok: true }; }));
-  router.post('/recovery/rotate', handle(req => ({ recoveryCodes: store.rotateRecovery(req.loginUser, passkeyToken(req)) })));
   router.post('/logout', (req, res) => { store.logout(passkeyToken(req)); res.clearCookie(cookieName, cookieOptions); res.clearCookie(flowName, cookieOptions); res.json({ ok: true }); });
   return router;
 }

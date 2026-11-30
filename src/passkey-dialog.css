@@ -1,0 +1,12 @@
+#passkey-confirm-dialog{box-sizing:border-box;width:calc(100% - 40px);max-width:370px;margin:auto;padding:28px 24px 22px;border:1px solid rgba(255,255,255,.8);border-radius:26px;background:#f8fbff;color:#102f50;box-shadow:0 24px 90px #05294c38;text-align:center;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-height:calc(100dvh - 40px);overflow:auto}
+#passkey-confirm-dialog::backdrop{background:rgba(12,35,62,.4);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+#passkey-confirm-dialog .passkey-dialog-icon{display:grid;place-items:center;width:62px;height:62px;margin:0 auto 17px;border-radius:20px;background:#e4effe;color:#1764b4}
+#passkey-confirm-dialog svg{width:34px;height:34px}
+#passkey-confirm-dialog h2{margin:0 0 10px;font-size:23px;line-height:1.25;letter-spacing:-.5px;font-weight:750;color:#102f50}
+#passkey-confirm-dialog p{margin:0 0 24px;font-size:15px;line-height:1.6;color:#587087;text-align:center}
+#passkey-confirm-dialog .passkey-dialog-actions{display:flex;flex-direction:column;gap:9px}
+#passkey-confirm-dialog button{appearance:none;-webkit-appearance:none;box-sizing:border-box;display:block;width:100%;min-height:49px;margin:0;padding:13px 16px;border:0;border-radius:14px;font:600 16px/1.35 system-ui,-apple-system,sans-serif;text-align:center;cursor:pointer;box-shadow:none}
+#passkey-confirm-dialog button.passkey-dialog-continue{background:#1464b8;color:white;box-shadow:0 5px 14px #1464b822}
+#passkey-confirm-dialog button.passkey-dialog-cancel{background:#eaf0f7;color:#45617c}
+#passkey-confirm-dialog button:focus-visible{outline:3px solid #62a5eb;outline-offset:3px}
+#passkey-confirm-dialog button[hidden]{display:none}

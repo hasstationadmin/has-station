@@ -1,0 +1,6 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {runPasskeyCeremony} from '../src/passkey-ceremony.js';
+test('hung authenticator times out even if abort does not settle it',async()=>{let aborted=0,button;await assert.rejects(runPasskeyCeremony(()=>new Promise(()=>{}),{timeoutMs:5,abort:()=>aborted++,onCancel:x=>button=x}),{code:'PASSKEY_WAIT_TIMEOUT'});assert.equal(aborted,1);assert.equal(button,null);});
+test('cancel ignores late device completion and permits a fresh attempt',async()=>{let cancel,resolve,verified=0;const request=runPasskeyCeremony(()=>new Promise(r=>resolve=r),{abort(){},onCancel:x=>{if(x)cancel=x;}}).then(()=>verified++);await Promise.resolve();cancel();await assert.rejects(request,{code:'PASSKEY_WAIT_CANCELLED'});resolve('late');await Promise.resolve();assert.equal(verified,0);assert.equal(await runPasskeyCeremony(()=>Promise.resolve('new'),{abort(){},onCancel(){}}),'new');});
+test('normal completion and device errors clear cancellation control',async()=>{let button;assert.equal(await runPasskeyCeremony(()=>Promise.resolve('ok'),{abort(){throw Error('unexpected abort');},onCancel:x=>button=x}),'ok');assert.equal(button,null);await assert.rejects(runPasskeyCeremony(()=>Promise.reject(Error('device failed')),{abort(){},onCancel:x=>button=x}),/device failed/);assert.equal(button,null);});

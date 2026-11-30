@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {parseHTML} from 'linkedom';
+import {createEmailVerificationFlow} from '../server/email-verification-flow.js';
+function fixture(verified=false){
+ const calls=[],user={email:'employee@example.test',emailVerified:verified},resolve=createEmailVerificationFlow({firebase:{getUserByEmail:async()=>user},apiKey:'public-key',authDomain:'has-station.firebaseapp.com',request:async(url,options)=>{
+  const body=JSON.parse(options.body);calls.push({url,body});
+  if(body.oobCode==='expired')return {ok:false,json:async()=>({error:{message:'EXPIRED_OOB_CODE'}})};
+  if(url.includes('accounts:update')){user.emailVerified=true;return {ok:true,json:async()=>({email:user.email})};}
+  return {ok:true,json:async()=>({requestType:body.oobCode==='reset'?'PASSWORD_RESET':'VERIFY_EMAIL',email:body.oobCode==='other'?'other@example.test':user.email})};
+ }});return {calls,user,resolve};
+}
+test('first verification requires confirmation and then returns password setup directly',async()=>{
+ const f=fixture();assert.deepEqual(await f.resolve({passwordCode:'reset',verificationCode:'verify'}),{verified:false});
+ const result=await f.resolve({passwordCode:'reset',verificationCode:'verify',complete:true});assert(result.verified);
+ const url=new URL(result.passwordSetupUrl);assert.equal(url.searchParams.get('mode'),'resetPassword');assert.equal(url.searchParams.get('oobCode'),'reset');assert.equal(url.searchParams.get('continueUrl'),'https://has-station.com/has-login.html');
+});
+test('already verified email skips the consumed verification code and goes straight to password setup',async()=>{
+ const f=fixture(true),result=await f.resolve({passwordCode:'reset',verificationCode:'expired'});
+ assert(result.verified);assert.equal(f.calls.length,1);assert.equal(f.calls[0].body.oobCode,'reset');
+});
+test('expired password code and mismatched email codes do not verify the email',async()=>{
+ const f=fixture();await assert.rejects(f.resolve({passwordCode:'expired',verificationCode:'verify',complete:true}),{status:400});
+ await assert.rejects(f.resolve({passwordCode:'reset',verificationCode:'other',complete:true}),{status:400});assert.equal(f.user.emailVerified,false);assert(!f.calls.some(call=>call.url.includes('accounts:update')));
+});
+for(const alreadyVerified of [false,true])test('verification page '+(alreadyVerified?'redirects immediately when verified':'goes to password setup after Complete verification'),async()=>{
+ const {document}=parseHTML(fs.readFileSync(new URL('../migration-runtime/has/public/verify-email.html',import.meta.url),'utf8')),destinations=[];let complete=alreadyVerified;
+ const hash='#'+new URLSearchParams({verification:'https://example.test/?oobCode=verify',setup:'https://example.test/?oobCode=reset'});
+ vm.runInNewContext(fs.readFileSync(new URL('../migration-runtime/has/public/verify-email.js',import.meta.url),'utf8'),{document,URL,URLSearchParams,AbortSignal,location:{hash,replace:url=>destinations.push(url)},fetch:async(_,options)=>{if(JSON.parse(options.body).complete)complete=true;return {ok:true,json:async()=>complete?{verified:true,passwordSetupUrl:'https://has-station.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=reset'}:{verified:false}};}});
+ await new Promise(resolve=>setImmediate(resolve));
+ if(!alreadyVerified){assert.equal(destinations.length,0);assert.equal(document.getElementById('complete-verification').hidden,false);await document.getElementById('complete-verification').onclick();}
+ assert.equal(destinations.length,1);assert.equal(new URL(destinations[0]).searchParams.get('mode'),'resetPassword');
+});

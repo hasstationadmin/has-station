@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#eaf2ff">
+  <title>Can't Login · HAS-Station</title>
+  <link rel="icon" type="image/png" href="/assets/station-icons/has-station-fullbleed-v3-32.png">
+  <link rel="stylesheet" href="/cant-login.css?v=20261130-aligned-fields-v4">
+  <script src="/cant-login.js?v=20261130-help-v1" defer></script>
+</head>
+<body>
+  <header class="page-header"><a href="/has-login.html" aria-label="Back to sign in"><img src="/assets/home-hallmark-transparent-v1.png" alt="Hallmark Aviation Services"></a><span>EMPLOYEE SUPPORT</span></header>
+  <main>
+    <a class="back-link" href="/has-login.html"><span aria-hidden="true">←</span> Back to sign in</a>
+    <section class="request-card" aria-labelledby="page-title">
+      <div class="request-heading"><span class="support-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 12H2v7h4v-7Zm16 0h2v7h-4v-7Zm0 7c0 3-3 3-6 3"/></svg></span><div><span class="eyebrow">LOGIN ASSISTANCE</span><h1 id="page-title">Can't Login</h1></div></div>
+      <p class="intro" id="issue-intro">Select the issue you're experiencing with your account.</p>
+      <fieldset id="issue-picker" class="issue-picker"><legend class="sr-only">What do you need help with?</legend>
+        <label><input type="radio" name="issue" value="password" checked><span><strong>I forgot my password</strong><small>Reset your password via email.</small></span></label>
+        <label><input type="radio" name="issue" value="change-password"><span><strong>Set or change my password</strong><small>Create or change your password using an email link.</small></span></label>
+        <label><input type="radio" name="issue" value="welcome"><span><strong>I haven't received my Welcome Email</strong><small>Check your account and resend the Welcome Email.</small></span></label>
+        <label><input type="radio" name="issue" value="verification-expired"><span><strong>My email verification link has expired</strong><small>Resend a fresh verification link first.</small></span></label>
+        <label><input type="radio" name="issue" value="lost-passkey"><span><strong>I lost my passkey</strong><small>Verify your employee details and registered email to reset passkeys.</small></span></label>
+        <label><input type="radio" name="issue" value="email-access"><span><strong>I can't access my registered email</strong><small>Request help with your email address.</small></span></label>
+        <label id="passkey-rebuild-option" hidden><input type="radio" name="issue" value="passkey-rebuild"><span><strong>Passkey recovery failed — recreate my login</strong><small>Administrator identity verification is required. Employee profile retained.</small></span></label>
+        <label><input type="radio" name="issue" value="other"><span><strong>I'm having another issue</strong><small>Contact your administrator for assistance.</small></span></label>
+      </fieldset>
+      <form id="password-reset-form" class="issue-detail">
+        <h2 id="email-action-title">Reset your password</h2><p class="detail-description" id="email-action-description">Enter your registered email address to request a password reset link.</p>
+        <label>Registered email address<input name="email" id="reset-email" type="email" autocomplete="email" maxlength="254" required placeholder="Email address"></label>
+        <p id="reset-status" class="form-status" role="status" aria-live="polite"></p>
+        <button type="button" class="request-assistance-link" id="use-forgot-password" hidden>Forgot password? Send a reset link</button>
+        <button type="submit" id="send-reset">Send reset link <span aria-hidden="true">→</span></button>
+        <button type="button" class="request-assistance-link" id="request-manual-help">Still need help? Request administrator assistance</button>
+      </form>
+      <form id="login-help-form" class="issue-detail" hidden>
+        <h2>Account Recovery Request</h2><p class="detail-description" id="request-description">Provide your details below. An administrator will verify your identity, review your request and follow up by email.</p>
+        <div class="fields">
+          <label>Email<span>Use an email address you can check.</span><input name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com"></label>
+          <label>Full name<input name="fullName" autocomplete="name" minlength="2" maxlength="120" required placeholder="Full name"></label>
+          <label>Station<input name="station" autocomplete="off" minlength="2" maxlength="80" required placeholder="e.g. LAX" autocapitalize="characters"></label>
+          <label>Account<input name="account" autocomplete="off" maxlength="100" required placeholder="e.g. MU"></label>
+          <label class="wide">EID<input name="eid" autocomplete="off" maxlength="40" required placeholder="Your employee ID"></label>
+          <label class="wide" id="registered-email-field" hidden>Registered email address (if known)<input name="registeredEmail" type="email" autocomplete="off" maxlength="254" placeholder="The email linked to your account"></label>
+          <label class="wide" id="reason-field">Why can't you log in?<span>Describe the issue and any error message. Please do not include your password.</span><textarea name="reason" minlength="10" maxlength="3000" rows="5" required placeholder="Tell us what happens when you try to sign in…"></textarea></label>
+        </div>
+        <p id="form-status" class="form-status" role="status" aria-live="polite"></p>
+        <div class="form-footer"><p>We'll follow up by email.<br>Please check your inbox and spam folder.</p><button type="submit" id="send-request">Submit request <span aria-hidden="true">→</span></button></div>
+      </form>
+      <section id="request-success" tabindex="-1" hidden aria-labelledby="success-title"><span class="success-check" aria-hidden="true">✓</span><h2 id="success-title">Request submitted</h2><p id="request-success-message">Your Account Recovery Request is saved. We will check your details and email you with the next steps.</p><p><strong>Please keep an eye on your email.</strong><br>Check your inbox and spam folder for a reply.</p><p id="request-reference"></p><button id="request-passkey-rebuild" class="request-assistance-link" type="button" hidden>Passkey recovery did not work? Request login recreation</button><a class="return-button" href="/has-login.html">Back to sign in</a></section>
+      <section id="reset-success" tabindex="-1" hidden aria-labelledby="reset-success-title"><span class="success-check" aria-hidden="true">✓</span><h2 id="reset-success-title">Check your email</h2><p id="email-success-message">If this email address is registered, check your inbox and spam folder for a password reset link.</p><a class="return-button" href="/has-login.html">Back to sign in</a><button type="button" class="request-assistance-link" id="success-manual-help">Still need help? Request administrator assistance</button></section>
+      <section id="passkey-confirmation" hidden tabindex="-1" aria-labelledby="passkey-confirm-title"><h2 id="passkey-confirm-title">Reset your passkeys</h2><p>Confirm to remove your old passkeys and sign out existing sessions. Then sign in with your existing password and create a new passkey.</p><button id="confirm-passkey-reset" type="button">Reset passkeys</button><button id="confirm-passkey-rebuild" class="request-assistance-link" type="button">Still unable to sign in? Request login recreation</button><p id="passkey-confirm-status" class="form-status" role="status" aria-live="polite"></p><a id="passkey-reset-signin" class="return-button" href="/has-login.html" hidden>Sign in &amp; create a new passkey</a></section>
+    </section>
+    <p class="page-note">Hallmark Aviation Services <span>Providing Peace of Mind.</span></p>
+  </main>
+</body>
+</html>

@@ -27,7 +27,7 @@ login = login.replace(/<meta\b[^>]*(?:property="og:(?:title|site_name|image|url|
 login = login.replace('</head>', '<meta property="og:title" content="HAS-Station Sign in"><meta property="og:site_name" content="HAS-Station"><meta property="og:type" content="website"><meta property="og:url" content="https://has-station.com/has-login.html"><meta property="og:image" content="https://has-station.com/assets/station-icons/has-station-transparent-v2-512.png"><meta name="twitter:title" content="HAS-Station Sign in"></head>');
 login = login.replace(/<link[^>]*href="\/station-assets\/login\.css(?:\?[^" ]*)?"[^>]*>/g, '').replace(/<script[^>]*src="\/station-assets\/login\.js(?:\?[^" ]*)?"[^>]*><\/script>/g, '');
 login = login.replace(/<script[^>]*src="(?:https:\/\/www\.gstatic\.com\/firebasejs\/[^" ]+|\/__\/firebase\/init\.js|\/has-login\.js[^" ]*)"[^>]*><\/script>/g, '');
-login = login.replace('</head>', '<link rel="stylesheet" href="/station-assets/login.css?v=20261112-recovery-create"><script type="module" src="/station-assets/login.js?v=20261112-recovery-create"></script></head>');
+login = login.replace('</head>', '<link rel="stylesheet" href="/station-assets/login.css?v=20261130-verify-password-v1"><script type="module" src="/station-assets/login.js?v=20261130-verify-password-v1"></script></head>');
 fs.writeFileSync(path.join(pub, 'has-login.html'), login);
 fs.writeFileSync(path.join(pub, 'has-network.js'), 'window.MU_API_BASE=location.origin;\n');
 fs.writeFileSync(path.join(pub, 'station-runtime.js'), `(() => {
@@ -38,7 +38,7 @@ function clean(){document.querySelectorAll('a[href]').forEach(a=>{if(a.matches('
 document.addEventListener('DOMContentLoaded',()=>{clean();new MutationObserver(clean).observe(document.body,{childList:true,subtree:true});});
 })();`);
 fs.appendFileSync(path.join(pub, 'station-runtime.js'), "\ndocument.addEventListener('DOMContentLoaded',()=>{const css=document.createElement('link');css.rel='stylesheet';css.href='/mobile-navigation.css?v=20261109-global-v1';document.head.append(css);const script=document.createElement('script');script.src='/mobile-navigation.js?v=20261109-global-v1';document.head.append(script);});\n");
-fs.appendFileSync(path.join(pub, 'station-runtime.js'), "\n(() => {const script=document.createElement('script');script.src='/session-activity.js?v=20261112-recovery-create';script.dataset.hasSessionPolicy='1';document.head.append(script);})();\n");
+fs.appendFileSync(path.join(pub, 'station-runtime.js'), "\n(() => {const script=document.createElement('script');script.src='/session-activity.js?v=20261130-verify-password-v1';script.dataset.hasSessionPolicy='1';document.head.append(script);})();\n");
 for (const file of walk(pub).filter(file => file.endsWith('.html') && !file.endsWith('has-login.html'))) {
   let text = fs.readFileSync(file, 'utf8');
   if (!text.includes('/station-runtime.js')) text = text.replace(/<head>/i, '<head><script src="/station-runtime.js"></script><style>[data-briefing-nav],[data-schedule-nav],a[href="/read-sign"],a[href="/briefing"],a[href="/schedule"]{display:none!important}</style>');

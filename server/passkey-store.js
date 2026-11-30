@@ -36,6 +36,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
   }
   // Old sessions have no defensible activity/factor history. Reauthenticate once.
   db.prepare('DELETE FROM passkey_sessions WHERE last_activity=0 OR verified_at=0').run();
+  db.prepare("DELETE FROM passkey_sessions WHERE kind='recovery'").run();
   const mailEvents = new Set(['passkey_registered','passkey_removed','recovery_codes_rotated','recovery_code_used','recovery_completed','enrollment_authorized','authenticator_retired','sessions_revoked']);
   const writeAudit = db.transaction((uid, action, actor = uid) => {
     db.prepare('INSERT INTO passkey_audit(uid,action,actor,at) VALUES(?,?,?,?)').run(uid, action, actor, now());
@@ -67,7 +68,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
     const row = db.prepare('SELECT * FROM passkey_attempts WHERE uid=?').get(user.uid);
     if (row && row.started + 300000 > now() && row.failures >= 5) reject('Too many attempts. Wait five minutes before trying again.', 429, 'PASSKEY_RATE_LIMIT');
   }
-  function failed(user, message = 'Verification failed. Try your passkey again or use a recovery code.', code = 'PASSKEY_ERROR') {
+  function failed(user, message = 'Verification failed. Try your passkey again or contact your administrator for a security reset.', code = 'PASSKEY_ERROR') {
     db.prepare(`INSERT INTO passkey_attempts VALUES(?,1,?) ON CONFLICT(uid) DO UPDATE SET failures=CASE WHEN started+300000<=excluded.started THEN 1 ELSE failures+1 END,started=CASE WHEN started+300000<=excluded.started THEN excluded.started ELSE started END`).run(user.uid, now());
     audit(user.uid, 'verification_failed');
     reject(message, 401, code);
@@ -85,25 +86,18 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
   function recentFactor(user, token) {
     const row = session(user, token);
     if (!row || !['full','passwordless'].includes(row.kind) || row.verified_at + 300000 <= now()) reject('Verify your passkey again before adding a credential.', 401, 'PASSKEY_REAUTH_REQUIRED');
-    if (credentials(user.uid).length && row.factor !== 'passkey') reject('Verify an existing passkey or use the offline recovery process before adding a credential.', 401, 'PASSKEY_REAUTH_REQUIRED');
+    if (credentials(user.uid).length && row.factor !== 'passkey') reject('Verify an existing passkey before adding a credential. If you lost all passkeys, contact your administrator for a security reset.', 401, 'PASSKEY_REAUTH_REQUIRED');
   }
-  function requireSession(user, token, recovery = false) {
+  function requireSession(user, token) {
     const row = session(user, token);
-    if (!row || (recovery ? row.kind !== 'recovery' : !['full','passwordless'].includes(row.kind) || row.factor !== 'passkey') || row.verified_at + 300000 <= now()) reject('Verify your passkey again before changing security settings.', 401, 'PASSKEY_REAUTH_REQUIRED');
+    if (!row || (!['full','passwordless'].includes(row.kind) || row.factor !== 'passkey') || row.verified_at + 300000 <= now()) reject('Verify your passkey again before changing security settings.', 401, 'PASSKEY_REAUTH_REQUIRED');
   }
   function issue(user, kind = 'full', factor = 'passkey', previous = null) {
     const token = random();
     db.prepare('DELETE FROM passkey_sessions WHERE expires<=?').run(now());
-    db.prepare('INSERT INTO passkey_sessions(id,uid,auth_time,kind,created,expires,last_activity,verified_at,factor) VALUES(?,?,?,?,?,?,?,?,?)').run(hash(token), user.uid, user.authTime, kind, previous?.created || now(), Math.min(previous?.expires || Infinity, now() + (kind === 'recovery' ? 300000 : 8*3600000)), now(), now(), factor);
+    db.prepare('INSERT INTO passkey_sessions(id,uid,auth_time,kind,created,expires,last_activity,verified_at,factor) VALUES(?,?,?,?,?,?,?,?,?)').run(hash(token), user.uid, user.authTime, kind, previous?.created || now(), Math.min(previous?.expires || Infinity, now() + 8*3600000), now(), now(), factor);
     db.prepare('DELETE FROM passkey_attempts WHERE uid=?').run(user.uid);
     return token;
-  }
-  function rotate(user) {
-    const codes = Array.from({ length: 8 }, () => crypto.randomBytes(16).toString('hex').match(/.{4}/g).join('-'));
-    db.prepare('DELETE FROM passkey_recovery WHERE uid=?').run(user.uid);
-    for (const code of codes) db.prepare('INSERT INTO passkey_recovery VALUES(?,?)').run(user.uid, hash(user.uid+':'+code.replaceAll('-', '')));
-    audit(user.uid, 'recovery_codes_rotated');
-    return codes;
   }
   function challenge(user, flow, kind, value) {
     db.prepare('DELETE FROM passkey_challenges WHERE expires<=?').run(now());
@@ -135,7 +129,6 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
   function registrationAccess(user, token) {
     allowed(user);
     const row = session(user, token);
-    if (row?.kind === 'recovery') return requireSession(user, token, true);
     if (credentials(user.uid).length) return recentFactor(user, token);
     fresh(user);
     const grant = db.prepare('SELECT 1 FROM passkey_enrollment_grants WHERE uid=? AND expires>?').get(user.uid, now());
@@ -159,7 +152,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
     revokeSessions(uid, actor = uid) { db.transaction(() => { db.prepare('DELETE FROM passkey_sessions WHERE uid=?').run(uid); db.prepare('DELETE FROM passkey_challenges WHERE uid=?').run(uid); invalidatePending(uid); audit(uid,'sessions_revoked',actor); })(); },
     authorizeEnrollment(uid, actor, reason) {
       if (!uid || !actor || String(reason).trim().length < 10) reject('Employee UID, operator and identity-verification ticket/method are required.');
-      if (credentials(uid).length) reject('This account already has an authenticator. Verify it or use the documented recovery process.');
+      if (credentials(uid).length) reject('This account already has an authenticator. Verify it or ask your administrator for an identity check and security reset.');
       db.transaction(() => {
         const expires=now()+7*86400000;
         db.prepare('INSERT OR REPLACE INTO passkey_enrollment_grants VALUES(?,?,?,?)').run(uid,actor,String(reason).slice(0,500),expires);
@@ -171,7 +164,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
       const row = session(user, token);
       const enrolled = credentials(user.uid).length > 0;
       const authenticator = false;
-      return { enrolled, authenticator, passwordEnrollmentAllowed: passwordEnrollmentAllowed(user), enrollmentApproved: Boolean(db.prepare('SELECT 1 FROM passkey_enrollment_grants WHERE uid=? AND expires>?').get(user.uid,now())) || initialEnrollmentAllowed(user), recentPasskey: Boolean(row?.factor === 'passkey' && row.verified_at + 300000 > now()), credentialIds: credentials(user.uid).map(item => item.id), verified: ['full', 'passwordless'].includes(row?.kind) && row.factor === 'passkey', recovery: row?.kind === 'recovery', needsReauthentication: !row && (user.provider === 'passkey' || !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300), emailVerified: user.emailVerified === true };
+      return { enrolled, authenticator, passwordEnrollmentAllowed: passwordEnrollmentAllowed(user), enrollmentApproved: Boolean(db.prepare('SELECT 1 FROM passkey_enrollment_grants WHERE uid=? AND expires>?').get(user.uid,now())) || initialEnrollmentAllowed(user), recentPasskey: Boolean(row?.factor === 'passkey' && row.verified_at + 300000 > now()), credentialIds: credentials(user.uid).map(item => item.id), verified: ['full', 'passwordless'].includes(row?.kind) && row.factor === 'passkey', recovery: false, needsReauthentication: !row && (user.provider === 'passkey' || !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300), emailVerified: user.emailVerified === true };
     },
     async loginOptions(flow) {
       const options = await generateAuthenticationOptions({ rpID, userVerification: 'required', timeout: 60000 });
@@ -226,8 +219,6 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
         if (deviceEnrollment) deviceRegistrationAccess(user); else registrationAccess(user, token);
         if (credentials(user.uid).length >= 10) reject('You can register up to ten passkeys.');
         const previous = deviceEnrollment ? null : session(user, token);
-        // A recovery assertion authorizes replacement, never continued use of lost keys.
-        if (previous?.kind === 'recovery') db.prepare('DELETE FROM passkey_credentials WHERE uid=?').run(user.uid);
         const initialEnrollmentAllowedBeforeInsert = !hadCredentials && initialEnrollmentAllowed(user);
         const { credential } = result.registrationInfo;
         if (db.prepare('SELECT 1 FROM passkey_credentials WHERE id=?').get(credential.id)) reject('This passkey is already registered.');
@@ -236,17 +227,9 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
         if (!hadCredentials && initialEnrollmentAllowedBeforeInsert) audit(user.uid, 'employee_account_first_enrollment');
         if (deviceEnrollment) audit(user.uid, 'password_device_enrollment');
         audit(user.uid, 'passkey_registered');
-        let recoveryCodes = hadCredentials ? undefined : rotate(user);
         db.prepare('UPDATE passkey_enrollment_history SET used_at=? WHERE uid=? AND expires=(SELECT expires FROM passkey_enrollment_grants WHERE uid=?) AND used_at IS NULL').run(now(),user.uid,user.uid);
         db.prepare('DELETE FROM passkey_enrollment_grants WHERE uid=?').run(user.uid);
-        if (previous?.kind === 'recovery') {
-          db.prepare('DELETE FROM passkey_sessions WHERE uid=?').run(user.uid);
-          db.prepare('DELETE FROM passkey_challenges WHERE uid=?').run(user.uid);
-          invalidatePending(user.uid);
-          recoveryCodes = rotate(user);
-          audit(user.uid, 'recovery_completed');
-        }
-        return { token: issue(user, user.provider === 'passkey' ? 'passwordless' : 'full', 'passkey', previous?.kind === 'recovery' ? null : previous), recoveryCodes, credentialId: credential.id };
+        return { token: issue(user, user.provider === 'passkey' ? 'passwordless' : 'full', 'passkey', previous), credentialId: credential.id };
       })();
     },
     async authenticationOptions(user, flow) {
@@ -272,24 +255,9 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
         return { token: issue(user, user.provider === 'passkey' ? 'passwordless' : 'full', 'passkey') };
       })();
     },
-    recover(user, code) {
-      fresh(user); allowed(user);
-      if (user.provider === 'passkey') reject('Recovery requires a fresh password sign-in and an offline recovery code.', 401, 'REAUTH_REQUIRED');
-      const normalized = String(code || '').replaceAll('-', '').toLowerCase();
-      if (!/^[a-f0-9]{32}$/.test(normalized)) return failed(user);
-      return db.transaction(() => {
-        const used = db.prepare('DELETE FROM passkey_recovery WHERE uid=? AND hash=?').run(user.uid, hash(user.uid+':'+normalized));
-        if (!used.changes) return null;
-        db.prepare('DELETE FROM passkey_sessions WHERE uid=?').run(user.uid);
-        db.prepare('DELETE FROM passkey_challenges WHERE uid=?').run(user.uid);
-        invalidatePending(user.uid);
-        audit(user.uid, 'recovery_code_used');
-        return { token: issue(user, 'recovery', 'recovery'), recovery: true };
-      })() || failed(user);
-    },
     list(user, token) {
       requireSession(user, token);
-      return { credentials: credentials(user.uid).map(({ id, name, created, last_used }) => ({ id, name, created, lastUsed: last_used || null })), recoveryCodesRemaining: db.prepare('SELECT count(*) AS n FROM passkey_recovery WHERE uid=?').get(user.uid).n, authenticator: false };
+      return { credentials: credentials(user.uid).map(({ id, name, created, last_used }) => ({ id, name, created, lastUsed: last_used || null })), authenticator: false };
     },
     remove(user, token, id) {
       requireSession(user, token);
@@ -304,7 +272,6 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
         audit(user.uid, 'passkey_removed');
       })();
     },
-    rotateRecovery(user, token) { requireSession(user, token); return db.transaction(() => rotate(user))(); },
     logout(token) { if (token) db.prepare('DELETE FROM passkey_sessions WHERE id=?').run(hash(token)); },
     deleteAccount(uid, actor) {
       if (!uid || !actor) reject('UID and operator are required.');

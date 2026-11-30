@@ -1,5 +1,5 @@
 (()=>{
- const sources=[['new-access','Request New Access','requests'],['uniform','Request Uniform','requests'],['incident','Incident Investigation Report','reports'],['expense','Expense Report','reports'],['terrific','Terrific Ten Distribution Form','reports']];
+ const sources=[['account-recovery','Account Recovery Request','requests'],['new-access','Request New Access','requests'],['uniform','Request Uniform','requests'],['incident','Incident Investigation Report','reports'],['expense','Expense Report','reports'],['terrific','Terrific Ten Distribution Form','reports']];
  let currentUser,sequence=0,pending,refreshQueued=false,scheduleVersion=0;
  const title=(kind,r)=>kind==='new-access'?r.title:[sources.find(s=>s[0]===kind)?.[1]||'Request',[r.employee?.station,r.employee?.account].filter(Boolean).join(' / ')||r.fields?.station||r.fields?.account||r.fields?.departmentReason||'Account unavailable',r.employee?.name||'Unknown employee'].join(' · ');
  function scheduleEntries(){return [];}

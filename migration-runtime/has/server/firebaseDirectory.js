@@ -11,6 +11,7 @@ function createFirebaseDirectory(){
   async get(uid){try{return view(await auth().getUser(uid));}catch(e){if(e.code==='auth/user-not-found')return null;throw e;}},
   async remove(uid){try{await auth().deleteUser(uid);}catch(error){if(error.code!=='auth/user-not-found')throw error;}publish(uid,null);},
   async getByEmail(email){try{return view(await auth().getUserByEmail(email));}catch(e){if(e.code==='auth/user-not-found')return null;throw e;}},
+  async passwordResetLink(email,settings){return auth().generatePasswordResetLink(email,settings);},
   async verificationLink(email,settings){return auth().generateEmailVerificationLink(email,settings);},
   async setEmail(uid,email){return changed(await auth().updateUser(uid,{email}));},
   async setDisabled(uid,disabled){try{const updated=await auth().updateUser(uid,{disabled});changed(updated);await auth().revokeRefreshTokens(uid);}catch(error){if(error.code!=='auth/user-not-found')throw error;publish(uid,null);}}

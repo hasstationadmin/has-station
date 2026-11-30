@@ -8,7 +8,7 @@ window.fetch=async(input,options)=>{const response=await baseFetch(input,options
 function clean(){document.querySelectorAll('a[href]').forEach(a=>{if(a.matches('header a.home-brand,header a.profile-brand,header a.has-brand,header a.flight-brand,header a.brand')){a.setAttribute('href','/home');a.hidden=false;return;}if(/^\/(?:has\/)?(?:briefing|schedule|read-sign|flights|attendance(?:-request)?|finance(?:-report-center)?)(?:[.\/?#]|$)/i.test(a.getAttribute('href')||''))a.remove();});}
 document.addEventListener('DOMContentLoaded',()=>{clean();new MutationObserver(clean).observe(document.body,{childList:true,subtree:true});});
 })();
-document.addEventListener('DOMContentLoaded',()=>{const css=document.createElement('link');css.rel='stylesheet';css.href='/mobile-navigation.css?v=20261109-global-v1';document.head.append(css);const script=document.createElement('script');script.src='/mobile-navigation.js?v=20261109-global-v1';document.head.append(script);});
+document.addEventListener('DOMContentLoaded',()=>{const css=document.createElement('link');css.rel='stylesheet';css.href='/mobile-navigation.css?v=20261129-global-epn';document.head.append(css);const script=document.createElement('script');script.src='/mobile-navigation.js?v=20261129-global-epn';document.head.append(script);});
 
 // Site-wide signed-in feedback entry point.
 document.addEventListener('DOMContentLoaded',()=>{

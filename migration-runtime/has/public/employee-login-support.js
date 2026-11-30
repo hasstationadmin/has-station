@@ -26,16 +26,37 @@
    if(data.canResendWelcome&&data.emailVerified===false){const welcome=el('button','Resend welcome email');welcome.type='button';welcome.onclick=async()=>{if(working||!guarded())return;working=true;welcome.disabled=true;status.textContent='Sending welcome email…';try{const result=await api('/employee-security-api/welcome-resend/'+encodeURIComponent(id),{});if(active())status.textContent='Welcome email sent to '+result.email+'.';}catch(error){if(active())report(error);}finally{working=false;welcome.disabled=false;}};actions.append(welcome);}
    if(data.canResetPassword){const password=el('button','Send password reset email');password.type='button';password.onclick=async()=>{if(working||!guarded()||!confirm('Send a password reset email to '+data.email+'?'))return;working=true;password.disabled=true;try{const result=await api('/employee-security-api/password-reset/'+encodeURIComponent(id),{});if(active()){data=await api(endpoint);draw();status.textContent='Password reset email sent to '+result.email+'.';}}catch(error){if(active())report(error);}finally{working=false;password.disabled=false;}};actions.append(password);}
    if(data.canResetPasskey){const reset=el('button',data.credentialCount?'Reset passkey / authorize setup':'Authorize passkey setup');reset.type='button';reset.onclick=async()=>{if(working||!guarded())return;working=true;reset.disabled=true;try{const state=await api('/employee-admin-api/organization/passkey-authorization/'+encodeURIComponent(id));if(active())resetForm(state);}catch(error){if(active())report(error);}finally{working=false;reset.disabled=false;}};actions.append(reset);}
+   if(data.canReCreate||data.recreation){
+    const recreate=el('button',data.recreation?.state==='failed'?'Retry Re-Create':data.recreation?.state==='queued'?'Check Re-Create status':'Re-Create');recreate.type='button';
+    recreate.onclick=async()=>{
+     if(working||!guarded())return;working=true;recreate.disabled=true;
+     try{
+      const selected=await api('/employee-security-api/recreate/'+encodeURIComponent(id));
+      const existing=selected.operation&&selected.operation.state!=='completed';
+      if(!existing&&!confirm('Delete and re-create the login for '+selected.email+'? Old passkeys and sessions will be removed. The employee profile will be retained and a new Welcome Email will be sent.'))return;
+      status.textContent='Re-creating login and sending Welcome Email…';
+      let result=await api('/employee-security-api/recreate/'+encodeURIComponent(id),{requestId:existing?selected.operation.requestId:crypto.randomUUID(),version:selected.version,confirmation:selected.email});
+      for(let attempt=0;active()&&result?.state==='queued'&&attempt<40;attempt++){
+       await new Promise(resolve=>setTimeout(resolve,1500));if(!active())return;
+       result=(await api('/employee-security-api/recreate/'+encodeURIComponent(id))).operation;
+      }
+      if(!active())return;
+      data=await api(endpoint);draw();
+      status.textContent=result?.state==='completed'?'Login re-created. Welcome Email sent to '+result.email+'.':result?.state==='failed'?(result.error||'Recreation needs attention. Retry to resume the same operation.'):'Recreation is still running. Refresh status to check progress.';
+      window.dispatchEvent(new Event('request-changed'));
+     }catch(error){if(active())report(error);}finally{working=false;recreate.disabled=false;}
+    };actions.append(recreate);
+   }
    panel.append(actions,status,el('h4','Login and operation history'));
    if(!data.history.length)panel.append(el('p','No recorded login or security operations for this employee.'));
    else{const wrap=el('div');wrap.className='login-support-history';const table=el('table'),head=el('tr');for(const name of ['Time (PT)','Event','Operator'])head.append(el('th',name));const thead=el('thead');thead.append(head);table.append(thead);const body=el('tbody');for(const item of data.history){const row=el('tr'),action=item.action==='setup_authorization_detail'?'Passkey setup authorized · '+item.reason+' · Expires '+time(item.expires)+(item.used_at?' · Used '+time(item.used_at):''):labels[item.action]||(item.action.startsWith('admin_reset:')?'Administrator reset · '+item.action.slice(12):item.action);row.append(el('td',time(item.at)),el('td',action),el('td',item.actor));body.append(row);}table.append(body);wrap.append(table);panel.append(wrap);}
    panel.append(el('p',data.coverage));
   }
   function resetForm(state){
-   panel.querySelector('.login-support-reset')?.remove();const form=el('form');form.className='login-support-reset';form.append(el('h4','Verify identity before resetting'),el('p',state.credentialCount?'This revokes existing passkeys, recovery codes and sessions, and opens 7 days for replacement setup. The employee password stays the same.':'This opens 7 days for passkey setup. The employee must sign in with email and password.'));
+   panel.querySelector('.login-support-reset')?.remove();const form=el('form');form.className='login-support-reset';form.append(el('h4','Verify identity before resetting'),el('p',state.credentialCount?'This revokes existing passkeys and sessions, and opens 7 days for replacement setup. The employee password stays the same.':'This opens 7 days for passkey setup. The employee must sign in with email and password.'));
    function input(label,type){const wrap=el('label',label),field=el('input');field.type=type;field.required=true;wrap.append(field);form.append(wrap);return field;}
    const identity=input('I independently verified this employee’s identity','checkbox'),email=input('Type the login email: '+state.email,'email'),reason=input('How was the employee identity verified? (10–300 characters)','text');reason.minLength=10;reason.maxLength=300;
-   const revoke=state.credentialCount?input('Revoke existing passkeys, recovery codes and sessions','checkbox'):null;const save=el('button',state.credentialCount?'Reset and authorize 7 days':'Authorize 7 days');save.type='submit';const cancel=el('button','Cancel');cancel.type='button';cancel.onclick=()=>{if(!working)form.remove();};const notice=el('p');notice.setAttribute('role','status');form.append(save,cancel,notice);
+   const revoke=state.credentialCount?input('Revoke existing passkeys and sessions','checkbox'):null;const save=el('button',state.credentialCount?'Reset and authorize 7 days':'Authorize 7 days');save.type='submit';const cancel=el('button','Cancel');cancel.type='button';cancel.onclick=()=>{if(!working)form.remove();};const notice=el('p');notice.setAttribute('role','status');form.append(save,cancel,notice);
    form.onsubmit=async event=>{event.preventDefault();if(working||!active()||!guarded())return;working=true;for(const field of form.querySelectorAll('input,button'))field.disabled=true;try{await api('/employee-admin-api/organization/passkey-authorization/'+encodeURIComponent(id),{version:state.version,identityVerified:identity.checked,revokeExisting:revoke?.checked||false,confirmation:email.value,reason:reason.value.trim()});if(active()){data=await api(endpoint);draw();status.textContent='Passkey setup authorized. Ask the employee to sign in with email and password and create a new passkey.';}}catch(error){if(active()){notice.textContent=error.message;report(error);}}finally{working=false;for(const field of form.querySelectorAll('input,button'))field.disabled=false;}};
    panel.querySelector('.login-support-actions').after(form);
   }

@@ -5,8 +5,6 @@
  const label=r=>r.needsRevision?'Returned for revision':r.status==='approved'?'Approved':({pending:!r.profileReview?'Awaiting employee profile review':r.reviewer?'Awaiting '+(r.reviewer.nickname||r.reviewer.name)+' approval':'Awaiting System Admin approval',completed:'Completed',rejected:'Rejected'}[r.status]||r.status);
  let data,selected,busy=false,requestId=crypto.randomUUID(),generation=0,selectionRun=0;
  const accessOnly=document.body.hasAttribute('data-access-only');
- const reviewPasswords=new Map();
- function initialPassword(id){if(!reviewPasswords.has(id)){const name=selected?.id===id?selected.fields.name:'',letters=String(name||'').normalize('NFKD').replace(/[^a-z]/gi,'').slice(0,3);reviewPasswords.set(id,letters?letters.padEnd(3,'x')+'@123':'');}return reviewPasswords.get(id);}
  const requestedTitles=['Duty Manager','Senior Supervisor','Supervisor','Lead','Agent'];
  async function api(path='',body){
   const user=firebase.auth().currentUser;if(!user)throw Error('Sign in required.');
@@ -15,7 +13,7 @@
   const result=await response.json();if(!response.ok)throw Object.assign(Error(result.error||'Unable to load access requests.'),{code:result.code});return result;
  }
  function updateType(){
-  if(accessOnly){picker.replaceChildren(new Option('Request New Access','new-access'));picker.value='new-access';host.hidden=false;if(data){if(data.canCreate)draw();else host.innerHTML='<div class="profile-panel-title"><h2>Request New Access</h2></div><p class="info-note">Your Main Account Business Manager can submit this request. Use the tabs above to review your requests and approvals.</p>';}return;}
+  if(accessOnly){const selection=picker.value;picker.replaceChildren(new Option('Request New Access','new-access'),new Option('Account Recovery Request','account-recovery'));picker.value=selection==='account-recovery'?selection:'new-access';host.hidden=picker.value!=='new-access';if(data){if(data.canCreate)draw();else host.innerHTML='<div class="profile-panel-title"><h2>Request New Access</h2></div><p class="info-note">Your Main Account Business Manager can submit this request. Use the tabs above to review your requests and approvals.</p>';}return;}
 
   let option=picker.querySelector('[value="new-access"]');
   if(data?.canCreate&&!option){option=new Option('Request New Access','new-access');picker.add(option,picker.querySelector('[value="uniform"]'));}
@@ -61,12 +59,12 @@
   }
   host.querySelector('[data-access-form]').onsubmit=event=>{event.preventDefault();if(host.querySelector('[data-access-account-check]')?.dataset.exists==='true'){host.querySelector('[data-access-status]').textContent=host.querySelector('[data-access-account-check]').dataset.accountMessage||'This sign-in account already exists. Use the account panel to add accounts.';return;}if(selected&&!selected.canEdit||!data.canCreate)return;const fields=Object.fromEntries(new FormData(event.currentTarget));perform(()=>api('',{requestId:r?.id||requestId,revision:r?.revision,fields}));};
   if(showProgress)RequestVisuals.layout(host.querySelector('.new-access-progress'),{requester:r?.employee||e,role:'System Admin',status:!r?'Not submitted':({draft:'Revision required',pending:r.profileReview?'Pending approval':'Pending profile review',approved:'Approved',completed:'Completed',rejected:'Rejected'}[r.status]||r.status),submittedAt:r?.history?.find(event=>event.action==='submit')?.at,type:'Request New Access'});
-  if(showProgress){const heading=host.querySelector('.current-approval-heading');if(heading){const pending=document.createElement('button');pending.type='button';pending.className='profile-primary review-pending-accounts';pending.dataset.reviewPendingAccounts='';pending.textContent='Processing';pending.requestFields={...r.fields};pending.requestId=r.id;pending.inlineReview=Boolean(r.canReview&&r.profileReview&&r.status==='pending');pending.getDefaultPassword=()=>initialPassword(r.id);pending.onAccountCreated=async()=>{let latest=await api('/'+r.id);if(latest.status!=='pending')return;if(!latest.profileReview)latest=await api('/'+r.id+'/decision',{revision:latest.revision,action:'review-profile'});const result=await api('/'+r.id+'/decision',{revision:latest.revision,action:'approve',note:host.querySelector('[data-access-note]')?.value.trim()||'Account created; approved automatically.'});if(selected?.id===r.id){selected=result;draw();}window.dispatchEvent(new Event('request-changed'));};pending.hidden=true;heading.append(pending);window.dispatchEvent(new CustomEvent('pending-accounts-mount',{detail:pending}));}}
+  if(showProgress){const heading=host.querySelector('.current-approval-heading');if(heading){const pending=document.createElement('button');pending.type='button';pending.className='profile-primary review-pending-accounts';pending.dataset.reviewPendingAccounts='';pending.textContent='Processing';pending.requestFields={...r.fields};pending.requestId=r.id;pending.inlineReview=Boolean(r.canReview&&r.profileReview&&r.status==='pending');pending.onAccountCreated=async()=>{let latest=await api('/'+r.id);if(latest.status!=='pending')return;if(!latest.profileReview)latest=await api('/'+r.id+'/decision',{revision:latest.revision,action:'review-profile'});const result=await api('/'+r.id+'/decision',{revision:latest.revision,action:'approve',note:host.querySelector('[data-access-note]')?.value.trim()||'Account created; approved automatically.'});if(selected?.id===r.id){selected=result;draw();}window.dispatchEvent(new Event('request-changed'));};pending.hidden=true;heading.append(pending);window.dispatchEvent(new CustomEvent('pending-accounts-mount',{detail:pending}));}}
   host.querySelectorAll('[data-access-action]').forEach(b=>b.onclick=()=>{const field=host.querySelector('[data-access-note]');if(b.dataset.accessAction==='approve'&&!field.value.trim())field.value='Approve';const note=field.value.trim();if(['reject','return'].includes(b.dataset.accessAction)&&!note){host.querySelector('[data-access-status]').textContent='Enter a reason for rejection or return.';return;}perform(async()=>{
    if(b.dataset.accessAction==='approve'){
     const account=await api('/check-account',{identifier:r.fields.email});
     if(account.disabled)throw Error('This sign-in account is disabled. Review it in Processing before approving.');
-    if(!account.exists){if(!window.canProvisionReviewedAccess?.())throw Error('Account processing is not ready or you cannot create login accounts. Retry after Processing is available.');await window.provisionReviewedAccess({requestId:r.id,...r.fields,defaultPassword:initialPassword(r.id)});}
+    if(!account.exists){if(!window.canProvisionReviewedAccess?.())throw Error('Account processing is not ready or you cannot create login accounts. Retry after Processing is available.');await window.provisionReviewedAccess({requestId:r.id,...r.fields});}
    }
    return api('/'+r.id+'/decision',{revision:r.revision,action:b.dataset.accessAction,note});
   });});
@@ -89,9 +87,9 @@
   if(event.detail.kind!=='new-access')return;host.hidden=false;
   const run=++selectionRun;try{const record=await api('/'+event.detail.id);if(run!==selectionRun)return;selected=record;draw();host.scrollIntoView({block:'start'});}catch(error){host.textContent=error.message;}
  });
- if(accessOnly){host.hidden=false;host.innerHTML='<p class="info-note">Sign in to request new access.</p>';new MutationObserver(()=>{const other=[...picker.options].filter(option=>option.value!=='new-access');if(other.length)other.forEach(option=>option.remove());}).observe(picker,{childList:true});}
+ if(accessOnly){host.hidden=false;host.innerHTML='<p class="info-note">Sign in to request new access.</p>';new MutationObserver(()=>{const other=[...picker.options].filter(option=>!['new-access','account-recovery'].includes(option.value));if(other.length)other.forEach(option=>option.remove());}).observe(picker,{childList:true});}
  firebase.auth().onAuthStateChanged(async user=>{
-  const version=++generation;reviewPasswords.clear();selected=null;data=null;host.hidden=true;host.replaceChildren();updateType();if(!user)return;
+  const version=++generation;selected=null;data=null;host.hidden=true;host.replaceChildren();updateType();if(!user)return;
   try{const loaded=await api();if(version!==generation)return;data=loaded;updateType();}catch(error){if(version===generation){host.hidden=false;host.textContent=error.message;}}
  });
 })();

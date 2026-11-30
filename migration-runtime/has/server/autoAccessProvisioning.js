@@ -17,7 +17,7 @@ function createAutoAccessProvisioning({employees,store,accountWelcome,directory}
    const body={...fields,email,revision:employees.get().revision,operationId:record.id,requestId:record.id,password:defaultPassword(fields.name)};
    const reportsTo=processor.defaultManager(body),manager=processor.managerOptions(body).find(row=>row.id===reportsTo);
    if(!reportsTo||!manager)throw Error('No clear reporting manager was found for this title and account. Choose Reports to in Processing.');
-   if(!body.password)throw Error('Enter a default password in Processing.');
+
    body.reportsTo=reportsTo;
    const result=await processor.createAccount({body,employeeAdmin:actor});
    outcome={status:'created',employeeId:result.employeeId,email,reportsTo,managerName:manager.name,managerTitle:manager.position,at:new Date().toISOString()};

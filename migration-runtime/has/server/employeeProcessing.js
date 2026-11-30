@@ -1,5 +1,5 @@
 const crypto=require('node:crypto'),positions=require('../public/employee-positions'),groups=require('../public/employee-account-groups'),model=require('../public/organization-model');
-const defaultPassword=name=>{const letters=String(name||'').normalize('NFKD').replace(/[^a-z]/gi,'').slice(0,3);return letters?letters.padEnd(3,'x')+'@123':'';};
+const defaultPassword=()=>crypto.randomBytes(24).toString('base64url')+'aA1!';
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 function registerEmployeePending(app,{store,onChange=()=>{},welcome,directory=require('./firebaseDirectory').createFirebaseDirectory()}){
  const db=store.db,normalize=value=>String(value||'').trim().toLowerCase(),{ADMIN_EMAILS}=require('./employees'),{organizationRows}=require('./employeeOrganization');

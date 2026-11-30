@@ -17,6 +17,12 @@ import { createAuthenticator, createPasskeyAuthenticator } from './authenticatio
 import { sensitiveOperation } from './security-policy.js';
 import { createPasswordResetMailer, registerPasswordReset } from './password-reset-mail.js';
 import { createSecurityMailer } from './security-mail.js';
+import { createAutomaticRecoveryCheck, createExpiredAccountRebuilder, createRecoveryMailer, createRecoveryStore, createRecoveryWorker, registerRecoveryPublic, registerRecoveryReview } from './account-recovery.js';
+import {createLostPasskeyRecovery,registerPasskeyRecoveryConfirmation} from './lost-passkey.js';
+import {registerAdminAccountRecreation} from './admin-account-recreation.js';
+import {createEmailVerificationFlow,registerEmailVerificationFlow} from './email-verification-flow.js';
+import { registerWelcomeHelp } from './welcome-help.js';
+import { createVerificationMailer, registerVerificationResend } from './verification-mail.js';
 import { createPasskeyStore } from './passkey-store.js';
 import { createEmployeeEnrollmentPolicy } from './employee-enrollment-policy.js';
 import { passkeyRoutes, passkeyToken } from './passkey-routes.js';
@@ -99,6 +105,17 @@ app.use(helmet({ contentSecurityPolicy: {
 app.use(express.json({ limit: '12mb' }));
 const sendPasswordReset=createPasswordResetMailer({firebase,origin});
 registerPasswordReset(app,{send:sendPasswordReset,rateLimit,origin});
+registerEmailVerificationFlow(app,{resolve:createEmailVerificationFlow({firebase,apiKey:publicConfig.apiKey,authDomain:publicConfig.authDomain,origin}),rateLimit,origin});
+registerVerificationResend(app,{send:createVerificationMailer({firebase,origin}),rateLimit,origin});
+const recoveryStore=createRecoveryStore({db:employees.db,isAdmin:user=>require('./has/server/serverOwners').isOwner(user)});
+let recreateExpiredAccount;
+const automaticRecoveryCheck=createAutomaticRecoveryCheck({store:recoveryStore,employees,passkeys,firebase});
+const lostPasskeys=createLostPasskeyRecovery({store:recoveryStore,employees,passkeys,firebase,origin,key:crypto.createHash('sha256').update(JSON.parse(fs.readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS,'utf8')).private_key).update('HAS-STATION-passkey-recovery-v1').digest()});
+registerPasskeyRecoveryConfirmation(app,{recovery:lostPasskeys,rateLimit,origin});
+const recoveryMail=createRecoveryMailer({firebase,origin});
+const recoveryWorker=createRecoveryWorker({lostPasskeys,automaticCheck:automaticRecoveryCheck,recreate:record=>recreateExpiredAccount?.(record),store:recoveryStore,send:(job,record)=>job.kind.startsWith('passkey-')?lostPasskeys.send(job,record):recoveryMail(job,record),firebase,employees,passkeys});
+registerRecoveryPublic(app,{store:recoveryStore,rateLimit,origin,flush:recoveryWorker.flush});
+registerWelcomeHelp(app,{employees,passkeys,firebase,rateLimit,origin,send:message=>require('./has/server/employeeWelcomeResend').sendWelcome({...message,directory:require('./has/server/firebaseDirectory').createFirebaseDirectory()})});
 app.post('/auth-api/resolve-login',rateLimit({windowMs:60000,limit:20,standardHeaders:true,legacyHeaders:false}), (req,res)=>{
   const identifier=String(req.body?.identifier||'').trim().toLowerCase();
   if(!identifier||identifier.length>254)return res.status(400).json({error:'Enter your username or email address.'});
@@ -155,15 +172,21 @@ app.use((req, res, next) => {
   next();
 });
 const closers = [];
+closers.push(recoveryWorker);
 closers.push(require('./has/server/hasPbbExpiryMail').createExpiryMailer({db:employees.db,employees}));
 rolePermissions.register(app, authenticate);
 app.post('/employee-admin-api/organization/permissions', (req, res) => res.status(410).json({ error: 'Individual permission overrides are disabled. Configure the employee role instead.' }));
 const accountWelcome = require('./has/server/accountWelcome').createAccountWelcome({db:employees.db,deleteLoginCredentials:(uid,actor)=>passkeys.deleteAccount(uid,actor),directory:require('./has/server/firebaseDirectory').createFirebaseDirectory(),origin,key:crypto.createHash('sha256').update(JSON.parse(fs.readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS,'utf8')).private_key).update('HAS-STATION-account-welcome-v1').digest()});
 closers.push(accountWelcome);
+const recoveryDirectory=require('./has/server/firebaseDirectory').createFirebaseDirectory();
+const recoveryProcessor=require('./has/server/employeeProcessing').createEmployeeProcessor({store:employees,directory:recoveryDirectory,welcome:accountWelcome});
+recreateExpiredAccount=createExpiredAccountRebuilder({verifyAutomatic:automaticRecoveryCheck,store:recoveryStore,employees,passkeys,firebase,directory:recoveryDirectory,welcome:accountWelcome,processor:recoveryProcessor});
 const options = { employees, authenticate, accountWelcome };
 // Finance is registered after the existing report service.
 const profiles = require('./has/server/employeeProfiles').registerProfiles(app, options);
 Object.assign(options, { profiles });
+registerRecoveryReview(app,{store:recoveryStore,authenticate,profiles,employees,firebase,passkeys,readToken:passkeyToken,flush:recoveryWorker.flush});
+void recoveryWorker.flush().catch(()=>console.error('Account recovery processing is pending retry'));
 app.use(async (req,res,next)=>{
   const pathname=req.path.replace(/^\/has\//,'/').replace(/\.html$/i,'');
   const management=/^\/(?:has-report(?:-api|-dashboard)?|report|reports|finance(?:-demo-api|-api|-report-center)?|admin|hr|employee|employees|employee-admin-api|QA|qa|incident-api|expense-api|terrific-api)(?:\/|$)/i.test(pathname)||/^\/has-pbb-api\/dashboard\/qa(?:-|\/|$)/i.test(pathname);
@@ -193,7 +216,8 @@ require('./has/server/terrificReports').registerTerrificReports(app, options);
 require('./has/server/employees').registerEmployees(app, { ...options, store: employees, deleteLoginCredentials: (uid,actor) => passkeys.deleteAccount(uid,actor) });
 require('./has/server/employeeDirectory').registerEmployeeDirectory(app, options);
 require('./has/server/adminAccounts').registerAdminAccounts(app,{...options,passkeys});
-require('./has/server/employeePasskeyAdmin').registerEmployeePasskeyAdmin(app,{employees,passkeys,directory:require('./has/server/firebaseDirectory').createFirebaseDirectory(),authenticate,readToken:passkeyToken,profiles,sendPasswordReset});
+const accountRecreation=registerAdminAccountRecreation(app,{store:recoveryStore,employees,passkeys,firebase,authenticate,readToken:passkeyToken,flush:recoveryWorker.flush,profiles});
+require('./has/server/employeePasskeyAdmin').registerEmployeePasskeyAdmin(app,{getRecreation:accountRecreation.getStatus,employees,passkeys,directory:require('./has/server/firebaseDirectory').createFirebaseDirectory(),authenticate,readToken:passkeyToken,profiles,sendPasswordReset});
 const pbbService=require('./has/server/hasPbb').registerHasPbb(app, { ...options, client:createPbbDiscordClient(), syncFlightTime: reports.syncFlightTime, resolvePdfTime: reports.resolvePdfTime, store: { db: pbbDb, now: () => new Date() } }); closers.push(pbbService);
 closers.push(require('./has/server/flightSeasonMail').createSeasonMailer({db:pbbDb,employees,schedule:()=>JSON.parse(pbbDb.prepare('SELECT data FROM has_pbb_schedule WHERE singleton=1').get().data)}));
 reports.onDaChange((scope,month)=>pbbService.backfillPdfTimes(scope,month));

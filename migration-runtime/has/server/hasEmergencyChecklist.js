@@ -23,7 +23,7 @@ async function exportWord(values={}){
  });zip.file('word/document.xml',xml);return zip.generateAsync({type:'nodebuffer'});
 }
 function register(app,{context,handler,allowed,supervisor,database,read,key,employees}){
- const auth=(req,edit=false)=>{const ctx=context(req.reportUser);if(!allowed(ctx.employee)||edit&&!supervisor(ctx.employee))fail(edit?'Editing requires Supervisor or above in your Main Account.':'Checklist access denied.',403);return ctx;};
+ const auth=(req,edit=false)=>{const ctx=context(req.reportUser);if(!allowed(ctx.employee)||edit&&!supervisor(ctx.employee))fail(edit?'Editing EPN requires Duty Manager or above in this account.':'Checklist access denied.',403);return ctx;};
  const get=ctx=>read(ctx.scope,'checklist-emergency','current');
  const directory=()=>(employees?.get?.().employees||[]).filter(row=>['Regional Manager','General Manager','Airport Operations Manager'].includes(require('../public/employee-positions').normalize(row.position))).map(({name,position})=>({name,position}));
  app.get('/has-report-api/checklist/emergency-notification/content',handler(async(req,res)=>{const ctx=auth(req),saved=get(ctx),people=directory();res.json({scope:ctx.scope,fields:model.fields,calls:model.calls,contacts:model.normalize(saved.values,people),directory:people,...saved,canEdit:supervisor(ctx.employee)});}));

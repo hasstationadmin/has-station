@@ -30,8 +30,8 @@
  function clear(message){edit.hidden=true;if(setup)setup.hidden=true;contact.hidden=true;list.replaceChildren();scope.textContent='';status.hidden=false;status.textContent=message;}
  async function refresh(force=false){
   const key=contextKey();
-  panel.hidden=!context?.canChecklist||!!context.error;
-  if(!context?.canChecklist||context.error){++generation;loadedKey=null;loadingKey=null;clear(context?.error?'Sign in to view your account’s emergency contact.':'Emergency contact is unavailable for your account.');return;}
+  panel.hidden=!context?.canEpn||!!context.error;
+  if(!context?.canEpn||context.error){++generation;loadedKey=null;loadingKey=null;clear(context?.error?'Sign in to view your account’s emergency contact.':'Emergency contact is unavailable for your account.');return;}
   if(!force&&(loadedKey===key||loadingKey===key))return;
   const current=++generation;loadingKey=key;loadedKey=null;
   clear('Loading emergency contact…');
@@ -62,7 +62,7 @@
   finally{if(current===generation)loadingKey=null;}
  }
  window.addEventListener('has-report-context',event=>{context=event.detail;refresh();});
- window.addEventListener('storage',event=>{if(event.key==='has-emergency-updated'&&context?.canChecklist)refresh(true);});
+ window.addEventListener('storage',event=>{if(event.key==='has-emergency-updated'&&context?.canEpn)refresh(true);});
  if(context)refresh();
 })();
 

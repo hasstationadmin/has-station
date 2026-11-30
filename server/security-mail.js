@@ -24,7 +24,7 @@ export function createSecurityMailer({ store, firebase, now = Date.now, send, re
           if (closed) return;
           const to = account.email;
           if (!account.emailVerified || !/^[^\s<>@\r\n]+@[^\s<>@\r\n]+\.[^\s<>@\r\n]+$/.test(to || '')) throw Error('Verified notification email unavailable');
-          const text = `A security change was recorded for your HAS-Station account.\nEvent: ${row.event}\nTime (UTC): ${new Date(row.at).toISOString()}\nReference: SEC-${row.id}\n\nIf this was not you, contact your company administrator immediately. Open https://has-station.com directly to review Passkeys & recovery.\nNever send anyone your recovery codes or passkey.\nThis message contains no login or recovery code.`;
+          const text = `A security change was recorded for your HAS-Station account.\nEvent: ${row.event}\nTime (UTC): ${new Date(row.at).toISOString()}\nReference: SEC-${row.id}\n\nIf this was not you, contact your company administrator immediately. Open https://has-station.com directly to review Passkeys.\nNever share your password or passkey.\nThis message contains no login credentials.`;
           const id = await deliver({ id: row.id, to, text });
           if (closed) return;
           if (!id) throw Error('No delivery acknowledgement');

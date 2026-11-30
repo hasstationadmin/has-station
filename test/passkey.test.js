@@ -62,7 +62,7 @@ test('passwordless accounts manage backup keys without reentering a password and
 test('an authorization expires, revocation invalidates pending challenges, and audit mail contains no recovery secrets', async t => {
   const f=fixture();t.after(()=>f.store.close());
   f.store.authorizeEnrollment(f.user.uid,'hr-operator','Verified in person; ticket TEST-002');
-  f.advance(86400001);f.user.authTime=Math.floor(Date.now()/1000)+86401;
+  f.advance(7*86400000+1000);f.user.authTime=Math.floor(Date.now()/1000)+7*86400+1;
   await assert.rejects(f.store.registrationOptions(f.user,f.flow,''),{code:'ENROLLMENT_APPROVAL_REQUIRED'});
   f.user.authTime-=1;
   const first=await f.enroll();
@@ -71,7 +71,7 @@ test('an authorization expires, revocation invalidates pending challenges, and a
   assert.equal(f.store.validSession(f.user,first.token),false);
   await assert.rejects(f.store.authenticate(f.user,f.flow,{requestId:pending.requestId,response:first.d.authenticate(pending.options)}),{code:'CHALLENGE_EXPIRED'});
   const mail=JSON.stringify(f.store.db.prepare('SELECT * FROM passkey_security_mail').all());
-  assert.equal(first.recoveryCodes.some(code=>mail.includes(code)),false);
+  assert.equal(first.recoveryCodes,undefined);
   assert.match(mail,/passkey_registered/);
 });
 function device() {
@@ -151,11 +151,11 @@ test('passwordless login rejects missing user verification, wrong origins, expir
 test('real WebAuthn registration, signature verification and credential counters', async t => {
   const f = fixture(); t.after(() => f.store.close());
   const first = await f.enroll();
-  assert.equal(first.recoveryCodes.length, 8);
+  assert.equal(first.recoveryCodes, undefined);
   assert.equal(f.store.validSession(f.user, first.token), true);
   assert.equal(f.store.validSession({ ...f.user, authTime: f.user.authTime+1 }, first.token), false);
   assert.equal(f.store.validSession({ ...f.user, uid: 'someone-else' }, first.token), false);
-  assert.equal(f.store.db.prepare('SELECT hash FROM passkey_recovery LIMIT 1').get().hash.includes(first.recoveryCodes[0]), false);
+  assert.equal(f.store.db.prepare('SELECT count(*) AS n FROM passkey_recovery').get().n, 0);
   const request = await f.store.authenticationOptions(f.user, f.flow);
   const assertion = first.d.authenticate(request.options);
   const result = await f.store.authenticate(f.user, f.flow, { requestId: request.requestId, response: assertion });
@@ -214,28 +214,6 @@ test('authentication binds challenge to browser, identity, RP and valid signatur
   }
 });
 
-test('recovery codes are single use and only unlock replacement enrollment', async t => {
-  const f = fixture(); t.after(() => f.store.close());
-  const first = await f.enroll();
-  await assert.rejects(f.store.registrationOptions(f.user,f.flow,''), { code: 'PASSKEY_REAUTH_REQUIRED' });
-  const recovered = f.store.recover(f.user,first.recoveryCodes[0]);
-  assert.equal(f.store.validSession(f.user, recovered.token), false);
-  assert.equal(f.store.validSession(f.user, first.token), false);
-  assert.throws(() => f.store.list(f.user,recovered.token), { code: 'PASSKEY_REAUTH_REQUIRED' });
-  assert.throws(() => f.store.recover(f.user,first.recoveryCodes[0]), /Verification failed/);
-  const replacement = await f.enroll(device(),recovered.token);
-  assert.equal(replacement.recoveryCodes.length, 8);
-  assert.equal(f.store.validSession(f.user,replacement.token), true);
-  assert.equal(f.store.status(f.user,recovered.token).recovery, false);
-  const list = f.store.list(f.user,replacement.token);
-  assert.equal(list.credentials.length,1);
-  assert.equal(list.credentials[0].id,replacement.d.id);
-  assert.throws(() => f.store.remove(f.user,replacement.token,replacement.d.id), /last passkey/);
-  const codes = f.store.rotateRecovery(f.user,replacement.token);
-  assert.equal(codes.length,8);
-  assert.throws(() => f.store.recover(f.user,first.recoveryCodes[1]), /Verification failed/);
-  f.store.recover(f.user,codes[0]);
-});
 
 test('expiry, stale first-step login, reset and cross-user credential removal', async t => {
   const f = fixture(); t.after(() => f.store.close());
@@ -243,7 +221,6 @@ test('expiry, stale first-step login, reset and cross-user credential removal', 
   const pending = await f.store.authenticationOptions(f.user,f.flow);
   f.store.reset(f.user.uid,'verified-operator','Verified employee via established company channel');
   assert.equal(f.store.validSession(f.user,first.token),false);
-  assert.throws(() => f.store.recover(f.user,first.recoveryCodes[0]), {code:'REAUTH_REQUIRED'});
   await assert.rejects(f.store.authenticate(f.user,f.flow,{requestId:pending.requestId,response:first.d.authenticate(pending.options)}),{code:'REAUTH_REQUIRED'});
   await assert.rejects(f.store.registrationOptions(f.user,f.flow,''), {code:'REAUTH_REQUIRED'});
   f.advance(1000); f.user.authTime += 1;
@@ -251,7 +228,7 @@ test('expiry, stale first-step login, reset and cross-user credential removal', 
   assert.equal(f.store.validSession(f.user,replacement.token),true);
   f.advance(301000);
   await assert.rejects(f.store.authenticationOptions(f.user,f.flow), {code:'REAUTH_REQUIRED'});
-  assert.throws(() => f.store.rotateRecovery(f.user,replacement.token), {code:'PASSKEY_REAUTH_REQUIRED'});
+  assert.throws(() => f.store.recentPasskey(f.user,replacement.token), {code:'PASSKEY_REAUTH_REQUIRED'});
   f.advance(8*3600000);
   assert.equal(f.store.validSession(f.user,replacement.token),false);
 });
@@ -347,8 +324,13 @@ test('HTTP routes enforce primary auth, CSRF, cookie flags and second step on bu
   assert.equal((await fetch(base+'/auth-api/register/options',{method:'POST',headers})).status,403);
   const first=await f.enroll();
   assert.equal((await fetch(base+'/business-api',{headers:{...headers,Cookie:'__Host-has_passkey='+first.token}})).status,200);
-  const recovery=f.store.recover(f.user,first.recoveryCodes[0]);
-  assert.equal((await fetch(base+'/business-api',{headers:{...headers,Cookie:'__Host-has_passkey='+recovery.token}})).status,401);
+  for (const route of ['/recovery','/recovery/rotate','/recovery/confirm']) {
+    const retired=await fetch(base+'/auth-api'+route,{method:'POST',headers:{...headers,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({code:'previously-saved-code'})});
+    assert.equal(retired.status,410);
+    assert.equal((await retired.json()).code,'RECOVERY_CODES_RETIRED');
+  }
+  assert.equal(f.store.recover,undefined);
+  assert.equal(f.store.rotateRecovery,undefined);
 });
 
 test('managed employee can create a first passkey without a separate grant and creation still completes real WebAuthn verification',async t=>{const f=fixture(false,()=>true);t.after(()=>f.store.close());f.user.provider='password';assert.equal(f.store.status(f.user,'').enrollmentApproved,true);const d=device(),request=await f.store.registrationOptions(f.user,f.flow,'');const result=await f.store.register(f.user,f.flow,'',{requestId:request.requestId,response:d.register(request.options),name:'Employee phone'});assert.equal(f.store.validSession(f.user,result.token),true);assert.equal(f.store.db.prepare('SELECT COUNT(*) AS n FROM passkey_enrollment_grants').get().n,0);assert.equal(f.store.db.prepare("SELECT COUNT(*) AS n FROM passkey_audit WHERE action='employee_account_first_enrollment'").get().n,1);await assert.rejects(f.store.registrationOptions(f.user,f.flow,''),{code:'PASSKEY_REAUTH_REQUIRED'});});

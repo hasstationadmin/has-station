@@ -8,3 +8,5 @@
  .station-mobile-navigation>.mobile-home-bottom-nav a[aria-current=page]>svg{fill:#158fdd;stroke:#087cc8}
  .station-mobile-navigation>.mobile-home-bottom-nav a:focus-visible{outline:3px solid #1489d1;outline-offset:3px}
 }
+
+@media(max-width:760px){.station-mobile-navigation>.mobile-home-bottom-nav:has([data-mobile-epn]:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}.station-mobile-navigation>.mobile-home-bottom-nav>a[hidden]{display:none!important}}
