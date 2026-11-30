@@ -9,17 +9,17 @@ function createAdminAccountDirectory({employees,passkeys,directory=require('./fi
  const stored=db.prepare('SELECT data,synced_at FROM admin_directory_snapshot WHERE id=1').get();
  let snapshot=stored?JSON.parse(stored.data):null,until=stored?.synced_at?stored.synced_at+60000:0,inflight=null,revision=0;
  const changes=new Map();
- const safe=u=>({uid:u.uid,email:u.email||'',displayName:u.displayName||'',createdAt:u.createdAt||null,disabled:!!u.disabled,lastSignInTime:u.lastSignInTime||null,emailVerified:!!u.emailVerified,providers:u.providers||[]});
+ const safe=u=>({uid:u.uid,email:u.email||'',displayName:u.displayName||'',createdAt:u.createdAt||null,disabled:!!u.disabled,lastSignInTime:u.lastSignInTime||null,emailVerified:!!u.emailVerified,providers:u.providers||[],passwordSet:u.passwordSet??snapshot?.find(row=>row.uid===u.uid)?.passwordSet??false});
  function persist(at){db.prepare('INSERT INTO admin_directory_snapshot(id,data,synced_at) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data,synced_at=excluded.synced_at').run(JSON.stringify(snapshot),at||null);}
  function remember(uid,user){
-  changes.set(uid,{user:user?safe(user):null,revision:++revision});
+  const saved=user?safe(user):null;changes.set(uid,{user:saved,revision:++revision});
   if(!snapshot)return;
-  snapshot=snapshot.filter(u=>u.uid!==uid);if(user)snapshot.push(safe(user));persist(until?until-60000:null);
+  snapshot=snapshot.filter(u=>u.uid!==uid);if(saved)snapshot.push(saved);persist(until?until-60000:null);
  }
  async function sync(){
   if(inflight)return inflight;
   const start=revision;
-  inflight=Promise.resolve().then(()=>directory.list()).then(value=>{
+  inflight=Promise.resolve().then(async()=>{const [value,states]=await Promise.all([directory.list(),directory.passwordStates?.()]);return value.map(user=>({...user,passwordSet:states?states.get(user.uid)===true:user.passwordSet===true}));}).then(value=>{
    const merged=new Map(value.map(u=>[u.uid,safe(u)]));
    for(const [uid,change] of changes)if(change.revision>start){if(change.user)merged.set(uid,change.user);else merged.delete(uid);}
    snapshot=[...merged.values()];until=now()+60000;persist(now());
@@ -30,7 +30,7 @@ function createAdminAccountDirectory({employees,passkeys,directory=require('./fi
  }
  const unsubscribe=require('./firebaseDirectory').subscribeDirectoryChanges?.(({uid,user})=>remember(uid,user))||(()=>{});
  async function users(refresh=false){
-  if(refresh||!snapshot)return sync();
+  if(refresh||!snapshot||snapshot.some(user=>typeof user.passwordSet!=='boolean'))return sync();
   if(until<=now()&&!inflight)void sync().catch(error=>console.error('Admin directory sync failed:',error.message));
   return snapshot;
  }
@@ -42,7 +42,7 @@ function createAdminAccountDirectory({employees,passkeys,directory=require('./fi
  }
  function entry(user,c){const link=c.links.find(l=>l.uid===user.uid),id=link&&(employees.resolveId?.(link.employee_id)||link.employee_id),matches=c.people.filter(e=>[e.loginId,e.email,e.companyEmail,e.username].some(v=>normal(v)&&normal(v)===normal(user.email))),person=id?c.people.find(e=>e.id===id):matches.length===1?matches[0]:null,records=c.operations.filter(o=>o.uid===user.uid),latest=records.at(-1),key=c.keys.get(user.uid),lastHasLogin=c.logins.get(user.uid)||key?.lastUsed;
   const request=c.requests.find(r=>r.id===latest?.requestId)||c.requests.filter(r=>normal(r.fields?.email)===normal(user.email)).sort((a,b)=>String(b.submittedAt||'').localeCompare(String(a.submittedAt||'')))[0];
-  return {uid:user.uid,employeeId:person?.id||null,avatar:c.avatars.get(person?.id)||'',name:person?.name||user.displayName||latest?.name||user.email,email:user.email,station:person?.station||latest?.station||'Unassigned',account:person?.account||latest?.account||'',position:person?.position||latest?.position||'',additionalAccounts:person?.additionalAccounts||[],workspaceStations:person?.workspaceStations||[],stationOnly:!!person?.stationOnly,disabled:!!user.disabled||!!person?.accountDisabled,emailVerified:user.emailVerified===true,passkeyCount:key?.count||0,passkeyCreatedAt:iso(key?.created),lastHasLogin:iso(lastHasLogin),lastFirebaseSignIn:user.lastSignInTime||null,hasLoggedIn:!!(lastHasLogin||user.lastSignInTime),createdAt:user.createdAt||latest?.createdAt||null,requestedAt:request?.submittedAt||latest?.requestedAt||null,requestedBy:requester(request,c.people),requestId:request?.id||latest?.requestId||null,records,missingAccount:!!user.missingAccount,linkConflict:!!id&&!person||!id&&matches.length>1};
+  return {uid:user.uid,employeeId:person?.id||null,avatar:c.avatars.get(person?.id)||'',name:person?.name||user.displayName||latest?.name||user.email,email:user.email,station:person?.station||latest?.station||'Unassigned',account:person?.account||latest?.account||'',position:person?.position||latest?.position||'',additionalAccounts:person?.additionalAccounts||[],workspaceStations:person?.workspaceStations||[],stationOnly:!!person?.stationOnly,disabled:!!user.disabled||!!person?.accountDisabled,emailVerified:user.emailVerified===true,passwordSet:user.passwordSet===true,passkeyCount:key?.count||0,passkeyCreatedAt:iso(key?.created),lastHasLogin:iso(lastHasLogin),lastFirebaseSignIn:user.lastSignInTime||null,hasLoggedIn:!!(lastHasLogin||user.lastSignInTime),createdAt:user.createdAt||latest?.createdAt||null,requestedAt:request?.submittedAt||latest?.requestedAt||null,requestedBy:requester(request,c.people),requestId:request?.id||latest?.requestId||null,records,missingAccount:!!user.missingAccount,linkConflict:!!id&&!person||!id&&matches.length>1};
  }
  return {async avatar(uid){
   const remote=(await users()).find(u=>u.uid===uid);if(!remote)throw Object.assign(Error('Account not found.'),{status:404});
@@ -50,7 +50,7 @@ function createAdminAccountDirectory({employees,passkeys,directory=require('./fi
   const people=(employees.getAll?.()||employees.get()).employees.filter(e=>!e.mergedInto),matches=people.filter(e=>[e.loginId,e.email,e.companyEmail,e.username].some(v=>normal(v)&&normal(v)===normal(remote.email)));
   const person=id?people.find(e=>e.id===id):matches.length===1?matches[0]:null;
   return person&&table('employee_avatars')?db.prepare('SELECT data FROM employee_avatars WHERE employee_id=?').get(person.id)?.data||'':'';
- },sync,close(){unsubscribe();},async list(refresh=false,{includeAvatars=true}={}){const remote=await users(refresh),c=context(includeAvatars),accounts=remote.map(u=>entry(u,c));return {accounts,updatedAt:iso(now())};},async detail(uid){const c=context(),remote=await directory.get(uid);remember(uid,remote);if(!remote){const op=c.operations.find(o=>o.uid===uid);if(!op)throw Object.assign(Error('Account not found.'),{status:404});return entry({uid,email:op.email,displayName:op.name,createdAt:op.createdAt,disabled:true,missingAccount:true},c);}return entry(remote,c);}};
+ },sync,close(){unsubscribe();},async list(refresh=false,{includeAvatars=true}={}){const remote=await users(refresh),c=context(includeAvatars),accounts=remote.map(u=>entry(u,c));return {accounts,updatedAt:iso(now())};},async detail(uid){const c=context(),remote=await directory.get(uid);if(remote&&directory.passwordStates)remote.passwordSet=(await directory.passwordStates([uid])).get(uid)===true;remember(uid,remote);if(!remote){const op=c.operations.find(o=>o.uid===uid);if(!op)throw Object.assign(Error('Account not found.'),{status:404});return entry({uid,email:op.email,displayName:op.name,createdAt:op.createdAt,disabled:true,missingAccount:true},c);}return entry(remote,c);}};
 }
 function registerAdminAccounts(app,options){
  const service=createAdminAccountDirectory(options);

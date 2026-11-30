@@ -1,10 +1,10 @@
-const columns=[['name','Employee',28],['email','Login email',42],['position','Title',25],['station','Station',12],['account','Account',12],['enabled','Status',14],['signedIn','Sign-in',22],['verified','Email verification',20],['passkeyCount','Passkey',12],['requestedBy','Requested by',28],['requestedAt','Requested',30],['createdAt','Created',30],['lastHasLogin','Last HAS sign-in',30],['lastFirebaseSignIn','Last Firebase sign-in',30]];
+const columns=[['name','Employee',28],['email','Login email',42],['position','Title',25],['station','Station',12],['account','Account',12],['enabled','Status',14],['passwordSet','PW SET',14],['verified','Email verification',20],['passkeyCount','Passkey',12],['requestedBy','Requested by',28],['requestedAt','Requested',30],['createdAt','Created',30],['lastHasLogin','Last HAS sign-in',30],['lastFirebaseSignIn','Last Firebase sign-in',30]];
 const date=value=>value&&Number.isFinite(Date.parse(value))?new Date(value).toLocaleString('en-US',{timeZone:'America/Los_Angeles',dateStyle:'medium',timeStyle:'short'})+' PT':'—';
 function value(row,key){
  if(key==='passkeyCount')return row.passkeyCount>0?'Yes':'No';
  if(key==='requestedBy')return row.requestedBy||'—';
  if(key==='enabled')return row.missingAccount?'Removed':row.disabled?'Disabled':'Enabled';
- if(key==='signedIn')return row.hasLoggedIn?'Signed In':'No recorded login';
+ if(key==='passwordSet')return row.passwordSet?'Yes':'No';
  if(key==='verified')return row.emailVerified?'Verified':'Unverified';
  if(/(?:At|Login|SignIn)$/.test(key))return date(row[key]);
  return row[key]??'';
