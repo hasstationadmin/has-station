@@ -1,5 +1,4 @@
 const crypto=require('node:crypto'),positions=require('../public/employee-positions'),groups=require('../public/employee-account-groups'),model=require('../public/organization-model');
-const defaultPassword=()=>crypto.randomBytes(24).toString('base64url')+'aA1!';
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 function registerEmployeePending(app,{store,onChange=()=>{},welcome,directory=require('./firebaseDirectory').createFirebaseDirectory()}){
  const db=store.db,normalize=value=>String(value||'').trim().toLowerCase(),{ADMIN_EMAILS}=require('./employees'),{organizationRows}=require('./employeeOrganization');
@@ -55,10 +54,9 @@ function registerEmployeePending(app,{store,onChange=()=>{},welcome,directory=re
  app.get('/employee-admin-api/pending',handler(async req=>{const data=store.get(),reporting=organizationRows(store),users=await directory.list(req.query.refresh==='1');return {revision:data.revision,accounts:[...(data.accounts||[]),...((data.accounts||[]).some(scope=>scope.station==='HQ'&&scope.account==='HQ')?[]:[{station:'HQ',account:'HQ'}])],positions:positions.selectablePositions,employees:data.employees.filter(row=>!row.mergedInto).map(({id,name,station,account,position,email,loginId,username,companyEmail})=>({id,name,station,account,position,email,loginId,username,companyEmail,reportsTo:reporting.find(row=>row.id===id)?.reportsTo||''})),pending:users.filter(pending).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).map(user=>{const matches=all().filter(employee=>[employee.email,employee.loginId,employee.username,employee.companyEmail].some(value=>normalize(value)===normalize(user.email)));return {...user,suggestedEmployeeId:matches.length===1?(matches[0].mergedInto||matches[0].id):null};})};}));
  app.post('/employee-admin-api/pending/assign',handler(async req=>{const body=req.body||{};if(typeof body.uid!=='string'||!body.uid||body.uid.length>128)fail('Choose an existing Firebase account.');const user=await directory.get(body.uid);if(!user||!pending(user))fail('This account is no longer waiting for assignment. Refresh Processing.',409);const employeeId=assign(body,user,req.employeeAdmin);onChange();return {assigned:true,employeeId};}));
  const createAccount=async req=>{
-  const body=req.body||{},email=normalize(body.email),password=body.password||defaultPassword(body.name),actor=String(req.employeeAdmin.uid||req.employeeAdmin.email);
+  const {password:discardedPassword,...body}=req.body||{},email=normalize(body.email),actor=String(req.employeeAdmin.uid||req.employeeAdmin.email);
   if(typeof body.email!=='string'||email.length>254||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email))fail('Enter a valid login email address.');
   if(ADMIN_EMAILS.has(email)||email.endsWith('@mu.com'))fail('This sign-in address is reserved. Use the employee’s email address.');
-  if(typeof password!=='string'||password.length<6||password.length>128)fail('Use a password with 6–128 characters. Firebase password policy also applies.');
   if(typeof body.operationId!=='string'||! /^[a-f0-9-]{36}$/i.test(body.operationId))fail('Start a new account creation form.');
   const intent=JSON.stringify({email,employeeId:body.employeeId||'',name:String(body.name||'').trim(),station:body.station,account:body.account,position:body.position,reportsTo:body.reportsTo||'',...(body.requestId?{requestId:body.requestId}:{})});
   let operation=db.prepare('SELECT * FROM employee_account_creation WHERE operation_id=?').get(body.operationId);
@@ -76,8 +74,8 @@ function registerEmployeePending(app,{store,onChange=()=>{},welcome,directory=re
   const lease=crypto.randomUUID();if(!db.prepare('UPDATE employee_account_creation SET lease_token=?,lease_until=? WHERE operation_id=? AND lease_until<?').run(lease,Date.now()+120000,body.operationId,Date.now()).changes)fail('This account is being processed. Wait a moment, then retry the same form.',409);
   const heartbeat=setInterval(()=>db.prepare('UPDATE employee_account_creation SET lease_until=? WHERE operation_id=? AND lease_token=?').run(Date.now()+120000,body.operationId,lease),20000);heartbeat.unref?.();
   try{
-   let user=await directory.get(operation.uid);welcome?.prepare(operation,{...body,password},{reusePassword:Boolean(user)});if(['linked','awaiting_welcome'].includes(operation.status)&&(!user||db.prepare('SELECT employee_id FROM employee_accounts WHERE uid=?').get(operation.uid)?.employee_id!==operation.employee_id))fail('The linked employee or login account has since been removed. Refresh Processing.',409);if(user&&normalize(user.email)!==email)fail('The reserved login account changed. Contact the system owner.',409);
-   if(!user){if(await directory.getByEmail(email))fail('This email already has a Firebase account. Select its existing account in Processing.',409);try{user=await directory.create({uid:operation.uid,email,password,displayName:String(body.name).trim(),disabled:true});}catch(error){user=await directory.get(operation.uid);if(!user)throw error;}}
+   let user=await directory.get(operation.uid);welcome?.prepare(operation,body,{reusePassword:Boolean(user)});if(['linked','awaiting_welcome'].includes(operation.status)&&(!user||db.prepare('SELECT employee_id FROM employee_accounts WHERE uid=?').get(operation.uid)?.employee_id!==operation.employee_id))fail('The linked employee or login account has since been removed. Refresh Processing.',409);if(user&&normalize(user.email)!==email)fail('The reserved login account changed. Contact the system owner.',409);
+   if(!user){if(await directory.getByEmail(email))fail('This email already has a Firebase account. Select its existing account in Processing.',409);try{user=await directory.create({uid:operation.uid,email,displayName:String(body.name).trim(),disabled:true});}catch(error){user=await directory.get(operation.uid);if(!user)throw error;}}
    if(normalize(user.email)!==email||user.uid!==operation.uid)fail('The reserved login account changed. Contact the system owner.',409);
    const latest=db.prepare('SELECT * FROM employee_account_creation WHERE operation_id=?').get(body.operationId);
    if(!['linked','awaiting_welcome'].includes(latest.status)){try{assign(body,user,req.employeeAdmin,body.operationId);}catch(error){try{if(!db.prepare('SELECT 1 FROM employee_accounts WHERE uid=?').get(operation.uid))await directory.remove(operation.uid);}catch{fail('The new login is held disabled because employee assignment failed. Retry this same form to finish processing.',503);}throw error;}}
@@ -94,4 +92,4 @@ function registerEmployeePending(app,{store,onChange=()=>{},welcome,directory=re
  return {createAccount,defaultManager,managerOptions};
 }
 function createEmployeeProcessor(options){return registerEmployeePending({get(){},post(){}},options);}
-module.exports={registerEmployeePending,createEmployeeProcessor,defaultPassword};
+module.exports={registerEmployeePending,createEmployeeProcessor};

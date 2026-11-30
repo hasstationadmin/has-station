@@ -26,7 +26,7 @@ function createLoginEmailSync({store,directory,save}){
   try{
    if(!row.loginId)fail('This employee has no Firebase login email. Link their account first.');
    user=await directory.getByEmail(normal(row.loginId));
-   if(!user||!user.providers.includes('password'))fail('No matching Firebase password account was found.');
+   if(!user||!user.providers.includes('password')&&!require('./employeePasswordAccount').isEmployeePasswordAccount(user,db))fail('No matching Firebase password account was found.');
    const link=db.prepare("SELECT 1 FROM sqlite_master WHERE name='employee_accounts'").get()&&db.prepare('SELECT employee_id FROM employee_accounts WHERE uid=?').get(user.uid);
    if(link&&(store.resolveId?.(link.employee_id)||link.employee_id)!==id)fail('The Firebase account is linked to a different employee.',409);
    const duplicate=await directory.getByEmail(email);

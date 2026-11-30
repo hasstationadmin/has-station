@@ -18,7 +18,7 @@ export function registerAdminAccountRecreation(app,{store,employees,passkeys,fir
   const row=profile(id),links=employees.db.prepare('SELECT uid,employee_id FROM employee_accounts').all(),linked=links.filter(link=>(employees.resolveId?.(link.employee_id)||link.employee_id)===id);
   if(linked.length!==1||links.some(link=>link.uid===linked[0]?.uid&&(employees.resolveId?.(link.employee_id)||link.employee_id)!==id))fail('Resolve the employee login links before recreating the account.');
   const remote=await firebase.getUser(linked[0].uid);
-  if(remote.uid===user.uid||remote.disabled||normal(remote.email)!==normal(row.loginId)||require('../migration-runtime/has/server/employees').ADMIN_EMAILS.has(normal(remote.email))||!remote.providerData?.length||!remote.providerData.every(provider=>provider.providerId==='password'))fail('This login cannot be recreated from this screen.',403);
+  if(remote.uid===user.uid||remote.disabled||normal(remote.email)!==normal(row.loginId)||require('../migration-runtime/has/server/employees').ADMIN_EMAILS.has(normal(remote.email))||!require('../migration-runtime/has/server/employeePasswordAccount').isEmployeePasswordAccount(remote,employees.db))fail('This login cannot be recreated from this screen.',403);
   const keys=passkeys.db.prepare('SELECT id,created FROM passkey_credentials WHERE uid=? ORDER BY id').all(remote.uid),security=passkeys.db.prepare('SELECT epoch,reset_after FROM passkey_accounts WHERE uid=?').get(remote.uid)||null;
   return {row,remote,version:crypto.createHash('sha256').update(JSON.stringify([row,remote.uid,remote.email,keys,security])).digest('hex')};
  }

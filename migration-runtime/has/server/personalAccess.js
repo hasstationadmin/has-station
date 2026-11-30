@@ -6,7 +6,7 @@ const rolePolicy=require('../public/employee-permissions');
 const roleAccounts=require('./roleAccountAccess');
 const crypto=require('node:crypto');
 const fs=require('node:fs'),path=require('node:path');
-const VERSION='20261126-qa-flight-schedule';
+const VERSION='20261130-pbb-id';
 const feature=(key,label,group,legacyKey,description='View and edit in the selected account')=>({key,label,group,legacyKey,description});
 const registry=[
  {...feature('account.audit','Login status & history','Account',null,'System owner only: login, verification, passkeys, creation history and Login support'),ownerOnly:true},
@@ -35,6 +35,7 @@ const registry=[
  {...feature('finance.operate','Operate','Finance',null,'Mark review status and manage report requirements in the selected account'),requires:['finance.access'],ownerOnly:true},
  feature('pbb.access','PBB checklist','PBB / Operations',null,'Use checklists; valid driver qualification is still required'),
  feature('pbb.dashboard','PBB dashboard','PBB / Operations',null,'View checklist records and PDFs in the selected account'),
+ feature('pbb.id','PBB ID','PBB / Operations',null,'Edit your own TBIT / other-station and MSC PBB IDs and expiry dates, plus permitted employees in the authorized account; title and reporting-line restrictions still apply to other employees'),
  feature('pbb.configure','PBB flight configuration','PBB / Operations',null,'Change flight configuration only within the selected account'),
  feature('checklist.supervisor','View & Edit','Checklist','checklist.supervisor','View Bomb Threat Checklist, Emergency Procedure Notification and Incident / Occurrence Report Package; edit emergency contacts'),
  feature('admin.access','Account view','Account',null,'Show the Admin / Account entry and view employee profiles in assigned accounts. General Managers can view everyone. Login status, verification, creation history and Login support remain owner-only.'),
@@ -55,6 +56,7 @@ function legacyDefault(row,key){
  if(key==='qa.access'&&positions.normalize(row?.position)==='Safety Advocate')return true;
  if(key==='employee.access'){const role=positions.normalize(row?.position),stationRoles=positions.groups[0].positions;return stationRoles.indexOf(role)>=0&&stationRoles.indexOf(role)<=stationRoles.indexOf('Supervisor');}
  if(key==='admin.access'){const titles=positions.groups[0].positions,index=titles.indexOf(positions.normalize(row?.position));return index>=0&&index<=titles.indexOf('Supervisor');}
+ if(key==='pbb.id')return legacyDefault(row,'employee.access');
  if(key==='admin.profileEdit')return ['Business Manager','Supervisor'].includes(positions.normalize(row?.position));
  if(key==='security.resetPassword')return positions.normalize(row?.position)==='Business Manager';
  if(key==='security.resetPasskey')return false;
@@ -69,13 +71,13 @@ function createPersonalAccess({employees,now=()=>new Date()}){
  const db=employees.db;
  db.exec('CREATE TABLE IF NOT EXISTS personal_access_settings(employee_id TEXT PRIMARY KEY,revision INTEGER NOT NULL,data TEXT NOT NULL,updated_by TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS personal_access_audit(id INTEGER PRIMARY KEY,employee_id TEXT NOT NULL,revision INTEGER NOT NULL,actor_uid TEXT NOT NULL,actor_email TEXT NOT NULL,before_data TEXT NOT NULL,after_data TEXT NOT NULL,at TEXT NOT NULL)');
  db.exec('CREATE TABLE IF NOT EXISTS personal_role_defaults(role TEXT PRIMARY KEY,revision INTEGER NOT NULL,data TEXT NOT NULL,updated_by TEXT NOT NULL,updated_at TEXT NOT NULL);CREATE TABLE IF NOT EXISTS personal_role_audit(id INTEGER PRIMARY KEY,role TEXT NOT NULL,revision INTEGER NOT NULL,actor_uid TEXT NOT NULL,actor_email TEXT NOT NULL,before_data TEXT NOT NULL,after_data TEXT NOT NULL,at TEXT NOT NULL)');
- const readRole=role=>{const row=db.prepare('SELECT revision,data,updated_by,updated_at FROM personal_role_defaults WHERE role=?').get(positions.permissionRole(role));if(!row)return null;const data=JSON.parse(row.data);if(!Object.hasOwn(data.permissions,'qa.flightSchedule'))data.permissions['qa.flightSchedule']=data.permissions['qa.access']===true;if(!Object.hasOwn(data.permissions,'admin.profileEdit'))data.permissions['admin.profileEdit']=['Business Manager','Supervisor'].includes(positions.normalize(role));if(!Object.hasOwn(data.permissions,'security.resetPassword'))data.permissions['security.resetPassword']=positions.normalize(role)==='Business Manager';return {revision:row.revision,...data,updatedBy:row.updated_by,updatedAt:row.updated_at};};
+ const readRole=role=>{const row=db.prepare('SELECT revision,data,updated_by,updated_at FROM personal_role_defaults WHERE role=?').get(positions.permissionRole(role));if(!row)return null;const data=JSON.parse(row.data);if(!Object.hasOwn(data.permissions,'qa.flightSchedule'))data.permissions['qa.flightSchedule']=data.permissions['qa.access']===true;if(!Object.hasOwn(data.permissions,'pbb.id'))data.permissions['pbb.id']=legacyDefault({position:role},'pbb.id');if(!Object.hasOwn(data.permissions,'admin.profileEdit'))data.permissions['admin.profileEdit']=['Business Manager','Supervisor'].includes(positions.normalize(role));if(!Object.hasOwn(data.permissions,'security.resetPassword'))data.permissions['security.resetPassword']=positions.normalize(role)==='Business Manager';return {revision:row.revision,...data,updatedBy:row.updated_by,updatedAt:row.updated_at};};
  const roleDefault=(employee,key)=>{if(!byKey.has(key))return rolePolicy.defaultAllowed(employee,key);const row=readRole(employee?.position);return row?row.permissions[key]===true:legacyDefault(employee,key);};
  const people=()=>((employees.getAll||employees.get).call(employees).employees||[]).filter(row=>!row.mergedInto);
  const directory=()=>employees.get().accounts.map(groups.scope);
  const read=id=>{
   const value=db.prepare('SELECT revision,data,updated_by,updated_at FROM personal_access_settings WHERE employee_id=?').get(id);if(!value)return null;
-  let saved=JSON.parse(value.data);saved.featureKeys=[...new Set([...(saved.featureKeys||[]),'security.resetPassword','admin.profileEdit'])];
+  let saved=JSON.parse(value.data);saved.featureKeys=[...new Set([...(saved.featureKeys||[]),'security.resetPassword','admin.profileEdit','pbb.id'])];
   if(saved.schemaVersion===1){
    const employee=people().find(row=>row.id===id),old=saved;
    const oldAllowed=(key,scope)=>{if(!old.featureKeys.includes(key))return false;const rule=old.rules.find(rule=>rule.feature===key&&groups.same(rule,scope));return rule?rule.effect==='allow':!!employee&&groups.memberships(employee).some(value=>groups.same(value,scope))&&legacyDefault(employee,key);};
@@ -106,7 +108,7 @@ function createPersonalAccess({employees,now=()=>new Date()}){
   if(!saved&&!defaults)return undefined;
   if(!original||original.accountDisabled||original.accountStatusPending)return false;
   if(admin(original))return undefined;
-  const target=groups.scope(scope),member=groups.memberships(original).some(account=>groups.same(account,target));
+  const target=groups.scope(scope),member=groups.memberships(original).some(account=>groups.same(account,target))||key==='pbb.id'&&!!inherited?.some(account=>groups.same(account,target));
   if(!saved){if(!member||defaults.permissions[key]!==true)return false;return (byKey.get(key).requires||[]).every(required=>decision(original,required,target,state)===true);}
   if(saved.employeeVersion!==fingerprint(original))return false;
   if(!saved.featureKeys.includes(key)&&defaults?.permissions[key]!==true)return false;
@@ -167,7 +169,8 @@ function createPersonalAccess({employees,now=()=>new Date()}){
   if(!body.permissions||Array.isArray(body.permissions)||typeof body.permissions!=='object'||Object.entries(body.permissions).some(([key,value])=>!byKey.has(key)||typeof value!=='boolean'))fail('Choose registered role permissions.');
   for(const feature of registry)if(feature.ownerOnly&&body.permissions[feature.key]===true)fail(feature.group+' '+feature.label+' cannot be assigned to a role.',403);
   const permissions=Object.fromEntries(registry.map(feature=>[feature.key,Object.hasOwn(body.permissions,feature.key)?body.permissions[feature.key]:before?before.permissions[feature.key]===true:legacyDefault({position:role},feature.key)]));
-  for(const feature of registry)if(permissions[feature.key])for(const dependency of feature.requires||[])if(!permissions[dependency])fail(feature.group+' Operate also requires View.');
+  for(const feature of registry)if(permissions[feature.key])/* Retain unchanged legacy settings when saving an independent feature. */
+  for(const dependency of feature.requires||[])if(!permissions[dependency]&&(!before?.permissions[feature.key]||before.permissions[dependency]===true))fail(feature.group+' Operate also requires View.');
   const data={schemaVersion:1,permissions},revision=(before?.revision||0)+1,stamp=now().toISOString(),text=JSON.stringify(data);
   db.prepare('INSERT INTO personal_role_defaults VALUES(?,?,?,?,?) ON CONFLICT(role) DO UPDATE SET revision=excluded.revision,data=excluded.data,updated_by=excluded.updated_by,updated_at=excluded.updated_at').run(role,revision,text,String(actor.email||''),stamp);
   db.prepare('INSERT INTO personal_role_audit(role,revision,actor_uid,actor_email,before_data,after_data,at) VALUES(?,?,?,?,?,?,?)').run(role,revision,String(actor.uid||''),String(actor.email||''),JSON.stringify(before?.permissions||null),text,stamp);

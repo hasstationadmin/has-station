@@ -77,6 +77,7 @@ function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseD
     const original=all.find(r=>r.id===body.id);
     if(!require('./serverOwners').isOwner(req.employeeAdmin)&&!require('./employeeProfilePermission').allowed(all.find(row=>row.id===access.employeeId),original))fail('Edit profile permission is required in this account.',403);
     if(!original||!model.canEdit(original,access,all))fail('You can only edit people below you in your reporting line.',403);
+    if(require('./pbbIdAccess').changed(original,body.changes||{})&&!require('./pbbIdAccess').createPbbIdAccess({employees:store}).allows(req.employeeAdmin,all.find(row=>row.id===access.employeeId),original))fail('PBB ID permission is required in this account.',403);
     const allowed=['username','name','nickname','email','position','companyEmail','station','account','stationOnly','additionalAccounts','reportsTo','pbbId','pbbExpiry','pbbMscId','pbbMscExpiry','workspaceStations'];
     if(!body.changes||Object.keys(body.changes).some(key=>!allowed.includes(key)))fail('Invalid employee changes.');
     if(access.mode!=='admin'&&Object.hasOwn(body.changes,'stationOnly'))fail('Only an administrator can change station-only assignments.',403);

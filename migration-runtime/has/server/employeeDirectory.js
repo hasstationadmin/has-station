@@ -43,7 +43,8 @@ function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange
  const editable=(user,me,row)=>!user.previewEmployeeId&&(!opsPbb.manager(me)||groups.same(row,{station:'LAX',account:'OPS'}))&&row.id!==me.id&&lower(me,row)&&!owners.isOwner(row.loginId)&&!require('./employees').ADMIN_EMAILS.has(String(row.loginId||'').toLowerCase());
 
 
- const editablePbb=(user,me,row)=>!user.previewEmployeeId&&(editable(user,me,row)||opsPbb.canEditPbb(me,row));
+ const pbbIds=require('./pbbIdAccess').createPbbIdAccess({employees});
+ const editablePbb=(user,me,row)=>pbbIds.allows(user,me,row);
 
 
  const avatar=id=>db.prepare("SELECT 1 FROM sqlite_master WHERE name='employee_avatars'").get()?db.prepare('SELECT data FROM employee_avatars WHERE employee_id=?').get(id)?.data||'':'';

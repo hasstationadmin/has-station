@@ -10,7 +10,7 @@ const cookie = (req, name) => {
   return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? token : '';
 };
 export const passkeyToken = req => cookie(req, cookieName);
-export function passkeyRoutes({ primaryAuthenticate, store, origin, issueLoginToken }) {
+export function passkeyRoutes({ primaryAuthenticate, store, origin, issueLoginToken, sendEmailCode }) {
   const router = Router();
   router.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -71,6 +71,19 @@ export function passkeyRoutes({ primaryAuthenticate, store, origin, issueLoginTo
   router.post('/authenticate/verify', handle(req => store.authenticate(req.loginUser, req.passkeyFlow, req.body || {})));
   router.post(['/totp/enroll','/totp/confirm','/totp/verify','/totp/reset'], (_req,res) => res.status(410).json({ error: 'Authenticator has been retired. Sign in with a passkey or complete first-time passkey setup.', code: 'AUTHENTICATOR_RETIRED' }));
   router.post(['/recovery','/recovery/rotate','/recovery/confirm'], (_req,res) => res.status(410).json({ error: 'Recovery codes are no longer supported. Contact your administrator for an identity check and security reset.', code: 'RECOVERY_CODES_RETIRED' }));
+  if (sendEmailCode) {
+    // Backup sign-in when a passkey cannot be used on this computer. Never returns the code itself.
+    router.post('/email-code/send', handle(async req => {
+      const { code, expires } = store.emailCodeStart(req.loginUser, req.passkeyFlow);
+      try { await sendEmailCode(req.loginUser.email, code); }
+      catch {
+        store.emailCodeCancel(req.loginUser);
+        throw Object.assign(new Error('Unable to send the code right now. Try again in a minute, or use your passkey.'), { status: 503, code: 'EMAIL_CODE_SEND_FAILED' });
+      }
+      return { sent: true, expires };
+    }));
+    router.post('/email-code/verify', handle(req => store.emailCodeVerify(req.loginUser, req.passkeyFlow, req.body?.code)));
+  }
   router.get('/credentials', handle(req => store.list(req.loginUser, passkeyToken(req))));
   router.post('/credentials/remove', handle(req => { store.remove(req.loginUser, passkeyToken(req), req.body?.id); return { ok: true }; }));
   router.post('/logout', (req, res) => { store.logout(passkeyToken(req)); res.clearCookie(cookieName, cookieOptions); res.clearCookie(flowName, cookieOptions); res.json({ ok: true }); });

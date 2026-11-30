@@ -24,6 +24,7 @@ import {createEmailVerificationFlow,registerEmailVerificationFlow} from './email
 import { registerWelcomeHelp } from './welcome-help.js';
 import { createVerificationMailer, registerVerificationResend } from './verification-mail.js';
 import { createWelcomeReminders } from './welcome-reminders.js';
+import { createEmailCodeMailer } from './email-code-mail.js';
 import { createPasskeyStore } from './passkey-store.js';
 import { createEmployeeEnrollmentPolicy } from './employee-enrollment-policy.js';
 import { passkeyRoutes, passkeyToken } from './passkey-routes.js';
@@ -141,7 +142,7 @@ app.get('/__/firebase/init.js', (req, res) => res.type('application/javascript')
 mufcSso.mount(app);
 app.get('/mufc-sso',(req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(publicRoot,'mufc-sso.html')));
 app.get('/mufc-da',(req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(publicRoot,'mufc-da.html')));
-app.use('/auth-api', passkeyRoutes({ primaryAuthenticate, store: passkeys, origin, issueLoginToken: async (uid, sessionHash) => {
+app.use('/auth-api', passkeyRoutes({ primaryAuthenticate, store: passkeys, origin, sendEmailCode: createEmailCodeMailer({ origin }), issueLoginToken: async (uid, sessionHash) => {
   const account = await firebase.getUser(uid);
   if (account.disabled || !account.emailVerified || accountStatus.blocked(employees.db, { uid, email: account.email || '' })) throw new Error('Account unavailable');
   return mufcFirebase.createCustomToken(uid, { hasPasskeyLogin: true, hasPasskeySession: sessionHash });
@@ -155,7 +156,9 @@ app.use(async (req, res, next) => {
     req.loginUser = await authenticate(req);
     // These routes can alter access or identity. A recent cryptographic MFA assertion is mandatory.
     if (sensitiveOperation(req.path, req.method)) {
-      passkeys.recentPasskey(req.loginUser, passkeyToken(req));
+      // People signed in with the backup email code may manage their own profile; every other
+      // sensitive change still needs a recent passkey.
+      if (!(/^\/profile-api(?:$|\/(?:link|register)$)/.test(req.path) && passkeys.emailSession(req.loginUser, passkeyToken(req)))) passkeys.recentPasskey(req.loginUser, passkeyToken(req));
       res.once('finish', () => {
         if (res.statusCode >= 400) return;
         passkeys.recordSecurityEvent(req.loginUser.uid, 'sensitive_change:' + req.method + ':' + req.path);

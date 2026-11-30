@@ -30,11 +30,11 @@ form.insertAdjacentHTML('afterend', `
   <label id="passkey-name-label" hidden>Passkey name (optional)<input id="passkey-name" maxlength="80" placeholder="My phone or security key" autocomplete="off"></label>
   <button id="passkey-action" type="button">Continue with passkey</button>
   <p class="passkey-note">Lost all passkeys? <a href="/cant-login?issue=lost-passkey">Recover your passkey</a>.</p>
-  <button id="factor-back" class="login-link" type="button">Back to sign in</button>
+  <button id="factor-back" class="login-link" type="button">Sign in with Verification Code</button>
 </section>
 <section id="security-panel" hidden><h3>Passkeys</h3><p>Each phone, computer, or security key can have its own passkey.</p><ul id="passkey-list"></ul><label>Passkey name (optional)<input id="backup-name" maxlength="80" placeholder="This phone or computer" autocomplete="off"></label><button id="add-passkey" type="button">Add this device</button><button id="add-other-passkey" type="button">Add a phone or another device</button><button id="add-security-key" type="button">Add a backup security key</button><button id="security-continue" type="button">Continue to HAS-STATION</button></section>
 <section id="device-passkey-panel" hidden><h3>Add a passkey for this device</h3><p>This phone or computer does not have a passkey yet. Add one to sign in with Face ID, Windows Hello, or a fingerprint next time.</p><label>Passkey name (optional)<input id="device-passkey-name" maxlength="80" placeholder="This phone or computer" autocomplete="off"></label><button id="save-device-passkey" type="button">Add a passkey</button><button id="skip-device-passkey" class="login-link" type="button">Not now</button></section>
-<div id="login-tools"><button id="verify-email" class="login-link" type="button" hidden>Send verification email</button><button id="switch-account" class="login-link" type="button" hidden>Sign in with another account</button></div>`);
+<div id="login-tools"><button id="verify-email" class="login-link" type="button" hidden>Send verification email</button><button id="switch-account" class="login-link" type="button" hidden>Back to Login</button></div>`);
 const $ = id => document.getElementById(id);
 $('login-tools').after(status);
 const passkeyDialog = document.createElement('dialog');
@@ -156,7 +156,7 @@ function promptPasskey(state) {
   $('passkey-action').textContent = enrolling ? 'Create a passkey' : 'Continue with passkey';
   $('passkey-name-label').hidden = !enrolling;
   $('passkey-action').disabled = enrolling && !factorState.deviceEnrollment && !state.enrollmentApproved;
-  $('factor-back').hidden = false;
+  $('factor-back').hidden = !factorState.emailCodeAvailable;
   $('passkey-authenticator-fallback')?.remove();
   message(enrolling && !factorState.deviceEnrollment && !state.enrollmentApproved ? 'Contact your administrator to verify your employee identity and authorize first-time setup. No phone number is needed.' : '');
   if (!browserSupportsWebAuthn()) {
@@ -170,7 +170,7 @@ function refreshPasskeyButton() {
 async function friendlyError(error) {
   const creationCancelled=error.passkeyOperation==='create'&&(error.name==='NotAllowedError'||['PASSKEY_WAIT_TIMEOUT','PASSKEY_WAIT_CANCELLED','ERROR_CEREMONY_ABORTED'].includes(error.code)||error.cause?.name==='NotAllowedError');
   if(creationCancelled){
-    message('Passkey creation was cancelled or timed out. '+(/GSA\//i.test(navigator.userAgent||'')?'Open HAS-Station directly in Safari, sign in with your email and password, then create the passkey again.':'Try again and allow your device’s passkey prompt. On iPhone, check your password and passkey provider settings. If you opened this page from an email link in a protected browser (for example Mimecast, with a “Time Remaining” timer), passkeys cannot work there: open Microsoft Edge or Chrome yourself, go to has-station.com and sign in again.'),true);
+    message('Passkey creation was cancelled or timed out. '+(/GSA\//i.test(navigator.userAgent||'')?'Open HAS-Station directly in Safari, sign in with your email and password, then create the passkey again.':'Try again and allow your device’s passkey prompt. On iPhone, check your password and passkey provider settings. If you opened this page from an email link in a protected browser (for example Mimecast, with a “Time Remaining” timer), passkeys cannot work there: open Microsoft Edge or Chrome yourself, go to has-station.com and sign in again. You can also choose “Sign in with Verification Code” below.'),true);
     return;
   }
   if (error.code === 'PASSKEY_WAIT_TIMEOUT' || error.code === 'PASSKEY_WAIT_CANCELLED') {
@@ -392,7 +392,49 @@ if (passkeySupported) {
   $('mobile-passkey-signin').onclick = () => signInWithMobilePasskey();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !user) void maybeAutoPasskey(); });
 }
-$('factor-back').onclick = () => { show('has-login-form'); message(''); };
+// Backup sign-in: a 6-digit code emailed after email + password. There is no link to click, so it
+// works on company computers and in email-security isolation browsers where passkeys cannot.
+const codeDialog = document.createElement('dialog');
+codeDialog.id = 'email-code-dialog';
+codeDialog.setAttribute('aria-labelledby', 'email-code-title');
+codeDialog.innerHTML = '<form method="dialog" id="email-code-form" novalidate><div class="passkey-dialog-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="8" width="22" height="16" rx="3"/><path d="m6 10 10 7 10-7"/></svg></div><h2 id="email-code-title">Enter verification code</h2><p id="email-code-description"></p><input id="email-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="6-digit verification code"><p id="email-code-status" role="status" aria-live="polite"></p><div class="passkey-dialog-actions"><button type="submit" class="passkey-dialog-continue" id="email-code-verify">Verify and sign in</button><button type="button" class="passkey-dialog-cancel" id="email-code-resend">Send a new code</button><button type="button" class="email-code-close" id="email-code-cancel">Cancel</button></div></form>';
+document.body.append(codeDialog);
+let codeBusy = false;
+const codeStatus = (text, error = false) => { $('email-code-status').textContent = text; $('email-code-status').classList.toggle('has-login-error', error); };
+function openCodeDialog() {
+  $('email-code-description').textContent = 'We sent a 6-digit code to ' + (user?.email || 'your email') + '. It can take a minute to arrive. Check spam too.';
+  $('email-code').value = '';
+  if (!codeDialog.open) { if (codeDialog.showModal) codeDialog.showModal(); else codeDialog.setAttribute('open', ''); }
+  $('email-code').focus();
+}
+function closeCodeDialog() { if (codeDialog.close) codeDialog.close(); else codeDialog.removeAttribute('open'); codeStatus(''); }
+async function codeStep(run) {
+  if (codeBusy) return;
+  codeBusy = true;
+  const buttons = [...codeDialog.querySelectorAll('button')];
+  buttons.forEach(button => button.disabled = true);
+  try { await run(); }
+  catch (error) {
+    if (error.code === 'REAUTH_REQUIRED' || error.code === 'PASSKEY_REQUIRED') { closeCodeDialog(); show('has-login-form'); message('Enter your email and password again, then request a new code.', true); }
+    else codeStatus(error.message || 'Unable to verify. Please try again.', true);
+  } finally { codeBusy = false; buttons.forEach(button => button.disabled = false); }
+}
+$('factor-back').onclick = () => action(async () => {
+  try { await api('/email-code/send', {}); codeStatus(''); }
+  catch (error) { if (error.code !== 'EMAIL_CODE_RATE_LIMIT') throw error; openCodeDialog(); codeStatus(error.message, true); return; }
+  message(''); openCodeDialog();
+});
+$('email-code').addEventListener('input', () => { $('email-code').value = $('email-code').value.replace(/\D/g, '').slice(0, 6); });
+$('email-code-form').addEventListener('submit', event => { event.preventDefault(); void codeStep(async () => {
+  const code = $('email-code').value.replace(/\D/g, '');
+  if (code.length !== 6) { codeStatus('Enter the 6-digit code from your email.', true); $('email-code').focus(); return; }
+  codeStatus('Verifying…');
+  await api('/email-code/verify', { code });
+  closeCodeDialog();
+  enter();
+}); });
+$('email-code-resend').onclick = () => codeStep(async () => { await api('/email-code/send', {}); $('email-code').value = ''; codeStatus('A new code was sent.'); $('email-code').focus(); });
+$('email-code-cancel').onclick = () => closeCodeDialog();
 $('passkey-action').onclick = () => action(async () => {
   message(enrolling ? 'Follow your device instructions to create a passkey…' : 'Confirm on your device…');
   if (enrolling) return register($('passkey-name').value.trim() || (mobilePasskey ? 'My phone' : ''), false, false, factorState.deviceEnrollment);

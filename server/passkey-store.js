@@ -30,6 +30,10 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
     CREATE TABLE IF NOT EXISTS passkey_enrollment_history(id INTEGER PRIMARY KEY,uid TEXT NOT NULL,actor TEXT NOT NULL,reason TEXT NOT NULL,authorized_at INTEGER NOT NULL,expires INTEGER NOT NULL,used_at INTEGER);
     CREATE TABLE IF NOT EXISTS passkey_security_mail(id INTEGER PRIMARY KEY,uid TEXT NOT NULL,event TEXT NOT NULL,at INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0,next_attempt INTEGER NOT NULL DEFAULT 0,message_id TEXT,error TEXT);
     CREATE TABLE IF NOT EXISTS passkey_security_events(id INTEGER PRIMARY KEY,uid TEXT NOT NULL,action TEXT NOT NULL,actor TEXT NOT NULL,at INTEGER NOT NULL,previous_hash TEXT NOT NULL,event_hash TEXT NOT NULL);`);
+  // Backup sign-in by emailed one-time code (2026-11-30). Separate from the retired passkey_email_* tables.
+  db.exec(`CREATE TABLE IF NOT EXISTS passkey_email_codes(uid TEXT PRIMARY KEY,code_hash TEXT NOT NULL,auth_time INTEGER NOT NULL,flow TEXT NOT NULL,created INTEGER NOT NULL,expires INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS passkey_email_code_sends(uid TEXT NOT NULL,at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS passkey_email_code_sends_uid ON passkey_email_code_sends(uid,at);`);
   const sessionColumns = db.prepare('PRAGMA table_info(passkey_sessions)').all();
   for (const [column, definition] of [['last_activity', 'INTEGER NOT NULL DEFAULT 0'], ['verified_at', 'INTEGER NOT NULL DEFAULT 0'], ['factor', "TEXT NOT NULL DEFAULT 'legacy'"]]) {
     if (!sessionColumns.some(item => item.name === column)) db.exec(`ALTER TABLE passkey_sessions ADD COLUMN ${column} ${definition}`);
@@ -95,7 +99,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
   function issue(user, kind = 'full', factor = 'passkey', previous = null) {
     const token = random();
     db.prepare('DELETE FROM passkey_sessions WHERE expires<=?').run(now());
-    db.prepare('INSERT INTO passkey_sessions(id,uid,auth_time,kind,created,expires,last_activity,verified_at,factor) VALUES(?,?,?,?,?,?,?,?,?)').run(hash(token), user.uid, user.authTime, kind, previous?.created || now(), Math.min(previous?.expires || Infinity, now() + 8*3600000), now(), now(), factor);
+    db.prepare('INSERT INTO passkey_sessions(id,uid,auth_time,kind,created,expires,last_activity,verified_at,factor) VALUES(?,?,?,?,?,?,?,?,?)').run(hash(token), user.uid, user.authTime, kind, previous?.created || now(), Math.min(previous?.expires || Infinity, now() + (factor === 'email' ? 4 : 8)*3600000), now(), now(), factor);
     db.prepare('DELETE FROM passkey_attempts WHERE uid=?').run(user.uid);
     return token;
   }
@@ -138,14 +142,16 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
     db, close: () => db.close(),
     validSession: (user, token) => {
       const row = session(user, token);
-      return ['full', 'passwordless'].includes(row?.kind) && row.factor === 'passkey';
+      return ['full', 'passwordless'].includes(row?.kind) && ['passkey', 'email'].includes(row.factor);
     },
+    // True when this sign-in was completed with an emailed code (not a passkey).
+    emailSession: (user, token) => { const row = session(user, token); return row?.kind === 'full' && row.factor === 'email'; },
     expiresAt: (user, token) => { const row = session(user, token); return row ? Math.min(row.expires, row.last_activity + (isPrivileged(user) ? 15 : 30)*60000) : 0; },
     recentPasskey(user, token) { requireSession(user, token); },
     recordSecurityEvent(uid, action, actor = uid) { audit(uid, action, actor); },
     activity(user, token) {
       const row = session(user, token);
-      if (!row || (!['full','passwordless'].includes(row.kind) || row.factor !== 'passkey')) reject('Sign in again.', 401, 'PASSKEY_REQUIRED');
+      if (!row || (!['full','passwordless'].includes(row.kind) || !['passkey', 'email'].includes(row.factor))) reject('Sign in again.', 401, 'PASSKEY_REQUIRED');
       db.prepare('UPDATE passkey_sessions SET last_activity=? WHERE id=?').run(now(), row.id);
       return { expires: row.expires, idleExpires: now() + (isPrivileged(user) ? 15 : 30)*60000 };
     },
@@ -160,11 +166,49 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
         audit(uid,'enrollment_authorized',actor);
       })();
     },
+    // Backup sign-in: after email + password, a 6-digit code is emailed. 10-minute expiry, single use,
+    // 5 wrong entries void it, at most 1 send per minute and 5 per hour. The code is returned only to the
+    // server route that emails it, never to the browser.
+    emailCodeStart(user, flow) {
+      if (user.provider !== 'password' || user.emailVerified !== true) reject('Sign in with your email and password first.', 401, 'REAUTH_REQUIRED');
+      fresh(user); allowed(user);
+      const sends = db.prepare('SELECT at FROM passkey_email_code_sends WHERE uid=? AND at>? ORDER BY at DESC').all(user.uid, now() - 3600000);
+      if (sends.length && sends[0].at > now() - 60000) reject('A code was just sent. Wait a minute before requesting another.', 429, 'EMAIL_CODE_RATE_LIMIT');
+      if (sends.length >= 5) reject('Too many codes requested. Try again in an hour, or use your passkey.', 429, 'EMAIL_CODE_RATE_LIMIT');
+      const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+      db.transaction(() => {
+        db.prepare('DELETE FROM passkey_email_code_sends WHERE at<=?').run(now() - 3600000);
+        db.prepare('INSERT INTO passkey_email_code_sends(uid,at) VALUES(?,?)').run(user.uid, now());
+        db.prepare('INSERT OR REPLACE INTO passkey_email_codes(uid,code_hash,auth_time,flow,created,expires,attempts) VALUES(?,?,?,?,?,?,0)').run(user.uid, hash(user.uid + ':' + code), user.authTime, hash(flow), now(), now() + 600000);
+      })();
+      audit(user.uid, 'email_code_sent');
+      return { code, expires: now() + 600000 };
+    },
+    // Undo a code whose email could not be sent, including its send record, so the person can retry at once.
+    emailCodeCancel(user) { db.transaction(() => { db.prepare('DELETE FROM passkey_email_codes WHERE uid=?').run(user.uid); db.prepare('DELETE FROM passkey_email_code_sends WHERE rowid=(SELECT max(rowid) FROM passkey_email_code_sends WHERE uid=?)').run(user.uid); })(); },
+    emailCodeVerify(user, flow, value) {
+      if (user.provider !== 'password' || user.emailVerified !== true || !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid)) reject('Sign in with your email and password again.', 401, 'REAUTH_REQUIRED');
+      allowed(user);
+      const row = db.prepare('SELECT * FROM passkey_email_codes WHERE uid=?').get(user.uid);
+      if (!row || row.expires <= now() || row.auth_time !== user.authTime || row.flow !== hash(flow)) { if (row && row.expires <= now()) db.prepare('DELETE FROM passkey_email_codes WHERE uid=?').run(user.uid); reject('This code expired. Request a new code.', 400, 'EMAIL_CODE_EXPIRED'); }
+      const given = Buffer.from(hash(user.uid + ':' + String(value || '').replace(/\D/g, '').slice(0, 6))), expected = Buffer.from(row.code_hash);
+      if (!crypto.timingSafeEqual(given, expected)) {
+        const attempts = row.attempts + 1;
+        if (attempts >= 5) db.prepare('DELETE FROM passkey_email_codes WHERE uid=?').run(user.uid); else db.prepare('UPDATE passkey_email_codes SET attempts=? WHERE uid=?').run(attempts, user.uid);
+        audit(user.uid, 'verification_failed');
+        reject(attempts >= 5 ? 'Too many incorrect codes. Request a new code.' : 'Incorrect code. Check the latest email and try again.', 400, attempts >= 5 ? 'EMAIL_CODE_EXPIRED' : 'EMAIL_CODE_INCORRECT');
+      }
+      return db.transaction(() => {
+        if (!db.prepare('DELETE FROM passkey_email_codes WHERE uid=? AND code_hash=?').run(user.uid, row.code_hash).changes) reject('This code was already used. Request a new code.', 400, 'EMAIL_CODE_EXPIRED');
+        audit(user.uid, 'email_code_login');
+        return { token: issue(user, 'full', 'email') };
+      })();
+    },
     status(user, token) {
       const row = session(user, token);
       const enrolled = credentials(user.uid).length > 0;
       const authenticator = false;
-      return { enrolled, authenticator, passwordEnrollmentAllowed: passwordEnrollmentAllowed(user), enrollmentApproved: Boolean(db.prepare('SELECT 1 FROM passkey_enrollment_grants WHERE uid=? AND expires>?').get(user.uid,now())) || initialEnrollmentAllowed(user), recentPasskey: Boolean(row?.factor === 'passkey' && row.verified_at + 300000 > now()), credentialIds: credentials(user.uid).map(item => item.id), verified: ['full', 'passwordless'].includes(row?.kind) && row.factor === 'passkey', recovery: false, needsReauthentication: !row && (user.provider === 'passkey' || !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300), emailVerified: user.emailVerified === true };
+      return { enrolled, authenticator, passwordEnrollmentAllowed: passwordEnrollmentAllowed(user), enrollmentApproved: Boolean(db.prepare('SELECT 1 FROM passkey_enrollment_grants WHERE uid=? AND expires>?').get(user.uid,now())) || initialEnrollmentAllowed(user), recentPasskey: Boolean(row?.factor === 'passkey' && row.verified_at + 300000 > now()), credentialIds: credentials(user.uid).map(item => item.id), verified: ['full', 'passwordless'].includes(row?.kind) && ['passkey', 'email'].includes(row.factor), factor: row?.factor || null, emailCodeAvailable: user.provider === 'password' && user.emailVerified === true, recovery: false, needsReauthentication: !row && (user.provider === 'passkey' || !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300), emailVerified: user.emailVerified === true };
     },
     async loginOptions(flow) {
       const options = await generateAuthenticationOptions({ rpID, userVerification: 'required', timeout: 60000 });
