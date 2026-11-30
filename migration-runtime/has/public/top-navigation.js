@@ -1,16 +1,18 @@
 (()=>{
- const css=document.createElement('link');css.rel='stylesheet';css.href='/top-navigation.css?v=20261128-admin-fit';document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href='/top-navigation.css?v=20261130-qa-home';document.head.append(css);
  const groups=[['Week & Month',[['DA','da'],['WWH','wwh'],['RECHARGE','rechargeable']]],['General',[['Terrific Ten','terrific'],['Expense','expense']]],['Safety',[['Incident Report','investigation']]],['HR',[['COS','cos'],['PAF','paf'],['Record of Discussion','discussion']]]];
  const arrow='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>';
  const setHidden=(node,value)=>{if(node&&node.hidden!==value)node.hidden=value;};
  let context=window.hasReportContext,profile=window.workspaceProfile?.profile;
- function sync(){for(const nav of document.querySelectorAll('.top-nav')){
+ const qaRole=()=>String((window.hasPreviewProfile||profile)?.position||'').trim().toLowerCase()==='quality assurance manager & project coordinator';
+ const visible=node=>!!node&&!node.hidden&&getComputedStyle(node).display!=='none';
+ function sync(){document.documentElement.toggleAttribute('data-qa-home-role',qaRole());for(const nav of document.querySelectorAll('.top-nav')){
   for(const group of nav.querySelectorAll('[data-report-group]')){
    for(const link of group.querySelectorAll('[data-report-kind]'))setHidden(link,!context?.permissions?.[link.dataset.reportKind]);
    setHidden(group,![...group.querySelectorAll('[data-report-kind]')].some(link=>!link.hidden));
   }
   const report=nav.querySelector('[data-top-report]');setHidden(report,![...nav.querySelectorAll('[data-report-group]')].some(node=>!node.hidden));
-  const admin=nav.querySelector('[data-top-admin]');if(admin){const source=admin.querySelector('[data-department="hr"]'),request=admin.querySelector('[data-top-request]'),audit=admin.querySelector('[data-top-audit]');setHidden(request,!profile?.canViewForm);setHidden(audit,source?.hidden!==false||!profile?.navigationAdmin);setHidden(admin,source?.hidden!==false&&request.hidden);}
+  const admin=nav.querySelector('[data-top-admin]');if(admin){const source=admin.querySelector('[data-department="hr"]'),request=admin.querySelector('[data-top-request]'),audit=admin.querySelector('[data-top-audit]');setHidden(request,!profile?.canViewForm);setHidden(audit,source?.hidden!==false||!profile?.navigationAdmin);setHidden(admin,qaRole()||![...admin.querySelectorAll('.glass-nav-panel>a')].some(visible));}
   const qa=nav.querySelector('[data-top-qa]');if(qa){const access=window.qaNavigationAccess,source=qa.querySelector('[data-department="qa"]'),flights=qa.querySelector('[data-top-qa-flight]');setHidden(flights,access?.canViewFlightSchedule!==true);if(access)setHidden(source,access.canView!==true);setHidden(qa,source.hidden&&flights.hidden);const current=/\/(?:has\/)?qa(?:\.html)?$/i.test(location.pathname),flightActive=current&&location.hash==='#flight-schedule';for(const [node,selected] of [[qa.querySelector('summary'),current],[flights,flightActive],[source,current&&!flightActive]]){if(selected){if(node.getAttribute('aria-current')!=='page')node.setAttribute('aria-current','page');}else if(node.hasAttribute('aria-current'))node.removeAttribute('aria-current');}}
  }}
  function positionQa(menu){const panel=menu.querySelector('.glass-nav-panel');if(matchMedia('(max-width:760px)').matches)panel.style.top=(menu.querySelector('summary').getBoundingClientRect().bottom+8)+'px';else panel.style.removeProperty('top');}
@@ -30,11 +32,12 @@
   }
  }
  sync();}
- new MutationObserver(records=>{if(records.some(r=>r.type==='childList'))mount();else sync();}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+ new MutationObserver(records=>{if(records.some(r=>r.type==='childList'))mount();else sync();}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','data-home-role-preview']});
  document.addEventListener('click',event=>{for(const menu of document.querySelectorAll('.glass-nav-menu[open]'))if(!menu.contains(event.target))menu.open=false;});
  document.addEventListener('keydown',event=>{if(event.key==='Escape'){const current=document.activeElement.closest?.('details[open]');if(current?.classList.contains('glass-nav-sub')){current.open=false;current.querySelector('summary').focus();}else for(const menu of document.querySelectorAll('.glass-nav-menu[open]')){menu.open=false;menu.querySelector('summary').focus();}}});
  window.addEventListener('resize',()=>{for(const menu of document.querySelectorAll('[data-top-qa][open]'))positionQa(menu);});window.addEventListener('qa-navigation-access',sync);window.addEventListener('hashchange',sync);
  window.addEventListener('has-report-context',event=>{context=event.detail;sync();});window.addEventListener('workspace-profile',event=>{profile=event.detail?.profile;sync();});
+ window.addEventListener('has-preview-profile',sync);
  function start(){mount();if(!document.querySelector('script[src*="has-report-access.js"]')){const script=document.createElement('script');script.src='/has-report-access.js?v=20261128-top-navigation';document.head.append(script);}}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

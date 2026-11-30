@@ -68,3 +68,14 @@
 @container(max-width:620px){.qa-flight-info{grid-template-columns:32px minmax(0,1fr);column-gap:8px}.qa-flight-table-head>span:nth-child(2){padding-left:40px}}
 @container(max-width:440px){.qa-flight-info{grid-template-columns:32px minmax(0,1fr);column-gap:8px}.qa-flight-table-head>span:nth-child(2){padding-left:40px}}
 @container(max-width:290px){.qa-flight-info{grid-template-columns:26px minmax(0,1fr);column-gap:4px}.qa-flight-table-head>span:nth-child(2){padding-left:30px}}
+
+.home-page .home-panels>.home-qa-schedule{grid-column:1/-1;min-width:0;overflow:visible}
+.home-qa-schedule>.has-page-intro{display:block}.home-qa-schedule #qa-flight-title{margin:0;font-size:26px}
+html[data-qa-home-role] #home-flight-panel{display:none!important}
+@media(max-width:760px){.home-page .home-panels>.home-qa-schedule{padding:18px 12px}.home-qa-schedule #qa-flight-title{font-size:23px}}
+
+@media(max-width:760px){
+ html[data-qa-home-role] body.home-page .home-panels{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+ html[data-qa-home-role] body.home-page :is(.mobile-home-dashboard,.mobile-home-workspace,.home-sidebar){display:none!important}
+ html[data-qa-home-role] body.home-page .home-main{display:block;margin:0;padding:0 12px 112px;min-width:0}
+}

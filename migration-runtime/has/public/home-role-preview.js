@@ -5,7 +5,7 @@
   const storageKey = 'has-role-preview',employeeKey='has-employee-preview';let employee=null,employeeRows=[];
   const clearEmployee=()=>{const uid=auth.currentUser?.uid,backup=sessionStorage.getItem(employeeKey+'-workspace');sessionStorage.removeItem(employeeKey);sessionStorage.removeItem(employeeKey+'-workspace');if(uid){if(backup)sessionStorage.setItem('workspace-account:'+uid,backup);else sessionStorage.removeItem('workspace-account:'+uid)}};
   const page = document.body.dataset.workspacePage;
-  const currentPage = location.pathname.replace(/^\/(?:has\/)?|\.html$/g, '');
+  const currentPage = location.pathname.replace(/^\/(?:has\/)?|\.html$/gi, '').toLowerCase();
   const previewHome = document.createElement('a');
   previewHome.className = 'home-role-preview-back';
   previewHome.href = '/home';
@@ -101,7 +101,7 @@
     event.stopImmediatePropagation();
     if (event.type !== 'click' || !link || !(employee||selector.value)) return;
     const url = new URL(link.href, location.href);
-    const destination = url.pathname.replace(/^\/(?:has\/)?|\.html$/g, '');
+    const destination = url.pathname.replace(/^\/(?:has\/)?|\.html$/gi, '').toLowerCase();
     if (url.origin !== location.origin || !previewPages.has(destination)) return;
     const role = employee?.role||selector.value;
     try {
@@ -162,6 +162,8 @@
     previewHome.hidden = !preview || currentPage === 'home';
     if (!accessible) notice.textContent = 'Preview as ' + (employee?employee.name+' · ':'')+preview.role + ' · This page is unavailable for this role';
     document.body.dataset.homeRolePreview = [...hidden].join(' ');
+    window.hasPreviewProfile = preview ? {position:preview.role} : null;
+    window.dispatchEvent(new CustomEvent('has-preview-profile', {detail:window.hasPreviewProfile}));
     notice.hidden = !preview;
   }
 

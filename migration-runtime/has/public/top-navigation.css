@@ -98,3 +98,6 @@ nav a[href^="/has-checklist"],.shortcuts a[href^="/has-checklist"],#home-emergen
 
 /* QA retains its active indicator when its destinations move into the menu. */
 .top-nav [data-top-qa]>summary{position:relative}.top-nav [data-top-qa]>summary[aria-current="page"]{color:#0866f1}.top-nav [data-top-qa]>summary[aria-current="page"]::after{content:"";position:absolute;bottom:3px;left:8px;right:8px;height:2px;border-radius:3px;background:#3987ff;box-shadow:0 2px 6px #3987ff66}
+
+/* This QA role uses Flight Schedule on Home and has no Admin entry. */
+html[data-qa-home-role] :is([data-top-admin],[data-department="hr"],#profile-admin-nav,[data-mobile-module="admin"],a[href="/admin"],a[href^="/admin#"],a[href^="/admin?"],a[href="/hr"]){display:none!important}

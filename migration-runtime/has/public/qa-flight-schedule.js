@@ -1,9 +1,13 @@
 (() => {
- const $=id=>document.getElementById(id),nav=$('qa-flight-nav');if(!nav)return;
+ const $=id=>document.getElementById(id),nav=$('qa-flight-nav'),embedded=!!$('qa-flight-view')?.hasAttribute('data-home-qa-schedule');if(!nav&&!embedded)return;
+ let homeUser=null,homeVersion=0,homeKey='';
+ const requestHeaders=()=>embedded?homeUser.getIdToken().then(token=>({Authorization:'Bearer '+token,...(window.workspaceHeaders?.()||{})})):authHeaders();
+ const apiBase=()=>embedded?(window.MU_API_BASE||location.origin).replace(/\/$/,''):resolveApiBase();
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const days=['M','T','W','TH','F','SA','SU'],fullDays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
  let active=false,station='',airline='',data=null,version=0,controller=null,retryTimer=null,stopped=false,connecting=false,retryDelay=1000,canViewPbb=true,canViewFlights=false;
  function switchView(flights,updateURL=true){
+  if(embedded){active=flights&&canViewFlights;$('qa-flight-view').hidden=!active;if(active&&data)render();return;}
   active=flights&&canViewFlights;$('qa-flight-view').hidden=!active;$('qa-pbb-view').hidden=active;
   for(const [node,selected] of [[nav,active],[$('qa-pbb-nav'),!active]]){node.classList.toggle('is-active',selected);if(selected)node.setAttribute('aria-current','page');else node.removeAttribute('aria-current');}
   if(!active&&!canViewPbb)$('qa-pbb-view').hidden=true;
@@ -30,23 +34,46 @@
  async function connect(){
   if(stopped||connecting||!canViewFlights)return;connecting=true;const run=++version;controller=new AbortController();
   try{
-   const response=await fetch(resolveApiBase()+'/has-pbb-api/dashboard/qa-flight-schedule/events',{headers:await authHeaders(),signal:controller.signal,cache:'no-store'});
-   if(!response.ok){if(response.status===401||response.status===403){clearSchedule();canViewFlights=false;nav.hidden=true;$('qa-flight-status').textContent='Flight Schedule access is unavailable.';return;}throw Error('Background connection unavailable.');}
+   const response=await fetch(apiBase()+'/has-pbb-api/dashboard/qa-flight-schedule/events',{headers:await requestHeaders(),signal:controller.signal,cache:'no-store'});
+   if(!response.ok){if(response.status===401||response.status===403){clearSchedule();canViewFlights=false;if(nav)nav.hidden=true;$('qa-flight-status').textContent='Flight Schedule access is unavailable.';return;}throw Error('Background connection unavailable.');}
    const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';retryDelay=1000;
    while(!stopped&&run===version){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true}).replace(/\r/g,'');let end;
     while((end=buffer.indexOf('\n\n'))>=0){const frame=buffer.slice(0,end);buffer=buffer.slice(end+2);const event=frame.split('\n').find(line=>line.startsWith('event:'))?.slice(6).trim();const payload=frame.split('\n').filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trim()).join('\n');
-     if(event==='access-revoked'){clearSchedule();canViewFlights=false;nav.hidden=true;$('qa-flight-status').textContent='Flight Schedule permission was removed.';controller.abort();return;}
+     if(event==='access-revoked'){clearSchedule();canViewFlights=false;if(nav)nav.hidden=true;$('qa-flight-status').textContent='Flight Schedule permission was removed.';controller.abort();return;}
      if(event==='schedule'&&payload){data=JSON.parse(payload);render();}
     }
    }
   }catch(error){if(stopped||error.name==='AbortError')return;if(!data)$('qa-flight-status').textContent='Connecting to the saved flight schedule…';}
-  finally{connecting=false;if(!stopped&&canViewFlights&&run===version){retryTimer=setTimeout(connect,retryDelay);retryDelay=Math.min(retryDelay*2,30000);}}
+  finally{connecting=false;if(!stopped&&canViewFlights&&run!==version){connect();}if(!stopped&&canViewFlights&&run===version){retryTimer=setTimeout(connect,retryDelay);retryDelay=Math.min(retryDelay*2,30000);}}
  }
 
- nav.onclick=event=>{event.preventDefault();switchView(true);};$('qa-pbb-nav').onclick=event=>{event.preventDefault();switchView(false);};
+ if(nav)nav.onclick=event=>{event.preventDefault();switchView(true);};if($('qa-pbb-nav'))$('qa-pbb-nav').onclick=event=>{event.preventDefault();switchView(false);};
  $('qa-station-tabs').onclick=event=>{const button=event.target.closest('[data-station]');if(!button||!data)return;station=button.dataset.station;render();};
  $('qa-airline-filter').onchange=()=>{airline=$('qa-airline-filter').value;if(data)render();};
  $('qa-station-tabs').onkeydown=event=>{const buttons=[...$('qa-station-tabs').querySelectorAll('[data-station]')],index=buttons.indexOf(document.activeElement);if(index<0||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;buttons[next].click();buttons[next].focus();};
- requireServiceLogin(async()=>{try{const access=await apiJson('/has-pbb-api/dashboard/qa-access');canViewPbb=!!access.canView;canViewFlights=!!access.canViewFlightSchedule;nav.hidden=!canViewFlights;$('qa-pbb-nav').hidden=!canViewPbb;if(canViewFlights)connect();switchView(canViewFlights&&(location.hash==='#flight-schedule'||!canViewPbb),false);}catch(error){nav.hidden=true;$('qa-flight-status').textContent=error.message;}});
- window.addEventListener('hashchange',()=>switchView(location.hash==='#flight-schedule',false));window.addEventListener('pagehide',()=>{stopped=true;version++;clearTimeout(retryTimer);controller?.abort();});window.addEventListener('pageshow',event=>{if(event.persisted){stopped=false;connect();}});
+ if(embedded){
+  async function showHome(detail=window.workspaceProfile){
+   const profile=window.hasPreviewProfile||detail?.profile,user=detail?.user;
+   const role=String(profile?.position||'').trim().toLowerCase();
+   const allowed=role==='quality assurance manager & project coordinator';
+   const key=JSON.stringify([user?.uid,detail?.profile?.id,role,window.workspaceHeaders?.()]);
+   if(key===homeKey)return;homeKey=key;const run=++homeVersion;homeUser=user;
+   stopped=true;version++;clearTimeout(retryTimer);controller?.abort();canViewFlights=false;clearSchedule();switchView(false);
+   if(!user||!allowed)return;
+   try{
+    const response=await fetch(apiBase()+'/has-pbb-api/dashboard/qa-access',{headers:await requestHeaders(),cache:'no-store'});
+    if(run!==homeVersion)return;if(!response.ok)return;const access=await response.json();if(run!==homeVersion)return;
+    canViewFlights=access.canViewFlightSchedule===true;stopped=false;switchView(true);
+    if(canViewFlights){$('qa-flight-status').textContent='Loading flight schedule…';connect();}
+   }catch{if(run===homeVersion)$('qa-flight-status').textContent='Flight Schedule could not be loaded. Refresh to retry.';homeKey='';}
+  }
+  window.addEventListener('workspace-profile',event=>void showHome(event.detail));
+  window.addEventListener('has-preview-profile',()=>void showHome());
+  window.addEventListener('workspace-account-ready',()=>void showHome());
+  void showHome();
+ }else{
+  requireServiceLogin(async()=>{try{const access=await apiJson('/has-pbb-api/dashboard/qa-access');canViewPbb=!!access.canView;canViewFlights=!!access.canViewFlightSchedule;nav.hidden=!canViewFlights;$('qa-pbb-nav').hidden=!canViewPbb;if(canViewFlights)connect();switchView(canViewFlights&&(location.hash==='#flight-schedule'||!canViewPbb),false);}catch(error){nav.hidden=true;$('qa-flight-status').textContent=error.message;}});
+  window.addEventListener('hashchange',()=>switchView(location.hash==='#flight-schedule',false));
+ }
+ window.addEventListener('pagehide',()=>{stopped=true;version++;clearTimeout(retryTimer);controller?.abort();});window.addEventListener('pageshow',event=>{if(event.persisted){stopped=false;connect();}});
 })();
