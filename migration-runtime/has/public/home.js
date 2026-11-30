@@ -57,7 +57,7 @@
     const accountScript = document.createElement('script'); accountScript.src = '/flight-account.js?v=20261109-role-account-scope';
     const inboxScript = document.createElement('script'); inboxScript.src = '/request-inbox.js?v=20261031-report-time';
     accountScript.async = false; inboxScript.async = false;
-    accountScript.onload = () => { const accessScript = document.createElement('script'); accessScript.src = '/has-report-access.js?v=20261121-safety-checklist'; document.head.append(accessScript); };
+    accountScript.onload = () => { const accessScript = document.createElement('script'); accessScript.src = '/has-report-access.js?v=20261130-epn-view'; document.head.append(accessScript); };
     document.head.append(accountScript, inboxScript);
   } else {
     const login = document.createElement('a'); login.href = '/login.html'; login.className = 'home-sign-in'; login.textContent = 'Sign in'; document.getElementById('flight-account').append(login);
@@ -79,6 +79,7 @@
     if (reportPanel.hidden === available) reportPanel.hidden = !available;
   }
   new MutationObserver(updateReportVisibility).observe(reportPanel, {subtree: true, attributes: true, attributeFilter: ['hidden']});
+  window.addEventListener('has-report-context', updateReportVisibility);
   updateReportVisibility();
   if (new URLSearchParams(location.search).get('preview') === '1') {
     document.querySelectorAll('a[href="/home"],a[href="/admin"],a[href="/has-checklist"],a[href="/info"]').forEach(link => link.href += '?preview=1');

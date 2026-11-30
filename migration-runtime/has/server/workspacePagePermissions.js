@@ -22,9 +22,14 @@ function registerWorkspacePagePermissions(app,{employees,profiles,authenticate})
    next();
   };
   app.use(path,express.json({limit:'64kb'}),authenticatePage);
-  app.get(path+'/access',(req,res)=>res.json({canAccess:!policy.restricted()||policy.allows(req.pageUser,linked(req.pageUser),true)}));
+  app.get(path+'/access',(req,res)=>res.json({canAccess:page==='has-checklist'&&require('./emergencyAccess').canView(linked(req.pageUser))||!policy.restricted()||policy.allows(req.pageUser,linked(req.pageUser),true)}));
   policy.register(app,path+'/permissions',req=>req.pageUser);
   for(const api of apis)app.use(api,(req,res,next)=>{
+   // EPN viewing is shared by all account members; its own handlers retain
+   // workspace scope checks and editing authorization independently of Report.
+   if(page==='has-report'&&api==='/has-report-api'&&
+     (req.method==='GET'&&['/context','/checklist'].includes(req.path)||
+      /^\/checklist\/emergency-notification\/(?:content|export)$/.test(req.path)))return next();
    if(!policy.restricted())return next();
    return authenticatePage(req,res,()=>{
     if(!policy.allows(req.pageUser,linked(req.pageUser),true))return res.status(403).json({error:'Page access denied.'});

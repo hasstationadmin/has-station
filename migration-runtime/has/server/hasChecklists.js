@@ -9,8 +9,8 @@ const items=[
 ];
 function register(app,{context,handler,supervisor,database,read,key,employees}){
  supervisor=allowed;
- const auth=req=>{const ctx=context(req.reportUser);if(!allowed(ctx.employee))throw Object.assign(Error('Checklist access requires View & Edit permission (Supervisor or above by default).'),{status:403});return ctx;};
- const visible=ctx=>allowed(ctx.employee);
+ const auth=req=>{const ctx=context(req.reportUser);if(!allowed(ctx.employee)&&!require('./emergencyAccess').canView(ctx.employee))throw Object.assign(Error('Checklist access denied.'),{status:403});return ctx;};
+ const visible=(ctx,item)=>item.id==='emergency-notification'?require('./emergencyAccess').canView(ctx.employee):allowed(ctx.employee);
  app.get('/has-report-api/checklist',handler(async(req,res)=>{const ctx=auth(req);res.json({scope:ctx.scope,categories:['SAFETY'].map(name=>({name,items:items.filter(item=>(item.category||'SAFETY')===name&&visible(ctx,item)).map(({file,...item})=>({...item,canEdit:item.id==='emergency-notification'&&require('./emergencyAccess').canEdit(ctx.employee)}))})).filter(category=>category.items.length)});}));
  require('./hasEmergencyChecklist').register(app,{context,handler,allowed:require('./emergencyAccess').canView,supervisor:require('./emergencyAccess').canEdit,database,read,key,employees});
  app.get('/has-report-api/checklist/:id/:action',handler(async(req,res)=>{

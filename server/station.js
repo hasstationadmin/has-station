@@ -189,6 +189,9 @@ registerRecoveryReview(app,{store:recoveryStore,authenticate,profiles,employees,
 void recoveryWorker.flush().catch(()=>console.error('Account recovery processing is pending retry'));
 app.use(async (req,res,next)=>{
   const pathname=req.path.replace(/^\/has\//,'/').replace(/\.html$/i,'');
+  // These modules enforce feature grants and account scope themselves. Their context
+  // also supplies EPN viewing for every employee in their own workspace account.
+  if(/^\/(?:has-report|incident|expense|terrific)-api(?:\/|$)/i.test(pathname))return next();
   const management=/^\/(?:has-report(?:-api|-dashboard)?|report|reports|finance(?:-demo-api|-api|-report-center)?|admin|hr|employee|employees|employee-admin-api|QA|qa|incident-api|expense-api|terrific-api)(?:\/|$)/i.test(pathname)||/^\/has-pbb-api\/dashboard\/qa(?:-|\/|$)/i.test(pathname);
   const request=/^\/(?:has-form|request|new-access-api|uniform-api)(?:\/|$)/i.test(pathname);
   if((!management&&!request)||!req.path.includes('-api'))return next();

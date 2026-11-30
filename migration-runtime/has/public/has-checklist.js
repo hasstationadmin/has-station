@@ -8,7 +8,7 @@
  window.addEventListener('has-report-context',async event=>{
   const version=++generation,ctx=event.detail,status=document.getElementById('checklist-status'),content=document.getElementById('checklist-content'),scope=document.getElementById('checklist-scope');
   selection++;clearPreview();dirty=false;content.hidden=true;content.replaceChildren();scope.textContent='';
-  if(ctx.error||!ctx.canChecklist){status.textContent=ctx.error||'Checklist requires View & Edit permission (Supervisor or above by default).';return;}
+  if(ctx.error||(!ctx.canChecklist&&!ctx.canEpn)){status.textContent=ctx.error||'Checklist access is unavailable for this account.';return;}
   try{
    const data=await window.hasReportRequest('/checklist');if(version!==generation)return;scope.textContent=data.scope.station+'/'+data.scope.account+' · Main Account';content.hidden=false;status.textContent='';
    for(const category of data.categories){
