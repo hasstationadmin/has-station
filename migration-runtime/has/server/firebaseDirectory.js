@@ -1,6 +1,6 @@
 const listeners=new Set();
-// A generated password at account creation is not completed password setup.
-const passwordWasSet=user=>user.providerUserInfo?.some(provider=>provider.providerId==='password')===true&&Number(user.passwordUpdatedAt)>Number(user.createdAt);
+// PW SET describes an existing password credential, including one set at creation.
+const passwordWasSet=user=>user.providerUserInfo?.some(provider=>provider.providerId==='password')===true&&Number(user.passwordUpdatedAt)>0;
 function subscribeDirectoryChanges(listener){listeners.add(listener);return()=>listeners.delete(listener);}
 function publish(uid,user){for(const listener of listeners)try{listener({uid,user});}catch(error){console.error('Admin directory update failed:',error.message);}return user;}
 function createFirebaseDirectory(){

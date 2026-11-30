@@ -83,10 +83,10 @@ test('quick access and avatar routes preserve owner and preview restrictions',as
  const list=await (await get('?summary=1')).json();assert.equal(list.accounts[0].avatar,'');
 });
 
- test('PW SET distinguishes initial generated passwords from later password setup independently of sign-in',async t=>{
+ test('PW SET counts existing passwords set at creation or later independently of sign-in',async t=>{
  const {passwordWasSet}=require('../migration-runtime/has/server/firebaseDirectory');
  const initial={createdAt:'1000',passwordUpdatedAt:1000,providerUserInfo:[{providerId:'password'}],lastLoginAt:'2000'};
- assert.equal(passwordWasSet(initial),false);assert.equal(passwordWasSet({...initial,passwordUpdatedAt:1001}),true);assert.equal(passwordWasSet({...initial,passwordUpdatedAt:2000,providerUserInfo:[]}),false);
+ assert.equal(passwordWasSet(initial),true);assert.equal(passwordWasSet({...initial,passwordUpdatedAt:0}),false);assert.equal(passwordWasSet({...initial,passwordUpdatedAt:undefined}),false);assert.equal(passwordWasSet({...initial,passwordUpdatedAt:1001}),true);assert.equal(passwordWasSet({...initial,passwordUpdatedAt:2000,providerUserInfo:[]}),false);
  const f=fixture(t);f.directory.passwordStates=async()=>new Map([['u1',false]]);let row=(await f.service.list(true)).accounts[0];assert.equal(row.hasLoggedIn,true);assert.equal(row.passwordSet,false);
  f.directory.passwordStates=async()=>new Map([['u1',true]]);row=await f.service.detail('u1');assert.equal(row.passwordSet,true);assert.equal((await f.service.list()).accounts[0].passwordSet,true);
  const Excel=require('exceljs'),book=new Excel.Workbook();await book.xlsx.load(await require('../migration-runtime/has/server/adminAccountExport').workbook([row]));assert.equal(book.worksheets[0].getCell('G2').value,'Yes');
