@@ -167,13 +167,13 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
       })();
     },
     // Backup sign-in: after email + password, a 6-digit code is emailed. 10-minute expiry, single use,
-    // 5 wrong entries void it, at most 1 send per minute and 5 per hour. The code is returned only to the
+    // 5 wrong entries void it, at most 1 send per 2 minutes and 5 per hour. The code is returned only to the
     // server route that emails it, never to the browser.
     emailCodeStart(user, flow) {
       if (user.provider !== 'password' || user.emailVerified !== true) reject('Sign in with your email and password first.', 401, 'REAUTH_REQUIRED');
       fresh(user); allowed(user);
       const sends = db.prepare('SELECT at FROM passkey_email_code_sends WHERE uid=? AND at>? ORDER BY at DESC').all(user.uid, now() - 3600000);
-      if (sends.length && sends[0].at > now() - 60000) reject('A code was just sent. Wait a minute before requesting another.', 429, 'EMAIL_CODE_RATE_LIMIT');
+      if (sends.length && sends[0].at > now() - 120000) reject('A code was just sent. Wait 2 minutes before requesting another.', 429, 'EMAIL_CODE_RATE_LIMIT');
       if (sends.length >= 5) reject('Too many codes requested. Try again in an hour, or use your passkey.', 429, 'EMAIL_CODE_RATE_LIMIT');
       const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
       db.transaction(() => {
