@@ -4,7 +4,29 @@ const scrollbarStyle=document.createElement('link');scrollbarStyle.rel='styleshe
 const initialFetch=window.fetch.bind(window);
 window.fetch=(input,options={})=>{const id=sessionStorage.getItem('has-employee-preview');try{const url=new URL(typeof input==='string'?input:input.url,location.href);if(id&&url.origin===location.origin&&/\/[a-z-]+-api(?:\/|$)/.test(url.pathname)&&!/^\/(?:auth-api|employee-preview-api|role-permissions-api|has-page-api)(?:\/|$)/.test(url.pathname)){const headers=new Headers(input instanceof Request?input.headers:undefined);new Headers(options.headers||{}).forEach((value,key)=>headers.set(key,value));if(!headers.has('X-HAS-Employee-Preview'))headers.set('X-HAS-Employee-Preview',id);return initialFetch(input,{...options,headers})}}catch{}return initialFetch(input,options)};
 const baseFetch=window.fetch.bind(window);let redirecting=false;
-window.fetch=async(input,options)=>{const response=await baseFetch(input,options);try{const url=new URL(typeof input==='string'?input:input.url,location.href);if(response.status===401&&url.origin===location.origin&&/\/[a-z-]+-api(?:\/|$)/.test(url.pathname)&&!url.pathname.startsWith('/auth-api')&&!redirecting){redirecting=true;location.replace('/has-login.html?reauth=1&next='+encodeURIComponent(location.pathname+location.search));}}catch{}return response;};
+window.fetch=async(input,options={})=>{
+ let response=await baseFetch(input,options);
+ try{
+  const url=new URL(typeof input==='string'?input:input.url,location.href);
+  const localApi=url.origin===location.origin&&/\/[a-z-]+-api(?:\/|$)/.test(url.pathname);
+  let error;
+  if(localApi&&response.status===403)error=await response.clone().json().catch(()=>null);
+  const method=String(options.method||(input instanceof Request?input.method:'GET')).toUpperCase();
+  if(error?.error==='Employee preview is available only to the server owner.'&&['GET','HEAD'].includes(method)){
+   for(const key of ['has-employee-preview','has-employee-preview-workspace','has-role-preview','has-role-preview-account'])sessionStorage.removeItem(key);
+   window.dispatchEvent(new Event('has-preview-reset'));
+   const headers=new Headers(input instanceof Request?input.headers:undefined);
+   new Headers(options.headers||{}).forEach((value,key)=>headers.set(key,value));
+   headers.set('X-HAS-Employee-Preview','');
+   response=await baseFetch(input,{...options,headers});
+   error=response.status===403?await response.clone().json().catch(()=>null):null;
+  }
+  if(localApi&&!url.pathname.startsWith('/auth-api')&&!redirecting&&(response.status===401||error?.code==='EMAIL_VERIFICATION_REQUIRED')){
+   redirecting=true;location.replace('/has-login.html?reauth=1&next='+encodeURIComponent(location.pathname+location.search));
+  }
+ }catch{}
+ return response;
+};
 function clean(){document.querySelectorAll('a[href]').forEach(a=>{if(a.matches('header a.home-brand,header a.profile-brand,header a.has-brand,header a.flight-brand,header a.brand')){a.setAttribute('href','/home');a.hidden=false;return;}if(/^\/(?:has\/)?(?:briefing|schedule|read-sign|flights|attendance(?:-request)?|finance(?:-report-center)?)(?:[.\/?#]|$)/i.test(a.getAttribute('href')||''))a.remove();});}
 document.addEventListener('DOMContentLoaded',()=>{clean();new MutationObserver(clean).observe(document.body,{childList:true,subtree:true});});
 })();

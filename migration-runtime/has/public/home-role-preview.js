@@ -175,6 +175,13 @@
     showPreview();
   });
   window.addEventListener('workspace-account-ready',showPreview);
+  function resetUnauthorizedPreview() {
+    for (const key of [employeeKey, employeeKey+'-workspace', storageKey, storageKey+'-account']) sessionStorage.removeItem(key);
+    employee=null;employeeRows=[];roles=[];selector.value='';
+    employeeButton.hidden=true;employeeExit.hidden=true;tools.hidden=true;
+    showPreview();
+  }
+  window.addEventListener('has-preview-reset',resetUnauthorizedPreview);
   auth.onAuthStateChanged(async user => {
     selector.hidden = true;
     roles = [];
@@ -188,10 +195,12 @@
       const token = await user.getIdToken();
       read = async path => {
         const response = await fetch(path, {cache:'no-store', headers:{Authorization:'Bearer ' + token,'X-HAS-Employee-Preview':''}});
-        if (!response.ok) throw Error('Role preview unavailable');
+        if (!response.ok) throw Object.assign(Error('Role preview unavailable'),{status:response.status});
         return response.json();
       };
-      const matrix = await read('/role-permissions-api');
+      let matrix;
+      try { matrix=await read('/role-permissions-api'); }
+      catch(error) { if(error.status===403&&auth.currentUser===user)resetUnauthorizedPreview();throw error; }
       try{const result=await read('/employee-preview-api');employeeRows=result.employees;employeeButton.hidden=false;const id=sessionStorage.getItem(employeeKey);if(id){employee=await read('/employee-preview-api/'+encodeURIComponent(id));employeeButton.textContent='Employee: '+employee.name;employeeButton.title=employee.name+' · '+employee.role;employeeExit.hidden=false}}catch{if(sessionStorage.getItem(employeeKey))employeeExit.hidden=false}
       const pages = new Set(['home', 'has-report', 'has-form']);
       if (active && previewPages.has(currentPage)) pages.add(currentPage);

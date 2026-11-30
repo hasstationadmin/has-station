@@ -59,9 +59,10 @@
       const response = await fetch((window.MU_API_BASE || location.origin).replace(/\/$/, '') + '/has-pbb-api/dashboard/config' + query, { cache: 'no-store', headers: { Authorization: 'Bearer ' + await user.getIdToken(), ...(window.workspaceHeaders?.() || {}) } });
       if (run !== generation) return;
       if (response.status === 401 || response.status === 403) {
-        panel.hidden = false;
+        panel.hidden = true;
         data = undefined;
         $('home-flight-pairs').replaceChildren();
+        summary();
         $('home-flight-account').textContent = scope.station + ' / ' + scope.account;
         setEditable(false);
         $('home-flight-status').textContent = response.status === 401
