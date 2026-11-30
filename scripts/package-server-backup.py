@@ -71,4 +71,18 @@ try:
 except BaseException:
     archive.unlink(missing_ok=True)
     raise
+
+# Every snapshot is also committed to GitHub, so the server keeps only a short
+# local history: the newest 10, plus the newest snapshot of each of the last 30 days.
+snapshots = sorted(destination.glob('source-*.tar.gz'), key=lambda p: p.name, reverse=True)
+cutoff = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=30)).strftime('%Y%m%d')
+keep, days = set(snapshots[:10]), set()
+for snapshot in snapshots:
+    day = snapshot.name[len('source-'):len('source-') + 8]
+    if day >= cutoff and day not in days:
+        days.add(day)
+        keep.add(snapshot)
+for snapshot in snapshots:
+    if snapshot not in keep and snapshot != archive and re.fullmatch(r'source-\d{8}T\d+Z\.tar\.gz', snapshot.name):
+        snapshot.unlink(missing_ok=True)
 print(json.dumps({'archive': str(archive), 'timestamp': stamp, 'files': len(manifest)}))

@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily HAS-STATION encrypted database backup to Google Drive at 03:55 Los Angeles
+[Timer]
+OnCalendar=*-*-* 03:55:00 America/Los_Angeles
+Persistent=true
+RandomizedDelaySec=120
+Unit=has-station-offsite-backup.service
+[Install]
+WantedBy=timers.target
