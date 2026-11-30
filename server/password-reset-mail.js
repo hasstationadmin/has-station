@@ -15,7 +15,8 @@ export function createPasswordResetMailer({firebase,getClient=()=>require('../mi
 }
 export function registerPasswordReset(app,{send,rateLimit,origin='https://has-station.com',now=Date.now}){
  const cooldown=new Map();
- app.post('/auth-api/password-reset',rateLimit({windowMs:15*60000,limit:5,standardHeaders:true,legacyHeaders:false}),async(req,res)=>{
+ // Per network address. Coworkers at a station share one public IP; each email still has its own 60s cooldown.
+ app.post('/auth-api/password-reset',rateLimit({windowMs:15*60000,limit:30,standardHeaders:true,legacyHeaders:false}),async(req,res)=>{
   res.set('Cache-Control','no-store');
   if(req.get('Origin')&&req.get('Origin')!==origin)return res.status(403).json({error:'Cross-site request rejected.'});
   const email=String(req.body?.email||'').trim().toLowerCase();

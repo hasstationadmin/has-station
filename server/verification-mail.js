@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 const require=createRequire(import.meta.url);
 
 export function createVerificationMailer({firebase,origin='https://has-station.com',getClient=()=>require('../migration-runtime/has/server/hasPbbGmail.js').getClient()}){
-  return async email=>{
+  return async (email,{reminder=false}={})=>{
     const user=await firebase.getUserByEmail(email);
     if(user.disabled)throw Error('Account unavailable');
     if(user.emailVerified)return;
@@ -10,8 +10,8 @@ export function createVerificationMailer({firebase,origin='https://has-station.c
     const nativeLink=await firebase.generateEmailVerificationLink(user.email,{url:origin+'/verify-email.html'});
     const link=require('../migration-runtime/has/server/accountSetupLink').accountSetupLink(nativeLink,passwordSetupLink,origin);
     const {gmail,userId,sender}=getClient();
-    const text=`Verify your HAS-Station email address:\n${link}\n\nAfter verification, select Complete verification to set your password, then sign in at ${origin}/has-login.html using your password and passkey. First time? Follow the prompts to create your passkey.\n\nIf you did not request this email, ignore it.`;
-    const raw=['From: HAS-Station <'+sender+'>','To: '+user.email,'Subject: Verify your HAS-Station email','MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',Buffer.from(text).toString('base64')].join('\r\n');
+    const text=reminder?`Reminder: you have not finished setting up your HAS-Station account yet.\n\nUse this link to verify your email and set your password:\n${link}\n\nThen sign in at ${origin}/has-login.html and create your passkey when prompted.\n\nIf this link expires, open Can't Login? on the sign-in page and choose Resend verification email: ${origin}/cant-login\n\nIf you did not expect this email, ignore it.`:`Verify your HAS-Station email address:\n${link}\n\nAfter verification, select Complete verification to set your password, then sign in at ${origin}/has-login.html using your password and passkey. First time? Follow the prompts to create your passkey.\n\nIf you did not request this email, ignore it.`;
+    const raw=['From: HAS-Station <'+sender+'>','To: '+user.email,'Subject: '+(reminder?'Reminder: complete your HAS-Station account setup':'Verify your HAS-Station email'),'MIME-Version: 1.0','Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',Buffer.from(text).toString('base64')].join('\r\n');
     const result=await gmail.users.messages.send({userId,requestBody:{raw:Buffer.from(raw).toString('base64url')}},{timeout:30000,retry:false});
     if(!result.data?.id)throw Error('No mail delivery acknowledgement');
   };
