@@ -14,13 +14,29 @@ import {createLostPasskeyRecovery,registerPasskeyRecoveryConfirmation} from '../
 import {registerAdminAccountRecreation} from '../server/admin-account-recreation.js';
 const require=createRequire(import.meta.url),Database=require('better-sqlite3');
 const owner={uid:'owner',email:'lake@mu.com'},origin='https://has-station.com';
+function mailPart(raw,type){const part=raw.split('Content-Type: text/'+type+'; charset=UTF-8')[1];assert(part,'MIME '+type+' part');const encoded=part.split('\r\n\r\n')[1].split('\r\n--')[0];return Buffer.from(encoded.replace(/\s/g,''),'base64').toString('utf8');}
 const fields=(changes={})=>({requestId:crypto.randomUUID(),email:'employee@example.test',fullName:'Test Employee',station:'LAX',account:'OPS',eid:'100001',reason:'Unable to use my email to sign in.',issue:'email-access',...changes});
 function basic(t){const db=new Database(':memory:');t.after(()=>db.close());const store=createRecoveryStore({db,isAdmin:u=>u.email===owner.email});return{db,store};}
-test('Case close records a separate resolution without approval, account recovery or additional mail',t=>{
+test('closure notifications retain each closure note across reopen, retries and repeated closes',async t=>{
+ let now=Date.now();const {db,store}=basic(t),record=store.create(fields({issue:'other'}));db.prepare("UPDATE account_recovery_mail SET status='sent'").run();
+ const first=store.close(owner,record.id,{revision:record.revision,note:'First resolution provided separately.'});const reopened=store.reopen(owner,record.id,{revision:first.revision});store.close(owner,record.id,{revision:reopened.revision,note:'Second resolution after the follow-up.'});
+ const jobs=db.prepare("SELECT * FROM account_recovery_mail WHERE kind='closed'").all();assert.equal(jobs.length,2);assert.notEqual(jobs[0].id,jobs[1].id);assert.equal(JSON.parse(jobs[0].payload).closure.note,'First resolution provided separately.');
+ const deliveries=[];let failFirst=true;const worker=createRecoveryWorker({store,firebase:{},employees:{},passkeys:{},intervalMs:0,now:()=>now,send:async(job,snapshot)=>{if(failFirst){failFirst=false;throw Error('Temporary delivery failure');}deliveries.push({id:job.id,note:snapshot.closure.note,email:snapshot.fields.email});return 'sent-'+job.id;}});t.after(()=>worker.close());
+ await worker.flush();now+=31000;await worker.flush();await worker.flush();assert.equal(deliveries.length,2);assert.deepEqual(new Set(deliveries.map(row=>row.note)),new Set(['First resolution provided separately.','Second resolution after the follow-up.']));assert(deliveries.every(row=>row.email==='employee@example.test'));assert.equal(db.prepare("SELECT COUNT(*) n FROM account_recovery_mail WHERE kind='closed' AND status='sent'").get().n,2);
+});
+test('recovery emails share the HTML design and preserve recipients, reply routes and closure text',async()=>{
+ const messages=[];let sendCalls=0;const record={id:'case',reference:'AR-TEST',status:'approved',fields:{name:'Example Employee',station:'SFO',account:'VS',email:'employee@example.test',reason:'Unable to create a passkey.',issue:'Other login issue',eid:'91957'},approvals:[{note:'Use Safari to create your passkey.'}],closure:{at:'2026-11-30T20:00:00Z',note:'Resolved separately. <b>Employee confirmed access.</b>'},emailChange:{uid:'login',oldEmail:'old@example.test',newEmail:'new@example.test'}};
+ const send=createRecoveryMailer({firebase:{getUser:async()=>({email:'old@example.test'}),generateVerifyAndChangeEmailLink:async()=> 'https://example.test/verify?code=test&mode=verify'},getClient:()=>({sender:'sender@example.test',userId:'me',gmail:{users:{messages:{list:async()=>({data:{messages:[{id:'already-sent'}]}}),send:async body=>{sendCalls++;messages.push(Buffer.from(body.requestBody.raw,'base64url').toString());return {data:{id:'sent-'+sendCalls}};}}}}})});
+ for(const kind of ['submitted','decision','closed','verification','completed'])await send({id:'case-'+kind,kind,attempts:1},record);
+ for(const raw of messages){assert.match(raw,/multipart\/alternative/);const html=mailPart(raw,'html');assert.match(html,/OPERATIONS PLATFORM/);assert.match(html,/HAS-STATION \/ ACCOUNT RECOVERY/);assert.match(html,/Need assistance\? Reply to this email/);assert.doesNotMatch(html,/Do not reply to this email/);}
+ assert.match(messages[0],/To: admin@has-station.com\r\nReply-To: employee@example.test/);assert.match(messages[2],/To: employee@example.test\r\nReply-To: admin@has-station.com/);assert.match(mailPart(messages[2],'plain'),/Resolved separately/);assert.match(mailPart(messages[2],'html'),/&lt;b&gt;Employee/);assert.match(mailPart(messages[3],'html'),/https:\/\/example.test\/verify\?code=test&amp;mode=verify/);
+ assert.equal(await send({id:'case-closed',kind:'closed',attempts:2},record),'already-sent');assert.equal(sendCalls,5);
+});
+test('Case close records a resolution and queues one employee notification without account recovery',t=>{
  const f=basic(t),record=f.store.create(fields({issue:'other'})),queued=f.db.prepare('SELECT COUNT(*) n FROM account_recovery_mail').get().n;
  assert.equal(f.store.read(owner,record.id).canClose,true);
  const closed=f.store.close(owner,record.id,{revision:record.revision,note:'Handled separately with the employee.'},{id:'owner-profile',name:'Owner'});
- assert.equal(closed.status,'completed');assert.equal(closed.canClose,false);assert.equal(closed.canReview,false);assert.equal(closed.history.at(-1).action,'close');assert.equal(closed.closure.actorUid,owner.uid);assert.equal(closed.identityVerification,'required');assert.equal(closed.rebuild,undefined);assert.equal(closed.emailChange,undefined);assert.equal(f.db.prepare('SELECT COUNT(*) n FROM account_recovery_mail').get().n,queued);
+ assert.equal(closed.status,'completed');assert.equal(closed.canClose,false);assert.equal(closed.canReview,false);assert.equal(closed.history.at(-1).action,'close');assert.equal(closed.closure.actorUid,owner.uid);assert.equal(closed.identityVerification,'required');assert.equal(closed.rebuild,undefined);assert.equal(closed.emailChange,undefined);assert.equal(f.db.prepare('SELECT COUNT(*) n FROM account_recovery_mail').get().n,queued+1);
  assert.throws(()=>f.store.close(owner,record.id,{revision:record.revision,note:'Already handled separately.'}),{status:409});
 });
 test('Case close rejects unauthorized, stale, incomplete and active recovery operations',t=>{
@@ -68,7 +84,7 @@ function lostFixture(t,changes={}){
  const recovery=createLostPasskeyRecovery({...f,key:Buffer.alloc(32,9),now:()=>time,getClient:()=>({userId:'me',sender:'sender@example.test',gmail:{users:{messages:{send:async body=>{mails.push(Buffer.from(body.requestBody.raw,'base64url').toString());return {data:{id:'sent-'+mails.length}};},list:async()=>({data:{messages:[]}})}}}})});
  const record=f.store.create(fields({issue:'lost-passkey',reason:undefined,fullName:'Employee Different Spelling',...changes}));
  const worker=createRecoveryWorker({...f,lostPasskeys:recovery,now:()=>time,intervalMs:0,send:(job,r)=>job.kind.startsWith('passkey-')?recovery.send(job,r):Promise.resolve('admin-mail')});t.after(()=>worker.close());
- const token=()=>Buffer.from(mails.find(mail=>mail.includes('Subject: Confirm')).split('\r\n\r\n')[1],'base64').toString().match(/#passkey-reset=([^\s]+)/)[1];
+ const token=()=>mailPart(mails.find(mail=>mail.includes('Subject: Confirm')),'plain').match(/#passkey-reset=([^\s]+)/)[1];
  return {...f,recovery,record,worker,mails,token,advance:ms=>time+=ms};
 }
 

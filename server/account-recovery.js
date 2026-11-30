@@ -17,23 +17,33 @@ export function createRecoveryMailer({ firebase, origin = 'https://has-station.c
     const fields = record.fields, change = record.emailChange;
     let to = 'admin@has-station.com', replyTo = fields.email;
     let subject = `Account Recovery Request | ${record.reference} | ${fields.station} / ${fields.account}`;
+    let title='Account Recovery Request',url=origin+'/has-form?request='+encodeURIComponent(record.id),button='Review request';
     let text = [`Account Recovery Request: ${record.reference}`, `Status: ${record.status}`, `System check: ${record.emailChange?.sync?.error || record.rebuild?.error || record.automation?.reason || record.automation?.status || 'Administrator identity verification required'}`, `Request type: ${fields.issue}`, `Full name: ${fields.name}`, `EID: ${fields.eid}`, `Station: ${fields.station}`, `Account: ${fields.account}`, `Contact email: ${fields.email}`, `Registered email: ${fields.registeredEmail || 'Not provided'}`, '', 'Reason:', fields.reason, '', `Review: ${origin}/has-form?request=${encodeURIComponent(record.id)}`].join('\n');
     if (job.kind === 'verification') {
       const current = await firebase.getUser(change.uid);
       if (normal(current.email) !== change.oldEmail) fail('Login email changed before verification mail could be sent.', 409);
       const link = await firebase.generateVerifyAndChangeEmailLink(change.oldEmail, change.newEmail, { url: origin + '/has-login.html' });
       to = change.newEmail; replyTo = 'admin@has-station.com'; subject = `Verify your new HAS-Station login email | ${record.reference}`;
+      title='Verify your new login email';url=link;button='Verify new email';
       text = `Your HAS-Station administrator has approved a login email change.\n\nVerify this new email address to replace your previous login email:\n${link}\n\nYour existing account and employee records will be retained. Until you verify, your previous login email remains in place.\n\nIf you did not request this change, do not use this link; contact admin@has-station.com.\nReference: ${record.reference}`;
+    } else if (job.kind === 'closed') {
+      if(!record.closure)fail('The case closure details are unavailable.',409);
+      to=fields.email;replyTo='admin@has-station.com';subject=`HAS-Station account recovery case closed | ${record.reference}`;title='Account recovery case closed';url=origin+'/has-login.html';button='Sign in to HAS-STATION';
+      const closedAt=new Date(record.closure.at).toLocaleString('en-US',{timeZone:'America/Los_Angeles',dateStyle:'medium',timeStyle:'short'})+' PT';
+      text=`Your account recovery case (${record.reference}) has been closed by the administrator.\n\nStation / Account: ${fields.station} / ${fields.account}\nClosed: ${closedAt}\n\nResolution:\n${record.closure.note}\n\nIf you still need assistance, reply to this email and include your case reference.\nSign in: ${origin}/has-login.html\nHAS-Station`;
     } else if (job.kind === 'decision') {
       to = fields.email; replyTo = 'admin@has-station.com'; subject = `HAS-Station account recovery ${record.status} | ${record.reference}`;
+      title='Account recovery '+record.status;url=origin+'/has-login.html';button='Sign in to HAS-STATION';
       text = `Your account recovery request (${record.reference}) has been ${record.status}.\n\nAdministrator response:\n${record.approvals.at(-1)?.note || ''}\n\nIf you need further assistance, reply to this email.\nHAS-Station`;
     } else if (job.kind === 'completed') {
       to = change.newEmail; replyTo = 'admin@has-station.com'; subject = `HAS-Station login email updated | ${record.reference}`;
+      title='Login email updated';url=origin+'/has-login.html';button='Sign in to HAS-STATION';
       text = `Your new email address has been verified and is now your HAS-Station login email.\n\nLogin email: ${change.newEmail}\nSign in: ${origin}/has-login.html\n\nYour existing account and employee records have been retained.\nReference: ${record.reference}`;
     }
     const encodedText = Buffer.from(text).toString('base64').match(/.{1,76}/g).join('\r\n');
     const raw = [`From: HAS-Station <${sender}>`, `To: ${to}`, `Reply-To: ${replyTo}`, `Subject: =?UTF-8?B?${Buffer.from(subject).toString('base64')}?=`, `Message-ID: ${messageId}`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', encodedText].join('\r\n');
-    const result = await gmail.users.messages.send({ userId, requestBody: { raw: Buffer.from(raw).toString('base64url') } }, { timeout: 30000, retry: false });
+    const branded=require('../migration-runtime/has/server/emailTemplate').brandMime(raw,{category:'HAS-STATION / ACCOUNT RECOVERY',title,url,button,greeting:job.kind==='submitted'?'':`Hi ${fields.name},`,replyNotice:'Need assistance? Reply to this email.'});
+    const result = await gmail.users.messages.send({ userId, requestBody: { raw: Buffer.from(branded).toString('base64url') } }, { timeout: 30000, retry: false });
     if (!result.data?.id) throw Error('Mail delivery was not acknowledged');
     return result.data.id;
   };
@@ -42,10 +52,11 @@ export function createRecoveryMailer({ firebase, origin = 'https://has-station.c
 export function createRecoveryStore({ db, now = Date.now, isAdmin }) {
   db.exec(`CREATE TABLE IF NOT EXISTS account_recovery_requests(id TEXT PRIMARY KEY,data TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS account_recovery_mail(id TEXT PRIMARY KEY,request_id TEXT NOT NULL,kind TEXT NOT NULL,status TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,next_attempt INTEGER NOT NULL DEFAULT 0,message_id TEXT);`);
+  if(!db.prepare('PRAGMA table_info(account_recovery_mail)').all().some(column=>column.name==='payload'))db.exec('ALTER TABLE account_recovery_mail ADD COLUMN payload TEXT');
   const put = record => { db.prepare('INSERT OR REPLACE INTO account_recovery_requests VALUES(?,?)').run(record.id, JSON.stringify(record)); return record; };
   const get = id => { const row = db.prepare('SELECT data FROM account_recovery_requests WHERE id=?').get(id); if (!row) fail('Request not found.', 404); return JSON.parse(row.data); };
   const all = () => db.prepare('SELECT data FROM account_recovery_requests').all().map(row => JSON.parse(row.data));
-  const queue = (record, kind, suffix = kind) => db.prepare("INSERT OR IGNORE INTO account_recovery_mail(id,request_id,kind,status) VALUES(?,?,?,'pending')").run(record.id + '-' + suffix, record.id, kind);
+  const queue = (record, kind, suffix = kind) => db.prepare("INSERT OR IGNORE INTO account_recovery_mail(id,request_id,kind,status,payload) VALUES(?,?,?,'pending',?)").run(record.id + '-' + suffix, record.id, kind,kind==='closed'?JSON.stringify({id:record.id,reference:record.reference,fields:record.fields,status:record.status,closure:record.closure}):null);
   const checkAdmin = user => { if (!user || user.previewEmployeeId || !isAdmin(user)) fail('Only the system administrator can review account recovery requests.', 403); };
   const canClose=record=>record.status==='pending'&&record.automation?.status!=='checking'&&!record.rebuild&&!record.emailChange&&!record.passkeyReset;
   const view = (record, user, profile) => ({ ...record, viewerId: profile?.id || user.uid, canReview: record.passkeyReset?.state==='awaiting-confirmation' ? false : record.rebuild?.state === 'failed' || record.status === 'pending' && record.automation?.status !== 'checking' && !record.rebuild?.oldDeleted, canRetryRebuild: record.rebuild?.state==='failed'&&(!record.rebuild.automatic||(record.rebuild.oldDeleted||record.rebuild.deletionStartedAt)), canClose:canClose(record),canReopen:record.status==='completed'&&!!record.closure,canDelete: false, canComplete: false, needsRevision: false, canRetryEmailSync: record.emailChange?.state === 'awaiting-verification' && record.emailChange.sync?.status === 'failed', canResendVerification: record.emailChange?.state === 'awaiting-verification' && !record.emailChange.verificationConfirmedAt });
@@ -63,6 +74,7 @@ export function createRecoveryStore({ db, now = Date.now, isAdmin }) {
       const note=String(body.note||'').trim();if(note.length<10||note.length>2000||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(note))fail('Enter a closure note (10–2,000 characters).');
       const at=new Date(now()).toISOString(),event={employeeId:profile?.id||user.uid,actorUid:user.uid,name:profile?.name||user.email,position:'System Admin',action:'close',note,at};
       record.status='completed';record.closure={at,note,actorUid:user.uid};record.revision++;record.updatedAt=at;record.approvals.push(event);record.history.push({...event,label:'Case closed · handled separately'});put(record);
+      queue(record,'closed','closed-'+record.revision);
       return view(record,user,profile);
     }),
     autoApprove: db.transaction((id, rebuild) => {
@@ -148,7 +160,7 @@ export function registerRecoveryReview(app, { store, authenticate, profiles, emp
   app.get('/account-recovery-api',handler((req,user)=>store.list(user,profile(user))));
   app.get('/account-recovery-api/:id',handler((req,user)=>store.read(user,req.params.id,profile(user))));
   app.get('/account-recovery-api/:id/targets',handler((req,user)=>{store.read(user,req.params.id,profile(user));return {employees:targets().map(row=>({id:row.id,name:row.name,eid:row.code,station:row.station,account:row.account,email:row.loginId}))};}));
-  app.post('/account-recovery-api/:id/close',handler((req,user)=>{passkeys.recentPasskey(user,readToken(req));return store.close(user,req.params.id,req.body||{},profile(user));}));
+  app.post('/account-recovery-api/:id/close',handler((req,user)=>{passkeys.recentPasskey(user,readToken(req));const result=store.close(user,req.params.id,req.body||{},profile(user));void flush().catch(()=>{});return result;}));
   app.post('/account-recovery-api/:id/reopen',handler((req,user)=>{passkeys.recentPasskey(user,readToken(req));return store.reopen(user,req.params.id,req.body||{},profile(user));}));
   app.post('/account-recovery-api/:id/decision',handler(async(req,user)=>{
     passkeys.recentPasskey(user,readToken(req));
@@ -265,7 +277,7 @@ export function createRecoveryWorker({ store, send, firebase, employees, passkey
       }
       store.db.prepare("UPDATE account_recovery_mail SET status='pending' WHERE status='sending' AND next_attempt<=?").run(now());
       for(const job of store.db.prepare("SELECT * FROM account_recovery_mail WHERE status='pending' AND next_attempt<=? ORDER BY rowid LIMIT 10").all(now())){
-        const record=store.get(job.request_id);
+        const record=job.kind==='closed'&&job.payload?JSON.parse(job.payload):store.get(job.request_id);
         if(job.kind==='verification'&&(record.emailChange?.state!=='awaiting-verification'||record.emailChange.verificationConfirmedAt)){store.db.prepare("UPDATE account_recovery_mail SET status='obsolete' WHERE id=?").run(job.id);continue;}
         store.db.prepare("UPDATE account_recovery_mail SET status='sending',attempts=attempts+1,next_attempt=? WHERE id=?").run(now()+120000,job.id);
         try{const id=await send({...job,attempts:job.attempts+1},record);if(!id)throw Error('No delivery acknowledgment');store.db.prepare("UPDATE account_recovery_mail SET status='sent',message_id=? WHERE id=?").run(id,job.id);}
