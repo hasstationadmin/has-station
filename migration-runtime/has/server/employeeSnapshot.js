@@ -36,4 +36,12 @@ function sameRunLookup(lookup,key){
  };
 }
 
-module.exports={sameRunEmployees,sameRunLookup};
+// Shared wrapper per store, for helpers that receive the store on every call.
+const shared=new WeakMap();
+function sameRunFor(employees){
+ if(!employees||typeof employees!=='object')return employees;
+ if(!shared.has(employees))shared.set(employees,sameRunEmployees(employees));
+ return shared.get(employees);
+}
+
+module.exports={sameRunEmployees,sameRunLookup,sameRunFor};

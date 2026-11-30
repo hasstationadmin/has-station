@@ -5,7 +5,8 @@ function targetId(db,id){if(!exists(db,'employee_profile_merges'))return id;cons
 function blocked(db,user){
  if(exists(db,'employee_deleted_account_users')&&db.prepare('SELECT 1 FROM employee_deleted_account_users WHERE uid=?').get(user.uid))return true;
  const id=(exists(db,'employee_accounts')&&db.prepare('SELECT employee_id FROM employee_accounts WHERE uid=?').get(user.uid)?.employee_id)||(exists(db,'employee_account_status_users')&&db.prepare('SELECT employee_id FROM employee_account_status_users WHERE uid=?').get(user.uid)?.employee_id);
- return people(db).some(row=>(id&&row.id===targetId(db,id)||normal(user.email)&&[normal(row.loginId),normal(row.email)].includes(normal(user.email)))&&(row.accountDisabled||Number.isFinite(user.authTime)&&row.accountAuthAfter&&user.authTime<row.accountAuthAfter));
+ const target=id&&targetId(db,id);
+ return people(db).some(row=>(id&&row.id===target||normal(user.email)&&[normal(row.loginId),normal(row.email)].includes(normal(user.email)))&&(row.accountDisabled||Number.isFinite(user.authTime)&&row.accountAuthAfter&&user.authTime<row.accountAuthAfter));
 }
 function createAccountStatus({store,directory,onChange=()=>{}}){
  const db=store.db;db.exec('CREATE TABLE IF NOT EXISTS employee_account_status_users(uid TEXT PRIMARY KEY,employee_id TEXT NOT NULL); CREATE TABLE IF NOT EXISTS employee_account_status_audit(id INTEGER PRIMARY KEY,employee_id TEXT NOT NULL,disabled INTEGER NOT NULL,pending INTEGER NOT NULL,actor TEXT NOT NULL,at TEXT NOT NULL)');
