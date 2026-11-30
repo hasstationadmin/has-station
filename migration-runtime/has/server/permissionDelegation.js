@@ -1,8 +1,11 @@
 const groups=require('../public/employee-account-groups'),model=require('../public/organization-model'),roles=require('./roleAccountAccess');
 const systemAdmin=user=>!user?.previewEmployeeId&&require('./employees').ADMIN_EMAILS.has(String(user?.email||'').trim().toLowerCase());
-function createDelegation({employees,profiles}){
+function createDelegation({employees:store,profiles}){
+ const {sameRunEmployees,sameRunLookup}=require('./employeeSnapshot');
+ const employees=sameRunEmployees(store);
  const all=()=>((employees.getAll||employees.get).call(employees).employees||[]).filter(row=>!row.mergedInto);
- const actor=user=>user.previewEmployeeId?all().find(row=>row.id===user.previewEmployeeId):profiles?.linked(user)||all().find(row=>String(row.loginId||'').toLowerCase()===String(user.email||'').toLowerCase());
+ const lookupActor=user=>user.previewEmployeeId?all().find(row=>row.id===user.previewEmployeeId):profiles?.linked(user)||all().find(row=>String(row.loginId||'').toLowerCase()===String(user.email||'').toLowerCase());
+ const actor=employees.sameRunVersion?sameRunLookup(lookupActor,user=>[user?.uid,user?.email,user?.previewEmployeeId,employees.sameRunVersion()].join('\u0000')):lookupActor;
  const accounts=user=>{const row=actor(user);return row?roles.accounts(row,employees.get().accounts||[],{admin:systemAdmin(user)}):[];};
  function scopes(user,target){
   if(systemAdmin(user))return employees.get().accounts||[];

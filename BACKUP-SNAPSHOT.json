@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261130T213128660504Z",
+  "capturedAtUTC": "20261130T214548703470Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -590,6 +590,7 @@
     "migration-runtime/has/server/employeeProfiles.js": "57854cc49630e07917bad87f2e6d08fe9af2d111bb88fee1e44bb2e885a20110",
     "migration-runtime/has/server/employeeRosterVisibility.js": "c6ad4920fc1719e709b34222c01fb6e02a0be8ded68154590710e08242b14626",
     "migration-runtime/has/server/employeeSeed.js": "600f8474e3abb680af037755951d83ef9d7e70a2a4444aaa1a124a59855048a6",
+    "migration-runtime/has/server/employeeSnapshot.js": "df8a876974932a1cdebcefa0b293b87f7da6ea73e4cdd7168251b7c2045c6ac6",
     "migration-runtime/has/server/employeeWelcomeResend.js": "982ad447081c1b7f4cc9b3a9ce0aafd326d3e93162621e3a5e272f1cac300d5b",
     "migration-runtime/has/server/employees.js": "8bba241f624502bbd6ce84a21c6ef8af0f472a5ce06095f240284546323c498e",
     "migration-runtime/has/server/expenseDefinition.js": "98771f560809ddf4d91075aa1f4f17b6597acd3b449e2fcd7bc90531435214c1",
@@ -660,8 +661,8 @@
     "migration-runtime/has/server/pbbOpsAccess.js": "b8230760ab5c7ece256f258b1986659e8ca4d541ecd9d94c29ac27bdefdee866",
     "migration-runtime/has/server/pbbPdf.js": "dba6b6f206b8876e92841de9451a93c223f4eda684462fc8f1d7bfc7699f179a",
     "migration-runtime/has/server/pbbSignals.js": "7e2f562046c57baa85d4ada4d12f4906eeab0fa3c24fb9cead92600da2022376",
-    "migration-runtime/has/server/permissionDelegation.js": "73155cc6cdeb40649723691a3f1fe6f96b6d290dba9bcf945c226d36a93f39a9",
-    "migration-runtime/has/server/personalAccess.js": "2708d8afe504c058c74dd10dceff76931ecc255672e7b4e9787719343b4b3bce",
+    "migration-runtime/has/server/permissionDelegation.js": "46f2be0178bb6d0b354257b8c815328c90a131e85c3ea0a11f4d3255fa5570d1",
+    "migration-runtime/has/server/personalAccess.js": "94bb8958c7ebd976a7af8d53729d83bdc84a6b5ce6fe96ad308d7ce7ee418098",
     "migration-runtime/has/server/pushDevice.js": "25726869da2eda18d0c8bb141746ece1fb5950203787969ca108d0070c1ec92f",
     "migration-runtime/has/server/pushMessage.js": "f9509147dee6ab3325e0853c44c5edfa5c15bda24d16694cebc232726d3cb6e3",
     "migration-runtime/has/server/readSign.js": "e94eaa329d772b5aaf915eba789e661e2ac34c685d58476be9b7b01d4ac9df3e",

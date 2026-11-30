@@ -195,7 +195,9 @@ function moduleAllowed(employee,module,fallback){
  const keys=module==='reports'?registry.filter(feature=>feature.group==='Report').map(feature=>feature.key):module==='pbb'?['pbb.access']:module==='approvals'?['request.review']:null;
  return keys?keys.some(key=>scopes(employee,key)?.length>0):!!fallback;
 }
-function registerPersonalAccess(app,{employees,profiles,authenticate}){
+function registerPersonalAccess(app,{employees:store,profiles,authenticate}){
+ // One employee read per synchronous run instead of one per employee checked (see employeeSnapshot).
+ const employees=require('./employeeSnapshot').sameRunEmployees(store);
  const service=createPersonalAccess({employees});active=service;
  const delegation=require('./permissionDelegation').createDelegation({employees,profiles});
  const find=id=>((employees.getAll||employees.get).call(employees).employees||[]).find(row=>row.id===id&&!row.mergedInto);
