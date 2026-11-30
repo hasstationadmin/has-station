@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261130T192246996039Z",
+  "capturedAtUTC": "20261130T192446315416Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -554,7 +554,7 @@
     "migration-runtime/has/server/accountWelcomeFailure.js": "fa2d3b41a3462ef0b160d98cbdf7a6aa4a7ee79f9227ca30c62c080b7575b5aa",
     "migration-runtime/has/server/accountWelcomeRollback.js": "e05f074e948aa8de3f403c10f856e4508f7e4a59dc3110fbcf491b431498bb6e",
     "migration-runtime/has/server/adminAccountExport.js": "5fc270c45118309cc4b36047e27219894fa19b874fef75d5f4ac3f8c9638b47b",
-    "migration-runtime/has/server/adminAccounts.js": "cc91ce5047ee4c9fdb045303b542573555378c23b424760b25a7db483779fb1c",
+    "migration-runtime/has/server/adminAccounts.js": "00dcfb81c6445f0607683760656415f7ee82eae695de22fe178df28b7e88f91b",
     "migration-runtime/has/server/approvalAccountScope.js": "5df31eebf48826f012c94557e47622d8e9c1edfc661b89867a61a3b15a220bf0",
     "migration-runtime/has/server/approvalPush.js": "44222d2b64d6eb7d4990fb69b58d5a49d807a7e40454d9bad5ec4bbbded9a786",
     "migration-runtime/has/server/autoAccessProvisioning.js": "5f6aaecc87bed085b34878b6457cc8801ea6ce0e5f5668bae510ba6aa345b349",
@@ -794,7 +794,7 @@
     "test/account-recovery.test.js": "aab47646a7818006fda0d84f65ac667eab65ae301344f74e31d30e928f3f3a3b",
     "test/account-scope.test.cjs": "ff98dfc7bbb9aebd8f362c6048dd494bdc1e4748e3f481827bdb58787010ebb0",
     "test/account-welcome.test.cjs": "fb973c7152ed38187966a3abfa1741e2c19bb972b7411488cf580ae8ab36fdc9",
-    "test/admin-accounts.test.cjs": "a23acb6a8ac2978532389bc8042f57c0933629927943330fd9112c5c56c95848",
+    "test/admin-accounts.test.cjs": "399be4759f22f7db23cbd687366797e26f11e24c7a60a1a049faf93218470096",
     "test/admin-recreate-ui.test.js": "653caf752f54dfd25f270fcf7443bc295267c323e15719c7bbe619426a56ae91",
     "test/attendance-migration.test.js": "cf7bee5c6debc334217becbb76dfeeca052d74b210d8a695a02f41dd750f2c0e",
     "test/authentication.test.js": "f2678c3e6c4bdeb0eee668507a5ad78e7025848c9394b00ed954c5a235998d3d",
