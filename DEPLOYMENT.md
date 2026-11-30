@@ -2,6 +2,28 @@
 
 The live source is `/var/www/has-station` on `has-station.com`. GitHub is a backup of successfully deployed source; it is not a prerequisite for publishing. Do not run `git pull` in the live directory or overwrite newer server changes using an older local checkout.
 
+## Server access
+
+Connect from the local Windows computer over SSH as `ubuntu`:
+
+```powershell
+ssh -i "C:\OracleSSH\has-station\ssh-key-2026-11-08.key" ubuntu@159.54.164.192
+```
+
+The same identity and host are used by `scripts/backup-server.ps1`. Optionally add a host alias to `%USERPROFILE%\.ssh\config` so `ssh has-station` and `scp ... has-station:/path` work:
+
+```
+Host has-station
+    HostName 159.54.164.192
+    User ubuntu
+    IdentityFile C:\OracleSSH\has-station\ssh-key-2026-11-08.key
+    IdentitiesOnly yes
+```
+
+The private key stays only on the local computer; never commit it (`*.key` is ignored by `.gitignore`).
+
+## Release steps
+
 For each release:
 
 1. Inspect current server changes and preserve them. Test the intended code locally.
