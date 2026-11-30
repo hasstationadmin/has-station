@@ -36,3 +36,11 @@
  .audit-sheet .audit-data-row>td::before{content:attr(data-label);display:block;color:#7895b9;font-size:10px;font-weight:600;margin-bottom:5px}
  .audit-sheet .audit-detail-row{display:block}.audit-sheet .audit-detail-row>td{display:block;width:100%;padding:12px}.audit-expanded-content{width:100%;max-width:100%;min-width:0}
 }
+
+/* Keep identity text selectable, with a separate action for copying. */
+.audit-name-content,.audit-copy-field{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+.audit-name-content>.audit-copy-field{flex:1}.audit-copy-value{-webkit-user-select:text!important;user-select:text!important;cursor:text;min-width:0;overflow-wrap:anywhere}
+.audit-copy-button{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:4px;border:1px solid transparent;border-radius:5px;background:transparent;color:#6484a9;cursor:pointer}
+.audit-copy-button:hover{border-color:#cbdff8;background:#fff;color:#205e9c}.audit-copy-button:focus-visible{outline:2px solid #347de1;outline-offset:2px}
+.audit-sheet .audit-expand{flex:none;padding:4px 2px}.audit-copy-fallback{position:fixed;top:0;left:-9999px}
+@media(pointer:coarse){.audit-copy-button{width:36px;height:36px}}

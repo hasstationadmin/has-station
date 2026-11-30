@@ -170,7 +170,7 @@ function refreshPasskeyButton() {
 async function friendlyError(error) {
   const creationCancelled=error.passkeyOperation==='create'&&(error.name==='NotAllowedError'||['PASSKEY_WAIT_TIMEOUT','PASSKEY_WAIT_CANCELLED','ERROR_CEREMONY_ABORTED'].includes(error.code)||error.cause?.name==='NotAllowedError');
   if(creationCancelled){
-    message('Passkey creation was cancelled or timed out. '+(/GSA\//i.test(navigator.userAgent||'')?'Open HAS-Station directly in Safari, sign in with your email and password, then create the passkey again.':'Try again and allow your device’s passkey prompt. On iPhone, check your password and passkey provider settings.'),true);
+    message('Passkey creation was cancelled or timed out. '+(/GSA\//i.test(navigator.userAgent||'')?'Open HAS-Station directly in Safari, sign in with your email and password, then create the passkey again.':'Try again and allow your device’s passkey prompt. On iPhone, check your password and passkey provider settings. If you opened this page from an email link in a protected browser (for example Mimecast, with a “Time Remaining” timer), passkeys cannot work there: open Microsoft Edge or Chrome yourself, go to has-station.com and sign in again.'),true);
     return;
   }
   if (error.code === 'PASSKEY_WAIT_TIMEOUT' || error.code === 'PASSKEY_WAIT_CANCELLED') {
