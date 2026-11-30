@@ -92,6 +92,29 @@
   if(!sets[active].length&&!errors.length){const p=document.createElement('p');p.textContent={pending:'No requests awaiting your review.',mine:'No requests yet.',approved:'No requests approved by you yet.',all:'No requests yet.'}[active];panel.append(p);}
  }
  tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>choose(b.dataset.requestTab));if(new URLSearchParams(location.search).get('view')==='mine')choose('mine');
- window.addEventListener('request-inbox-updated',async event=>{data=event.detail;if(!data){panel.replaceChildren();clearDetail();content.hidden=true;dialog.querySelector('.request-manager-empty').hidden=false;return;}try{const profile=await window.requestProfileReady;data.profileId=profile.id;}catch{}draw();const requested=new URLSearchParams(location.search).get('request');if(requested&&!openedLink){const match=data.rows.find(({r})=>r.id===requested);if(match){openedLink=true;choose(match.r.canReview?'pending':match.r.employee.id===data.profileId?'mine':'approved');openRecord(match.kind,match.r);}}});
- legacy.querySelector('.profile-panel-title').hidden=true;legacy.hidden=true;if(data)window.requestProfileReady.then(p=>{data.profileId=p.id;draw();});
+ // Wait for all deferred request renderers before dispatching a linked case.
+ const renderersReady=document.readyState==='loading'?new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true})):Promise.resolve();
+ let inboxVersion=0;
+ async function receiveInbox(next){
+  const version=++inboxVersion;data=next;
+  if(!data){panel.replaceChildren();clearDetail();content.hidden=true;dialog.querySelector('.request-manager-empty').hidden=false;return;}
+  const profile=await window.requestProfileReady.catch(()=>null);
+  await renderersReady;
+  if(version!==inboxVersion)return;
+  data.profileId=profile?.id||data.groups.map(group=>group.rows?.find(row=>row.viewerId)?.viewerId).find(Boolean);
+  draw();
+  const requested=new URLSearchParams(location.search).get('request');
+  if(requested&&!openedLink){
+   const match=data.rows.find(({r})=>r.id===requested);
+   if(match){
+    openedLink=true;
+    const canManage=data.groups.some(group=>group.canManageRequests);
+    choose(match.r.canReview?'pending':match.r.employee?.id===data.profileId?'mine':canManage?'all':'approved');
+    openRecord(match.kind,match.r);
+   }
+  }
+ }
+ window.addEventListener('request-inbox-updated',event=>{void receiveInbox(event.detail);});
+ legacy.querySelector('.profile-panel-title').hidden=true;legacy.hidden=true;
+ if(data)void receiveInbox(data);
 })();
