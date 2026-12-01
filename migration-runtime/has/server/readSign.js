@@ -139,7 +139,7 @@ function createReadSignStore({employees, profiles, now = () => new Date()}) {
   });
   const addRecipients=db.transaction((user,id,body)=>{
     const actor=employee(user);if(!publishRole(actor))fail('Your position is not authorized to add recipients.',403);
-    scopedMemo(actor,get(id));const ids=body.employeeIds;if(!Array.isArray(ids)||!ids.length||ids.length>500||ids.some(id=>typeof id!=='string')||new Set(ids).size!==ids.length)fail('Select 1–500 different employees.');
+    scopedMemo(actor,get(id));const ids=body.employeeIds;if(!Array.isArray(ids)||!ids.length||ids.length>20000||ids.some(id=>typeof id!=='string')||new Set(ids).size!==ids.length)fail('Select 1–500 different employees.');
     const people=ids.map(id=>employees.get().employees.find(p=>p.id===id));if(people.some(p=>!p?.name||!hasEmail(p)))fail('Each selected employee must have a valid Email or Company Email.');
     const allowed=new Set(candidates(actor).map(person=>person.id));
     const original=get(id);

@@ -1,3 +1,5 @@
+// Whole-company employee directory (about 5000 expected). 500 was reached in Nov 2026; keep headroom.
+const MAX_EMPLOYEES=20000;
 const employeeAccounts=require('../public/employee-account-groups');
 const employeePositions=require('../public/employee-positions');
 const {StandardFontEmbedder,StandardFonts}=require('../../vendor/pdf-lib/pdf-lib');
@@ -48,9 +50,9 @@ function createEmployeeStore(db,{seed,importCatalog=seed===undefined}={}){
  const get=()=>{const data=getAll(),disabled=new Set(data.employees.filter(row=>row.accountDisabled).map(row=>row.id));return {...data,employees:data.employees.filter(row=>!disabled.has(row.id)&&!disabled.has(row.mergedInto))};};
  const save=db.transaction((body,user,options={})=>{
   const current=getAll();if(body.revision!==current.revision){const e=new Error('Employee list changed. Reload before saving.');e.status=409;throw e;}
-  if(!Array.isArray(body.employees)||body.employees.length>500)throw new Error('Invalid employee list');
+  if(!Array.isArray(body.employees)||body.employees.length>MAX_EMPLOYEES)throw new Error('Invalid employee list');
   const canEditLoginId=LOGIN_ID_ADMIN_EMAILS.has(normalizeLoginId(user?.email));
-  const inputRows=body.employees.map(row=>current.employees.find(old=>old.id===row.id&&old.mergedInto)||row);for(const old of current.employees.filter(row=>row.mergedInto||row.accountDisabled))if(!inputRows.some(row=>row.id===old.id))inputRows.push(old);if(inputRows.length>500)throw Error('Invalid employee list');if(current.employees.some(row=>row.mergedInto&&!inputRows.some(person=>person.id===row.mergedInto)))throw Object.assign(Error('This employee has retained merged profiles. Keep the master profile for its history.'),{status:409});
+  const inputRows=body.employees.map(row=>current.employees.find(old=>old.id===row.id&&old.mergedInto)||row);for(const old of current.employees.filter(row=>row.mergedInto||row.accountDisabled))if(!inputRows.some(row=>row.id===old.id))inputRows.push(old);if(inputRows.length>MAX_EMPLOYEES)throw Error('Invalid employee list');if(current.employees.some(row=>row.mergedInto&&!inputRows.some(person=>person.id===row.mergedInto)))throw Object.assign(Error('This employee has retained merged profiles. Keep the master profile for its history.'),{status:409});
   if(!canEditLoginId&&current.employees.some(old=>normalizeLoginId(old.loginId)&&!inputRows.some(row=>row.id===old.id)))loginIdForbidden();
   const ids=new Set(),discordIds=new Set(),loginIds=new Set();
   const employees=inputRows.map(input=>{
