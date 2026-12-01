@@ -24,6 +24,8 @@ import {createEmailVerificationFlow,registerEmailVerificationFlow} from './email
 import { registerWelcomeHelp } from './welcome-help.js';
 import { createVerificationMailer, registerVerificationResend } from './verification-mail.js';
 import { createWelcomeReminders } from './welcome-reminders.js';
+import { createUnverifiedCleanup, createLoginRemover } from './unverified-cleanup.js';
+import { createCleanupMailers } from './unverified-cleanup-mail.js';
 import { createEmailCodeMailer } from './email-code-mail.js';
 import { createPasskeyStore } from './passkey-store.js';
 import { createEmployeeEnrollmentPolicy } from './employee-enrollment-policy.js';
@@ -178,6 +180,7 @@ app.use((req, res, next) => {
 });
 const closers = [];
 closers.push(recoveryWorker);
+{const cleanupMail=createCleanupMailers({firebase,origin}),adminEmails=require('./has/server/employees').ADMIN_EMAILS,owners=require('./has/server/serverOwners');closers.push(createUnverifiedCleanup({db:employees.db,firebase,removeLogin:createLoginRemover({db:employees.db,directory:require('./has/server/firebaseDirectory').createFirebaseDirectory(),deleteLoginCredentials:(uid,actor)=>passkeys.deleteAccount(uid,actor)}),sendWarning:cleanupMail.sendWarning,sendRemoved:cleanupMail.sendRemoved,isProtected:email=>adminEmails.has(email)||owners.isOwner(email),hasPasskey:uid=>passkeys.db.prepare('SELECT 1 FROM passkey_credentials WHERE uid=?').get(uid)!==undefined}));}
 closers.push(createWelcomeReminders({db:employees.db,firebase,send:verificationMailer,blocked:user=>accountStatus.blocked(employees.db,user)}));
 closers.push(require('./has/server/hasPbbExpiryMail').createExpiryMailer({db:employees.db,employees}));
 rolePermissions.register(app, authenticate);
