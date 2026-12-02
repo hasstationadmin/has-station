@@ -7,7 +7,7 @@ import { parseHTML } from 'linkedom';
 test('home flight configuration follows the selected account and hides when editing is denied', async () => {
   const html = fs.readFileSync('migration-runtime/has/public/home.html', 'utf8');
   assert.match(html, /id="home-flight-panel"/);
-  assert.match(html, /home-flight-config\.js\?v=20261202-aircraft-select/);
+  assert.match(html, /home-flight-config\.js\?v=20261202-aircraft-search/);
   assert.doesNotMatch(html, /id="home-flight-accounts"/);
   const { window, document } = parseHTML(html);
   const requests = [];
@@ -28,7 +28,7 @@ test('home flight configuration follows the selected account and hides when edit
   assert.equal(document.getElementById('home-flight-panel').hidden, false);
   assert.equal(document.getElementById('home-flight-account').textContent, 'LAX / CZ');
   assert.equal(document.querySelector('[data-leg="inbound"] [name="flightNo"]').value, 'MU583');
-  assert.equal(document.querySelector('[data-leg="inbound"] select[name="aircraftType"]').value, 'B777-300ER');
+  assert.equal(document.querySelector('[data-leg="inbound"] input[name="aircraftType"]').value, 'B777-300ER');
   window.workspaceHeaders = () => ({ 'X-Workspace-Account': JSON.stringify({ station: 'LAX', account: 'QR' }) });
   window.dispatchEvent(new window.Event('workspace-account-ready'));
   await new Promise(resolve => setImmediate(resolve));
