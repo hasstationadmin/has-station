@@ -108,7 +108,9 @@
 
 /* 20261202-flight-config-inline: keep each movement and its weekdays together. */
 #home-flight-panel .home-flight-pair{overflow-x:auto}
-#home-flight-panel .home-flight-pair .home-flight-leg-row{min-width:624px;grid-template-columns:100px 80px minmax(150px,1fr) 74px minmax(196px,1fr);gap:6px;align-items:center}
+#home-flight-panel .home-flight-pair .home-flight-leg-row{min-width:544px;grid-template-columns:100px 80px minmax(150px,1fr) minmax(196px,1fr);gap:6px;align-items:center}
 #home-flight-panel .home-flight-pair .home-flight-days{grid-column:auto;grid-row:auto;gap:3px}
 #home-flight-panel .home-flight-pair .flight-aircraft,#home-flight-panel .home-flight-pair .home-flight-leg{grid-column:auto;grid-row:auto}
 #home-flight-panel .home-flight-pair .home-flight-days label{height:25px;font-size:9px}
+
+#home-flight-panel .home-flight-pair .home-flight-leg{display:none}
