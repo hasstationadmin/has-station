@@ -117,3 +117,10 @@
 
 #home-flight-panel .home-flight-pair .flight-aircraft input{font-size:16px!important;cursor:text;min-width:0;max-width:100%}
 #home-flight-panel .home-flight-pair .home-flight-leg-row{min-width:562px;grid-template-columns:100px 80px minmax(168px,1fr) minmax(196px,1fr)}
+
+/* Keep all seven day buttons inside the card at normal desktop widths. */
+#home-flight-panel #home-flight-pairs{grid-template-columns:minmax(0,1fr);min-width:0}
+#home-flight-panel .home-flight-pair{min-width:0;max-width:100%;box-sizing:border-box}
+#home-flight-panel .home-flight-pair .home-flight-leg-row{box-sizing:border-box;width:100%;min-width:510px;grid-template-columns:88px 76px minmax(132px,1fr) 196px;gap:6px}
+#home-flight-panel .home-flight-pair .home-flight-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));width:196px;min-width:0;gap:3px}
+#home-flight-panel .home-flight-pair .home-flight-days label{min-width:0;width:100%;box-sizing:border-box;padding-left:0;padding-right:0}
