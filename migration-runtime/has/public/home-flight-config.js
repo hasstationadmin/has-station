@@ -3,7 +3,7 @@
 
  function aircraftOptions(value,groups=[]){
   const selected=String(value||'').trim().toUpperCase(),known=groups.some(group=>group.types.includes(selected));
-  return (!known&&selected?'<option value="'+esc(selected)+'" label="Current aircraft type"></option>':'')+groups.map(group=>group.types.map(type=>'<option value="'+esc(type)+'" label="'+esc(group.label+' '+type)+'"></option>').join('')).join('');
+  return (!known&&selected?'<option value="'+esc(selected)+'"></option>':'')+groups.map(group=>group.types.map(type=>'<option value="'+esc(type)+'"></option>').join('')).join('');
  }
  function bindAircraftFields(container){
   container.querySelectorAll('input[name=aircraftType]').forEach(input=>{
