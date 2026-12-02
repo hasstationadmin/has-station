@@ -124,3 +124,7 @@
 #home-flight-panel .home-flight-pair .home-flight-leg-row{box-sizing:border-box;width:100%;min-width:510px;grid-template-columns:88px 76px minmax(132px,1fr) 196px;gap:6px}
 #home-flight-panel .home-flight-pair .home-flight-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));width:196px;min-width:0;gap:3px}
 #home-flight-panel .home-flight-pair .home-flight-days label{min-width:0;width:100%;box-sizing:border-box;padding-left:0;padding-right:0}
+
+/* Match the flight number and time typography and baseline. */
+#home-flight-panel .home-flight-pair .flight-aircraft{height:30px;margin:0;line-height:30px;align-items:center}
+#home-flight-panel .home-flight-pair .flight-aircraft input{height:30px;font-size:18px!important;line-height:30px;font-weight:750;letter-spacing:-.3px}
