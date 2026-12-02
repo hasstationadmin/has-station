@@ -6,7 +6,7 @@ const employeePositions=require('../public/employee-positions');
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const validDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!Number.isNaN(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
 const {pdfAvailable,pruneExpiredPdfs,spotterSubmittedAt}=require('./hasPbbRetention');
-function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildPdf=require('./hasPbbPdf').buildHasPbbPdf,sendProblemEmail,syncFlightTime,resolvePdfTime}){
+function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildPdf=require('./hasPbbPdf').buildHasPbbPdf,sendProblemEmail,syncFlightTime,resolvePdfTime,publicFlightLookup}){
  const db=store.db,flightStreams=new Set(),streams=new Set(),jobs=new Map(),gateEpoch=crypto.randomUUID();let gateRevision=0;
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_records(id TEXT PRIMARY KEY, station TEXT NOT NULL, account TEXT NOT NULL, date TEXT NOT NULL, flight TEXT NOT NULL, bridge TEXT NOT NULL, data TEXT NOT NULL, pdf BLOB, UNIQUE(station,account,date,flight,bridge))');
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_flights(station TEXT NOT NULL, account TEXT NOT NULL, flight TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(station,account,flight))');
@@ -173,6 +173,14 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  app.get('/has-pbb-api/dashboard/access',route((req,res)=>res.json({canAccess:dashboardViewer(req.hasUser)})));
  app.get('/has-pbb-api/dashboard/qa-accounts',route((req,res)=>res.json({...qaAccountPolicy(),hidden:qaAccountPolicy().hidden.filter(scope=>!qaOperationScopes(req.hasUser)||qaOperationScopes(req.hasUser).some(value=>same(value,scope))),accounts:qaAccountOptions().filter(scope=>!qaOperationScopes(req.hasUser)||qaOperationScopes(req.hasUser).some(value=>same(value,scope)))})));
  app.post('/has-pbb-api/dashboard/qa-accounts',route((req,res)=>res.json(saveQaAccounts(req.body,qaOperationScopes(req.hasUser)))));
+ const refreshAccounts=(user,home=false)=>{
+  const all=schedule().pairs.map(p=>({station:p.station,account:p.account}));
+  if(dashboard(user))return all;
+  if(home&&homeManager(user))return homeManagerScopes(user);
+  const operational=qaOperationScopes(user)||all;
+  const editable=configEditor(user)?(require('./personalAccess').configured(profiles.linked(user))?require('./personalAccess').scopes(profiles.linked(user),'pbb.configure')||[]:accounts(profiles.linked(user))):[];
+  return [...operational,...editable].filter(scope=>qaStationAllows(user,scope));
+ };
  const flightScheduleView=(user,query={},home=false)=>{
   const row=profiles.linked(user),personal=require('./personalAccess'),scopes=home&&homeManager(user)?homeManagerScopes(user):personal.scopes(row,'qa.flightSchedule');
   const visible=scope=>!!scope.account&&!employeeAccounts.isHeadquarter(scope)&&qaStationAllows(user,scope)&&(!scopes||scopes.some(allowed=>same(allowed,scope)));
@@ -184,8 +192,18 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const flights=pairs.filter(pair=>!selected||pair.station===selected).flatMap(pair=>['inbound','outbound'].filter(name=>pair[name]?.flightNo).map(name=>({station:pair.station,account:pair.account,type:name==='inbound'?'arrival':'departure',flightNo:pair[name].flightNo,aircraftType:pair[name].aircraftType||'',time:clock.scheduledTime(pair[name],new Intl.DateTimeFormat('en-CA',{timeZone:clock.zones[pair.station]||'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(store.now()),pair.station),days:pair[name].days}))).sort((a,b)=>a.station.localeCompare(b.station)||a.account.localeCompare(b.account)||a.flightNo.localeCompare(b.flightNo));
   const configured=new Set(pairs.filter(pair=>pair.inbound?.flightNo||pair.outbound?.flightNo).map(employeeAccounts.key));
   const unconfigured=[...new Map([...(employees.get().accounts||[]),...pairs].filter(visible).filter(scope=>!selected||scope.station===selected).filter(scope=>!configured.has(employeeAccounts.key(scope))).map(scope=>[employeeAccounts.key(scope),{station:scope.station,account:scope.account}])).values()].sort((a,b)=>a.station.localeCompare(b.station)||a.account.localeCompare(b.account));
-  return {stations,flights,unconfigured,updatedAt:savedSchedule.updatedAt||null};
+  return {stations,flights,unconfigured,refreshAccounts:refreshAccounts(user,home).filter(visible),updatedAt:savedSchedule.updatedAt||null};
  };
+ const scheduleRefresh=require('./flightScheduleRefresh').create({db,read:schedule,now:()=>store.now(),lookup:publicFlightLookup||require('./publicFlightLookup').lookup,publish:()=>publishFlightSchedule(),authorize:(user,query,home)=>{
+  profiles.status(user);const row=profiles.linked(user);if(row?.accountDisabled||row?.accountStatusPending||!(home?homeScheduleViewer(user):flightViewer(user)))fail('Flight Schedule update access denied.',403);
+  const station=String(query.station||'').trim().toUpperCase(),account=String(query.account||'').trim().toUpperCase();if(!station)fail('Select a station.');
+  const view=flightScheduleView(user,{station},home),visible=new Set(view.flights.map(f=>f.station+'/'+f.account));
+  const permitted=refreshAccounts(user,home).filter(a=>a.station===station&&(!account||a.account===account)&&visible.has(a.station+'/'+a.account));if(!permitted.length)fail('Flight Schedule update access denied.',403);return permitted;
+ }});
+ for(const name of ['qa-flight-schedule','home-flight-schedule']){
+  app.post('/has-pbb-api/dashboard/'+name+'/refresh',route((req,res)=>res.status(202).json(scheduleRefresh.start(req.hasUser,req.body||{},name==='home-flight-schedule'))));
+  app.get('/has-pbb-api/dashboard/'+name+'/refresh/:id',route((req,res)=>res.json(scheduleRefresh.status(req.hasUser,req.params.id,req.query,name==='home-flight-schedule'))));
+ }
  app.get('/has-pbb-api/dashboard/qa-flight-schedule',route((req,res)=>res.json(flightScheduleView(req.hasUser,req.query))));
  app.get('/has-pbb-api/dashboard/home-flight-schedule',route((req,res)=>res.json(flightScheduleView(req.hasUser,req.query,true))));
  function sendFlightSchedule(sub){
@@ -193,7 +211,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   try{
    profiles.status(sub.user);const linked=profiles.linked(sub.user);if(linked?.accountDisabled||linked?.accountStatusPending)throw Error('Employee access removed.');
    if(!(sub.home?homeScheduleViewer(sub.user):flightViewer(sub.user)))throw Error('Flight Schedule permission was removed.');
-   const data=flightScheduleView(sub.user,{},sub.home),signature=JSON.stringify([data.stations,data.flights,data.unconfigured]);
+   const data=flightScheduleView(sub.user,{},sub.home),signature=JSON.stringify([data.stations,data.flights,data.unconfigured,data.refreshAccounts]);
    if(signature!==sub.signature){sub.signature=signature;sub.res.write(`event: schedule\ndata: ${JSON.stringify(data)}\n\n`);}
   }catch(error){sub.res.write('event: access-revoked\ndata: {}\n\n');sub.res.end();}
  }

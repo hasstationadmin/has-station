@@ -18,6 +18,25 @@
  }
  function card(flight){return `<article class="qa-flight-card" data-has-time="${Boolean(flight.time)}"><time class="qa-flight-time" aria-label="${flight.type==='arrival'?'STA':'STD'} ${esc(flight.time||'not configured')}">${esc(flight.time||'—')}</time><div class="qa-flight-info"><span class="qa-flight-mini ${flight.type}" aria-hidden="true"></span><strong>${esc(flight.flightNo)}</strong></div><span class="qa-flight-airline"><span class="qa-flight-account">${esc(flight.account)}</span></span><span class="qa-flight-type" aria-label="Aircraft type" title="${esc(flight.aircraftType||'Aircraft type not configured')}">${esc(flight.aircraftType||'—')}</span><div class="qa-flight-days" aria-label="Operating days">${days.map((day,i)=>`<span class="${flight.days.includes(i+1)?'is-on':''}" title="${fullDays[i]}${flight.days.includes(i+1)?' · Operates':' · No flight'}" aria-label="${fullDays[i]}${flight.days.includes(i+1)?', operates':', no flight'}">${day}</span>`).join('')}</div></article>`;}
 
+ let refreshing=false,refreshMessage='';
+ const refreshButton=document.createElement('button');refreshButton.type='button';refreshButton.id='qa-flight-refresh';refreshButton.textContent='Update A/C · STA / STD';refreshButton.hidden=true;refreshButton.className='btn';refreshButton.title='Look up public schedules for the selected station and airline';$('qa-airline-filter').parentElement.parentElement.appendChild(refreshButton);
+ function refreshStatus(){refreshButton.disabled=refreshing;refreshButton.textContent=refreshing?'Updating…':'Update A/C · STA / STD';refreshButton.hidden=!data?.refreshAccounts?.some(a=>a.station===station&&(!airline||a.account===airline));}
+ refreshButton.onclick=async()=>{
+  if(refreshing||!data)return;refreshing=true;refreshMessage='Checking public flight schedules…';const scope={station,account:airline},run=homeVersion;
+  const url=apiBase()+'/has-pbb-api/dashboard/'+(embedded?'home-flight-schedule':'qa-flight-schedule')+'/refresh';
+  try{
+   render();const response=await fetch(url,{method:'POST',headers:{...await requestHeaders(),'Content-Type':'application/json'},body:JSON.stringify(scope)});let job=await response.json();if(!response.ok)throw Error(job.error||'Update could not be started.');
+   while(job.state==='running'){
+    refreshMessage=`Checking ${scope.station}${scope.account?' / '+scope.account:''}: ${job.completed} / ${job.total}`;if(data)render();
+    await new Promise(resolve=>setTimeout(resolve,1500));if(stopped||run!==homeVersion)return;
+    const result=await fetch(url+'/'+encodeURIComponent(job.id)+'?'+new URLSearchParams(scope),{headers:await requestHeaders(),cache:'no-store'});job=await result.json();if(!result.ok)throw Error(job.error||'Could not check update progress.');
+   }
+   if(job.state!=='complete')throw Error(job.error||'Update could not be saved.');
+   refreshMessage=`${scope.station}${scope.account?' / '+scope.account:''} · Updated ${job.updated}; unchanged ${job.unchanged}; unavailable ${job.failed}; skipped ${job.conflicts}. Source: FlightStats.`;
+   const responseData=await fetch(url.replace(/\/refresh$/,''),{headers:await requestHeaders(),cache:'no-store'});if(responseData.ok)data=await responseData.json();
+  }catch(error){refreshMessage=error.message;}finally{refreshing=false;if(run===homeVersion&&data)render();}
+ };
+
  function render(){
   const preferred=['LAX','SFO','JFK','DFW'];const rank=name=>{const index=preferred.indexOf(name);return index<0?preferred.length:index;};const stations=[...data.stations].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b));if(!stations.includes(station))station=stations[0]||'';
   const tabs=$('qa-station-tabs');
@@ -28,9 +47,9 @@
   const filter=$('qa-airline-filter');if(filter.dataset.accounts!==JSON.stringify(accounts)){filter.dataset.accounts=JSON.stringify(accounts);filter.innerHTML='<option value="">All</option>'+accounts.map(account=>`<option value="${esc(account)}">${esc(account)}</option>`).join('');}filter.value=airline;
   const unconfigured=(data.unconfigured||[]).filter(scope=>scope.station===station),codes=$('qa-unconfigured');codes.hidden=!unconfigured.length;codes.innerHTML=unconfigured.length?'<span>Not configured</span>'+unconfigured.map(scope=>`<span class="qa-airline-code">${esc(scope.account)}</span>`).join(''):'';
   for(const type of ['arrival','departure']){const flights=data.flights.filter(f=>f.station===station&&f.type===type&&(!airline||f.account===airline)).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')||a.flightNo.localeCompare(b.flightNo));$('qa-'+type+'-count').textContent=String(flights.length);$('qa-'+type+'-list').innerHTML=flights.map(card).join('')||`<p class="qa-flight-empty">No ${type} flights configured${station?' for '+esc(station):''}.</p>`;}
-  $('qa-flight-status').textContent=stations.length?`${station} · Synced with Flight Configuration`:'No flight schedules available within your permitted accounts.';
+  refreshStatus();$('qa-flight-status').textContent=refreshMessage||(stations.length?`${station} · Synced with Flight Configuration`:'No flight schedules available within your permitted accounts.');
  }
- function clearSchedule(){data=null;$('qa-unconfigured').replaceChildren();$('qa-unconfigured').hidden=true;$('qa-airline-filter').innerHTML='<option value="">All</option>';delete $('qa-airline-filter').dataset.accounts;$('qa-station-tabs').replaceChildren();delete $('qa-station-tabs').dataset.stations;for(const type of ['arrival','departure']){$('qa-'+type+'-list').replaceChildren();$('qa-'+type+'-count').textContent='';}}
+ function clearSchedule(){data=null;refreshMessage='';refreshButton.hidden=true;$('qa-unconfigured').replaceChildren();$('qa-unconfigured').hidden=true;$('qa-airline-filter').innerHTML='<option value="">All</option>';delete $('qa-airline-filter').dataset.accounts;$('qa-station-tabs').replaceChildren();delete $('qa-station-tabs').dataset.stations;for(const type of ['arrival','departure']){$('qa-'+type+'-list').replaceChildren();$('qa-'+type+'-count').textContent='';}}
  async function connect(){
   if(stopped||connecting||!canViewFlights)return;connecting=true;const run=++version;controller=new AbortController();
   try{
