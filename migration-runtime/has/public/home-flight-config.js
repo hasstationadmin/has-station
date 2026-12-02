@@ -59,7 +59,7 @@
   function pairMarkup(pair, scope) {
     const station = pair.station || scope?.station || '';
     const account = pair.account || scope?.account || '';
-    const leg = (name, label) => `<div class="home-flight-leg-row" data-leg="${name}"><input name="flightNo" value="${esc(shownFlight(pair, name))}" maxlength="14" aria-label="${label} flight number" placeholder="${name === 'inbound' ? 'No arrival flight' : 'No departure flight'}"><label class="flight-clock"><span>${name==='inbound'?'STA':'STD'}</span><input type="text" inputmode="numeric" name="time" value="${esc(pair[name]?.time??pair[name]?.standardTime??'')}" placeholder="HH:MM" maxlength="5" pattern="([01][0-9]|2[0-3]):?[0-5][0-9]" aria-label="${name==='inbound'?'STA':'STD'}"></label><span class="home-flight-leg" data-kind="${name}">${label}</span><div class="home-flight-days" role="group" aria-label="${label} days">${days(name, pair[name]?.days)}</div></div>`;
+    const leg = (name, label) => `<div class="home-flight-leg-row" data-leg="${name}"><input name="flightNo" value="${esc(shownFlight(pair, name))}" maxlength="14" aria-label="${label} flight number" placeholder="${name === 'inbound' ? 'No arrival flight' : 'No departure flight'}"><label class="flight-clock"><span>${name==='inbound'?'STA':'STD'}</span><input type="text" inputmode="numeric" name="time" value="${esc(pair[name]?.time??pair[name]?.standardTime??'')}" placeholder="HH:MM" maxlength="5" pattern="([01][0-9]|2[0-3]):?[0-5][0-9]" aria-label="${name==='inbound'?'STA':'STD'}"></label><label class="flight-aircraft"><span title="Aircraft type">A/C</span><input name="aircraftType" value="${esc(pair[name]?.aircraftType||'')}" maxlength="40" placeholder="B787-9" aria-label="${label} aircraft type"></label><span class="home-flight-leg" data-kind="${name}">${label}</span><div class="home-flight-days" role="group" aria-label="${label} days">${days(name, pair[name]?.days)}</div></div>`;
     return `<section class="home-flight-pair" data-pair-id="${esc(pair.id || crypto.randomUUID())}" data-station="${esc(station)}" data-account="${esc(account)}"><button type="button" data-remove-pair>Remove</button>${leg('inbound', 'Arrival')}${leg('outbound', 'Departure')}</section>`;
   }
   function bind() {
@@ -142,7 +142,7 @@
       id: section.dataset.pairId, station: scope.station, account: scope.account,
       ...Object.fromEntries(['inbound', 'outbound'].map(leg => {
         const field = section.querySelector('[data-leg="' + leg + '"]');
-        return [leg, { flightNo: field.querySelector('[name="flightNo"]').value, time:field.querySelector('[name=time]').value, days: [...field.querySelectorAll('input:checked')].map(input => Number(input.value)) }];
+        return [leg, { flightNo: field.querySelector('[name="flightNo"]').value, time:field.querySelector('[name=time]').value, aircraftType:field.querySelector('[name=aircraftType]').value, days: [...field.querySelectorAll('input:checked')].map(input => Number(input.value)) }];
       })),
     }));
     saving = true; setEditable(false);

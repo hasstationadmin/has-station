@@ -79,3 +79,18 @@ html[data-qa-home-role] #home-flight-panel{display:none!important}
  html[data-qa-home-role] body.home-page :is(.mobile-home-dashboard,.mobile-home-workspace,.home-sidebar){display:none!important}
  html[data-qa-home-role] body.home-page .home-main{display:block;margin:0;padding:0 12px 112px;min-width:0}
 }
+
+/* Every flight stays on one line; narrow screens scroll horizontally. */
+.qa-flight-column{overflow-x:auto}
+.qa-flight-column .qa-flight-table-head,.qa-flight-column .qa-flight-card{box-sizing:border-box;min-width:640px;grid-template-columns:64px 122px 48px 180px minmax(140px,1fr);gap:8px;padding-left:36px;padding-right:12px;row-gap:0}
+.qa-flight-column .qa-flight-table-head>span{display:block!important;white-space:nowrap}
+.qa-flight-column .qa-flight-table-head>span:nth-child(2){padding-left:41px}
+.qa-flight-column .qa-flight-type{display:block!important;max-width:none;white-space:nowrap;font-size:10px;line-height:1.4;justify-self:start}
+.qa-flight-column .qa-flight-days{grid-column:auto;max-width:none;gap:3px}
+.qa-flight-column .qa-flight-info{grid-template-columns:32px minmax(0,1fr);column-gap:9px}
+.qa-flight-column .qa-flight-info>strong{font-size:12px}
+.qa-flight-column .qa-flight-mini{width:32px;height:27px;flex-basis:32px}
+.qa-flight-column .qa-flight-time{align-self:center;line-height:normal}
+.qa-flight-column .qa-flight-card{padding-top:10px;padding-bottom:10px}
+.qa-flight-column .qa-flight-card::before{left:16px}
+.qa-flight-column .qa-flight-card::after{left:12px;top:50%;transform:translateY(-50%)}
