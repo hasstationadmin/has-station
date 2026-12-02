@@ -7,7 +7,7 @@ import { parseHTML } from 'linkedom';
 test('home flight configuration follows the selected account and hides when editing is denied', async () => {
   const html = fs.readFileSync('migration-runtime/has/public/home.html', 'utf8');
   assert.match(html, /id="home-flight-panel"/);
-  assert.match(html, /home-flight-config\.js\?v=20261202-aircraft-search/);
+  assert.match(html, /home-flight-config\.js\?v=20261202-common-aircraft/);
   assert.doesNotMatch(html, /id="home-flight-accounts"/);
   const { window, document } = parseHTML(html);
   const requests = [];

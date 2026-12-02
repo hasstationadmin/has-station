@@ -1,14 +1,15 @@
 (() => {
 
 
+
  function aircraftOptions(value,groups=[]){
-  const selected=String(value||'').trim().toUpperCase(),known=groups.some(group=>group.types.includes(selected));
-  return (!known&&selected?'<option value="'+esc(selected)+'"></option>':'')+groups.map(group=>group.types.map(type=>'<option value="'+esc(type)+'"></option>').join('')).join('');
+  return groups.map(group=>group.types.map(type=>'<option value="'+esc(type)+'"></option>').join('')).join('');
  }
  function bindAircraftFields(container){
   container.querySelectorAll('input[name=aircraftType]').forEach(input=>{
-   const check=()=>{const value=input.value.trim().replace(/\s+/g,' ').toUpperCase(),list=document.getElementById(input.getAttribute('list')),valid=!value||[...list.querySelectorAll('option')].some(option=>option.value===value);input.setCustomValidity?.(valid?'':'Choose a Boeing or Airbus aircraft type from the suggestions.');return {value,valid};};
-   input.oninput=check;input.onfocus=()=>input.select?.();input.onchange=()=>{const result=check();if(result.valid)input.value=result.value;};
+   input.onfocus=()=>input.select?.();
+   input.oninput=()=>input.setCustomValidity?.('');
+   input.onchange=()=>{input.value=input.value.trim().replace(/\s+/g,' ').toUpperCase();input.setCustomValidity?.('');};
   });
  }
   const baseFlight = value => String(value || '').trim().replace(/\s*\([AD]\)$/i, '').trim().toUpperCase();
@@ -72,7 +73,7 @@
     pair={...pair,id:pair.id||crypto.randomUUID()};
     const station = pair.station || scope?.station || '';
     const account = pair.account || scope?.account || '';
-    const leg = (name, label) => `<div class="home-flight-leg-row" data-leg="${name}"><input name="flightNo" value="${esc(shownFlight(pair, name))}" maxlength="14" aria-label="${label} flight number" placeholder="${name === 'inbound' ? 'No arrival flight' : 'No departure flight'}"><label class="flight-clock"><span>${name==='inbound'?'STA':'STD'}</span><input type="text" inputmode="numeric" name="time" value="${esc(pair[name]?.time??pair[name]?.standardTime??'')}" placeholder="HH:MM" maxlength="5" pattern="([01][0-9]|2[0-3]):?[0-5][0-9]" aria-label="${name==='inbound'?'STA':'STD'}"></label><label class="flight-aircraft"><span title="Aircraft type">A/C</span><input name="aircraftType" value="${esc(pair[name]?.aircraftType||'')}" list="aircraft-${esc(pair.id)}-${name}" maxlength="40" autocomplete="off" placeholder="Search A/C" aria-label="${label} aircraft type"><datalist id="aircraft-${esc(pair.id)}-${name}">${aircraftOptions(pair[name]?.aircraftType,data?.aircraftTypes)}</datalist></label><span class="home-flight-leg" data-kind="${name}">${label}</span><div class="home-flight-days" role="group" aria-label="${label} days">${days(name, pair[name]?.days)}</div></div>`;
+    const leg = (name, label) => `<div class="home-flight-leg-row" data-leg="${name}"><input name="flightNo" value="${esc(shownFlight(pair, name))}" maxlength="14" aria-label="${label} flight number" placeholder="${name === 'inbound' ? 'No arrival flight' : 'No departure flight'}"><label class="flight-clock"><span>${name==='inbound'?'STA':'STD'}</span><input type="text" inputmode="numeric" name="time" value="${esc(pair[name]?.time??pair[name]?.standardTime??'')}" placeholder="HH:MM" maxlength="5" pattern="([01][0-9]|2[0-3]):?[0-5][0-9]" aria-label="${name==='inbound'?'STA':'STD'}"></label><label class="flight-aircraft"><span title="Aircraft type">A/C</span><input name="aircraftType" value="${esc(pair[name]?.aircraftType||'')}" list="aircraft-${esc(pair.id)}-${name}" maxlength="40" autocomplete="off" placeholder="Search or enter A/C" aria-label="${label} aircraft type"><datalist id="aircraft-${esc(pair.id)}-${name}">${aircraftOptions(pair[name]?.aircraftType,data?.aircraftTypes)}</datalist></label><span class="home-flight-leg" data-kind="${name}">${label}</span><div class="home-flight-days" role="group" aria-label="${label} days">${days(name, pair[name]?.days)}</div></div>`;
     return `<section class="home-flight-pair" data-pair-id="${esc(pair.id || crypto.randomUUID())}" data-station="${esc(station)}" data-account="${esc(account)}"><button type="button" data-remove-pair>Remove</button>${leg('inbound', 'Arrival')}${leg('outbound', 'Departure')}</section>`;
   }
   function bind() {
