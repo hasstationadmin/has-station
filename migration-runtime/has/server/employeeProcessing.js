@@ -13,6 +13,20 @@ function registerEmployeePending(app,{store,onChange=()=>{},welcome,directory=re
  const defaultManager=body=>{
   const all=organizationRows(store),existing=all.find(row=>row.id===body.employeeId);
   if(existing&&groups.same(existing,body)&&positions.normalize(existing.position)===positions.normalize(body.position))return existing.reportsTo||'';
+  const title=positions.normalize(body.position);
+  if(['Agent','Supervisor'].includes(title)){
+   const options=managerOptions(body);
+   if(title==='Agent'){
+    const team=options.find(row=>row.id===model.supervisorGroup(body));
+    if(team)return team.id;
+   }
+   const tiers=title==='Agent'?['Supervisor','Duty Manager','Business Manager']:['Duty Manager'];
+   for(const tier of tiers){
+    const matches=options.filter(row=>groups.same(row,body)&&!row.accountDisabled&&!row.unassigned&&!model.isGroup(row.id)&&positions.normalize(row.position)===tier);
+    if(matches.length)return matches.length===1?matches[0].id:'';
+   }
+   return '';
+  }
   const rows=model.forWorkspace(all,groups.scope(body)),person={...(existing||{}),id:existing?.id||'processing-new-employee',station:body.station,account:body.account,position:body.position,reportsTo:'',unassigned:false};
   const proposed=model.applyDefaultReporting([...rows.filter(row=>row.id!==person.id),person]).find(row=>row.id===person.id)?.reportsTo||'';
   const options=managerOptions(body);if(proposed&&options.some(row=>row.id===proposed))return proposed;
