@@ -1,4 +1,9 @@
 (() => {
+
+ function aircraftOptions(value,groups=[]){
+  const selected=String(value||'').trim().toUpperCase(),known=groups.some(group=>group.types.includes(selected));
+  return '<option value=""'+(!selected?' selected':'')+'>Select A/C</option>'+(!known&&selected?'<option value="'+esc(selected)+'" selected>'+esc(selected)+'</option>':'')+groups.map(group=>'<optgroup label="'+esc(group.label)+'">'+group.types.map(type=>'<option value="'+esc(type)+'"'+(type===selected?' selected':'')+'>'+esc(type)+'</option>').join('')+'</optgroup>').join('');
+ }
   const baseFlight = value => String(value || '').trim().replace(/\s*\([AD]\)$/i, '').trim().toUpperCase();
   const sameFlight = pair => !!baseFlight(pair.inbound?.flightNo) && baseFlight(pair.inbound?.flightNo) === baseFlight(pair.outbound?.flightNo);
   const shownFlight = (pair, leg) => baseFlight(pair[leg]?.flightNo) + (sameFlight(pair) ? '(' + (leg === 'inbound' ? 'A' : 'D') + ')' : '');
@@ -59,7 +64,7 @@
   function pairMarkup(pair, scope) {
     const station = pair.station || scope?.station || '';
     const account = pair.account || scope?.account || '';
-    const leg = (name, label) => `<div class="home-flight-leg-row" data-leg="${name}"><input name="flightNo" value="${esc(shownFlight(pair, name))}" maxlength="14" aria-label="${label} flight number" placeholder="${name === 'inbound' ? 'No arrival flight' : 'No departure flight'}"><label class="flight-clock"><span>${name==='inbound'?'STA':'STD'}</span><input type="text" inputmode="numeric" name="time" value="${esc(pair[name]?.time??pair[name]?.standardTime??'')}" placeholder="HH:MM" maxlength="5" pattern="([01][0-9]|2[0-3]):?[0-5][0-9]" aria-label="${name==='inbound'?'STA':'STD'}"></label><label class="flight-aircraft"><span title="Aircraft type">A/C</span><input name="aircraftType" value="${esc(pair[name]?.aircraftType||'')}" maxlength="40" placeholder="B787-9" aria-label="${label} aircraft type"></label><span class="home-flight-leg" data-kind="${name}">${label}</span><div class="home-flight-days" role="group" aria-label="${label} days">${days(name, pair[name]?.days)}</div></div>`;
+    const leg = (name, label) => `<div class="home-flight-leg-row" data-leg="${name}"><input name="flightNo" value="${esc(shownFlight(pair, name))}" maxlength="14" aria-label="${label} flight number" placeholder="${name === 'inbound' ? 'No arrival flight' : 'No departure flight'}"><label class="flight-clock"><span>${name==='inbound'?'STA':'STD'}</span><input type="text" inputmode="numeric" name="time" value="${esc(pair[name]?.time??pair[name]?.standardTime??'')}" placeholder="HH:MM" maxlength="5" pattern="([01][0-9]|2[0-3]):?[0-5][0-9]" aria-label="${name==='inbound'?'STA':'STD'}"></label><label class="flight-aircraft"><span title="Aircraft type">A/C</span><select name="aircraftType" aria-label="${label} aircraft type">${aircraftOptions(pair[name]?.aircraftType,data?.aircraftTypes)}</select></label><span class="home-flight-leg" data-kind="${name}">${label}</span><div class="home-flight-days" role="group" aria-label="${label} days">${days(name, pair[name]?.days)}</div></div>`;
     return `<section class="home-flight-pair" data-pair-id="${esc(pair.id || crypto.randomUUID())}" data-station="${esc(station)}" data-account="${esc(account)}"><button type="button" data-remove-pair>Remove</button>${leg('inbound', 'Arrival')}${leg('outbound', 'Departure')}</section>`;
   }
   function bind() {
@@ -71,7 +76,7 @@
     summary();
   }
   function setEditable(editable) {
-    panel.querySelectorAll('input,button').forEach(control => { if (control.id !== 'home-flight-reload') control.disabled = !editable; });
+    panel.querySelectorAll('input,select,button').forEach(control => { if (control.id !== 'home-flight-reload') control.disabled = !editable; });
     $('home-flight-reload').disabled = false;
   }
   async function load() {
