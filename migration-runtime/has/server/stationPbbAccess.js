@@ -1,0 +1,11 @@
+const groups=require('../public/employee-account-groups'),positions=require('../public/employee-positions');
+const fields=['pbbId','pbbExpiry','pbbMscId','pbbMscExpiry'];
+function enabled(row){return !!row&&!row.mergedInto&&!row.accountDisabled&&!row.accountStatusPending&&positions.normalize(row.position)==='Safety Advocate'&&!!groups.normalize(row.station)&&!groups.isHeadquarter({station:row.station});}
+function sameStation(actor,scope){return enabled(actor)&&groups.normalize(scope?.station)===groups.normalize(actor.station);}
+function visible(actor,row){return enabled(actor)&&!!row&&!row.mergedInto&&!groups.isHeadquarter(row)&&(sameStation(actor,row)||groups.memberships(row).some(scope=>sameStation(actor,scope)));}
+function editable(actor,row,user={}){return visible(actor,row)&&!user.previewEmployeeId&&!row.accountDisabled&&!row.accountStatusPending&&!require('./serverOwners').isOwner(row.loginId)&&!require('./employees').ADMIN_EMAILS.has(String(row.loginId||'').toLowerCase());}
+function mscAllowed(actor){return !enabled(actor)||groups.normalize(actor.station)==='LAX';}
+function certificateFields(actor){return mscAllowed(actor)?fields:fields.slice(0,2);}
+function project(actor,row){row={...row};if(!mscAllowed(actor)){delete row.pbbMscId;delete row.pbbMscExpiry;}const memberships=groups.memberships(row).filter(scope=>sameStation(actor,scope)),main=memberships.find(scope=>groups.same(scope,row))||memberships[0]||{station:groups.normalize(actor.station),account:''};return {...row,...main,additionalAccounts:memberships.filter(scope=>!groups.same(scope,main)),workspaceStations:[groups.normalize(actor.station)],membershipReporting:(row.membershipReporting||[]).filter(scope=>sameStation(actor,scope))};}
+function employeeApi(user,actor,req){if(!enabled(actor))return false;const path=new URL(req.originalUrl||req.url,'http://localhost').pathname.replace(/\/$/,'');if(['GET','HEAD'].includes(req.method))return ['/employee-admin-api','/employee-admin-api/access','/employee-admin-api/organization','/employee-admin-api/pbb'].includes(path);return req.method==='POST'&&path==='/employee-admin-api/pbb'&&!user.previewEmployeeId;}
+module.exports={mscAllowed,certificateFields,fields,enabled,sameStation,visible,editable,project,employeeApi};

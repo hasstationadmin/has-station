@@ -10,7 +10,7 @@ const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});}
 const profileFields=['name','nickname','companyEmail'],pbbFields=['pbbId','pbbExpiry','pbbMscId','pbbMscExpiry'];
 
 
-function canViewEmployeeDirectory(user,me){if(!me||me.accountDisabled||me.accountStatusPending)return false;if(owners.isOwner(user))return true;const role=positions.normalize(me.position),stationRoles=positions.groups[0].positions,index=stationRoles.indexOf(role);if(index<0||index>stationRoles.indexOf('Supervisor'))return false;const scopes=personal.scopes(me,'employee.access');return scopes===null?personal.roleDefault(me,'employee.access'):scopes.length>0;}
+function canViewEmployeeDirectory(user,me){if(!me||me.accountDisabled||me.accountStatusPending)return false;if(owners.isOwner(user))return true;if(require('./stationPbbAccess').enabled(me))return true;const role=positions.normalize(me.position),stationRoles=positions.groups[0].positions,index=stationRoles.indexOf(role);if(index<0||index>stationRoles.indexOf('Supervisor'))return false;const scopes=personal.scopes(me,'employee.access');return scopes===null?personal.roleDefault(me,'employee.access'):scopes.length>0;}
 
 
 function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange=()=>{}}){
@@ -37,10 +37,10 @@ function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange
  const lower=(me,row)=>{if(!me||!row||positions.same(me.position,row.position))return false;const a=model.rank(me.position),b=model.rank(row.position);if(a>=0&&b>=0)return a<b;return model.descendants(me.id,require('./employeeOrganization').organizationRows(employees)).has(row.id);};
 
 
- const visible=(me,row,user)=>!user?.previewEmployeeId&&owners.isOwner(user)||row.id===me.id||lower(me,row)||opsPbb.canEditPbb(me,row);
+ const visible=(me,row,user)=>require('./stationPbbAccess').enabled(me)?require('./stationPbbAccess').visible(me,row):!user?.previewEmployeeId&&owners.isOwner(user)||row.id===me.id||lower(me,row)||opsPbb.canEditPbb(me,row);
 
 
- const editable=(user,me,row)=>!user.previewEmployeeId&&(!opsPbb.manager(me)||groups.same(row,{station:'LAX',account:'OPS'}))&&row.id!==me.id&&lower(me,row)&&!owners.isOwner(row.loginId)&&!require('./employees').ADMIN_EMAILS.has(String(row.loginId||'').toLowerCase());
+ const editable=(user,me,row)=>!require('./stationPbbAccess').enabled(me)&&!user.previewEmployeeId&&(!opsPbb.manager(me)||groups.same(row,{station:'LAX',account:'OPS'}))&&row.id!==me.id&&lower(me,row)&&!owners.isOwner(row.loginId)&&!require('./employees').ADMIN_EMAILS.has(String(row.loginId||'').toLowerCase());
 
 
  const pbbIds=require('./pbbIdAccess').createPbbIdAccess({employees});
@@ -50,13 +50,14 @@ function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange
  const avatar=id=>db.prepare("SELECT 1 FROM sqlite_master WHERE name='employee_avatars'").get()?db.prepare('SELECT data FROM employee_avatars WHERE employee_id=?').get(id)?.data||'':'';
 
 
- const summary=(row,user,me)=>({id:row.id,name:row.name,nickname:row.nickname||'',position:positions.normalize(row.position),station:row.station,account:row.account,avatar:avatar(row.id),self:row.id===me.id,canEdit:editable(user,me,row),canEditPbb:editablePbb(user,me,row),canViewProfile:!user.previewEmployeeId&&owners.isOwner(user)&&!row.accountDisabled});
+ const summary=(row,user,me)=>{if(require('./stationPbbAccess').enabled(me))row=require('./stationPbbAccess').project(me,row);return ({id:row.id,name:row.name,nickname:row.nickname||'',position:positions.normalize(row.position),station:row.station,account:row.account,avatar:avatar(row.id),self:row.id===me.id,canEdit:editable(user,me,row),canEditPbb:editablePbb(user,me,row),canViewProfile:!user.previewEmployeeId&&owners.isOwner(user)&&!row.accountDisabled});};
 
 
- const details=(row,user,me)=>({...summary(row,user,me),companyEmail:row.companyEmail||'',additionalAccounts:row.additionalAccounts||[],...Object.fromEntries(pbbFields.map(key=>[key,row[key]||'']))});
+ const details=(row,user,me)=>({...summary(row,user,me),companyEmail:row.companyEmail||'',additionalAccounts:(require('./stationPbbAccess').enabled(me)?require('./stationPbbAccess').project(me,row):row).additionalAccounts||[],...Object.fromEntries(require('./stationPbbAccess').certificateFields(me).map(key=>[key,row[key]||'']))});
 
 
  function assignmentInfo(row,user,me){
+  if(require('./stationPbbAccess').enabled(me))return {stations:[groups.normalize(me.station)],available:[],canChangeMain:false,canChangeStations:false};
   // Describe the employee’s normal assignment controls during a read-only preview.
   if(user.previewEmployeeId)user={...user,previewEmployeeId:undefined};
 
@@ -118,6 +119,7 @@ function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange
    for(const value of Object.values(changes))if(typeof value!=='string')fail('Profile fields must be text.');if('name' in changes&&!changes.name.trim())fail('Enter the employee name.');
 
 
+   if(!require('./stationPbbAccess').mscAllowed(me)&&Object.keys(changes).some(key=>['pbbMscId','pbbMscExpiry'].includes(key)))fail('MSC PBB settings are restricted to LAX.',403);
    const next={...row,...Object.fromEntries(Object.entries(changes).map(([key,value])=>[key,value.trim()]))};
 
 

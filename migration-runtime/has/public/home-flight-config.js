@@ -1,4 +1,17 @@
 (() => {
+  const baseFlight = value => String(value || '').trim().replace(/\s*\([AD]\)$/i, '').trim().toUpperCase();
+  const sameFlight = pair => !!baseFlight(pair.inbound?.flightNo) && baseFlight(pair.inbound?.flightNo) === baseFlight(pair.outbound?.flightNo);
+  const shownFlight = (pair, leg) => baseFlight(pair[leg]?.flightNo) + (sameFlight(pair) ? '(' + (leg === 'inbound' ? 'A' : 'D') + ')' : '');
+  function refreshFlightLabels(section) {
+    const pair = Object.fromEntries(['inbound','outbound'].map(leg => [leg, {flightNo: section.querySelector('[data-leg="'+leg+'"] [name=flightNo]').value}]));
+    for (const leg of ['inbound','outbound']) {
+      const input = section.querySelector('[data-leg="'+leg+'"] [name=flightNo]');
+      input.value = shownFlight(pair, leg);
+      const label = input.parentElement.querySelector('span');
+      if (label && label.textContent.startsWith('Flight number')) label.textContent = 'Flight number' + (sameFlight(pair) ? ' ('+(leg === 'inbound' ? 'A' : 'D')+')' : '');
+    }
+  }
+
   const panel = document.getElementById('home-flight-panel');
   if (!panel) return;
   const $ = id => document.getElementById(id);
@@ -46,10 +59,11 @@
   function pairMarkup(pair, scope) {
     const station = pair.station || scope?.station || '';
     const account = pair.account || scope?.account || '';
-    const leg = (name, label) => `<div class="home-flight-leg-row" data-leg="${name}"><input name="flightNo" value="${esc(pair[name]?.flightNo || '')}" maxlength="7" aria-label="${label} flight number" placeholder="${name === 'inbound' ? 'No arrival flight' : 'No departure flight'}"><label class="flight-clock"><span>${name==='inbound'?'STA':'STD'}</span><input type="text" inputmode="numeric" name="time" value="${esc(pair[name]?.time??pair[name]?.standardTime??'')}" placeholder="HH:MM" maxlength="5" pattern="([01][0-9]|2[0-3]):?[0-5][0-9]" aria-label="${name==='inbound'?'STA':'STD'}"></label><span class="home-flight-leg" data-kind="${name}">${label}</span><div class="home-flight-days" role="group" aria-label="${label} days">${days(name, pair[name]?.days)}</div></div>`;
+    const leg = (name, label) => `<div class="home-flight-leg-row" data-leg="${name}"><input name="flightNo" value="${esc(shownFlight(pair, name))}" maxlength="14" aria-label="${label} flight number" placeholder="${name === 'inbound' ? 'No arrival flight' : 'No departure flight'}"><label class="flight-clock"><span>${name==='inbound'?'STA':'STD'}</span><input type="text" inputmode="numeric" name="time" value="${esc(pair[name]?.time??pair[name]?.standardTime??'')}" placeholder="HH:MM" maxlength="5" pattern="([01][0-9]|2[0-3]):?[0-5][0-9]" aria-label="${name==='inbound'?'STA':'STD'}"></label><span class="home-flight-leg" data-kind="${name}">${label}</span><div class="home-flight-days" role="group" aria-label="${label} days">${days(name, pair[name]?.days)}</div></div>`;
     return `<section class="home-flight-pair" data-pair-id="${esc(pair.id || crypto.randomUUID())}" data-station="${esc(station)}" data-account="${esc(account)}"><button type="button" data-remove-pair>Remove</button>${leg('inbound', 'Arrival')}${leg('outbound', 'Departure')}</section>`;
   }
   function bind() {
+ panel.querySelectorAll('[name=flightNo]').forEach(input => input.onblur = () => refreshFlightLabels(input.closest('[data-pair-id]')));
  panel.querySelectorAll('[name=time]').forEach(input=>input.onblur=()=>{input.value=input.value.trim().replace(/^(\d{2})(\d{2})$/,'$1:$2');});
 
     panel.querySelectorAll('[data-remove-pair]').forEach(button => button.onclick = () => { button.closest('[data-pair-id]').remove(); dirty = true; summary(); });

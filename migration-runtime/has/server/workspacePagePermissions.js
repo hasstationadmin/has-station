@@ -22,7 +22,7 @@ function registerWorkspacePagePermissions(app,{employees,profiles,authenticate})
    next();
   };
   app.use(path,express.json({limit:'64kb'}),authenticatePage);
-  app.get(path+'/access',(req,res)=>res.json({canAccess:page==='has-checklist'&&require('./emergencyAccess').canView(linked(req.pageUser))||!policy.restricted()||policy.allows(req.pageUser,linked(req.pageUser),true)}));
+  app.get(path+'/access',(req,res)=>res.json({canAccess:['hr','admin'].includes(page)&&require('./stationPbbAccess').enabled(linked(req.pageUser))||page==='has-checklist'&&require('./emergencyAccess').canView(linked(req.pageUser))||!policy.restricted()||policy.allows(req.pageUser,linked(req.pageUser),true)}));
   policy.register(app,path+'/permissions',req=>req.pageUser);
   for(const api of apis)app.use(api,(req,res,next)=>{
    // EPN viewing is shared by all account members; its own handlers retain
@@ -32,6 +32,7 @@ function registerWorkspacePagePermissions(app,{employees,profiles,authenticate})
       /^\/checklist\/emergency-notification\/(?:content|export)$/.test(req.path)))return next();
    if(!policy.restricted())return next();
    return authenticatePage(req,res,()=>{
+    if(page==='hr'&&require('./stationPbbAccess').employeeApi(req.pageUser,linked(req.pageUser),req))return next();
     if(!policy.allows(req.pageUser,linked(req.pageUser),true))return res.status(403).json({error:'Page access denied.'});
     next();
    });

@@ -4,7 +4,9 @@ const normalize=value=>String(value??'').replace(/\s/g,'').toUpperCase();
 function flightTimeCell(model,values,record,fromDaSchedule=false){
  const block=model.days.find(day=>day.day===Number(record.date.slice(8,10)));
  if(!block)throw Error('The flight date is outside the DA month.');
- const rows=[];for(let row=block.start;row<=block.end;row++)if(normalize(values['C'+row]??model.cells['C'+row]?.value)===normalize(record.flightNo))rows.push(row);
+ let rows=[];for(let row=block.start;row<=block.end;row++)if(normalize(values['C'+row]??model.cells['C'+row]?.value)===normalize(record.flightNo))rows.push(row);
+ // Shared flight numbers require a direction match when Config creates two DA rows.
+ if(rows.length>1){const value=address=>values[address]??model.cells[address]?.value,leg=record.type==='departure'?'G':'E',other=record.type==='departure'?'E':'G';const candidates=rows.filter(row=>normalize(value(leg+row))!==''&&normalize(value(other+row))==='');if(candidates.length===1)rows=candidates;}
  if(rows.length!==1)throw Error(rows.length?'Multiple matching DA flight rows. Review the flight numbers.':'No matching flight row in DA. Add the flight to its date first.');
  const row=rows[0];
  if(!fromDaSchedule)return (record.type==='departure'?'H':'F')+row;
