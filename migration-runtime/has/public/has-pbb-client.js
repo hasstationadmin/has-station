@@ -14,7 +14,15 @@
  const savedFlightKey=()=>`has-pbb-flight:${context.employee.station}:${context.employee.account}:${context.employee.id}`;
  const flightChoices=()=>[...new Set(context.flightSchedule?.length?context.flightSchedule.flatMap(pair=>[pair.inbound.flightNo,pair.outbound.flightNo]):context.defaultFlights||[])].sort();
  // Direction belongs to the option, not the stored flight number.
- const flightOptions=()=>{const options=new Map();for(const pair of context.flightSchedule||[])for(const leg of ['inbound','outbound']){const flightNo=pair[leg]?.flightNo;if(flightNo)options.set(leg+':'+flightNo,{flightNo,leg,value:leg+':'+flightNo,label:flightNo+(leg==='inbound'?'(A)':'(D)')});}if(!options.size)for(const flightNo of context.defaultFlights||[])for(const leg of ['inbound','outbound'])options.set(leg+':'+flightNo,{flightNo,leg,value:leg+':'+flightNo,label:flightNo+(leg==='inbound'?'(A)':'(D)')});return [...options.values()].sort((a,b)=>a.flightNo.localeCompare(b.flightNo)||a.leg.localeCompare(b.leg));};
+ const flightOptions=()=>{
+  const options=new Map(),number=value=>String(value||'').replace(/\s*\([AD]\)\s*$/i,'').trim().toUpperCase();
+  for(const pair of context.flightSchedule||[]){
+   const same=!!number(pair.inbound?.flightNo)&&number(pair.inbound?.flightNo)===number(pair.outbound?.flightNo);
+   for(const leg of ['inbound','outbound']){const flightNo=pair[leg]?.flightNo;if(flightNo)options.set(leg+':'+flightNo,{flightNo,leg,value:leg+':'+flightNo,label:flightNo+(same?(leg==='inbound'?'(A)':'(D)'):'')});}
+  }
+  if(!options.size)for(const flightNo of context.defaultFlights||[])for(const leg of ['inbound','outbound'])options.set(leg+':'+flightNo,{flightNo,leg,value:leg+':'+flightNo,label:flightNo+(leg==='inbound'?'(A)':'(D)')});
+  return [...options.values()].sort((a,b)=>a.flightNo.localeCompare(b.flightNo)||a.leg.localeCompare(b.leg));
+ };
  function selectFlightOption(value){if(!value){selectFlight('');return;}const chosen=flightOptions().find(option=>option.value===value);if(!chosen)return;if(movementLeg(operation)!==chosen.leg)operation=chosen.leg==='inbound'?'arrival':'departure';selectFlight(chosen.flightNo);}
  const movementLeg=movement=>movement==='tow-in'||movement==='departure'?'outbound':'inbound';
  const checklistType=movement=>movement==='tow-off'||movement==='departure'?'departure':'arrival';
