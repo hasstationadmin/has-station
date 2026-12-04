@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261204T043137371249Z",
+  "capturedAtUTC": "20261204T043305960228Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -802,7 +802,7 @@
     "server/retired-modules.js": "725414ea65d68431933fd4f6b71548bdb03805ebaa72a0a729997d9db7401247",
     "server/role-permissions.js": "57c34927f44422416f05542ab8f81529fb3508ea0130dfbe735551f13e6070b7",
     "server/security-mail.js": "08e7a104aac26aedf4ca67328f6a199502a9399793a13c395a7e9892db1e48f3",
-    "server/security-policy.js": "d0a328a83df5cc2c13a1f253c573d09d127c5918976f0cc70dcd3abc87a6d899",
+    "server/security-policy.js": "42598e58aebae428f501ee2d1d84df5dbaf0ccc27ccb28c38788f05beadfdf51",
     "server/setup-code-flow.js": "b0f0a031fe3c79f7c08e6e26fd0b61a851ee055d1d542250dd480a54f69c450a",
     "server/station.js": "c46368edfa90729cdeb4a6536a2424e8f91996cd79b39c3798ffd570c49a8040",
     "server/totp.js": "6e6555452962bed7ed1e9a17819828c382f9451332301c44aa9bfb518e703981",
@@ -917,7 +917,7 @@
     "test/safety-checklist.test.js": "3de6dfde1dd0dedc90cac846bc4b86afd1ea2a5da2b19b2cb336803310e412f8",
     "test/safety-station-only.test.cjs": "51423652766596f9b80ae6494be7f0345625ca8c1d186543f66a9991d1e422fe",
     "test/security-mail.test.js": "1f600620cd2d1ecac5dfb1f6f9ed5c9639c706327f6e874c5ca2ddbade59250f",
-    "test/security-policy.test.js": "339c4a918a604e35bbacd2712c5d310f37c965ea4207c3dd1db4879d8fb945b1",
+    "test/security-policy.test.js": "781402b2889909c2824c022506bea5bac115fb413d4316282cabf329a36c014b",
     "test/self-password-setup.test.js": "bc1d0d40c7ff8b98493b6b4e2f45673b9090e2b12e4747da820927830cf83912",
     "test/senior-supervisor-permissions.test.js": "c76f31753e3cf41403dc0826c59e35f1182f06ec7d853c36ac3015f9f08e9ca1",
     "test/station-account-assignment.test.js": "de7359f3e5b4c72f33b7a0abc850f41da9c692c0dd6a975e557930c275b6a548",
