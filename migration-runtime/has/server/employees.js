@@ -141,7 +141,7 @@ function registerEmployees(app,{store,authenticate,profiles,onChange=()=>{},fire
  app.post('/employee-admin-api/pbb',(req,res)=>{try{
   const view=pbbView(req),input=req.body;
   if(req.employeeAccess.pbbOnly&&(!input||Array.isArray(input)||Object.keys(input).some(key=>!['id','revision',...require('./stationPbbAccess').fields].includes(key))))throw Object.assign(Error('Only PBB certificate fields can be changed.'),{status:403});
-  if(view.revision!==input.revision)throw Object.assign(Error('Employee details changed. Reload before saving.'),{status:409});
+  
   if(!view.employees.some(row=>row.id===input.id&&row.canEdit))throw Object.assign(Error('You cannot edit this employee’s PBB settings.'),{status:403});
   const data=store.get(),row=data.employees.find(row=>row.id===input.id);
   const actor=store.get().employees.find(person=>person.id===req.employeeAccess.employeeId),safety=require('./stationPbbAccess');if(!safety.mscAllowed(actor)&&['pbbMscId','pbbMscExpiry'].some(key=>Object.hasOwn(input,key)&&input[key]!==row[key]))throw Object.assign(Error('MSC PBB settings are restricted to LAX.'),{status:403});

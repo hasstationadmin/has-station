@@ -73,7 +73,7 @@ function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseD
   const save=db.transaction((req,loginEmail)=>{
     const current=store.get(),access=accessFor(req.employeeAdmin),all=rows(),body=req.body;
     if(!access)fail('Employee administrator access required.',403);
-    if(body.revision!==current.revision)fail('Organization changed. Reload before saving.',409);
+    
     const original=all.find(r=>r.id===body.id);
     if(!require('./serverOwners').isOwner(req.employeeAdmin)&&!require('./employeeProfilePermission').allowed(all.find(row=>row.id===access.employeeId),original))fail('Edit profile permission is required in this account.',403);
     if(!original||!model.canEdit(original,access,all))fail('You can only edit people below you in your reporting line.',403);
@@ -127,7 +127,7 @@ function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseD
   const membershipReporting=db.transaction(req=>{
     const current=store.get(),access=accessFor(req.employeeAdmin),body=req.body||{},all=rows(),employee=all.find(row=>row.id===body.id),scope=body.scope;
     if(!access)fail('Employee administrator access required.',403);
-    if(current.revision!==body.revision)fail('Organization changed. Reload before saving.',409);
+    
     if(!employee||!scope||typeof scope.station!=='string'||typeof scope.account!=='string'||model.membershipIndex(employee,scope)<=0)fail('Choose an assigned second or third account.');
     const normalized={station:scope.station.trim().toUpperCase(),account:scope.account.trim().toUpperCase()},scopedAccess={...access,...normalized};
     if(access.mode!=='admin'&&!(access.scopes||[access]).some(value=>model.sameScope(value,normalized)))fail('This account is outside your management responsibility.',403);
