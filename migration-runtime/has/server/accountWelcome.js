@@ -2,6 +2,7 @@ const crypto=require('node:crypto');
 const template=require('./emailTemplate');
 const {accountSetupLink}=require('./accountSetupLink');
 function renderAccountWelcome(message,origin='https://has-station.com'){
+  if(message.setupCode)return require('./accountSetupCode').renderSetupCodeEmail({name:message.name,email:message.to,station:message.station,account:message.account,code:message.setupCode});
   const body=`Website: ${origin}/has-login.html\nLogin email: ${message.to}\nStation: ${message.station}${message.account?' / '+message.account:''}\n\n1. Click Verify email & set password below. It verifies your email and opens the password setup page; if your email is already verified, it goes straight to password setup.\n2. Set your own password.\n3. Open the website above and sign in with your email and new password.\n4. Create a passkey using Face ID, fingerprint, Windows Hello, device PIN, or a security key on a device you control.\n\nIf the link expires, open Can’t Login? on the sign-in page to request a fresh link.`;
   const supportNote="Can't Login ?";
   const text=`Hi ${message.name},\n\nYour HAS-Station account is ready.\n\n${body}\n\nVerify email & set password: ${message.verificationEntryLink||message.verificationLink}\n\n${supportNote}: ${origin}/cant-login`;
@@ -44,9 +45,9 @@ function createAccountWelcome({db,directory,key,send,deleteLoginCredentials,onCh
    try{
     const operation=db.prepare('SELECT status FROM employee_account_creation WHERE operation_id=?').get(row.operation_id),user=await directory.get(row.uid);
     if(!['complete','awaiting_welcome'].includes(operation?.status)||!user||(user.disabled&&operation.status!=='awaiting_welcome')||String(user.email).toLowerCase()!==row.email){db.prepare("UPDATE account_welcome_mail SET status='cancelled',lease_until=0,error='Account is unavailable' WHERE operation_id=?").run(row.operation_id);continue;}
-    const {password:discardedPassword,...payload}=open(row.payload),passwordSetupLink=await directory.passwordResetLink(row.email,{url:origin+'/has-login.html'}),verificationLink=await directory.verificationLink(row.email,{url:origin+'/verify-email.html'}),verificationEntryLink=accountSetupLink(verificationLink,passwordSetupLink,origin);
+    const {password:discardedPassword,...payload}=open(row.payload),passwordSetupLink=await directory.passwordResetLink(row.email,{url:origin+'/has-login.html'}),verificationLink=await directory.verificationLink(row.email,{url:origin+'/verify-email.html'}),verificationEntryLink=accountSetupLink(verificationLink,passwordSetupLink,origin),codes=require('./accountSetupCode'),setupCode=codes.usesSetupCode(row.email)?(codes.use(db),codes.issue(row.email)):'';
     let id;
-    try{id=await deliver({...payload,to:row.email,operationId:row.operation_id,verificationLink,passwordSetupLink,verificationEntryLink});if(!id)throw Error('No delivery acknowledgement');}
+    try{id=await deliver({...payload,to:row.email,operationId:row.operation_id,verificationLink,passwordSetupLink,verificationEntryLink,setupCode});if(!id)throw Error('No delivery acknowledgement');}
     catch(error){failures.record(row.operation_id,'send-error','The mail service did not acknowledge the welcome email.');await rollback.rollback(row.operation_id);throw error;}
     db.prepare("UPDATE account_welcome_mail SET status='sent',message_id=?,sent_at=?,attempts=attempts+1,lease_until=0,error=NULL WHERE operation_id=?").run(String(id),new Date(now()).toISOString(),row.operation_id);
    }catch{if(rollback.state(row.operation_id))continue;db.prepare("UPDATE account_welcome_mail SET status='retry',attempts=attempts+1,next_attempt=?,lease_until=0,error='Welcome email delivery pending' WHERE operation_id=?").run(now()+Math.min(3600000,30000*2**Math.min(row.attempts,7)),row.operation_id);}

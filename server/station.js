@@ -21,6 +21,7 @@ import { createAutomaticRecoveryCheck, createExpiredAccountRebuilder, createReco
 import {createLostPasskeyRecovery,registerPasskeyRecoveryConfirmation} from './lost-passkey.js';
 import {registerAdminAccountRecreation} from './admin-account-recreation.js';
 import {createEmailVerificationFlow,registerEmailVerificationFlow} from './email-verification-flow.js';
+import {registerSetupCode} from './setup-code-flow.js';
 import { registerWelcomeHelp } from './welcome-help.js';
 import { createVerificationMailer, registerVerificationResend } from './verification-mail.js';
 import { createWelcomeReminders } from './welcome-reminders.js';
@@ -110,6 +111,7 @@ app.use(express.json({ limit: '12mb' }));
 const sendPasswordReset=createPasswordResetMailer({firebase,origin});
 registerPasswordReset(app,{send:sendPasswordReset,rateLimit,origin});
 registerEmailVerificationFlow(app,{resolve:createEmailVerificationFlow({firebase,apiKey:publicConfig.apiKey,authDomain:publicConfig.authDomain,origin,db:employees.db}),rateLimit,origin});
+{const codes=require('./has/server/accountSetupCode');codes.use(employees.db);registerSetupCode(app,{firebase,codes,rateLimit,origin});}
 const verificationMailer=createVerificationMailer({firebase,origin});
 registerVerificationResend(app,{send:verificationMailer,rateLimit,origin});
 const recoveryStore=createRecoveryStore({db:employees.db,isAdmin:user=>require('./has/server/serverOwners').isOwner(user)});
