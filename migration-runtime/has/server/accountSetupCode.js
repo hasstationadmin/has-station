@@ -19,7 +19,8 @@ const ready=()=>{if(!db)throw Error('Setup codes are unavailable.');};
 // they were created, so a code never claims to outlive its account (but always gives at least 2 days).
 function issue(email,{now=Date.now(),accountCreated}={}){
  ready();
- const created=Date.parse(accountCreated??'');
+ const extension=db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='account_cleanup_extensions'").get()&&db.prepare('SELECT start FROM account_cleanup_extensions WHERE lower(email)=?').get(normal(email))?.start;
+ const created=Math.max(Date.parse(accountCreated??'')||0,extension||0)||NaN;
  const expires=Number.isFinite(created)?Math.max(now+MIN_MS,Math.min(now+VALID_MS,created+REMOVE_AFTER)):now+VALID_MS;
  db.prepare('DELETE FROM account_setup_codes WHERE expires<?').run(now-30*DAY);
  for(;;){
