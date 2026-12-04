@@ -109,7 +109,7 @@ app.use(helmet({ contentSecurityPolicy: {
 app.use(express.json({ limit: '12mb' }));
 const sendPasswordReset=createPasswordResetMailer({firebase,origin});
 registerPasswordReset(app,{send:sendPasswordReset,rateLimit,origin});
-registerEmailVerificationFlow(app,{resolve:createEmailVerificationFlow({firebase,apiKey:publicConfig.apiKey,authDomain:publicConfig.authDomain,origin}),rateLimit,origin});
+registerEmailVerificationFlow(app,{resolve:createEmailVerificationFlow({firebase,apiKey:publicConfig.apiKey,authDomain:publicConfig.authDomain,origin,db:employees.db}),rateLimit,origin});
 const verificationMailer=createVerificationMailer({firebase,origin});
 registerVerificationResend(app,{send:verificationMailer,rateLimit,origin});
 const recoveryStore=createRecoveryStore({db:employees.db,isAdmin:user=>require('./has/server/serverOwners').isOwner(user)});

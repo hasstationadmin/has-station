@@ -33,3 +33,16 @@ for(const alreadyVerified of [false,true])test('verification page '+(alreadyVeri
  if(!alreadyVerified){assert.equal(destinations.length,0);assert.equal(document.getElementById('complete-verification').hidden,false);await document.getElementById('complete-verification').onclick();}
  assert.equal(destinations.length,1);assert.equal(new URL(destinations[0]).searchParams.get('mode'),'resetPassword');
 });
+test('after verification the same Welcome Email button still opens password setup once its codes are used up',async()=>{
+ const Database=(await import('better-sqlite3')).default,db=new Database(':memory:'),user={email:'employee@example.test',emailVerified:false,metadata:{}},used=new Set();
+ const resolve=createEmailVerificationFlow({db,firebase:{getUserByEmail:async()=>user,generatePasswordResetLink:async()=>'https://has-station.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=fresh'},apiKey:'k',authDomain:'has-station.firebaseapp.com',request:async(url,options)=>{
+  const body=JSON.parse(options.body);if(body.oobCode==='reset'||used.has(body.oobCode))return {ok:false,json:async()=>({})};
+  if(url.includes('accounts:update')){used.add(body.oobCode);user.emailVerified=true;return {ok:true,json:async()=>({email:user.email})};}
+  return {ok:true,json:async()=>({requestType:'VERIFY_EMAIL',email:user.email})};
+ }});
+ assert.equal((await resolve({passwordCode:'reset',verificationCode:'verify',complete:true})).verified,true);
+ const again=await resolve({passwordCode:'reset',verificationCode:'verify'});
+ assert.equal(new URL(again.passwordSetupUrl).hash.includes('oobCode=fresh'),true);
+ used.add('never-seen');await assert.rejects(resolve({passwordCode:'reset',verificationCode:'never-seen'}),{status:400});
+ user.metadata.lastSignInTime='now';assert.deepEqual(await resolve({passwordCode:'reset',verificationCode:'verify'}),{verified:true,signIn:true});
+});
