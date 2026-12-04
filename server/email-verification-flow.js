@@ -5,7 +5,7 @@ export function createEmailVerificationFlow({firebase,apiKey,authDomain,origin='
  // same Welcome Email button keeps opening password setup after the email is verified.
  const hash=value=>createHash('sha256').update(value).digest('hex');
  db?.exec('CREATE TABLE IF NOT EXISTS email_verification_links(code_hash TEXT PRIMARY KEY,email TEXT NOT NULL,at TEXT NOT NULL)');
- const remember=(value,email)=>db?.prepare('INSERT OR REPLACE INTO email_verification_links VALUES(?,?,?)').run(hash(value),email.toLowerCase(),new Date().toISOString());
+ const remember=(value,email)=>{db?.prepare('DELETE FROM email_verification_links WHERE at<?').run(new Date(Date.now()-30*86400000).toISOString());db?.prepare('INSERT OR REPLACE INTO email_verification_links VALUES(?,?,?)').run(hash(value),email.toLowerCase(),new Date().toISOString());};
  const recall=value=>db?.prepare('SELECT email FROM email_verification_links WHERE code_hash=? AND at>?').get(hash(value),new Date(Date.now()-30*86400000).toISOString())?.email;
  const expired='This link has expired or was already used to set a password. Open Can’t Login? to request a fresh password link, or sign in if you already set your password.';
  const verificationExpired='This verification link has expired. Open Can’t Login? and choose Resend verification email.';

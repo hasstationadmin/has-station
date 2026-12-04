@@ -166,8 +166,16 @@ app.use(async (req, res, next) => {
       res.once('finish', () => {
         if (res.statusCode >= 400) return;
         passkeys.recordSecurityEvent(req.loginUser.uid, 'sensitive_change:' + req.method + ':' + req.path);
-        const users = passkeys.db.prepare('SELECT DISTINCT uid,auth_time FROM passkey_sessions').all();
-        for (const user of users) if (accountStatus.blocked(employees.db, { uid:user.uid, authTime:user.auth_time })) passkeys.revokeSessions(user.uid, req.loginUser.uid);
+      });
+    }
+    // Disabling or removing someone ends their sessions at once, whichever administration route made the change.
+    if (!['GET','HEAD','OPTIONS'].includes(req.method) && /^\/(?:employee-admin|employee|role-permissions|personal-access|employee-scope|employee-security|new-access|account-recovery)-api(?:\/|$)/.test(req.path)) {
+      res.once('finish', () => {
+        if (res.statusCode >= 400) return;
+        try {
+          const users = passkeys.db.prepare('SELECT DISTINCT uid,auth_time FROM passkey_sessions').all();
+          for (const user of users) if (accountStatus.blocked(employees.db, { uid:user.uid, authTime:user.auth_time })) passkeys.revokeSessions(user.uid, req.loginUser.uid);
+        } catch (error) { console.error('Session revocation check failed:', String(error.message).slice(0, 200)); }
       });
     }
     next();

@@ -8,7 +8,10 @@ export function registerSetupCode(app,{firebase,codes,rateLimit,origin='https://
   try{
    const email=code.length<=40?codes.find(code):null;
    if(!email)return res.status(400).json({error:wrong});
-   let user;try{user=await firebase.getUserByEmail(email);}catch{return res.status(400).json({error:wrong});}
+   let user;try{user=await firebase.getUserByEmail(email);}catch(error){
+    if(error?.code==='auth/user-not-found')return res.status(410).json({error:'This login account was removed because it was not set up within 14 days. Ask your supervisor or administrator to create it again.'});
+    throw error;
+   }
    if(user.disabled)return res.status(409).json({error:'This account needs administrator assistance.'});
    // Someone who already signed in has a password: send them to sign-in (Can’t Login? resets it).
    if(user.metadata?.lastSignInTime)return res.json({signIn:true});
