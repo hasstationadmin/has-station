@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261204T041439567887Z",
+  "capturedAtUTC": "20261204T041541922168Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -556,7 +556,7 @@
     "migration-runtime/has/schedule-undo-art-prompt.md": "086c536d76e51b365be3618c071090058d4d4d4c3493d5da7413b43167c9d379",
     "migration-runtime/has/server/accountAccess.js": "0338b60d2f1240889650c560dd7af2ee803cfc981bb4482bc5d703cc7baed7a3",
     "migration-runtime/has/server/accountCreationStatus.js": "f7359f313d1d22a4f033d3204f6c3c67e01767aac8d4cedf4734f96abfbfb557",
-    "migration-runtime/has/server/accountSetupCode.js": "9ffbafd6091f6c85745f9fe3ba1d7485ff86da1c5a30068f6af630a33b3d2268",
+    "migration-runtime/has/server/accountSetupCode.js": "13feac4a7a31b6ec237f949c3714be1d910d74127b1530695a8233bb953a6c22",
     "migration-runtime/has/server/accountSetupLink.js": "61655fbeeed9e27e4ca5de8352d8efd90301aa166c70b6fdf411af613f92b617",
     "migration-runtime/has/server/accountWelcome.js": "dc816c16c1fb08afb52e914b6394ba63b44b20bd7f849703b801dbd707465c86",
     "migration-runtime/has/server/accountWelcomeFailure.js": "fa2d3b41a3462ef0b160d98cbdf7a6aa4a7ee79f9227ca30c62c080b7575b5aa",
