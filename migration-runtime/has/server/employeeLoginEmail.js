@@ -33,9 +33,12 @@ function createLoginEmailSync({store,directory,save}){
    if(duplicate&&duplicate.uid!==user.uid)fail('This email address is already used by another Firebase account.',409);
    // Persist recovery information before crossing the Firebase boundary.
    validate(req,email);
+   const snapshot=JSON.stringify(store.get().employees.find(person=>person.id===id));
    db.prepare('INSERT INTO employee_login_email_pending VALUES(?,?,?,?,?,?)').run(id,user.uid,user.email,email,req.employeeAdmin.email,new Date().toISOString());pending=true;
    if(normal(user.email)!==email)await directory.setEmail(user.uid,email);
    const result=db.transaction(()=>{
+    // Only this employee's own record must be unchanged across the Firebase call.
+    if(JSON.stringify(store.get().employees.find(person=>person.id===id))!==snapshot)fail('This employee was changed while the login email was updating. Reload before saving.',409);
     const data=save(req,email);
     db.prepare('INSERT INTO employee_login_email_audit(employee_id,uid,old_email,new_email,actor,at) SELECT employee_id,uid,old_email,new_email,actor,at FROM employee_login_email_pending WHERE employee_id=?').run(id);
     clear(id);return data;

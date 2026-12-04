@@ -86,9 +86,11 @@ test('HTTP save moves the employee, persists a credential-free vacancy, and supp
   assert.equal(store.get().employees.find(row => row.id === 'owner').loginId, 'lake@mu.com');
   assert.equal(store.get().employees.find(row => row.id === vacant.id).loginId, '');
   assert.equal(db.prepare('SELECT employee_id FROM employee_accounts WHERE uid=?').get('owner-auth').employee_id, 'owner');
-  assert.equal((await post('', { id: 'owner', revision, changes: { station: 'LAX', account: 'OPS' } })).status, 409);
+  // A dialog opened before the move can still save its own edits; the move is kept.
+  assert.equal((await post('', { id: 'owner', revision, changes: { nickname: 'Lake N' } })).status, 200);
+  assert.equal(store.get().employees.find(row => row.id === 'owner').account, 'MU');
   assert.equal(store.get().employees.filter(row => !row.name).length, 1);
-  const assigned = await post('/assign', { id: vacant.id, employeeId: 'new-person', revision: result.revision });
+  const assigned = await post('/assign', { id: vacant.id, employeeId: 'new-person', revision: store.get().revision });
   const after = await assigned.json();
   assert.equal(assigned.status, 200, JSON.stringify(after));
   assert.equal(after.employees.some(row => row.id === vacant.id), false);

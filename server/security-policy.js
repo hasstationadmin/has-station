@@ -1,10 +1,10 @@
+// Employee administration (profiles, accounts, reporting lines, deletions) and permission
+// changes use the normal signed-in session; each API still checks the editor's role and scope.
+// A recent passkey is only required for changes to sign-in security itself.
 export function sensitiveOperation(path, method) {
-  // PBB-only saves cannot alter identity or permissions; normal passkey sessions and scoped employee checks still apply.
-  if (method === 'POST' && /^\/employee-admin-api\/pbb\/?$/.test(path)) return false;
   return !['GET','HEAD','OPTIONS'].includes(method) && (
-    /^\/(?:role-permissions|personal-access|employee-scope|employee-admin|employee-security|employee-preview)-api(?:\/|$)/.test(path)
-    || path==='/new-access-api/existing-accounts'
+    /^\/(?:employee-security|employee-preview)-api(?:\/|$)/.test(path)
+    || /^\/employee-admin-api\/organization\/passkey-authorization(?:\/|$)/.test(path)
     || /^\/account-recovery-api(?:\/|$)/.test(path)
-    || /^\/employee-api\/people\/[^/]+\/accounts$/.test(path)
     || /^\/profile-api(?:$|\/(?:link|register)$)/.test(path));
 }
