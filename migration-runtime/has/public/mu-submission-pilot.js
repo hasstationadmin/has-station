@@ -37,7 +37,7 @@ let current,data,panel,panelRail,table,message,stopWatch,clock,pending=false,inv
  function paint(){if(!current||!data)return;window.hasReportMobile?.restore();
   clearColumn();
   for(const marker of document.querySelectorAll('#report-editor [data-mu-pilot-marker],.recharge-panel [data-mu-pilot-marker]'))marker.remove();
-  if(current.kind==='rechargeable'&&!department(current.scope)){const download=[...current.host.querySelectorAll(':scope > button')].find(b=>['Download','Download Excel'].includes(b.textContent)),wrap=checkbox({...data.rechargeable,kind:'rechargeable'},'Monthly Submit',monthly,{allowed:data.rechargeable.allowed});wrap.classList.add('mu-pilot-monthly');wrap.classList.toggle('is-completed',data.rechargeable.status==='submitted');wrap.querySelector('button').append(el('span',data.rechargeable.revisionRequested?'Resubmit':data.rechargeable.reviewed?'Reviewed':data.rechargeable.status==='submitted'?'Sent':'Monthly Submit'));if(download)download.after(wrap)}
+  // Monthly Submit for Rechargeable hours was removed on request (2026-12-05).
   window.hasReportMobile?.enhance(current);tickLabels();paintRevisionTargets();revisionNotice();
  }
  const revisionCellTitles=new Map();

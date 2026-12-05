@@ -44,6 +44,8 @@ async function template(kind,month,scope,extraRows={}){
  // Browser-only cells use the shared report storage but never enter Excel exports.
  if(wheelchair)for(let r=1;r<=rows;r++)for(const column of ['O','P'])cells[column+r]={value:r===4&&column==='O'?'WHEELCHAIR':r===5?(column==='O'?'Arrival':'Departure'):'',editable:r>=6&&r<rows-2,type:'text',formulaAllowed:false,webOnly:true,style:{align:'center',bold:r===4}};
  if(kind==='wwh')for(let r=5;r<=10;r++)for(const c of ['I','N','T','U','V','W','X'])if(cells[c+r]&&!cells[c+r].formula&&(cells[c+r].value===''||cells[c+r].value==null))cells[c+r].value=0;
+ // DA # flights: one flight per departure row (STD or ATD) whose PAX CNT holds a number above 0.
+ if(kind==='da')for(const day of days(sheet)){const cell=cells['L'+day.start];if(!cell)continue;const terms=[];for(let r=day.start;r<=day.end;r++)terms.push('IF(K'+r+'>0,IF(G'+r+'+H'+r+'>0,1,0),0)');Object.assign(cell,{value:'',formula:terms.join('+'),editable:false,formulaAllowed:false,inputFormula:false,unit:'count',numFmt:'0'});}
  const accountCell=kind==='wwh'?'B1':'C4';cells[accountCell].value=scope.station+'/'+scope.account;cells[accountCell].editable=false;cells[accountCell].accountLocked=true;
  return {kind,month,rows,columns:wheelchair?16:columns,cells,days:kind==='da'?days(sheet):[],extraRows,merges:wheelchair?[...sheet.model.merges,'O4:P4']:sheet.model.merges,widths:Array.from({length:columns},(_,i)=>sheet.getColumn(i+1).width||12).concat(wheelchair?[12,12]:[]),hiddenColumns:Array.from({length:columns},(_,i)=>sheet.getColumn(i+1).hidden?i+1:0).filter(Boolean),heights:Array.from({length:rows},(_,i)=>sheet.getRow(i+1).height||20),sheetName:name,workbook};
 }
