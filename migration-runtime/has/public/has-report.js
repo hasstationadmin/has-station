@@ -80,6 +80,12 @@
  }
  function inputFor(address,cell){
   const input=document.createElement(cell.choices?'select':cell.multiline?'textarea':'input');if(cell.choices){input.add(new Option('Choose reason',''));cell.choices.forEach(value=>input.add(new Option(value,value)));if(cell.value&&!cell.choices.includes(cell.value)){const legacy=new Option(cell.value,cell.value);legacy.disabled=true;input.add(legacy);}}else if(cell.multiline)input.rows=1;else input.type='text';if(cell.maxLength)input.maxLength=cell.maxLength;input.dataset.cellInput=address;input.setAttribute('aria-label',address);input.spellcheck=false;input.value=visibleValue(cell);
+  if(model?.kind==='terrific'&&coord(address).c===2&&coord(address).r>=3&&model.defaults?.recipients?.length){
+   let list=document.getElementById('terrific-recipients');if(!list){list=document.createElement('datalist');list.id='terrific-recipients';document.body.append(list);}
+   list.replaceChildren(...model.defaults.recipients.map(person=>{const option=document.createElement('option');option.value=person.name;if(person.email)option.label=person.email;return option;}));
+   input.setAttribute('list','terrific-recipients');input.autocomplete='off';input.placeholder='Search employee';
+   input.addEventListener('change',()=>{const name=input.value.trim().toLowerCase(),person=model.defaults.recipients.find(p=>p.name.toLowerCase()===name);if(!person?.email)return;const email=editor.querySelector('[data-cell-input="C'+coord(address).r+'"]');if(!email||email.value===person.email)return;email.value=person.email;email.dispatchEvent(new Event('input',{bubbles:true}));email.value=person.email;});
+  }
   input.addEventListener('focus',()=>{input.value=cell.formula?'='+cell.formula:cell.type==='time'?math.format(cell.value,cell):String(cell.value??'');});
   input.addEventListener('blur',()=>{if(!invalid.has(address))input.value=visibleValue(cell);fitTextarea(input);});
   input.addEventListener('input',()=>{
