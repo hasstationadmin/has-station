@@ -62,7 +62,10 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  const dashboardPermissions=permissionPage(db,'has-pbb-dashboard',()=>employees.get().employees.filter(row=>!employeeAccounts.isHeadquarter(row)));
  const restrictedQa=row=>require('./restrictedQaAccess').qaEmployee(row);
  const qaStation=user=>{if(restrictedQa(profiles.linked(user)))return null;const row=profiles.linked(user);return !require('./serverOwners').isOwner(user)&&employeePositions.normalize(row?.position)==='Safety Advocate'?String(row.station||'').trim().toUpperCase():null;};
- const qaStationAllows=(user,scope)=>qaStation(user)===null||!!qaStation(user)&&qaStation(user)===String(scope?.station||'').trim().toUpperCase();
+ // qaStation reads the full employee list; remember it briefly per signed-in user object so list filters
+ // that check many records do not rebuild that list for every record.
+ const qaStationCache=new WeakMap(),cachedQaStation=user=>{const hit=qaStationCache.get(user),at=Date.now();if(hit&&at-hit.at<2000)return hit.value;const value=qaStation(user);qaStationCache.set(user,{value,at});return value;};
+ const qaStationAllows=(user,scope)=>{const station=cachedQaStation(user);return station===null||!!station&&station===String(scope?.station||'').trim().toUpperCase();};
  const qaViewer=user=>{
   const row=profiles.linked(user);
   return restrictedQa(row)||stationSafety(row)||require('./personalAccess').scopes(row,'qa.access')?.length>0||!require('./personalAccess').configured(row)&&qaPermissions.allows(user,row,globalDashboard(user)||employeePositions.normalize(row?.position)==='Quality Assurance Manager & Project Coordinator');
@@ -401,9 +404,9 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const opsTeam=!req.pbbQa&&opsDashboard(req.hasUser);
   const safety=stationSafety(profiles.linked(req.hasUser));
   const allowed=opsTeam||req.pbbQa||safety||stationManager(profiles.linked(req.hasUser))?null:employeeAccounts.scope(employee(req.hasUser,selectedHeader(req)));
-  const qaPolicy=req.pbbQa?qaAccountPolicy():null,hiddenQaAccounts=new Set((qaPolicy?.hidden||[]).map(employeeAccounts.key));
+  const qaRestricted=!!req.pbbQa&&restrictedQa(profiles.linked(req.hasUser)),qaPolicy=req.pbbQa?qaAccountPolicy():null,hiddenQaAccounts=new Set((qaPolicy?.hidden||[]).map(employeeAccounts.key));
   const personalScopes=safety||req.pbbQa&&restrictedQa(profiles.linked(req.hasUser))?null:require('./personalAccess').scopes(profiles.linked(req.hasUser),req.pbbQa?'qa.access':'pbb.dashboard');
-  const visible=scope=>!scope.account?false:opsTeam?scope.station==='LAX':(!(req.pbbQa||safety)||qaStationAllows(req.hasUser,scope))&&(!personalScopes||personalScopes.some(allowed=>same(allowed,scope)))&&!employeeAccounts.isHeadquarter(scope)&&(!allowed||same(allowed,scope))&&(!req.pbbQa||restrictedQa(profiles.linked(req.hasUser))||!hiddenQaAccounts.has(employeeAccounts.key(scope)));
+  const visible=scope=>!scope.account?false:opsTeam?scope.station==='LAX':(!(req.pbbQa||safety)||qaStationAllows(req.hasUser,scope))&&(!personalScopes||personalScopes.some(allowed=>same(allowed,scope)))&&!employeeAccounts.isHeadquarter(scope)&&(!allowed||same(allowed,scope))&&(!req.pbbQa||qaRestricted||!hiddenQaAccounts.has(employeeAccounts.key(scope)));
   const end=String(req.query.end||today());if(!validDate(end))fail('Select a valid end date.');
   const start=String(req.query.start||new Date(Date.parse(end)-6*86400000).toISOString().slice(0,10));
   if(!validDate(start)||!validDate(end)||start>end||(Date.parse(end)-Date.parse(start))/86400000>92)fail('Select a date range of up to 93 days.');
