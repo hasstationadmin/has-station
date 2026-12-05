@@ -75,6 +75,7 @@
 .has-coverage-main .has-qa-scope strong { font-size: 13px; overflow-wrap: anywhere; }
 .has-coverage-main .has-qa-scope svg { width: 57px; display: block; margin: auto; }
 .has-coverage-main .has-qa-scope[data-covered="true"] { background: #eaf4ff; border-color: #77b4f3; }
+.has-coverage-main .has-qa-scope[data-spotter-only="true"] { background: #fff6e6; border-color: #f5b54a; }
 .coverage-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .coverage-filters button { padding: 5px 9px; border: 1px solid #cddff4; background: #f5f9ff; color: #183f6e; border-radius: 7px; }
 .coverage-filters button[aria-pressed="true"] { background: #165fa9; color: white; }

@@ -44,18 +44,20 @@
   const groups=new Map();
   for(const row of d.byScope){
    const key=station?row.account:row.station;
-   const group=groups.get(key)||{expectedFlights:0,coveredFlights:0};
+   const group=groups.get(key)||{expectedFlights:0,coveredFlights:0,spotterOnlyFlights:0};
    for(const metric of Object.keys(group))group[metric]+=row[metric];
    groups.set(key,group);
   }
   const cards=[...groups].sort(([a],[b])=>Number(b==='LAX')-Number(a==='LAX')||a.localeCompare(b)).map(([key,row])=>{
+   const spotterOnly=!row.coveredFlights&&row.spotterOnlyFlights>0;
+   if(spotterOnly)return '<button type="button" class="has-qa-scope" data-qa-scope="'+esc(key)+'" data-covered="false" data-spotter-only="true" title="'+row.spotterOnlyFlights+' flight(s) with Spotter only, no Driver"><strong>'+esc(key)+'</strong><svg class="has-progress-ring" data-charge-percent="" viewBox="0 0 160 160" role="img" aria-label="Spotter only, no Driver coverage: '+row.spotterOnlyFlights+' flight(s)"><circle cx="80" cy="80" r="58" fill="none" stroke="#f5b54a" stroke-width="13" stroke-dasharray="10 8"/><text x="80" y="80" text-anchor="middle" font-size="26" font-weight="700" fill="#a35d00">Spotter</text><text x="80" y="112" text-anchor="middle" font-size="24" font-weight="700" fill="#a35d00">'+row.spotterOnlyFlights+'</text></svg></button>';
    const rate=row.expectedFlights?Math.min(100,Math.round(row.coveredFlights/row.expectedFlights*100)):null;
    return '<button type="button" class="has-qa-scope" data-qa-scope="'+esc(key)+'" data-covered="'+Boolean(row.coveredFlights)+'"><strong>'+esc(key)+'</strong><svg class="has-progress-ring" data-charge-percent="'+(rate===null?'':rate)+'" data-charge-key="'+esc(title+'/'+key)+'" viewBox="0 0 160 160" role="img" aria-label="'+(rate===null?'No scheduled flights':rate+'% covered')+'"><circle cx="80" cy="80" r="58" fill="none" stroke="#dbe8f5" stroke-width="13"/>'+(rate?'<circle cx="80" cy="80" r="58" fill="none" stroke="#258be8" stroke-width="13" stroke-linecap="round" pathLength="100" stroke-dasharray="'+rate+' 100" transform="rotate(-90 80 80)"/>':'')+'<text x="80" y="89" text-anchor="middle" font-size="30" font-weight="700" fill="#205f9e">'+(rate===null?'—':rate+'%')+'</text></svg></button>';
   }).join('');
   const stationOptions=[...$('dashboard-station').options].map(({value})=>
    `<option value="${esc(value)}" ${d.station===value?'selected':''}>${value==='ALL'?'All stations':esc(value)}</option>`).join('');
   const stationPicker=station?`<label class="coverage-station-picker">Station <select data-qa-station>${stationOptions}</select></label>`:'';
-  const filters=account?'':'<div class="coverage-filters" aria-label="Coverage filter"><button type="button" data-coverage-filter="all">All</button><button type="button" data-coverage-filter="covered">With coverage</button><button type="button" data-coverage-filter="uncovered">No coverage</button></div>';
+  const filters=account?'':'<div class="coverage-filters" aria-label="Coverage filter"><button type="button" data-coverage-filter="all">All</button><button type="button" data-coverage-filter="covered">With coverage</button><button type="button" data-coverage-filter="spotter">Spotter only</button><button type="button" data-coverage-filter="uncovered">No coverage</button></div>';
   return `<section class="has-panel has-qa-overview"><h2>${esc(title)}</h2><div class="coverage-toolbar">${filters}${stationPicker}</div>${account?`<button type="button" data-qa-back>← All accounts in ${esc(d.station)}</button>`:`<div class="has-chart-grid has-qa-grid">${cards||'<p>No PBB scopes available.</p>'}</div>`}</section>`;
  }
  function submittedTime(value){const date=new Date(value);if(Number.isNaN(date.getTime()))return esc(value);const part=options=>Object.fromEntries(new Intl.DateTimeFormat('en-US',options).formatToParts(date).map(item=>[item.type,item.value])),d=part({year:'numeric',month:'2-digit',day:'2-digit'}),t=part({hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'short'});/* Shown in the viewer's local time; the UTC value stays in the tooltip. */return '<time class="has-submitted-time" datetime="'+esc(value)+'" title="'+esc(date.toISOString())+'"><span>'+d.year+'-'+d.month+'-'+d.day+'</span><span>'+t.hour+':'+t.minute+':'+t.second+' '+esc(t.timeZoneName||'')+'</span></time>';}
@@ -125,7 +127,7 @@
  let coverageFilter='all';
  function applyCoverageFilter(){
   for(const button of document.querySelectorAll('[data-coverage-filter]'))button.setAttribute('aria-pressed',String(button.dataset.coverageFilter===coverageFilter));
-  for(const card of document.querySelectorAll('[data-qa-scope]'))card.hidden=coverageFilter!=='all'&&(card.dataset.covered==='true')!==(coverageFilter==='covered');
+  for(const card of document.querySelectorAll('[data-qa-scope]'))card.hidden=coverageFilter!=='all'&&coverageFilter!==(card.dataset.covered==='true'?'covered':card.dataset.spotterOnly==='true'?'spotter':'uncovered');
  }
  $('dashboard-results').addEventListener('change',async event=>{
   if(!event.target.matches('[data-qa-station]'))return;
