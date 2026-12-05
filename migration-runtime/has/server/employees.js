@@ -145,7 +145,8 @@ function registerEmployees(app,{store,authenticate,profiles,onChange=()=>{},fire
   if(!view.employees.some(row=>row.id===input.id&&row.canEdit))throw Object.assign(Error('You cannot edit this employee’s PBB settings.'),{status:403});
   const data=store.get(),row=data.employees.find(row=>row.id===input.id);
   const actor=store.get().employees.find(person=>person.id===req.employeeAccess.employeeId),safety=require('./stationPbbAccess');if(!safety.mscAllowed(actor)&&['pbbMscId','pbbMscExpiry'].some(key=>Object.hasOwn(input,key)&&input[key]!==row[key]))throw Object.assign(Error('MSC PBB settings are restricted to LAX.'),{status:403});
-  for(const key of safety.certificateFields(actor)){if(typeof input[key]!=='string')throw Error('Enter both PBB IDs and valid-through dates.');row[key]=input[key];}
+  // TBIT fields are always sent; MSC fields are optional (hidden outside LAX) and keep their saved value when omitted.
+  for(const key of safety.certificateFields(actor)){const optional=key.startsWith('pbbMsc');if(optional&&!Object.hasOwn(input,key))continue;if(typeof input[key]!=='string')throw Error(optional?'Enter a valid MSC PBB ID and valid-through date.':'Enter the PBB ID and valid-through date.');row[key]=input[key];}
   store.save(data,req.employeeAdmin);onChange();res.json(pbbView(req));
  }catch(error){res.status(error.status||400).json({error:error.message});}});
  app.get('/employee-admin-api/access',(req,res)=>res.json({canAccess:true,canView:true,canOperate:req.employeeAccess.mode==='admin'||req.employeeAccess.canOperate===true}));
