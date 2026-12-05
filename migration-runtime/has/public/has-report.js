@@ -189,7 +189,7 @@
    accessError(message);return;
   }
   $('report-controls').hidden=false;$('report-scope').textContent=ctx.scope.station+'/'+ctx.scope.account;
-  const reportGroups=[['Weekly & Monthly',[['da','DA - Daily Flight Activity'],['wwh','WWH - Weekly Worked Hours'],['rechargeable','Rechargeable hours']]],['General',[['terrific','Terrific Ten Distribution Form'],['expense','Expense report']]],['Safety',[['investigation','Incident Investigation Report']]],['HR',[['cos','COS'],['paf','PAF'],['discussion','Record of Discussion']]]];
+  const reportGroups=[['Weekly & Monthly',[['da','DA - Daily Flight Activity'],['wwh','WWH - Weekly Worked Hours'],['rechargeable','Rechargeable hours']]],['General',[['terrific','Terrific Ten Distribution Form']]],['Safety',[['investigation','Incident Investigation Report']]],['HR',[['cos','COS'],['paf','PAF'],['discussion','Record of Discussion']]]];
   $('report-kind').replaceChildren(...reportGroups.flatMap(([label,items])=>{
    const options=items.filter(([kind])=>kinds.includes(kind));
    if(!options.length)return [];

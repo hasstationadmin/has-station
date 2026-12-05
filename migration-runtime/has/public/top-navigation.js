@@ -1,6 +1,6 @@
 (()=>{
  const css=document.createElement('link');css.rel='stylesheet';css.href='/top-navigation.css?v=20261130-safety-report';document.head.append(css);
- const groups=[['Week & Month',[['DA','da'],['WWH','wwh'],['RECHARGE','rechargeable']]],['General',[['Terrific Ten','terrific'],['Expense','expense']]],['Safety',[['Incident Report','investigation']]],['HR',[['COS','cos'],['PAF','paf'],['Record of Discussion','discussion']]]];
+ const groups=[['Week & Month',[['DA','da'],['WWH','wwh'],['RECHARGE','rechargeable']]],['General',[['Terrific Ten','terrific']]],['Safety',[['Incident Report','investigation']]],['HR',[['COS','cos'],['PAF','paf'],['Record of Discussion','discussion']]]];
  const arrow='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>';
  const setHidden=(node,value)=>{if(node&&node.hidden!==value)node.hidden=value;};
  let context=window.hasReportContext,profile=window.workspaceProfile?.profile;
