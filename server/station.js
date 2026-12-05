@@ -53,6 +53,7 @@ process.env.PBB_EMPLOYEE_DB_PATH = path.join(data, 'EP.DB');
 delete process.env.HAS_REPORT_DB_PATH;
 const employees = require('./has/server/employeeDatabase').openEmployeeDatabase(pbbDb, { seed: [] });
 const accountStatus = require('./has/server/employeeAccountStatus');
+const restrictedQa=require('./has/server/restrictedQaAccess').createRestrictedQaAccess({employees});
 const rolePermissions = createRolePermissions({ accounts: () => employees.get().accounts || [], db: employees.db, policy: require('./has/public/employee-permissions'), positions: require('./has/public/employee-positions'), isAdmin: user => require('./has/server/employees').ADMIN_EMAILS.has(String(user.email || '').toLowerCase()) });
 const identityFlight=createIdentityFlight();
 async function verifyIdentity(req) {
@@ -81,7 +82,7 @@ const isSecurityPrivileged = user => {
   const row = employees.get().employees.find(person => !person.mergedInto && (person.id === id || String(person.loginId || '').toLowerCase() === String(user.email || '').toLowerCase()));
   return Boolean(row && !['Agent','Lead'].includes(require('./has/public/employee-positions').normalize(row.position)));
 };
-const passkeys = createPasskeyStore({ filename: path.join(data, 'passkeys.db'), origin, isPrivileged: isSecurityPrivileged, allowInitialEnrollment: createEmployeeEnrollmentPolicy({ employees, accountStatus, isOwner: require('./has/server/serverOwners').isOwner }) });
+const passkeys = createPasskeyStore({ filename: path.join(data, 'passkeys.db'), origin, isPrivileged: isSecurityPrivileged, allowPasswordOnly: user=>restrictedQa.passwordOnly(user), allowInitialEnrollment: createEmployeeEnrollmentPolicy({ employees, accountStatus, isOwner: require('./has/server/serverOwners').isOwner }) });
 const securityMailer = createSecurityMailer({ store: passkeys, firebase });
 const passwordAuthenticate = createPasskeyAuthenticator(primaryAuthenticate, passkeys, passkeyToken);
 const mufcFirebase=getAuth(initializeApp({projectId:publicConfig.projectId,credential:cert(JSON.parse(fs.readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS,'utf8')))},'mufc-sso'));
@@ -122,7 +123,7 @@ registerPasskeyRecoveryConfirmation(app,{recovery:lostPasskeys,rateLimit,origin}
 const recoveryMail=createRecoveryMailer({firebase,origin});
 const recoveryWorker=createRecoveryWorker({lostPasskeys,automaticCheck:automaticRecoveryCheck,recreate:record=>recreateExpiredAccount?.(record),store:recoveryStore,send:(job,record)=>job.kind.startsWith('passkey-')?lostPasskeys.send(job,record):recoveryMail(job,record),firebase,employees,passkeys});
 registerRecoveryPublic(app,{store:recoveryStore,rateLimit,origin,flush:recoveryWorker.flush});
-registerWelcomeHelp(app,{employees,passkeys,firebase,rateLimit,origin,send:message=>require('./has/server/employeeWelcomeResend').sendWelcome({...message,directory:require('./has/server/firebaseDirectory').createFirebaseDirectory()})});
+registerWelcomeHelp(app,{employees,passkeys,firebase,rateLimit,origin,send:message=>require('./has/server/employeeWelcomeResend').sendWelcome({...message,requested:true,directory:require('./has/server/firebaseDirectory').createFirebaseDirectory()})});
 app.post('/auth-api/resolve-login',rateLimit({windowMs:60000,limit:20,standardHeaders:true,legacyHeaders:false}), (req,res)=>{
   const identifier=String(req.body?.identifier||'').trim().toLowerCase();
   if(!identifier||identifier.length>254)return res.status(400).json({error:'Enter your username or email address.'});
@@ -158,6 +159,10 @@ app.use(async (req, res, next) => {
   if (/^\/has-report-api\/muwch\/\d{4}-\d{2}\/entries$/.test(req.path) && ['GET','POST'].includes(req.method)) return next();
   try {
     req.loginUser = await authenticate(req);
+    if(restrictedQa.qaOnly(req.loginUser)) {
+      if(/^\/has-page-api\/[^/]+\/access$/.test(req.path))return res.json({canAccess:req.path==='/has-page-api/home/access'});
+      if(!require('./has/server/restrictedQaAccess').readAllowed(req))return res.status(403).json({error:'This account can only view QA Flight Schedule and PBB.'});
+    }
     // These routes can alter access or identity. A recent cryptographic MFA assertion is mandatory.
     if (sensitiveOperation(req.path, req.method)) {
       // People signed in with the backup email code may manage their own profile; every other
@@ -182,6 +187,7 @@ app.use(async (req, res, next) => {
   }
   catch (error) { res.status(error.status || 401).json({ error: error.status === 403 ? error.message : 'Please sign in to continue.', code: error.code || 'SIGN_IN_REQUIRED' }); }
 });
+app.get('/account-mode-api',(req,res)=>res.json({qaOnly:restrictedQa.qaOnly(req.loginUser)}));
 employeePreview.register(app,baseAuthenticate);
 // Other modules excluded from this deployment remain unavailable.
 app.use((req, res, next) => {
@@ -191,7 +197,7 @@ app.use((req, res, next) => {
 const closers = [];
 closers.push(recoveryWorker);
 {const cleanupMail=createCleanupMailers({firebase,origin}),adminEmails=require('./has/server/employees').ADMIN_EMAILS,owners=require('./has/server/serverOwners');closers.push(createUnverifiedCleanup({db:employees.db,firebase,removeLogin:createLoginRemover({db:employees.db,directory:require('./has/server/firebaseDirectory').createFirebaseDirectory(),deleteLoginCredentials:(uid,actor)=>passkeys.deleteAccount(uid,actor)}),sendWarning:cleanupMail.sendWarning,sendRemoved:cleanupMail.sendRemoved,isProtected:email=>adminEmails.has(email)||owners.isOwner(email),hasPasskey:uid=>passkeys.db.prepare('SELECT 1 FROM passkey_credentials WHERE uid=?').get(uid)!==undefined}));}
-closers.push(createWelcomeReminders({db:employees.db,firebase,send:verificationMailer,blocked:user=>accountStatus.blocked(employees.db,user)}));
+closers.push(createWelcomeReminders({db:employees.db,firebase,send:verificationMailer,blocked:user=>accountStatus.blocked(employees.db,user)||require('./has/server/welcomeDeliveryGuard.cjs').accountUsed(passkeys.db,user.uid)}));
 closers.push(require('./has/server/hasPbbExpiryMail').createExpiryMailer({db:employees.db,employees}));
 rolePermissions.register(app, authenticate);
 app.post('/employee-admin-api/organization/permissions', (req, res) => res.status(410).json({ error: 'Individual permission overrides are disabled. Configure the employee role instead.' }));
@@ -215,7 +221,7 @@ app.use(async (req,res,next)=>{
   const request=/^\/(?:has-form|request|new-access-api|uniform-api)(?:\/|$)/i.test(pathname);
   if((!management&&!request)||!req.path.includes('-api'))return next();
   let user;try{user=await authenticate(req);}catch{return next();}
-  if(require('./has/server/serverOwners').isOwner(user))return next();
+  if(restrictedQa.qaOnly(user)||require('./has/server/serverOwners').isOwner(user))return next();
   const row=profiles.linked(user),role=require('./has/public/employee-positions').normalize(row?.position);
   if((management&&(['Agent','Lead'].includes(role)||role==='Supervisor'&&!/^\/employee-admin-api(?:\/|$)/.test(pathname)))||(request&&['Agent','Lead'].includes(role)))return res.status(403).json({error:'This page is unavailable for your role.'});
   next();

@@ -330,6 +330,7 @@ async function completeSignIn(current) {
   try {
     const state = await api('/status');
     $('verify-email').hidden = true;
+    if(state.passwordOnly&&state.verified)return enter();
     if (rebindPasskey && !state.needsReauthentication) {
       factorState = { ...factorState, ...state };
       if (state.verified) return offerPasskeyRebind();

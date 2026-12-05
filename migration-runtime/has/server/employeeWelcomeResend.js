@@ -1,5 +1,9 @@
 const crypto=require('node:crypto');
-async function sendWelcome({directory,email,name}){
+async function sendWelcome({directory,email,name,requested=false}){
+ const guard=require('./welcomeDeliveryGuard.cjs').openWelcomeDeliveryGuard();
+ try{
+ const user=await directory.getByEmail(email);
+ guard.claim(user,{requested});
  const origin='https://has-station.com',settings={url:origin+'/has-login.html'};
  const reset=require('./passwordSetupLink').passwordSetupLink(await require('firebase-admin/auth').getAuth().generatePasswordResetLink(email,settings),origin);
  const nativeVerification=await directory.verificationLink(email,{url:origin+'/verify-email.html'});
@@ -10,6 +14,7 @@ async function sendWelcome({directory,email,name}){
  const html=coded?coded.html:require('./emailTemplate').render({category:'HAS-STATION / WELCOME',title:'Welcome to HAS-Station',greeting:'Hi '+(name||'there')+',',intro:'Your account is ready. Please verify your email to sign in.',text:body,url:verification,button:'Verify email'}).replace(require('./emailTemplate').esc(reset),'<a href="'+require('./emailTemplate').esc(reset)+'">Set your password</a>').replace(require('./emailTemplate').esc("Can't Login ? "+origin+'/cant-login'),'<a href="'+origin+'/cant-login">Can&#39;t Login ?</a>').replace('<br>Do not reply to this email.','');
  const {gmail,userId,sender}=require('./hasPbbGmail').getClient(),boundary='welcome_'+crypto.randomUUID();
  const raw=[`From: HAS-STATION <${sender}>`,`To: ${email}`,'Subject: Welcome to HAS-Station','MIME-Version: 1.0',`Content-Type: multipart/alternative; boundary="${boundary}"`,'','--'+boundary,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: base64','',Buffer.from(text).toString('base64'),'--'+boundary,'Content-Type: text/html; charset=UTF-8','Content-Transfer-Encoding: base64','',Buffer.from(html).toString('base64'),'--'+boundary+'--'].join('\r\n');
- const result=await gmail.users.messages.send({userId,requestBody:{raw:Buffer.from(raw).toString('base64url')}},{timeout:30000,retry:false});if(!result.data.id)throw Error('No delivery acknowledgement');return result.data.id;
+ const result=await gmail.users.messages.send({userId,requestBody:{raw:Buffer.from(raw).toString('base64url')}},{timeout:30000,retry:false});if(!result.data.id)throw Error('No delivery acknowledgement');guard.sent(user.uid,result.data.id);return result.data.id;
+ }finally{guard.close();}
 }
 module.exports={sendWelcome};

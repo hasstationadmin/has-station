@@ -1,6 +1,6 @@
 (() => {
  if(window.departmentAccessStarted)return;window.departmentAccessStarted=true;
- const menus=document.createElement('script');menus.src='/top-navigation.js?v=20261130-qa-home';document.head.append(menus);
+ const menus=document.createElement('script');menus.src='/top-navigation.js?v=20261205-hide-expense';document.head.append(menus);
  let auth=null,generation=0,employeeAccess=false,organizationAccess=false;
  function organizationLinks(){
   for(const link of document.querySelectorAll('.top-nav [data-organization-nav],.home-sidebar nav [data-organization-nav],.profile-sidebar nav [data-organization-nav]'))link.remove();
@@ -29,3 +29,22 @@
  setAccess(false,false);
 })();
 
+// A restricted QA account uses the shared Home schedule and QA navigation only.
+(() => {
+ let uid='',qaOnly=false;
+ const style=document.createElement('style');
+ style.textContent=`html[data-qa-only] .home-sidebar nav a:not([href="/home"]):not([href="/QA"]):not([href="/QA#flight-schedule"]),html[data-qa-only] .profile-sidebar nav a:not([href="/home"]):not([href="/QA"]):not([href="/QA#flight-schedule"]),html[data-qa-only] .top-nav>a:not([href="/home"]),html[data-qa-only] [data-top-admin],html[data-qa-only] [data-employee-nav],html[data-qa-only] [data-organization-nav],html[data-qa-only] .workspace-features,html[data-qa-only] [data-page-permissions],html[data-qa-only] #qa-account-settings,html[data-qa-only] .home-overview,html[data-qa-only] .home-hero,html[data-qa-only] .home-panels>:not(#qa-flight-view),html[data-qa-only] .login-menu>*:not([data-qa-signout]){display:none!important}`;
+ document.head.append(style);
+ function apply(value){
+  qaOnly=value;document.documentElement.toggleAttribute('data-qa-only',value);
+  if(!value)return;
+  const path=location.pathname.replace(/^\/has\//,'/').replace(/\.html$/,'').toLowerCase();
+  if(!['/home','/qa','/has-login','/login','/cant-login'].includes(path)){location.replace('/home');return;}
+  for(const menu of document.querySelectorAll('.login-menu'))for(const node of menu.children)if(/sign out|log out/i.test(node.textContent))node.setAttribute('data-qa-signout','');
+  for(const link of document.querySelectorAll('.home-brand'))link.setAttribute('href','/home');
+ }
+ new MutationObserver(()=>{if(qaOnly)apply(true);}).observe(document.body,{childList:true,subtree:true});
+ window.addEventListener('workspace-profile',event=>{if(event.detail?.user?.uid===firebase.auth().currentUser?.uid)apply(event.detail.profile?.qaOnly===true);});
+ async function start(){if(!window.firebase?.apps?.length)return;firebase.auth().onAuthStateChanged(async user=>{uid=user?.uid||'';apply(false);if(!user)return;try{const response=await fetch('/account-mode-api',{headers:{Authorization:'Bearer '+await user.getIdToken()},cache:'no-store'});if(response.ok&&uid===user.uid)apply((await response.json()).qaOnly===true);}catch{}});}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();

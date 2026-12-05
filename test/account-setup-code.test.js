@@ -27,7 +27,10 @@ test('a code alone finds its account, tolerates spacing and case, is replaced by
 
 test('hallmark welcome email has the code, three steps and no links; other domains keep the button',()=>{
  const coded=renderAccountWelcome({name:'Pat',to:'pat@hallmark-aviation.com',station:'JFK',account:'VS',setupCode:'ABCD-EFGH',passwordSetupLink:'https://x.test/pw',verificationEntryLink:'https://has-station.com/verify-email.html#v'});
- assert.match(coded.html,/ABCD-EFGH/);assert.match(coded.text,/Setup code: ABCD-EFGH/);assert.match(coded.text,/has-station\.com\/setup/);
+ assert.match(coded.html,/ABCD-EFGH/);assert.match(coded.text,/Setup code: ABCD-EFGH/);assert.match(coded.text.replace(/\u200b/g,''),/has-station\.com\/setup/);
+ assert.match(coded.text,/has-station\u200b\.com\/\u200bsetup/);
+ assert.match(coded.html,/<span dir="ltr" style="color:#ea580c !important;font-weight:bold;text-decoration:none !important">has-station&#8203;\.com\/&#8203;setup<\/span>/);
+ assert.doesNotMatch(coded.html,/has-station\.com\/setup/);
  assert.match(coded.text,/\n3\. /);assert.doesNotMatch(coded.text,/\n4\. /);
  assert.doesNotMatch(coded.html,/<a\s/i);assert.doesNotMatch(coded.html+coded.text,/https?:\/\//);assert.doesNotMatch(coded.html,/__SETUP_CODE__/);
  const normal=renderAccountWelcome({name:'Pat',to:'pat@gmail.com',station:'JFK',account:'VS',passwordSetupLink:'https://x.test/pw',verificationEntryLink:'https://has-station.com/verify-email.html#v'});

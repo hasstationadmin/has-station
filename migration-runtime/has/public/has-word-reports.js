@@ -14,6 +14,11 @@
    const group=key=>key.startsWith('status_')?'status':key.startsWith('rehire_')?'rehire':/^check_15_\d+_[02]$/.test(key)?'separation':key.startsWith('purpose_')?'purpose':null;
    const current=group(field.key);if(current)for(const [key,other] of Object.entries(inputs))if(key!==field.key&&group(key)===current)other.checked=false;
   });
+  if(field.key===state.nameField&&state.people?.length){
+   let list=document.getElementById('word-report-people');if(!list){list=document.createElement('datalist');list.id='word-report-people';document.body.append(list);}
+   list.replaceChildren(...state.people.map(name=>{const option=document.createElement('option');option.value=name;return option;}));
+   input.setAttribute('list','word-report-people');input.autocomplete='off';input.placeholder='Search employee';
+  }
   inputs[field.key]=input;return input;
  }
  function templateNode(spec){
