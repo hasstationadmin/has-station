@@ -47,6 +47,8 @@ function register(app,{context,database,read,key,handler,allowed,employees}){
  const defaults=(kind,ctx,values)=>{
   const result={...values},account=ctx.scope.station+'/'+ctx.scope.account;
   for(const field of definition(kind).fields)if(field.type==='text'&&/account/i.test(field.label)&&result[field.key]==null)result[field.key]=account;
+  // Record of Discussion: Manager's name defaults to this account's Business Manager.
+  if(kind==='discussion'&&employees&&!String(result.detail_3_2??'').trim()){const manager=require('./hasReportDefaults').issuedBy(employees.get().employees,ctx.scope);if(manager)result.detail_3_2=manager;}
   if(kind==='investigation'){result.detail_2_0=result.detail_2_0??(ctx.employee.name||ctx.employee.nickname||'');result.detail_2_1=result.detail_2_1??(require('../public/employee-positions').normalize(ctx.employee.position)||'');}
   return result;
  };
