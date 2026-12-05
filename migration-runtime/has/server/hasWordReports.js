@@ -37,7 +37,9 @@ async function exportWord(kind,values={}){
  });
  zip.file('word/document.xml',xml);return zip.generateAsync({type:'nodebuffer'});
 }
-function register(app,{context,database,read,key,handler,allowed}){
+// Name fields that offer a search of the report account's employees.
+const nameFields={cos:'name',paf:'employee_1',discussion:'detail_2_0'};
+function register(app,{context,database,read,key,handler,allowed,employees}){
  const auth=req=>{const ctx=context(req.reportUser);if(!allowed(ctx.employee,req.params.form))fail('Word reports require Supervisor or above in your Main Account.',403);definition(req.params.form);return ctx;};
  // Drafts belong to the authenticated primary Main Account, like other reports.
  const storage=form=>'word-'+form;
@@ -50,7 +52,7 @@ function register(app,{context,database,read,key,handler,allowed}){
  };
  app.get('/has-report-api/word/:form',handler(async(req,res)=>{
   const ctx=auth(req),saved=read(ctx.scope,storage(req.params.form),'draft');
-  const form=definition(req.params.form);res.json({...form,fields:form.fields.filter(field=>!field.printOnly),layout:layouts[req.params.form],...saved,values:defaults(req.params.form,ctx,visibleValues(req.params.form,saved.values)),scope:ctx.scope});
+  const form=definition(req.params.form);res.json({...form,fields:form.fields.filter(field=>!field.printOnly),layout:layouts[req.params.form],...(nameFields[req.params.form]&&employees?{nameField:nameFields[req.params.form],people:require('./hasReportDefaults').recipients(employees.get().employees,ctx.scope).map(person=>person.name)}:{}),...saved,values:defaults(req.params.form,ctx,visibleValues(req.params.form,saved.values)),scope:ctx.scope});
  }));
  app.post('/has-report-api/word/:form',handler(async(req,res)=>{
   const ctx=auth(req),values=defaults(req.params.form,ctx,validate(req.params.form,req.body.values));

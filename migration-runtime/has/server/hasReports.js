@@ -82,7 +82,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,pbbDb=
  const {createHoursTemplate,hoursValues}=require('./hasReportHours');
  const scopedTemplate=createHoursTemplate({template:readTemplate,read,apply}),exportTemplate=createHoursTemplate({template,historyTemplate:readTemplate,read,apply});
  app.get('/has-report-api/context',handler(async(req,res)=>{const {employee,scope,permissions}=context(req.reportUser),supervisor=canHrSafety(employee);res.json({scope,permissions:{...permissions,rechargeable:recharge.allowed(employee),...Object.fromEntries(wordForms.kinds.map(kind=>[kind,canHrSafety(employee,kind)]))},canChecklist:require('./hasChecklists').allowed(employee),canEpn:require('./emergencyAccess').canView(employee),canDashboard:canDashboard(employee),canAdmin:require('./stationPbbAccess').enabled(employee)||require('./personalAccess').permitted(employee,'admin.access',['Supervisor','Business Manager'].includes(positions.normalize(employee.position)))||require('./employees').ADMIN_EMAILS.has(String(req.reportUser.email||'').trim().toLowerCase())});}));
- wordForms.register(app,{context,database,read,key,handler,allowed:canHrSafety});
+ wordForms.register(app,{context,database,read,key,handler,allowed:canHrSafety,employees});
  require('./hasChecklists').register(app,{context,handler,supervisor:canChecklistManage,database,read,key,employees});
  const linkDA=async(model,scope)=>{
   if(model.kind!=='wwh')return null;
