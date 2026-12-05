@@ -128,3 +128,18 @@
 /* Match the flight number and time typography and baseline. */
 #home-flight-panel .home-flight-pair .flight-aircraft{height:30px;margin:0;line-height:30px;align-items:center}
 #home-flight-panel .home-flight-pair .flight-aircraft input{height:30px;font-size:18px!important;line-height:30px;font-weight:750;letter-spacing:-.3px}
+
+/* 20261205-flight-days-wrap: narrow cards (iPad, phone) move the operating days onto their own row instead of scrolling them out of view. */
+@container(max-width:620px){
+ #home-flight-panel .home-flight-pair{overflow-x:visible}
+ #home-flight-panel .home-flight-pair .home-flight-leg-row{min-width:0;grid-template-columns:minmax(64px,80px) 72px minmax(0,1fr);column-gap:6px;row-gap:6px}
+ #home-flight-panel .home-flight-pair .home-flight-days{grid-column:1/-1;width:100%}
+ #home-flight-panel .home-flight-pair .flight-aircraft input{font-size:15px!important;text-overflow:clip}
+ #home-flight-panel .home-flight-pair .home-flight-leg-row+.home-flight-leg-row{margin-top:6px}
+}
+@container(max-width:380px){
+ #home-flight-panel .home-flight-pair .home-flight-leg-row{grid-template-columns:minmax(0,1fr) 72px}
+ #home-flight-panel .home-flight-pair .flight-aircraft{grid-column:1/-1}
+}
+#home-flight-panel .home-flight-leg-row.is-missing-days .home-flight-days label{border-color:#e8a1a1;background:#fff1f1}
+#home-flight-panel .home-flight-leg-row.is-missing-days{outline:2px solid #f1b9b9;outline-offset:3px;border-radius:8px}

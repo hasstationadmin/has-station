@@ -82,7 +82,7 @@
  panel.querySelectorAll('[name=time]').forEach(input=>input.onblur=()=>{input.value=input.value.trim().replace(/^(\d{2})(\d{2})$/,'$1:$2');});
 
     panel.querySelectorAll('[data-remove-pair]').forEach(button => button.onclick = () => { button.closest('[data-pair-id]').remove(); dirty = true; summary(); });
-    panel.querySelectorAll('.home-flight-days input').forEach(input => input.onchange = () => input.parentElement.classList.toggle('is-on', input.checked));
+    panel.querySelectorAll('.home-flight-days input').forEach(input => input.onchange = () => { input.parentElement.classList.toggle('is-on', input.checked); input.closest('.is-missing-days')?.classList.remove('is-missing-days'); });
     summary();
   }
   function setEditable(editable) {
@@ -144,6 +144,10 @@
     const scope = selectedAccount() || {};
     $('home-flight-pairs').insertAdjacentHTML('beforeend', pairMarkup({ station: scope.station, account: scope.account }, scope));
     dirty = true; bind();
+    const added = $('home-flight-pairs').lastElementChild;
+    added?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    added?.querySelector('[name=flightNo]')?.focus({ preventScroll: true });
+    $('home-flight-status').textContent = 'Enter the flight number, time and operating days (M–SU), then Save schedule.';
   };
   $('home-flight-form').oninput = () => { dirty = true; summary(); };
   $('home-flight-reload').onclick = () => { if (!dirty || confirm('Discard unsaved schedule changes?')) load(); };
@@ -152,6 +156,19 @@
     event.preventDefault();
     if (saving || !data) return;
     for(const input of panel.querySelectorAll('input[name=aircraftType]')){input.onchange?.();if(input.checkValidity&&!input.checkValidity()){input.reportValidity?.();return;}}
+    panel.querySelectorAll('.is-missing-days').forEach(row => row.classList.remove('is-missing-days'));
+    const incomplete = [...panel.querySelectorAll('.home-flight-leg-row')].find(row => {
+      const hasFlight = !!baseFlight(row.querySelector('[name=flightNo]').value), hasDays = !!row.querySelector('.home-flight-days input:checked');
+      return hasFlight !== hasDays;
+    });
+    if (incomplete) {
+      const missingDays = !incomplete.querySelector('.home-flight-days input:checked');
+      incomplete.classList.add('is-missing-days');
+      incomplete.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (!missingDays) incomplete.querySelector('[name=flightNo]').focus();
+      $('home-flight-status').textContent = missingDays ? 'Choose at least one operating day (M–SU) for ' + baseFlight(incomplete.querySelector('[name=flightNo]').value) + '.' : 'Enter a flight number for the highlighted operating days.';
+      return;
+    }
     const scope = selectedAccount();
     if (!scope) return;
     const pairs = [...panel.querySelectorAll('[data-pair-id]')].map(section => ({
