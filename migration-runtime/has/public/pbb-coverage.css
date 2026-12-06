@@ -148,4 +148,6 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 .coverage-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; vertical-align: -1px; }
 .coverage-legend .is-done { background: #258be8; }
 .coverage-legend .is-partial { background: #f47230; }
-.has-coverage-main .has-qa-scope[data-partial="true"][data-covered="false"] { background: #fff4ec; border-color: #f6a979; }
+.coverage-legend .is-driver { background: #6a4ce2; }
+.has-coverage-main .has-qa-scope[data-partial="spotter"] { background: #fff4ec; border-color: #f6a979; }
+.has-coverage-main .has-qa-scope[data-partial="driver"] { background: #f3f0fd; border-color: #b3a5f0; }

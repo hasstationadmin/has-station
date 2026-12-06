@@ -44,21 +44,25 @@
   const groups=new Map();
   for(const row of d.byScope){
    const key=station?row.account:row.station;
-   const group=groups.get(key)||{expectedFlights:0,coveredFlights:0,partialFlights:0};
+   const group=groups.get(key)||{expectedFlights:0,coveredFlights:0,spotterPartialFlights:0,driverPartialFlights:0};
    for(const metric of Object.keys(group))group[metric]+=row[metric]||0;
    groups.set(key,group);
   }
   const cards=[...groups].sort(([a],[b])=>Number(b==='LAX')-Number(a==='LAX')||a.localeCompare(b)).map(([key,row])=>{
    const rate=row.expectedFlights?Math.min(100,Math.round(row.coveredFlights/row.expectedFlights*100)):null;
-   // Orange = scheduled flights partly done (Driver or Spotter submitted, checklist not complete). Drawn under the blue arc, ending after it.
-   const partial=row.expectedFlights&&row.partialFlights?Math.min(100-(rate||0),Math.max(1,Math.round(row.partialFlights/row.expectedFlights*100))):0;
-   const label=rate===null?'No scheduled flights':rate+'% covered'+(row.partialFlights?' · '+row.partialFlights+' flight'+(row.partialFlights===1?'':'s')+' partly done (Driver or Spotter only)':'');
-   return '<button type="button" class="has-qa-scope" data-qa-scope="'+esc(key)+'" data-covered="'+Boolean(row.coveredFlights)+'" data-partial="'+Boolean(row.partialFlights)+'" title="'+esc(key+' · '+label)+'"><strong>'+esc(key)+'</strong><svg class="has-progress-ring" data-charge-percent="'+(rate===null?'':rate)+'" data-charge-key="'+esc(title+'/'+key)+'" viewBox="0 0 160 160" role="img" aria-label="'+esc(label)+'"><circle cx="80" cy="80" r="58" fill="none" stroke="#dbe8f5" stroke-width="13"/>'+(partial?'<circle cx="80" cy="80" r="58" fill="none" stroke="#f47230" stroke-width="13" stroke-linecap="round" pathLength="100" data-charge-arc="'+((rate||0)+partial)+'" stroke-dasharray="'+((rate||0)+partial)+' 100" transform="rotate(-90 80 80)"/>':'')+(rate?'<circle cx="80" cy="80" r="58" fill="none" stroke="#258be8" stroke-width="13" stroke-linecap="round" pathLength="100" stroke-dasharray="'+rate+' 100" transform="rotate(-90 80 80)"/>':'')+'<text x="80" y="89" text-anchor="middle" font-size="30" font-weight="700" fill="#205f9e">'+(rate===null?'—':rate+'%')+'</text></svg></button>';
+   // After the blue completed arc: orange = Spotter part only, purple = Driver part only (scheduled flights, checklist not complete).
+   const share=n=>row.expectedFlights&&n?Math.max(1,Math.round(n/row.expectedFlights*100)):0,base=rate||0;
+   const spotter=Math.min(100-base,share(row.spotterPartialFlights)),driver=Math.min(100-base-spotter,share(row.driverPartialFlights));
+   const flights=n=>n+' flight'+(n===1?'':'s');
+   const label=rate===null?'No scheduled flights':rate+'% covered'+(row.spotterPartialFlights?' · '+flights(row.spotterPartialFlights)+' Spotter only':'')+(row.driverPartialFlights?' · '+flights(row.driverPartialFlights)+' Driver only':'');
+   const arc=(color,end)=>'<circle cx="80" cy="80" r="58" fill="none" stroke="'+color+'" stroke-width="13" stroke-linecap="round" pathLength="100" data-charge-arc="'+end+'" stroke-dasharray="'+end+' 100" transform="rotate(-90 80 80)"/>';
+   const partialKind=row.coveredFlights?'':row.spotterPartialFlights?'spotter':row.driverPartialFlights?'driver':'';
+   return '<button type="button" class="has-qa-scope" data-qa-scope="'+esc(key)+'" data-covered="'+Boolean(row.coveredFlights)+'" data-partial="'+partialKind+'" title="'+esc(key+' · '+label)+'"><strong>'+esc(key)+'</strong><svg class="has-progress-ring" data-charge-percent="'+(rate===null?'':rate)+'" data-charge-key="'+esc(title+'/'+key)+'" viewBox="0 0 160 160" role="img" aria-label="'+esc(label)+'"><circle cx="80" cy="80" r="58" fill="none" stroke="#dbe8f5" stroke-width="13"/>'+(driver?arc('#6a4ce2',base+spotter+driver):'')+(spotter?arc('#f47230',base+spotter):'')+(rate?'<circle cx="80" cy="80" r="58" fill="none" stroke="#258be8" stroke-width="13" stroke-linecap="round" pathLength="100" stroke-dasharray="'+rate+' 100" transform="rotate(-90 80 80)"/>':'')+'<text x="80" y="89" text-anchor="middle" font-size="30" font-weight="700" fill="#205f9e">'+(rate===null?'—':rate+'%')+'</text></svg></button>';
   }).join('');
   const stationOptions=[...$('dashboard-station').options].map(({value})=>
    `<option value="${esc(value)}" ${d.station===value?'selected':''}>${value==='ALL'?'All stations':esc(value)}</option>`).join('');
   const stationPicker=station?`<label class="coverage-station-picker">Station <select data-qa-station>${stationOptions}</select></label>`:'';
-  const legend=account?'':'<div class="coverage-legend"><span><i class="is-done"></i>Completed</span><span><i class="is-partial"></i>Partly done (Driver or Spotter only)</span></div>';
+  const legend=account?'':'<div class="coverage-legend"><span><i class="is-done"></i>Completed</span><span><i class="is-partial"></i>Spotter only</span><span><i class="is-driver"></i>Driver only</span></div>';
   const filters=account?'':'<div class="coverage-filters" aria-label="Coverage filter"><button type="button" data-coverage-filter="all">All</button><button type="button" data-coverage-filter="covered">With coverage</button><button type="button" data-coverage-filter="uncovered">No coverage</button></div>';
   return `<section class="has-panel has-qa-overview"><h2>${esc(title)}</h2><div class="coverage-toolbar">${filters}${stationPicker}</div>${legend}${account?`<button type="button" data-qa-back>← All accounts in ${esc(d.station)}</button>`:`<div class="has-chart-grid has-qa-grid">${cards||'<p>No PBB scopes available.</p>'}</div>`}</section>`;
  }
