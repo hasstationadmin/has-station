@@ -27,7 +27,7 @@
  const stat={total:row=>!row.missingAccount,verified:row=>!row.missingAccount&&!!row.lastHasLogin&&row.emailVerified,active:row=>!row.missingAccount&&!row.disabled&&lastSeen(row)>=Date.now()-ACTIVE_DAYS*864e5,pbb:row=>!row.missingAccount&&row.pbbChecklistCount>0};
  // [key, chart title, chart subtitle, done label, not-done label, card label, card hint, color slot]
  const metrics=[
-  ['verified','First sign-in & email verification','Total users per station, split by completed first verified HAS sign-in and verified email','Completed','Not yet','First sign-in & email verified','Completed first sign-in and email verification',1],
+  ['verified','Register','Total users per station, split by completed first verified HAS sign-in and verified email','Completed','Not yet','Register','Completed first sign-in and email verification',1],
   ['active','Active users','Total users per station, split by sign-in within the last '+ACTIVE_DAYS+' days','Active','Not active','Active users','Signed in at least once within '+ACTIVE_DAYS+' days',2],
   ['pbb','PBB checklist','Total users per station, split by at least one PBB checklist as Driver or Spotter','Completed ≥1','None yet','Completed PBB checklist','At least once · Driver or Spotter',3]];
  const statsButton=document.createElement('button');statsButton.type='button';statsButton.id='account-audit-stats';statsButton.setAttribute('aria-pressed','false');statsButton.textContent='Statistics';$('account-audit-export').before(statsButton);
