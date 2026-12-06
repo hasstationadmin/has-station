@@ -7,7 +7,7 @@ export const reject = (message, status = 400, code = 'PASSKEY_ERROR') => { throw
 
 const hash = value => crypto.createHash('sha256').update(String(value)).digest('hex');
 const random = () => crypto.randomBytes(32).toString('base64url');
-export function createPasskeyStore({ filename, origin, now = Date.now, isPrivileged = () => false, allowInitialEnrollment = () => false }) {
+export function createPasskeyStore({ filename, origin, now = Date.now, isPrivileged = () => false, allowInitialEnrollment = () => false, allowPasswordOnly = () => false }) {
   const rpID = new URL(origin).hostname;
   const db = new Database(filename);
   if (filename !== ':memory:') fs.chmodSync(filename, 0o600);
@@ -85,6 +85,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
       audit(user.uid, 'session_idle_expired');
       return null;
     }
+    if(row?.factor==='password'&&(!allowPasswordOnly(user)||user.authTime<=resetAfter(user.uid)))return null;
     return row || null;
   }
   function recentFactor(user, token) {
@@ -142,7 +143,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
     db, close: () => db.close(),
     validSession: (user, token) => {
       const row = session(user, token);
-      return ['full', 'passwordless'].includes(row?.kind) && ['passkey', 'email'].includes(row.factor);
+      return ['full', 'passwordless'].includes(row?.kind) && (['passkey', 'email'].includes(row.factor) || row.factor==='password'&&allowPasswordOnly(user));
     },
     // True when this sign-in was completed with an emailed code (not a passkey).
     emailSession: (user, token) => { const row = session(user, token); return row?.kind === 'full' && row.factor === 'email'; },
@@ -151,7 +152,7 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
     recordSecurityEvent(uid, action, actor = uid) { audit(uid, action, actor); },
     activity(user, token) {
       const row = session(user, token);
-      if (!row || (!['full','passwordless'].includes(row.kind) || !['passkey', 'email'].includes(row.factor))) reject('Sign in again.', 401, 'PASSKEY_REQUIRED');
+      if (!row || (!['full','passwordless'].includes(row.kind) || !(['passkey', 'email'].includes(row.factor) || row.factor==='password'&&allowPasswordOnly(user)))) reject('Sign in again.', 401, 'PASSKEY_REQUIRED');
       db.prepare('UPDATE passkey_sessions SET last_activity=? WHERE id=?').run(now(), row.id);
       return { expires: row.expires, idleExpires: now() + (isPrivileged(user) ? 15 : 30)*60000 };
     },
@@ -205,10 +206,15 @@ export function createPasskeyStore({ filename, origin, now = Date.now, isPrivile
       })();
     },
     status(user, token) {
-      const row = session(user, token);
+      let row = session(user, token), issued;
+      const passwordOnly=allowPasswordOnly(user);
+      if(passwordOnly&&!row){
+        try{fresh(user);issued=issue(user,'full','password');row=session(user,issued);audit(user.uid,'password_only_login');}
+        catch(error){if(error.code!=='REAUTH_REQUIRED')throw error;}
+      }
       const enrolled = credentials(user.uid).length > 0;
       const authenticator = false;
-      return { enrolled, authenticator, passwordEnrollmentAllowed: passwordEnrollmentAllowed(user), enrollmentApproved: Boolean(db.prepare('SELECT 1 FROM passkey_enrollment_grants WHERE uid=? AND expires>?').get(user.uid,now())) || initialEnrollmentAllowed(user), recentPasskey: Boolean(row?.factor === 'passkey' && row.verified_at + 300000 > now()), credentialIds: credentials(user.uid).map(item => item.id), verified: ['full', 'passwordless'].includes(row?.kind) && ['passkey', 'email'].includes(row.factor), factor: row?.factor || null, emailCodeAvailable: user.provider === 'password' && user.emailVerified === true, recovery: false, needsReauthentication: !row && (user.provider === 'passkey' || !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300), emailVerified: user.emailVerified === true };
+      return { ...(issued?{token:issued}:{}), passwordOnly, enrolled, authenticator, passwordEnrollmentAllowed: passwordEnrollmentAllowed(user), enrollmentApproved: Boolean(db.prepare('SELECT 1 FROM passkey_enrollment_grants WHERE uid=? AND expires>?').get(user.uid,now())) || initialEnrollmentAllowed(user), recentPasskey: Boolean(row?.factor === 'passkey' && row.verified_at + 300000 > now()), credentialIds: credentials(user.uid).map(item => item.id), verified: ['full', 'passwordless'].includes(row?.kind) && (['passkey', 'email'].includes(row.factor) || row.factor==='password'&&allowPasswordOnly(user)), factor: row?.factor || null, emailCodeAvailable: user.provider === 'password' && user.emailVerified === true, recovery: false, needsReauthentication: !row && (user.provider === 'passkey' || !Number.isFinite(user.authTime) || user.authTime <= resetAfter(user.uid) || now()/1000-user.authTime > 300), emailVerified: user.emailVerified === true };
     },
     async loginOptions(flow) {
       const options = await generateAuthenticationOptions({ rpID, userVerification: 'required', timeout: 60000 });

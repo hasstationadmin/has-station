@@ -7,6 +7,9 @@ const DAY=86400000;
 const normal=value=>String(value||'').trim().toLowerCase();
 
 export function createUnverifiedCleanup({db,firebase,removeLogin,sendWarning,sendRemoved,isProtected=()=>false,hasPasskey=()=>false,now=Date.now,intervalMs=30*60000,batch=10,timeZone='America/Los_Angeles',hours=[9,17],warnAfter=12*DAY,removeAfter=14*DAY,noticeGap=2*DAY,log=console}){
+ // An administrator can give an account more time: its 14 days then count from `start` instead of creation.
+ db.exec('CREATE TABLE IF NOT EXISTS account_cleanup_extensions(uid TEXT PRIMARY KEY,email TEXT NOT NULL,start INTEGER NOT NULL,reason TEXT,created_at TEXT NOT NULL)');
+ const extended=uid=>db.prepare('SELECT start FROM account_cleanup_extensions WHERE uid=?').get(uid)?.start||0;
  db.exec(`CREATE TABLE IF NOT EXISTS account_unverified_cleanup(uid TEXT PRIMARY KEY,email TEXT NOT NULL,warn_status TEXT,warn_attempts INTEGER NOT NULL DEFAULT 0,warned_at INTEGER,remove_status TEXT,remove_attempts INTEGER NOT NULL DEFAULT 0,removed_at INTEGER,error TEXT)`);
  const exists=table=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table);
  const workingHours=()=>{const hour=Number(new Intl.DateTimeFormat('en-US',{timeZone,hour:'numeric',hourCycle:'h23'}).format(new Date(now())));return hour>=hours[0]&&hour<hours[1];};
@@ -63,7 +66,7 @@ export function createUnverifiedCleanup({db,firebase,removeLogin,sendWarning,sen
    for(const user of await users(managedUids())){
     if(work>=batch)break;
     if(!eligible(user))continue;
-    const created=Date.parse(user.metadata.creationTime),age=t-created,row=state(user.uid);
+    const created=Math.max(Date.parse(user.metadata.creationTime),extended(user.uid)),age=t-created,row=state(user.uid);
     if(age<warnAfter)continue;
     if(row?.warn_status!=='sent'){
      if(!ready(row?.warn_status,row?.warn_attempts,row?.warned_at))continue;

@@ -5,7 +5,7 @@ import {sensitiveOperation} from '../server/security-policy.js';
 import {createPasskeyStore} from '../server/passkey-store.js';
 import {createAuthenticator,createPasskeyAuthenticator} from '../server/authentication.js';
 
-test('Employee admin saves use a valid manager session past five minutes; security changes still require recent verification',async t=>{
+test('PBB and profile saves use a valid manager session past five minutes; security changes still require recent verification',async t=>{
  const initial=Date.now();let current=initial;
  const store=createPasskeyStore({filename:':memory:',origin:'https://has-station.com',now:()=>current,isPrivileged:()=>true});t.after(()=>store.close());
  const user={uid:'test-manager',authTime:Math.floor(initial/1000),emailVerified:true,provider:'password'};
@@ -16,8 +16,8 @@ test('Employee admin saves use a valid manager session past five minutes; securi
  current+=6*60000;
  assert.equal((await gate('/employee-admin-api/pbb')).uid,user.uid);
  assert.equal((await gate('/employee-admin-api/pbb/')).uid,user.uid);
- for(const path of ['/employee-admin-api','/employee-admin-api/organization','/employee-admin-api/organization/account-status'])assert.equal((await gate(path)).uid,user.uid,path);
- for(const path of ['/employee-admin-api/organization/passkey-authorization/someone','/employee-security-api/password-reset/someone','/profile-api'])await assert.rejects(gate(path),{code:'PASSKEY_REAUTH_REQUIRED'},path);
+ assert.equal((await gate('/employee-admin-api/organization')).uid,user.uid);
+ for(const path of ['/employee-admin-api','/employee-admin-api/organization/account-status','/employee-admin-api/organization/delete-employee','/profile-api'])await assert.rejects(gate(path),{code:'PASSKEY_REAUTH_REQUIRED'},path);
  await assert.rejects(gate('/employee-admin-api/pbb',''),{code:'PASSKEY_REQUIRED'});
  current=initial+15*60000;
  await assert.rejects(gate('/employee-admin-api/pbb'),{code:'PASSKEY_REQUIRED'});

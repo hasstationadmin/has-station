@@ -40,6 +40,12 @@ export function createCleanupMailers({firebase,origin='https://has-station.com',
   async sendWarning(email,{name,removeOn}){
    const user=await firebase.getUserByEmail(email);
    if(user.disabled||user.emailVerified)throw Error('Account no longer needs a warning');
+   const codes=require('../migration-runtime/has/server/accountSetupCode.js');
+   if(codes.usesSetupCode(user.email)){
+    const when=day(removeOn),warning=renderWarning({name,link:'',removeOn,origin});
+    const {text,html}=codes.codeEmail({email:user.email,name,accountCreated:user.metadata?.creationTime,title:'Verify your account to keep it',category:'HAS-STATION / ACCOUNT SETUP',intro:'Your account will be removed on '+when+' if it is not set up.',lead:'Your HAS-Station account was created for you, but it has not been set up yet. If it is not set up by '+when+', the login account will be removed automatically.',footer:'This reminder was sent automatically by HAS-STATION because your account has not been verified.'});
+    return deliver(getClient,{to:user.email,subject:warning.subject,text,html});
+   }
    const setup=await firebase.generatePasswordResetLink(user.email,{url:origin+'/has-login.html'});
    const verify=await firebase.generateEmailVerificationLink(user.email,{url:origin+'/verify-email.html'});
    const link=require('../migration-runtime/has/server/accountSetupLink').accountSetupLink(verify,setup,origin);
