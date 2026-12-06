@@ -13,7 +13,7 @@ test('Senior Supervisor retains its title and shares Business Manager defaults a
 });
 test('Senior Supervisors manage lower employees and delete only within their main-account scope',()=>{
  const senior={id:'senior',name:'Senior',position:'Senior Supervisor',station:'SFO',account:'FJ'},supervisor={id:'sup',name:'Supervisor',position:'Supervisor',station:'SFO',account:'FJ',reportsTo:'senior'},agent={id:'agent',name:'Agent',position:'Agent',station:'SFO',account:'FJ',reportsTo:'team:SFO:FJ:Supervisor'},other={...agent,id:'other',account:'CZ'},rows=[senior,supervisor,agent,other],access={mode:'business-manager',employeeId:'senior',station:'SFO',account:'FJ',editablePositions:['Supervisor','Lead','Agent']};
- assert(model.canEdit(agent,access,rows));assert(model.canDelete(agent,access,rows));assert(!model.canDelete(other,access,rows));assert(!model.canDelete(senior,access,rows));assert(!model.canDelete(agent,{...access,readOnly:true},rows));assert(!model.canDelete(agent,{...access,employeeId:'sup'},rows));assert.equal(model.applyDefaultReporting([senior,{...supervisor,reportsTo:''}])[1].reportsTo,'senior');
+ assert(model.canEdit(agent,access,rows));assert(model.canDelete(agent,access,rows));assert(!model.canDelete(other,access,rows));assert(!model.canDelete(senior,access,rows));assert(!model.canDelete(agent,{...access,readOnly:true},rows));assert(!model.canDelete(agent,{...access,employeeId:'sup'},rows));assert.equal(model.applyDefaultReporting([senior,{...supervisor,reportsTo:''}])[1].reportsTo,'team:SFO:FJ:Senior Supervisor');
 });
 
 test('Senior Supervisor can view and edit lower profiles through the real Account API but not other accounts',async t=>{

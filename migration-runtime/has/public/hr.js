@@ -44,9 +44,9 @@
   }
   function groupedRows(rows){
     const groups=new Map();
-    for(const row of rows.filter(r=>['Supervisor','Duty Manager'].includes(employeePositions.normalize(r.position))&&!r.unassigned)){
+    for(const row of rows.filter(r=>['Supervisor','Senior Supervisor','Duty Manager'].includes(employeePositions.normalize(r.position))&&!r.unassigned)){
       const position=employeePositions.normalize(row.position);
-      const id=position==='Supervisor'?model.supervisorGroup(row):'chart-duty-team:'+JSON.stringify([row.station,row.account,row.reportsTo||'']);
+      const id=position==='Supervisor'?model.supervisorGroup(row):position==='Duty Manager'?'chart-duty-team:'+JSON.stringify([row.station,row.account,row.reportsTo||'']):'chart-senior-team:'+JSON.stringify([row.station,row.account,row.reportsTo||'']);
       if(!groups.has(id))groups.set(id,[]);groups.get(id).push(row);
     }
     const memberIds=new Map([...groups].flatMap(([id,members])=>members.map(member=>[member.id,id])));
