@@ -85,3 +85,8 @@
 .audit-stats-scope button{min-height:36px;padding:8px 14px;border:1px solid #cbdff8;border-radius:12px;background:#f8fbff;color:#205e9c;font:inherit;font-size:12px;cursor:pointer}
 .audit-bar-row.is-link,.audit-station-sheet tr.is-link{cursor:pointer}.audit-bar-row.is-link:focus-visible,.audit-station-sheet tr.is-link:focus-visible{outline:2px solid #347de1;outline-offset:2px}
 .audit-station-sheet tr.is-link th span{color:#7895b9;margin-left:4px}
+
+/* Selected station and its account breakdown below. */
+.audit-bar-row.is-selected{background:#347de11a;box-shadow:inset 3px 0 0 #347de1}
+.audit-stats-detail{display:grid;gap:12px;padding-top:6px;border-top:1px solid #d6e3f3}
+.audit-stats-detail .audit-stats-scope button{margin-left:auto}
