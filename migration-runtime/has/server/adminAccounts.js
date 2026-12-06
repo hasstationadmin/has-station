@@ -1,8 +1,9 @@
 const owners=require('./serverOwners'),groups=require('../public/employee-account-groups');
 const normal=v=>String(v||'').trim().toLowerCase();
 const iso=value=>value?new Date(value).toISOString():null;
-function createAdminAccountDirectory({employees,passkeys,directory=require('./firebaseDirectory').createFirebaseDirectory(),now=()=>Date.now()}){
- const db=employees.db,security=passkeys.db;
+function createAdminAccountDirectory({employees,passkeys,pbbDb=null,directory=require('./firebaseDirectory').createFirebaseDirectory(),now=()=>Date.now()}){
+ // PBB history lives in the PBB database (pbb.db), not the employee database (EP.DB).
+ const db=employees.db,security=passkeys.db,pbbHistoryDb=pbbDb||db;
  const table=name=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name);
  const rows=name=>table(name)?db.prepare('SELECT * FROM '+name).all():[];
  db.exec('CREATE TABLE IF NOT EXISTS admin_directory_snapshot(id INTEGER PRIMARY KEY CHECK(id=1),data TEXT NOT NULL,synced_at INTEGER)');
@@ -40,7 +41,7 @@ function createAdminAccountDirectory({employees,passkeys,directory=require('./fi
   const keys=new Map(security.prepare('SELECT uid,COUNT(*) count,MIN(created) created,MAX(last_used) lastUsed FROM passkey_credentials GROUP BY uid').all().map(row=>[row.uid,row]));
   const logins=new Map(security.prepare("SELECT uid,MAX(at) at FROM passkey_audit WHERE action IN ('passkey_registered','passkey_login','passkey_verified','totp_verified','recovery_code_used','recovery_completed') GROUP BY uid").all().map(row=>[row.uid,row.at]));
   // PBB checklist participation (Driver or Spotter part), keyed by the current employee id after merges.
-  const pbb=new Map();if(table('employee_pbb_history'))for(const row of db.prepare('SELECT employee_id id,COUNT(*) count,MAX(at) last FROM employee_pbb_history GROUP BY employee_id').all()){const id=employees.resolveId?.(row.id)||row.id,current=pbb.get(id);pbb.set(id,{count:(current?.count||0)+row.count,last:current?.last&&current.last>row.last?current.last:row.last});}
+  const pbb=new Map();if(pbbHistoryDb.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='employee_pbb_history'").get())for(const row of pbbHistoryDb.prepare('SELECT employee_id id,COUNT(*) count,MAX(at) last FROM employee_pbb_history GROUP BY employee_id').all()){const id=employees.resolveId?.(row.id)||row.id,current=pbb.get(id);pbb.set(id,{count:(current?.count||0)+row.count,last:current?.last&&current.last>row.last?current.last:row.last});}
   return {people,links,requests,operations,keys,logins,avatars,pbb};
  }
  function entry(user,c){const link=c.links.find(l=>l.uid===user.uid),id=link&&(employees.resolveId?.(link.employee_id)||link.employee_id),matches=c.people.filter(e=>[e.loginId,e.email,e.companyEmail,e.username].some(v=>normal(v)&&normal(v)===normal(user.email))),person=id?c.people.find(e=>e.id===id):matches.length===1?matches[0]:null,records=c.operations.filter(o=>o.uid===user.uid),latest=records.at(-1),key=c.keys.get(user.uid),lastHasLogin=c.logins.get(user.uid)||key?.lastUsed;

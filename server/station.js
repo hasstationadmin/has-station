@@ -243,7 +243,7 @@ require('./has/server/expenseReports').registerExpenseReports(app, options);
 require('./has/server/terrificReports').registerTerrificReports(app, options);
 require('./has/server/employees').registerEmployees(app, { ...options, store: employees, deleteLoginCredentials: (uid,actor) => passkeys.deleteAccount(uid,actor) });
 require('./has/server/employeeDirectory').registerEmployeeDirectory(app, options);
-require('./has/server/adminAccounts').registerAdminAccounts(app,{...options,passkeys});
+require('./has/server/adminAccounts').registerAdminAccounts(app,{...options,passkeys,pbbDb});
 const accountRecreation=registerAdminAccountRecreation(app,{store:recoveryStore,employees,passkeys,firebase,authenticate,readToken:passkeyToken,flush:recoveryWorker.flush,profiles});
 require('./has/server/employeePasskeyAdmin').registerEmployeePasskeyAdmin(app,{getRecreation:accountRecreation.getStatus,employees,passkeys,directory:require('./has/server/firebaseDirectory').createFirebaseDirectory(),authenticate,readToken:passkeyToken,profiles,sendPasswordReset});
 const pbbService=require('./has/server/hasPbb').registerHasPbb(app, { ...options, client:createPbbDiscordClient(), syncFlightTime: reports.syncFlightTime, resolvePdfTime: reports.resolvePdfTime, store: { db: pbbDb, now: () => new Date() } }); closers.push(pbbService);

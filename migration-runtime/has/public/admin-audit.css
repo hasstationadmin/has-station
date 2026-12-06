@@ -66,3 +66,16 @@
 .audit-station-sheet tbody tr:hover{background:#e6f0ff}.audit-station-sheet td small{color:#7895b9}
 @media(max-width:1100px){.audit-chart-grid{grid-template-columns:1fr}}
 @media(max-width:900px){.audit-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* HTML station bars (animated by dashboard-charge.js) and loading state. */
+.audit-bars{display:grid;gap:10px}
+.audit-bar-row{display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;gap:10px;border-radius:6px}.audit-bar-row:hover{background:#347de10f}
+.audit-bar-name{text-align:right;font-size:11px;font-weight:600;color:#234f7e;overflow-wrap:anywhere}
+.audit-bar-lane{display:flex;align-items:center;gap:8px;min-width:0}
+.audit-bar-track{display:block;flex:none;min-width:3px;max-width:calc(100% - 96px);height:16px;border-radius:3px;background:#d3dfee;overflow:hidden}
+.audit-bar-track>b{display:block;height:100%;width:0;border-radius:3px}
+.audit-bar-value{flex:none;font-size:11px;color:#375f8c;font-variant-numeric:tabular-nums;white-space:nowrap}
+.audit-stats-loading{display:flex;align-items:center;justify-content:center;gap:12px;min-height:240px;border-radius:18px;background:#ffffffb3;color:#7895b9;font-size:13px}
+.audit-spinner{width:22px;height:22px;border:3px solid #d3dfee;border-top-color:var(--series-1);border-radius:50%;animation:audit-spin 1s linear infinite}
+@keyframes audit-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.audit-spinner{animation-duration:3s}}
