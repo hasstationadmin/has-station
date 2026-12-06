@@ -87,14 +87,17 @@
 .audit-station-sheet tr.is-link th span{color:#7895b9;margin-left:4px}
 
 /* Selected station and its account breakdown below. */
-.audit-bar-row.is-selected{background:#347de11a;box-shadow:inset 3px 0 0 #347de1}
+.audit-bar-row.is-selected{background:#347de11f}.audit-bar-row.is-selected .audit-bar-name{color:#1d5fa3;font-weight:800}
 .audit-stats-detail{display:grid;gap:14px;padding:18px 20px 20px;border:1px solid #cfe0f6;border-left:5px solid #347de1;border-radius:20px;background:linear-gradient(180deg,#e4effd,#edf4fe)}
 .audit-stats-detail .audit-stats-scope button{margin-left:auto}
 
 /* Station section: visually distinct from the all-stations view above. */
 .audit-stats-detail>.audit-stats-scope strong{font-size:16px}
-.audit-station-badge{display:inline-flex;align-items:center;padding:5px 12px;border-radius:999px;background:#1d5fa3;color:#fff;font-size:14px;font-weight:700;letter-spacing:.5px}
+.audit-stats-scope>.audit-station-badge{display:inline-flex;align-items:center;padding:5px 12px;border-radius:999px;background:#1d5fa3;color:#fff;font-size:14px;font-weight:700;letter-spacing:.5px}
 .audit-stats-detail .audit-stat-grid{gap:10px}
 .audit-stats-detail .audit-stat-card{padding:12px 16px;border-color:#d8e6f8;border-radius:14px;background:#fff;box-shadow:none}
 .audit-stats-detail .audit-stat-card strong{font-size:22px}.audit-stats-detail .audit-stat-card span{font-size:13px}
 .audit-stats-detail .audit-chart-card{background:#fff;box-shadow:none;border-color:#d8e6f8}
+
+.audit-stats-main{display:grid;gap:16px}
+.audit-stats-detail[hidden]{display:none!important}
