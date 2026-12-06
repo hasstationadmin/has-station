@@ -21,14 +21,14 @@
  }
  const ownRows=()=>{const query=$('account-audit-search').value.trim().toLowerCase(),station=$('account-audit-station').value,account=$('account-audit-account').value;return rows.filter(row=>scopes(row).some(scope=>(!station||scope.station===station)&&(!account||scope.account===account))&&(!query||[row.name,row.email,row.position,row.station,row.account,row.requestedBy].some(text=>String(text||'').toLowerCase().includes(query)))).sort((a,b)=>{const x=value(a,sortKey),y=value(b,sortKey);return sortDirection*(typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y)));});};
  // Statistics view (opened from the "Statistics" button): cards, three per-station charts and a table, for all stations.
- // Independent of the table filters. A user assigned to several stations counts in each station.
+ // Independent of the table filters. Active = registered (verified HAS sign-in + verified email) and signed in within 30 days. A user assigned to several stations counts in each station.
  const ACTIVE_DAYS=30;let statsMode=false,replayCharge=false;
  const lastSeen=row=>Math.max(Date.parse(row.lastHasLogin)||0,Date.parse(row.lastFirebaseSignIn)||0);
- const stat={total:row=>!row.missingAccount,verified:row=>!row.missingAccount&&!!row.lastHasLogin&&row.emailVerified,active:row=>!row.missingAccount&&!row.disabled&&lastSeen(row)>=Date.now()-ACTIVE_DAYS*864e5,pbb:row=>!row.missingAccount&&row.pbbChecklistCount>0};
+ const stat={total:row=>!row.missingAccount,verified:row=>!row.missingAccount&&!!row.lastHasLogin&&row.emailVerified,active:row=>stat.verified(row)&&!row.disabled&&lastSeen(row)>=Date.now()-ACTIVE_DAYS*864e5,pbb:row=>!row.missingAccount&&row.pbbChecklistCount>0};
  // [key, chart title, chart subtitle, done label, not-done label, card label, card hint, color slot]
  const metrics=[
   ['verified','Register','Total users per station, split by completed first verified HAS sign-in and verified email','Completed','Not yet','Register','Completed first sign-in and email verification',1],
-  ['active','Active users','Total users per station, split by sign-in within the last '+ACTIVE_DAYS+' days','Active','Not active','Active users','Signed in at least once within '+ACTIVE_DAYS+' days',2],
+  ['active','Active users','Total users per station, split by registered users who signed in within the last '+ACTIVE_DAYS+' days','Active','Not active','Active users','Registered and signed in within '+ACTIVE_DAYS+' days',2],
   ['pbb','PBB checklist','Total users per station, split by at least one PBB checklist as Driver or Spotter','Completed ≥1','None yet','Completed PBB checklist','At least once · Driver or Spotter',3]];
  const statsButton=document.createElement('button');statsButton.type='button';statsButton.id='account-audit-stats';statsButton.setAttribute('aria-pressed','false');statsButton.textContent='Statistics';$('account-audit-export').before(statsButton);
  const statsRoot=document.createElement('section');statsRoot.className='audit-stats';statsRoot.hidden=true;statsRoot.setAttribute('aria-label','Login account statistics');panel.querySelector('.audit-heading').after(statsRoot);
