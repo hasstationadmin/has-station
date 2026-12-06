@@ -118,11 +118,12 @@
    number.dataset.chargeNumber=value;number.dataset.chargeKey='qa-count-'+index;
   });
   fitChart(d);
-  window.chargeDashboard?.(results);
+  // Replay the charge animation when the user changes what is shown; the 30-second auto refresh keeps values still.
+  window.chargeDashboard?.(results,{replay:replayCharge});replayCharge=false;
   window.dispatchEvent(new CustomEvent('has-pbb-dashboard-ready'));
   $('has-status').textContent='Updated '+new Date().toLocaleTimeString('en-US')+' · Refreshes every 30 seconds';
  }catch(e){if(version!==requestVersion)return;if(e.status===403){$('dashboard-results').replaceChildren();$('dashboard-panel').hidden=true;dashboardRecords=[];chartObserver?.disconnect();}$('has-status').textContent=e.message;}}
- let coverageFilter='all';
+ let coverageFilter='all',replayCharge=false;
  function applyCoverageFilter(){
   for(const button of document.querySelectorAll('[data-coverage-filter]'))button.setAttribute('aria-pressed',String(button.dataset.coverageFilter===coverageFilter));
   for(const card of document.querySelectorAll('[data-qa-scope]'))card.hidden=coverageFilter!=='all'&&(card.dataset.covered==='true')!==(coverageFilter==='covered');
@@ -131,7 +132,7 @@
   if(!event.target.matches('[data-qa-station]'))return;
   $('dashboard-station').value=event.target.value;
   $('dashboard-account').value='ALL';
-  coverageFilter='all';
+  coverageFilter='all';replayCharge=true;
   await load();
   $('dashboard-results').querySelector('[data-qa-station], [data-qa-scope]')?.focus();
  });
@@ -143,7 +144,7 @@
    const station=$('dashboard-station'),account=$('dashboard-account');
    if(back){if(account.value!=='ALL')account.value='ALL';else station.value='ALL';}
    else if(station.value==='ALL')station.value=scope.dataset.qaScope;else account.value=scope.dataset.qaScope;
-   coverageFilter='all';await load();$('dashboard-results').querySelector('[data-qa-station], [data-qa-back], [data-qa-scope]')?.focus();return;
+   coverageFilter='all';replayCharge=true;await load();$('dashboard-results').querySelector('[data-qa-station], [data-qa-back], [data-qa-scope]')?.focus();return;
   }
   const button=event.target.closest('[data-download-pdf]');if(!button)return;const record=dashboardRecords.find(r=>r.id===button.dataset.downloadPdf);if(!record)return;button.disabled=true;
   try{const response=await fetch(resolveApiBase()+'/has-pbb-api/dashboard/records/'+encodeURIComponent(button.dataset.downloadPdf)+'/pdf'+(qa?'?qa=1':''),{headers:await authHeaders(),cache:'no-store'});
@@ -155,6 +156,6 @@
  async function refreshScheduleTotals(){const filters=Object.fromEntries(['station','account','start','end'].map(key=>[key,$('dashboard-'+key).value]));await load(true);for(const [key,value] of Object.entries(filters))if(key==='start'||key==='end'||[...$('dashboard-'+key).options].some(option=>option.value===value))$('dashboard-'+key).value=value;await load();}
  window.addEventListener('storage',event=>{if(event.key==='has-pbb-schedule-revision'&&!$('dashboard-panel').hidden)refreshScheduleTotals();});
  window.addEventListener('focus',()=>{if(!$('dashboard-panel').hidden)load();});
- $('dashboard-form').onsubmit=e=>{e.preventDefault();load();};$('dashboard-station').onchange=$('dashboard-account').onchange=()=>load();
+ $('dashboard-form').onsubmit=e=>{e.preventDefault();replayCharge=true;load();};$('dashboard-station').onchange=$('dashboard-account').onchange=()=>{replayCharge=true;load();};
  requireServiceLogin(async()=>{await load(true);timer=setInterval(()=>load($('dashboard-panel').hidden),30000);});window.addEventListener('pagehide',()=>{clearInterval(timer);chartObserver?.disconnect();});
 })();
