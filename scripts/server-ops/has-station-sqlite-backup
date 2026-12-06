@@ -16,6 +16,11 @@ try:
   if dst.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise RuntimeError('Backup integrity check failed')
   dst.close()
  shutil.copytree('/etc/has-station',stage/'private-configuration')
+ # Run with sudo, the copy would be root's and the timer (User=ubuntu) could never prune it.
+ if os.geteuid()==0:
+  owner=base.stat()
+  for root,dirs,files in os.walk(stage):
+   for name in [root,*[os.path.join(root,n) for n in dirs+files]]:os.chown(name,owner.st_uid,owner.st_gid)
  stage.rename(base/stamp)
 except Exception:
  shutil.rmtree(stage);raise

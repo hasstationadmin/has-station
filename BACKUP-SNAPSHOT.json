@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261206T054040700352Z",
+  "capturedAtUTC": "20261206T055101107488Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -781,7 +781,7 @@
     "scripts/server-ops/has-station-offsite-backup.service": "a2a5d48a34629b38a37723040d68e4c9a4f59e97d76c1a0e152d7dacd2dff907",
     "scripts/server-ops/has-station-offsite-backup.timer": "6f00069f003421b60049efb7adf9cdab73039f85e0de7695193e13217c6b40cc",
     "scripts/server-ops/has-station-offsite-pack": "2e5a1a67deadf8473caaeef46fc254dd578b9f9eb32cb5b6c34b6fc190605bce",
-    "scripts/server-ops/has-station-sqlite-backup": "f3db314f516d351ae12d15ad1b8805dab39d76e0fa60e5e7c94d773238e49b28",
+    "scripts/server-ops/has-station-sqlite-backup": "433fc29882ab87246211f786cb299af95322725615f33ce9267458374836eea0",
     "scripts/server-ops/offsite-upload.cjs": "491a26585cbb3106ffe9930aaa39a271e45f4651f5ad38ee2f9e4f35188b1a3a",
     "scripts/server-test.sh": "056b5d6d7a99a3c914ed59e440fd50cf414c91b14758abe3332c0ed89918c9d3",
     "scripts/set-login-password.mjs": "9f4589839ec927be137295896ca949141a75b5be41d3ab395a7603f80ecda6ae",
