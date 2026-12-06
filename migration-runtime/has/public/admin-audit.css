@@ -44,3 +44,25 @@
 .audit-copy-button:hover{border-color:#cbdff8;background:#fff;color:#205e9c}.audit-copy-button:focus-visible{outline:2px solid #347de1;outline-offset:2px}
 .audit-sheet .audit-expand{flex:none;padding:4px 2px}.audit-copy-fallback{position:fixed;top:0;left:-9999px}
 @media(pointer:coarse){.audit-copy-button{width:36px;height:36px}}
+
+/* Statistics view (Statistics button). Series colors: validated categorical slots 1-3. */
+.audit-stats{--series-1:#257de0;--series-2:#00b894;--series-3:#f47230;display:grid;gap:16px;margin:0 0 16px}.audit-stats[hidden],.audit-toolbar[hidden],.audit-sheet[hidden]{display:none!important}
+.audit-heading-actions #account-audit-stats.is-active{border-color:#347de1;background:#eaf3ff;color:#1d5fa3}
+.audit-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.audit-stat-card,.audit-chart-card{border:1px solid #fff;border-radius:18px;background:#ffffffb3;box-shadow:0 8px 24px #4878a80f;color:#375f8c}
+.audit-stat-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:18px 20px}
+.audit-stat-card strong{font-size:30px;line-height:1.1;color:#1d5fa3}.audit-stat-card span{font-size:14px;color:#234f7e}.audit-stat-card small{font-size:11px;color:#7895b9}
+.audit-meter{display:block;width:100%;height:6px;margin-top:8px;border-radius:3px;background:#e3edf9;overflow:hidden}.audit-meter b{display:block;height:100%;border-radius:3px}
+.audit-chart-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.audit-chart-card{padding:16px 18px;min-width:0}.audit-chart-card header h2{margin:0;font-size:15px;color:#234f7e}.audit-chart-card header p{margin:3px 0 10px;font-size:11px;color:#7895b9}
+.audit-legend{display:flex;gap:16px;flex-wrap:wrap;margin:0 0 8px;font-size:11px;color:#375f8c}.audit-legend i{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px;vertical-align:-1px}
+.audit-stats .s1{fill:var(--series-1);background:var(--series-1)}.audit-stats .s2{fill:var(--series-2);background:var(--series-2)}.audit-stats .s3{fill:var(--series-3);background:var(--series-3)}.audit-stats .rest{fill:#d3dfee;background:#d3dfee}.audit-chart .value{fill:#375f8c;font-size:11px;font-variant-numeric:tabular-nums}
+.audit-chart{display:block;width:100%;height:auto;overflow:visible}.audit-chart .grid{stroke:#e0eaf7;stroke-width:1}.audit-chart .tick{fill:#7895b9;font-size:10px}.audit-chart .name{fill:#234f7e;font-size:11px;font-weight:600}.audit-chart .hit{fill:transparent}.audit-chart .hit:hover{fill:#347de10f}
+.audit-chart-tip{position:fixed;z-index:1000;max-width:280px;padding:6px 10px;border-radius:8px;background:#173f70;color:#fff;font-size:12px;line-height:1.4;pointer-events:none;box-shadow:0 6px 18px #173f7033}.audit-chart-tip[hidden]{display:none}
+.audit-station-sheet{max-height:360px;overflow:auto;border-radius:12px}
+.audit-station-sheet table{width:100%;border-collapse:separate;border-spacing:0;font-size:12px;color:#375f8c}
+.audit-station-sheet th,.audit-station-sheet td{padding:8px 12px;border-bottom:1px solid #e0eaf7;text-align:left;white-space:nowrap}
+.audit-station-sheet thead th{position:sticky;top:0;background:#e5f0ff;color:#315b88;font-weight:600}
+.audit-station-sheet tbody tr:hover{background:#e6f0ff}.audit-station-sheet td small{color:#7895b9}
+@media(max-width:1100px){.audit-chart-grid{grid-template-columns:1fr}}
+@media(max-width:900px){.audit-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

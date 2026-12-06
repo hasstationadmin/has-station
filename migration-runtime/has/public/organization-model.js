@@ -3,7 +3,14 @@
   const stationTitles=positions.groups[0].positions;
   const normalize=positions.normalize;
   const rank=title=>stationTitles.indexOf(normalize(title));
-  const supervisorGroup=row=>'team:'+row.station+':'+row.account+':Supervisor';
+  // A team is everyone with one title in one account. Agents and Leads report to the Supervisor
+  // team; Supervisors report to the Duty Manager team.
+  const teamTitles=['Supervisor','Duty Manager'];
+  const teamKey=(scope,title)=>'team:'+scope.station+':'+scope.account+':'+title;
+  const teamTitleFor=row=>['Agent','Lead'].includes(normalize(row?.position))?'Supervisor':normalize(row?.position)==='Supervisor'?'Duty Manager':'';
+  const reportingTeam=row=>teamTitleFor(row)?teamKey(row,teamTitleFor(row)):'';
+  const memberTeam=row=>teamTitles.includes(normalize(row?.position))?teamKey(row,normalize(row.position)):'';
+  const supervisorGroup=row=>teamKey(row,'Supervisor');
   const isGroup=id=>typeof id==='string'&&id.startsWith('team:');
   const sameScope=(a,b)=>String(a?.station||'').toUpperCase()===String(b?.station||'').toUpperCase()&&String(a?.account||'').toUpperCase()===String(b?.account||'').toUpperCase();
   const membershipIndex=(row,scope)=>row.stationOnly&&(row.workspaceStations||[row.station]).includes(scope?.station)?0:[row,...(row.additionalAccounts||[])].findIndex(value=>sameScope(value,scope));
@@ -11,14 +18,14 @@
     if(!scope)return row;const slot=membershipIndex(row,scope);
     if(row.stationOnly&&slot===0)return {...row,mainScope:{station:row.station,account:row.account},station:scope.station,account:''};
     if(slot<=0)return row;
-    const saved=(row.membershipReporting||[]).find(value=>sameScope(value,scope)),supervisors=rows.filter(person=>normalize(person.position)==='Supervisor'&&membershipIndex(person,scope)>=0&&!(sameScope(person,scope)?person.unassigned:(person.membershipReporting||[]).find(value=>sameScope(value,scope))?.unassigned));
-    return {...row,mainScope:{station:row.station,account:row.account},station:scope.station,account:scope.account,membershipSlot:slot,reportsTo:saved?.reportsTo??(['Agent','Lead'].includes(normalize(row.position))&&supervisors.length?supervisorGroup(scope):''),unassigned:saved?.unassigned??false,isInserted:false};
+    const saved=(row.membershipReporting||[]).find(value=>sameScope(value,scope)),teamTitle=teamTitleFor(row),supervisors=rows.filter(person=>teamTitle&&normalize(person.position)===teamTitle&&membershipIndex(person,scope)>=0&&!(sameScope(person,scope)?person.unassigned:(person.membershipReporting||[]).find(value=>sameScope(value,scope))?.unassigned));
+    return {...row,mainScope:{station:row.station,account:row.account},station:scope.station,account:scope.account,membershipSlot:slot,reportsTo:saved?.reportsTo??(supervisors.length?teamKey(scope,teamTitle):''),unassigned:saved?.unassigned??false,isInserted:false};
   }
   const forWorkspace=(rows,scope)=>applyDefaultReporting(rows.map(row=>membershipView(row,rows,scope)));
   function applyDefaultReporting(rows){
     const agents=rows.map(row=>{
-      if(row.reportsTo||row.unassigned||!['Agent','Lead'].includes(normalize(row.position)))return row;
-      try{validateLine(row,supervisorGroup(row),rows);return {...row,reportsTo:supervisorGroup(row)};}catch{return row;}
+      if(row.reportsTo||row.unassigned||!reportingTeam(row))return row;
+      try{validateLine(row,reportingTeam(row),rows);return {...row,reportsTo:reportingTeam(row)};}catch{return row;}
     });
     const defaults=agents.map(row=>{
       if(row.reportsTo||row.unassigned||normalize(row.position)!=='Supervisor')return row;
@@ -35,10 +42,10 @@
     const matches=sameAccount.length?sameAccount:managers;
     return matches.length===1?{...row,reportsTo:matches[0].id}:row;
   });}
-  function reportingManagers(row,rows){return isGroup(row.reportsTo)?rows.filter(manager=>!manager.unassigned&&!manager.accountDisabled&&normalize(manager.position)==='Supervisor'&&supervisorGroup(manager)===row.reportsTo):rows.filter(manager=>manager.id===row.reportsTo);}
+  function reportingManagers(row,rows){return isGroup(row.reportsTo)?rows.filter(manager=>!manager.unassigned&&!manager.accountDisabled&&memberTeam(manager)===row.reportsTo):rows.filter(manager=>manager.id===row.reportsTo);}
   function descendants(id,rows){
     const children=new Map(),teams=new Map();
-    for(const row of rows)if(!row.unassigned&&!row.accountDisabled&&normalize(row.position)==='Supervisor'){const key=supervisorGroup(row);if(!teams.has(key))teams.set(key,[]);teams.get(key).push(row.id);}
+    for(const row of rows)if(!row.unassigned&&!row.accountDisabled&&memberTeam(row)){const key=memberTeam(row);if(!teams.has(key))teams.set(key,[]);teams.get(key).push(row.id);}
     for(const row of rows){const managers=isGroup(row.reportsTo)?teams.get(row.reportsTo)||[]:[row.reportsTo];for(const manager of managers){if(!manager)continue;if(!children.has(manager))children.set(manager,[]);children.get(manager).push(row.id);}}
     const found=new Set(),queue=[id];for(let i=0;i<queue.length;i++)for(const child of children.get(queue[i])||[])if(child!==id&&!found.has(child)){found.add(child);queue.push(child);}return found;
   }
@@ -65,8 +72,8 @@
   function validateLine(row,managerId,rows){
     if(!managerId)return '';
     if(isGroup(managerId)){
-      if(managerId!==supervisorGroup(row)||!['Lead','Agent'].includes(normalize(row.position)))throw Error('Choose the Supervisor team in this employee’s account.');
-      const managers=reportingManagers({...row,reportsTo:managerId},rows).filter(manager=>!manager.accountDisabled);if(!managers.length)throw Error('Add a Supervisor to this account first.');
+      if(!reportingTeam(row)||managerId!==reportingTeam(row))throw Error(reportingTeam(row)?'Choose the '+teamTitleFor(row)+' team in this employee’s account.':'Only Agents, Leads and Supervisors can report to a team.');
+      const managers=reportingManagers({...row,reportsTo:managerId},rows).filter(manager=>!manager.accountDisabled);if(!managers.length)throw Error('Add a '+teamTitleFor(row)+' to this account first.');
       if(managers.some(manager=>manager.id===row.id||descendants(row.id,rows).has(manager.id)))throw Error('A reporting line cannot create a cycle.');
       return managerId;
     }
@@ -76,11 +83,11 @@
     return managerId;
   }
   function managersFor(row,access,rows){const managers=rows.filter(manager=>{if(manager.accountDisabled)return false;if(access.mode!=='admin'&&(!sameScope(row,manager)||manager.id!==access.employeeId&&!canEdit(manager,access,rows)))return false;try{validateLine(row,manager.id,rows);return true;}catch{return false;}});
-    if(['Agent','Lead'].includes(normalize(row.position))){const id=supervisorGroup(row);try{validateLine(row,id,rows);const members=reportingManagers({...row,reportsTo:id},rows);if(access.mode==='admin'||members.some(manager=>manager.id===access.employeeId||canEdit(manager,access,rows)))managers.unshift({id,name:'All Supervisors · '+members.map(member=>member.name).join(', '),position:'Supervisor team',station:row.station,account:row.account});}catch{}}
+    if(reportingTeam(row)){const id=reportingTeam(row),title=teamTitleFor(row);try{validateLine(row,id,rows);const members=reportingManagers({...row,reportsTo:id},rows);if(access.mode==='admin'||members.some(manager=>manager.id===access.employeeId||canEdit(manager,access,rows)))managers.unshift({id,name:'All '+title+'s · '+members.map(member=>member.name).join(', '),position:title+' team',station:row.station,account:row.account});}catch{}}
     return managers;
   }
   function insertionPlan(targetId,position,name,access,rows){
-    const targets=isGroup(targetId)?rows.filter(row=>normalize(row.position)==='Supervisor'&&supervisorGroup(row)===targetId):rows.filter(row=>row.id===targetId);
+    const targets=isGroup(targetId)?rows.filter(row=>memberTeam(row)===targetId):rows.filter(row=>row.id===targetId);
     if(!targets.length||targets.some(row=>!canEdit(row,access,rows)))throw Error('Choose people below you in your reporting line.');
     const first=targets[0];if(targets.some(row=>row.reportsTo!==first.reportsTo))throw Error('This team has different managers. Align its reporting line before inserting a level.');
     if(first.station!=='HQ'&&first.account!=='HQ'&&rank(position)<0)throw Error('Choose a station operations title for this account.');
@@ -104,7 +111,7 @@
     const vacancy={id:vacancyId,name:'',nickname:'',email:'',companyEmail:'',phone:'',code:'',discordId:'',loginId:'',pbbId:'',pbbExpiry:'',pbbMscId:'',pbbMscExpiry:'',attach:false,detach:false,spotter:false,position:original.position,station:original.station,account:original.account,additionalAccounts:[],membershipReporting:[],reportsTo:original.reportsTo||'',createdForOrganization:true,isInserted:!!original.isInserted,unassigned:!!original.unassigned};
     const secondary=(original.membershipReporting||[]).find(scope=>sameScope(scope,moved));
     moved.reportsTo=target?target.reportsTo:secondary?secondary.reportsTo:moved.reportsTo;
-    if(isGroup(moved.reportsTo))moved.reportsTo=supervisorGroup(moved);
+    if(isGroup(moved.reportsTo))moved.reportsTo=reportingTeam(moved);
     moved.createdForOrganization=false;moved.isInserted=!!target?.isInserted;moved.unassigned=false;
     moved.membershipReporting=(moved.membershipReporting||[]).filter(scope=>(moved.additionalAccounts||[]).some(value=>sameScope(scope,value)));
     const employees=rows.filter(row=>row.id!==target?.id).map(row=>{
@@ -141,5 +148,5 @@
     for(const row of next)if(row.reportsTo)validateLine(row,row.reportsTo,next);
     return {employees:next};
   }
-  return {sameScope,membershipIndex,membershipView,forWorkspace,applyDefaultReporting,descendants,canEdit,canDelete,titlesFor,validateLine,managersFor,rank,supervisorGroup,isGroup,reportingManagers,insertionPlan,mainAccountPlan,assignmentPlan,removalPlan,assignable};
+  return {sameScope,membershipIndex,membershipView,forWorkspace,applyDefaultReporting,descendants,canEdit,canDelete,titlesFor,validateLine,managersFor,rank,supervisorGroup,reportingTeam,memberTeam,teamTitleFor,isGroup,reportingManagers,insertionPlan,mainAccountPlan,assignmentPlan,removalPlan,assignable};
 });

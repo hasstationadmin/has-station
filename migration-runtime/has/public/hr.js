@@ -50,6 +50,8 @@
       if(!groups.has(id))groups.set(id,[]);groups.get(id).push(row);
     }
     const memberIds=new Map([...groups].flatMap(([id,members])=>members.map(member=>[member.id,id])));
+    // A Supervisor reporting to the Duty Manager team connects to that account's Duty Manager box.
+    for(const [id,members] of groups){const key=model.memberTeam(members[0]);if(key&&!memberIds.has(key))memberIds.set(key,id);}
     return [...rows.filter(row=>!memberIds.has(row.id)).map(row=>({...row,reportsTo:memberIds.get(row.reportsTo)||row.reportsTo})),...[...groups].map(([id,members])=>({id,members,name:employeePositions.normalize(members[0].position)+' team',position:employeePositions.normalize(members[0].position),station:members[0].station,account:members[0].account,reportsTo:memberIds.get(members[0].reportsTo)||members[0].reportsTo}))];
   }
   function drawConnections(){if($('#person-dialog').open)return;for(const surface of [$('#org-tree'),...$('#org-unassigned').querySelectorAll('.org-unassigned-tree')])drawSurfaceConnections(surface);}
