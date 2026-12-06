@@ -46,6 +46,15 @@ function registerOrganization(app,{store,accessFor,scopedView,onChange,firebaseD
   db.exec('CREATE TABLE IF NOT EXISTS employee_reporting(employee_id TEXT PRIMARY KEY,manager_id TEXT NOT NULL)');
   db.exec('CREATE TABLE IF NOT EXISTS employee_organization_nodes(employee_id TEXT PRIMARY KEY,created INTEGER NOT NULL DEFAULT 0,inserted INTEGER NOT NULL DEFAULT 0,unassigned INTEGER NOT NULL DEFAULT 0)');
   db.exec('CREATE TABLE IF NOT EXISTS employee_membership_reporting(employee_id TEXT NOT NULL,station TEXT NOT NULL,account TEXT NOT NULL,manager_id TEXT NOT NULL,unassigned INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(employee_id,station,account))');
+  // One-time change: a Supervisor who reports to a single Duty Manager in the same account now
+  // reports to that account's Duty Manager team. Later manual choices are kept.
+  db.exec('CREATE TABLE IF NOT EXISTS employee_organization_migrations(name TEXT PRIMARY KEY,at TEXT NOT NULL)');
+  if(!db.prepare('SELECT 1 FROM employee_organization_migrations WHERE name=?').get('supervisor-duty-manager-team'))db.transaction(()=>{
+    const people=new Map(store.get().employees.filter(row=>!row.mergedInto).map(row=>[row.id,row])),title=row=>positions.normalize(row?.position);
+    for(const edge of db.prepare('SELECT employee_id,manager_id FROM employee_reporting').all()){const row=people.get(edge.employee_id),manager=people.get(edge.manager_id);if(title(row)==='Supervisor'&&title(manager)==='Duty Manager'&&model.sameScope(row,manager))db.prepare('UPDATE employee_reporting SET manager_id=? WHERE employee_id=?').run(model.reportingTeam(row),row.id);}
+    for(const edge of db.prepare('SELECT employee_id,station,account,manager_id FROM employee_membership_reporting').all()){const row=people.get(edge.employee_id),manager=people.get(edge.manager_id);if(title(row)==='Supervisor'&&title(manager)==='Duty Manager'&&model.sameScope(manager,edge))db.prepare('UPDATE employee_membership_reporting SET manager_id=? WHERE employee_id=? AND station=? AND account=?').run(model.reportingTeam({...row,station:edge.station,account:edge.account}),row.id,edge.station,edge.account);}
+    db.prepare('INSERT INTO employee_organization_migrations VALUES(?,?)').run('supervisor-duty-manager-team',new Date().toISOString());
+  })();
   const rows=()=>organizationRows(store);
   const view=(access,{includeAvatars=true}={})=>{
     const avatars=new Map(includeAvatars&&db.prepare("SELECT 1 FROM sqlite_master WHERE name='employee_avatars'").get()?db.prepare('SELECT employee_id,data FROM employee_avatars').all().map(row=>[row.employee_id,row.data]):[]);

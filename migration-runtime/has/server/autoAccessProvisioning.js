@@ -15,7 +15,11 @@ function createAutoAccessProvisioning({employees,store,accountWelcome,directory}
    const matches=(employees.getAll?.()||employees.get()).employees.filter(e=>!e.mergedInto&&([e.email,e.companyEmail,e.loginId,e.username].some(v=>String(v||'').trim().toLowerCase()===email)||nameKey(e.name)===nameKey(fields.name)));
    if(matches.length)throw Error('An employee profile already matches this name or email. Review the existing profile in Processing.');
    const body={...fields,email,revision:employees.get().revision,operationId:record.id,requestId:record.id};
-   const reportsTo=processor.defaultManager(body),manager=processor.managerOptions(body).find(row=>row.id===reportsTo);
+   const options=processor.managerOptions(body);let reportsTo=processor.defaultManager(body);
+   // When no single default manager exists, the person who submitted the request becomes the
+   // manager, provided they hold a higher title in this account.
+   if(!reportsTo||!options.some(row=>row.id===reportsTo))reportsTo=options.find(row=>row.id===record.employee?.id)?.id||'';
+   const manager=options.find(row=>row.id===reportsTo);
    if(!reportsTo||!manager)throw Error('No clear reporting manager was found for this title and account. Choose Reports to in Processing.');
 
    body.reportsTo=reportsTo;

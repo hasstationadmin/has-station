@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const model = createRequire(import.meta.url)('../migration-runtime/has/public/organization-model.js');
+const person = (id, position, reportsTo = '') => ({ id, name: id, position, station: 'LAX', account: 'QF', reportsTo });
+test('Supervisors report to the Duty Manager team; Agents and Leads to the Supervisor team', () => {
+  const rows = model.applyDefaultReporting([person('bm', 'Business Manager'), person('dm1', 'Duty Manager', 'bm'), person('dm2', 'Duty Manager', 'bm'), person('s1', 'Supervisor'), person('a1', 'Agent'), person('l1', 'Lead')]);
+  const by = id => rows.find(row => row.id === id);
+  assert.equal(by('s1').reportsTo, 'team:LAX:QF:Duty Manager');
+  assert.equal(by('a1').reportsTo, 'team:LAX:QF:Supervisor');
+  assert.equal(by('l1').reportsTo, 'team:LAX:QF:Supervisor');
+  assert.deepEqual(model.reportingManagers(by('s1'), rows).map(row => row.id), ['dm1', 'dm2']);
+  assert.ok(model.descendants('dm2', rows).has('a1'));
+  assert.equal(model.managersFor(by('s1'), { mode: 'admin' }, rows)[0].name, 'All Duty Managers · dm1, dm2');
+  assert.throws(() => model.validateLine(by('a1'), 'team:LAX:QF:Duty Manager', rows), /Supervisor team/);
+  assert.throws(() => model.validateLine(by('dm1'), 'team:LAX:QF:Duty Manager', rows), /Only Agents, Leads and Supervisors/);
+});
+test('without a Duty Manager a Supervisor still defaults to the only Business Manager', () => {
+  const rows = model.applyDefaultReporting([person('bm', 'Business Manager'), person('s1', 'Supervisor')]);
+  assert.equal(rows.find(row => row.id === 's1').reportsTo, 'bm');
+});
+test('existing Supervisor → single Duty Manager lines move to the Duty Manager team once', async () => {
+  const { default: Database } = await import('better-sqlite3');
+  const { default: express } = await import('express');
+  const require = createRequire(import.meta.url);
+  const { createEmployeeStore } = require('../migration-runtime/has/server/employees.js');
+  const { registerOrganization } = require('../migration-runtime/has/server/employeeOrganization.js');
+  const db = new Database(':memory:');
+  const seed = [person('bm', 'Business Manager'), person('dm1', 'Duty Manager'), person('s1', 'Supervisor'), person('s2', 'Supervisor'), { ...person('dm3', 'Duty Manager'), account: 'MU' }].map(row => ({ attach: false, detach: false, spotter: false, ...row }));
+  const store = createEmployeeStore(db, { seed, importCatalog: false });
+  db.exec('CREATE TABLE employee_reporting(employee_id TEXT PRIMARY KEY,manager_id TEXT NOT NULL)');
+  const edge = db.prepare('INSERT INTO employee_reporting VALUES(?,?)');
+  edge.run('s1', 'dm1'); edge.run('s2', 'dm3'); edge.run('dm1', 'bm');
+  const register = () => registerOrganization(express(), { store, accessFor: () => null, scopedView: data => data, onChange() {}, firebaseDirectory: {} });
+  register();
+  const manager = id => db.prepare('SELECT manager_id FROM employee_reporting WHERE employee_id=?').get(id).manager_id;
+  assert.equal(manager('s1'), 'team:LAX:QF:Duty Manager');
+  assert.equal(manager('s2'), 'dm3', 'a Duty Manager in another account is kept');
+  assert.equal(manager('dm1'), 'bm');
+  db.prepare('UPDATE employee_reporting SET manager_id=? WHERE employee_id=?').run('dm1', 's1');
+  register();
+  assert.equal(manager('s1'), 'dm1', 'a later manual choice is not changed again');
+  db.close();
+});

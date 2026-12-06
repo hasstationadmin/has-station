@@ -16,10 +16,9 @@ function registerEmployeePending(app,{store,onChange=()=>{},welcome,directory=re
   const title=positions.normalize(body.position);
   if(['Agent','Supervisor'].includes(title)){
    const options=managerOptions(body);
-   if(title==='Agent'){
-    const team=options.find(row=>row.id===model.supervisorGroup(body));
-    if(team)return team.id;
-   }
+   // Agents go to the Supervisor team, Supervisors to the Duty Manager team of their account.
+   const team=options.find(row=>row.id===model.reportingTeam(body));
+   if(team)return team.id;
    const tiers=title==='Agent'?['Supervisor','Duty Manager','Business Manager']:['Duty Manager'];
    for(const tier of tiers){
     const matches=options.filter(row=>groups.same(row,body)&&!row.accountDisabled&&!row.unassigned&&!model.isGroup(row.id)&&positions.normalize(row.position)===tier);
