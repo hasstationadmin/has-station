@@ -142,3 +142,10 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 
 .has-submitted-time{display:block;max-width:100%;font:inherit;white-space:normal;overflow-wrap:anywhere}.has-submitted-time>span{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
 @media(max-width:760px){.has-coverage-main .has-checklist-details tbody td[data-label="Submitted"]{white-space:normal;min-width:0;overflow-wrap:anywhere}}
+
+/* QA account rings: orange = partly done (Driver or Spotter only). */
+.coverage-legend { display: flex; gap: 16px; flex-wrap: wrap; margin: 4px 0 10px; font-size: 12px; color: #375f8c; }
+.coverage-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; vertical-align: -1px; }
+.coverage-legend .is-done { background: #258be8; }
+.coverage-legend .is-partial { background: #f47230; }
+.has-coverage-main .has-qa-scope[data-partial="true"][data-covered="false"] { background: #fff4ec; border-color: #f6a979; }

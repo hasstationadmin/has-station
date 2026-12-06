@@ -17,10 +17,13 @@
   root.querySelectorAll('svg[data-charge-percent]').forEach((svg,index)=>{
    if(svg.dataset.chargePercent==='')return;
    const target=Number(svg.dataset.chargePercent);if(!Number.isFinite(target))return;
-   const arc=svg.querySelector('circle[pathLength="100"]'),text=svg.querySelector('text');
-   add(svg,'percent:'+(svg.dataset.chargeKey||index),String(target),progress=>{
+   const arc=svg.querySelector('circle[pathLength="100"]:not([data-charge-arc])'),text=svg.querySelector('text');
+   // Optional extra arcs (e.g. partly done) charge to their own percent alongside the main arc.
+   const extras=[...svg.querySelectorAll('circle[data-charge-arc]')].map(element=>({element,target:Number(element.dataset.chargeArc)})).filter(extra=>Number.isFinite(extra.target));
+   add(svg,'percent:'+(svg.dataset.chargeKey||index),String(target)+extras.map(extra=>'/'+extra.target).join(''),progress=>{
     const value=Math.min(100,Math.max(0,target))*progress;
     if(arc){arc.setAttribute('stroke-dasharray',value+' 100');arc.style.opacity=value>0?'':'0';}
+    for(const extra of extras){const length=Math.min(100,Math.max(0,extra.target))*progress;extra.element.setAttribute('stroke-dasharray',length+' 100');extra.element.style.opacity=length>0?'':'0';}
     if(text)text.textContent=Math.round(value)+'%';
    });
   });
