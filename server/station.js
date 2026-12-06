@@ -251,6 +251,16 @@ closers.push(require('./has/server/flightSeasonMail').createSeasonMailer({db:pbb
 reports.onDaChange((scope,month)=>pbbService.backfillPdfTimes(scope,month));
 void pbbService.backfillPdfTimes().then(result=>console.log('PBB PDF DA time backfill:',JSON.stringify(result))).catch(error=>console.error('PBB PDF DA time backfill:',error.message));
 
+// One request for the navigation access checks every page makes (HR, QA, Employee, Organization).
+// Each check still runs through its own route and rules; this only saves the browser three round trips.
+const navigationAccessChecks={hr:'/admin-accounts-api/access',qa:'/has-pbb-api/dashboard/qa-access',employee:'/employee-api/access',organization:'/organization-api/access'};
+app.get('/navigation-api/access', async (req, res) => {
+  const headers={}; for (const name of ['authorization','x-workspace-account','x-has-role-preview','x-has-employee-preview','cookie','user-agent']) if (typeof req.headers[name]==='string') headers[name]=req.headers[name];
+  headers['x-forwarded-for']=req.ip||''; headers['x-forwarded-proto']=req.protocol;
+  const base='http://127.0.0.1:'+server.address().port, wanted=Object.entries(navigationAccessChecks).filter(([key])=>key!=='qa'||req.query.qa==='1');
+  const results=await Promise.all(wanted.map(async([key,route])=>{try{const response=await fetch(base+route,{headers,signal:AbortSignal.timeout(15000)});let body=null;try{body=await response.json();}catch{}return [key,{status:response.status,body}];}catch{return [key,{status:503,body:null}];}}));
+  res.set('Cache-Control','no-store').json(Object.fromEntries(results));
+});
 app.get('/', (req, res) => res.redirect('/has-login.html'));
 app.get(['/login', '/login.html'], (req, res) => res.redirect('/has-login.html'));
 app.get(['/admin', '/admin.html', '/hr', '/hr.html'], (req, res) => res.sendFile(path.join(publicRoot, 'hr.html')));
@@ -260,8 +270,12 @@ app.get(['/report', '/reports', '/REPORT'], (req, res) => res.redirect('/has-rep
 app.get(['/request', '/REQUEST'], (req, res) => res.redirect('/has-form'));
 app.get('/checklist', (req, res) => res.redirect('/has-checklist'));
 app.use((req, res, next) => { if (/has-login(?:\.html)?$/.test(req.path) || req.path.startsWith('/station-assets/')) res.set('Cache-Control', 'no-store'); next(); });
-app.use('/has', express.static(publicRoot, { extensions: ['html'], index: false }));
-app.use(express.static(publicRoot, { extensions: ['html'], index: false }));
+// Versioned assets (?v=...) are cached by browsers for a day instead of being revalidated on every page view.
+// HTML stays revalidated, so bumping ?v= in a page still takes effect immediately.
+const versionedAsset=/\.(?:js|css|png|jpe?g|webp|svg|ico|woff2?)$/i;
+const staticOptions={ extensions: ['html'], index: false, setHeaders(res, file) { const req=res.req; if (req && typeof req.query?.v === 'string' && req.query.v && versionedAsset.test(file) && !req.path.startsWith('/station-assets/')) res.setHeader('Cache-Control', 'public, max-age=86400'); } };
+app.use('/has', express.static(publicRoot, staticOptions));
+app.use(express.static(publicRoot, staticOptions));
 app.use((req, res) => res.status(404).send('Page not found'));
 app.use((error, req, res, next) => {
   console.error('Request failed', { code: error.code || 'INTERNAL' });

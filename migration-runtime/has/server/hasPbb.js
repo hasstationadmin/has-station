@@ -6,8 +6,8 @@ const employeePositions=require('../public/employee-positions');
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const validDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!Number.isNaN(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
 const {pdfAvailable,pruneExpiredPdfs,spotterSubmittedAt}=require('./hasPbbRetention');
-function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildPdf=require('./hasPbbPdf').buildHasPbbPdf,sendProblemEmail,syncFlightTime,resolvePdfTime,publicFlightLookup}){
- const db=store.db,flightStreams=new Set(),streams=new Set(),jobs=new Map(),gateEpoch=crypto.randomUUID();let gateRevision=0;
+function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildPdf=require('./hasPbbPdf').buildHasPbbPdf,sendProblemEmail,syncFlightTime,resolvePdfTime,publicFlightLookup,pdfDir}){
+ const db=store.db,pdfFiles=require('./hasPbbPdfFiles').createPbbPdfFiles(db,{dir:pdfDir!==undefined?pdfDir:db.memory||!db.name||db.name===':memory:'?null:require('path').join(require('path').dirname(db.name),'pbb-pdf')}),flightStreams=new Set(),streams=new Set(),jobs=new Map(),gateEpoch=crypto.randomUUID();let gateRevision=0;
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_records(id TEXT PRIMARY KEY, station TEXT NOT NULL, account TEXT NOT NULL, date TEXT NOT NULL, flight TEXT NOT NULL, bridge TEXT NOT NULL, data TEXT NOT NULL, pdf BLOB, UNIQUE(station,account,date,flight,bridge))');
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_flights(station TEXT NOT NULL, account TEXT NOT NULL, flight TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(station,account,flight))');
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_gates(station TEXT NOT NULL,account TEXT NOT NULL,flight TEXT NOT NULL,data TEXT NOT NULL,expires TEXT NOT NULL,PRIMARY KEY(station,account,flight))');
@@ -97,12 +97,12 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  function publishGates(e){gateRevision++;const state=gateState(e);for(const s of streams){try{const current=employee(s.user,s.scope);if(!same(current,s.scope)||!pbbAccess(current)){s.res.end();continue;}if(same(current,e))s.res.write(`event: gates\ndata: ${JSON.stringify(state)}\n\n`);}catch{s.res.end();}}return state;}
  async function ensurePdf(record){
   const fallback=!['tow-off','tow-in'].includes(record.movement)&&resolvePdfTime?await resolvePdfTime(record):null;
-  const source=fallback||null,cached=db.prepare('SELECT pdf FROM has_pbb_records WHERE id=?').get(record.id).pdf;
+  const source=fallback||null,cached=pdfFiles.get(record);
   if(cached&&['time','field','cell','month','station','account'].every(key=>record.pdfDaTime?.[key]===source?.[key]))return cached;
   const pdf=await buildPdf(fallback?{...record,blockTime:fallback.time,pdfDaTime:fallback}:record);
   const latest=get(record.id);
   if(!latest.completedAt||(latest.resetToken||'')!==(record.resetToken||'')||!pdfAvailable(latest,store.now()))throw Error('Checklist changed before PDF generation.');
-  latest.pdfDaTime=source;put(latest);db.prepare('UPDATE has_pbb_records SET pdf=? WHERE id=?').run(pdf,record.id);return pdf;
+  latest.pdfDaTime=source;put(latest);pdfFiles.set(latest,pdf);return pdf;
  }
  async function deliver(id){
   const initial=get(id),generation=initial.resetToken||'',jobKey=id+':'+generation;
@@ -146,7 +146,8 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  }
  pruneIncomplete();
  pruneExpiredPdfs(db,store.now());
- const cleanupTimer=setInterval(()=>{pruneIncomplete();pruneExpiredPdfs(db,store.now());},30000);cleanupTimer.unref();
+ let cleanupTicks=0;const prunePdfFiles=()=>{try{pdfFiles.prune(r=>!!(r.completedAt||spotterSubmittedAt(r))&&pdfAvailable(r,store.now()));}catch(error){console.error('PBB PDF file cleanup:',error.message);}};prunePdfFiles();
+ const cleanupTimer=setInterval(()=>{pruneIncomplete();pruneExpiredPdfs(db,store.now());if(++cleanupTicks%20===0)prunePdfFiles();},30000);cleanupTimer.unref();
  app.use('/has-pbb-api',async(req,res,next)=>{
   res.set('Cache-Control','private, no-store');
   try{
@@ -382,10 +383,10 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   }
   if(r.completedAt&&!pdfAvailable(r,store.now()))fail('PDF downloads are retained for 90 days after checklist completion. This file has expired.',410);
   if(!r.completedAt)fail('Checklist is not submitted.',409);const generation=r.resetToken||'';
-  if(!db.prepare('SELECT pdf FROM has_pbb_records WHERE id=?').get(r.id).pdf)await deliver(r.id);
+  if(!pdfFiles.get(r))await deliver(r.id);
   const latest=authorize();if(!latest.completedAt||(latest.resetToken||'')!==generation)fail('Checklist changed. Reload before downloading.',409);
-  if(!pdfAvailable(latest,store.now())){db.prepare('UPDATE has_pbb_records SET pdf=NULL WHERE id=?').run(r.id);fail('This PDF has expired after 90 days.',410);}
-  const pdf=db.prepare('SELECT pdf FROM has_pbb_records WHERE id=?').get(r.id).pdf;if(!pdf)fail('PDF is not ready. Please retry.',409);
+  if(!pdfAvailable(latest,store.now())){pdfFiles.clear(latest);fail('This PDF has expired after 90 days.',410);}
+  let pdf=pdfFiles.get(latest);if(!pdf){try{pdf=await ensurePdf(latest);}catch{}}if(!pdf)fail('PDF is not ready. Please retry.',409);
   res.type('pdf').set('Content-Disposition',require('../public/download-filename').disposition(latest.movement||latest.type,latest)).send(pdf);
  };
  app.get('/has-pbb-api/records/:id/pdf',route((req,res)=>sendPdf(req,res,authorized(req,req.params.id),()=>authorized(req,req.params.id))));

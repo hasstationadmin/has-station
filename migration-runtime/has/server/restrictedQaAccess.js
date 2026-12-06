@@ -29,7 +29,7 @@ function createRestrictedQaAccess({employees}){
 function readAllowed(req){
  if(!['GET','HEAD'].includes(req.method))return false;
  const path=req.path.replace(/\/$/,'');
- if(['/profile-api','/profile-api/workspace','/account-mode-api','/has-pbb-api/dashboard/qa-access'].includes(path))return true;
+ if(['/profile-api','/profile-api/workspace','/account-mode-api','/has-pbb-api/dashboard/qa-access','/navigation-api/access'].includes(path))return true;
  if(/^\/has-pbb-api\/dashboard\/(?:qa|home)-flight-schedule(?:\/events)?$/.test(path))return true;
  return (path==='/has-pbb-api/dashboard'||/^\/has-pbb-api\/dashboard\/records\/[^/]+\/pdf$/.test(path))&&req.query.qa==='1';
 }
