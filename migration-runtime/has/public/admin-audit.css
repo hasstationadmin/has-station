@@ -79,3 +79,9 @@
 .audit-spinner{width:22px;height:22px;border:3px solid #d3dfee;border-top-color:var(--series-1);border-radius:50%;animation:audit-spin 1s linear infinite}
 @keyframes audit-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.audit-spinner{animation-duration:3s}}
+
+/* Station drill-down. */
+.audit-stats-scope{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px;color:#234f7e}.audit-stats-scope>span{font-size:11px;color:#7895b9}
+.audit-stats-scope button{min-height:36px;padding:8px 14px;border:1px solid #cbdff8;border-radius:12px;background:#f8fbff;color:#205e9c;font:inherit;font-size:12px;cursor:pointer}
+.audit-bar-row.is-link,.audit-station-sheet tr.is-link{cursor:pointer}.audit-bar-row.is-link:focus-visible,.audit-station-sheet tr.is-link:focus-visible{outline:2px solid #347de1;outline-offset:2px}
+.audit-station-sheet tr.is-link th span{color:#7895b9;margin-left:4px}
