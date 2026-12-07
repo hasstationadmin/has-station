@@ -46,9 +46,9 @@
 @media(pointer:coarse){.audit-copy-button{width:36px;height:36px}}
 
 /* Statistics view (Statistics button). Series colors: validated categorical slots 1-3. */
-.audit-stats{--series-1:#257de0;--series-2:#00b894;--series-3:#f47230;display:grid;gap:16px;margin:0 0 16px}.audit-stats[hidden],.audit-toolbar[hidden],.audit-sheet[hidden]{display:none!important}
+.audit-stats{--series-1:#257de0;--series-2:#00b894;--series-3:#f47230;--series-4:#7c5cd6;display:grid;gap:16px;margin:0 0 16px}.audit-stats[hidden],.audit-toolbar[hidden],.audit-sheet[hidden]{display:none!important}
 .audit-heading-actions #account-audit-stats.is-active{border-color:#347de1;background:#eaf3ff;color:#1d5fa3}
-.audit-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.audit-stat-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
 .audit-stat-card,.audit-chart-card{border:1px solid #fff;border-radius:18px;background:#ffffffb3;box-shadow:0 8px 24px #4878a80f;color:#375f8c}
 .audit-stat-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:18px 20px}
 .audit-stat-card strong{font-size:30px;line-height:1.1;color:#1d5fa3}.audit-stat-card span{font-size:14px;color:#234f7e}.audit-stat-card small{font-size:11px;color:#7895b9}
@@ -101,3 +101,15 @@
 
 .audit-stats-main{display:grid;gap:16px}
 .audit-stats-detail[hidden]{display:none!important}
+
+/* Valid PBB driver card (5th) and its list. */
+.audit-stats .s4{fill:var(--series-4);background:var(--series-4)}
+.audit-stat-card.is-link{cursor:pointer;transition:border-color .15s,box-shadow .15s}.audit-stat-card.is-link:hover{border-color:#c9b9f2;box-shadow:0 8px 24px #7c5cd626}
+.audit-stat-card.is-link:focus-visible{outline:2px solid #7c5cd6;outline-offset:2px}.audit-stat-card.is-open{border-color:#7c5cd6!important;box-shadow:0 0 0 1px #7c5cd6}
+.audit-stat-card.s4-card strong{color:#5b3fb8}
+.audit-driver-list{display:grid;gap:10px;margin-top:14px;padding:14px 16px;border:1px solid #ddd3f7;border-radius:16px;background:#fff}
+.audit-driver-list .audit-stats-scope button{margin-left:auto}
+.audit-driver-list .audit-station-sheet{max-height:460px}
+.audit-license{white-space:nowrap}.audit-license+.audit-license{margin-top:3px}.audit-license b{color:#5b3fb8}.audit-license.is-soon{color:#c0571d;font-weight:600}
+@media(max-width:1300px){.audit-stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.audit-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
