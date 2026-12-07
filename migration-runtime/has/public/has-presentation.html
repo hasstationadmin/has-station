@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>HAS-Station · Presentation</title>
+<link rel="icon" type="image/png" sizes="32x32" href="assets/station-icons/has-station-fullbleed-v3-32.png">
+<style>
+:root{--ink:#132e69;--ink2:#1c355e;--muted:#5b7193;--line:#c2d3ec;--navy:#112e70;--navy2:#244c92;--sky:#d4e7ff;--glass:#ffffff8c;--good:#1f8a5b;--bad:#c63a3a;--warn:#b7791f;--accent:#2f6fd0}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0c1d47;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer}
+body:not(.zh) .zh,body.zh .en{display:none!important}
+
+/* 1600×900 stage scaled to the window */
+#viewport{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 0,#1d3d82,#0c1d47 70%)}
+#stage{position:relative;width:1600px;height:900px;transform-origin:center;overflow:hidden;border-radius:18px;background:radial-gradient(ellipse at 46% 10%,#d4e7ff 0,#eaf3ff 44%,#dceaff 100%);box-shadow:0 30px 80px #0008}
+.scene{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .7s ease,transform .8s cubic-bezier(.2,.8,.2,1),visibility 0s .8s;transform:scale(1.03)}
+.scene.active{opacity:1;visibility:visible;transform:none;transition:opacity .7s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
+.scene.past{transform:scale(.97)}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.8,.2,1)}
+.reveal.shown{opacity:1;transform:none}
+.pad{position:absolute;inset:0;padding:70px 90px 90px}
+.eyebrow{font-size:13px;letter-spacing:.22em;font-weight:700;color:#50658b;text-transform:uppercase}
+h1.title{margin:12px 0 0;font-size:54px;line-height:1.08;letter-spacing:-1.6px;color:#122d68}
+.sub{margin:14px 0 0;font-size:19px;color:var(--muted);max-width:900px;line-height:1.5}
+.glass{background:linear-gradient(135deg,#f7fbfff2,#edf5ffe0 63%,#dcecffe6);border:1.5px solid #ffffffd9;border-radius:26px;box-shadow:0 18px 50px #4b82c326,inset 0 1px 1px white}
+
+/* Chrome: progress + badge */
+#chrome{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;gap:22px;padding:0 34px;z-index:50;pointer-events:none}
+#dots{display:flex;gap:6px;pointer-events:auto}
+#dots button{border:0;background:transparent;padding:8px 0;display:flex;align-items:center;gap:8px;color:#5b719399;font-size:12px;font-weight:600;letter-spacing:.04em}
+#dots button i{display:block;width:26px;height:4px;border-radius:4px;background:#9fb6d8;transition:all .4s}
+#dots button.on{color:var(--ink)}#dots button.on i{width:46px;background:var(--navy)}
+#dots button span{display:none}#dots button.on span{display:inline}
+#badge{margin-left:auto;display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:30px;font-size:12px;font-weight:700;letter-spacing:.06em;background:#ffffffb0;border:1px solid #fff;color:var(--muted);pointer-events:auto}
+#badge b{width:9px;height:9px;border-radius:50%;background:#9aa9c0}
+#badge.live{color:var(--good)}#badge.live b{background:#22b06d;animation:pulse 1.6s infinite}
+#badge.demo{color:var(--warn)}#badge.demo b{background:#e3a23b}
+#keys{font-size:11px;color:#7d90b0;pointer-events:auto}
+#keys kbd{font:inherit;padding:1px 6px;border:1px solid #b8c9e2;border-radius:5px;background:#fff8}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #22b06d88}70%{box-shadow:0 0 0 9px #22b06d00}100%{box-shadow:0 0 0 0 #22b06d00}}
+body.dark-chrome #chrome #dots button{color:#c9d7ef88}body.dark-chrome #chrome #dots button.on{color:#fff}body.dark-chrome #dots button i{background:#5a74a6}body.dark-chrome #dots button.on i{background:#fff}body.dark-chrome #keys{color:#8ea3c8}body.dark-chrome #keys kbd{border-color:#3d5687;background:#ffffff10}
+
+/* ---------- Scene 0: login replica ---------- */
+.portal{position:absolute;inset:26px 26px 40px;border:2px solid #ffffffd9;border-radius:42px;overflow:hidden;background:linear-gradient(125deg,#e7f3ff,#c3dcff 57%,#edf5ff);box-shadow:0 20px 60px #4b82c32b,inset 0 1px 1px white}
+.portal svg.wave{position:absolute;inset:0;width:100%;height:100%;z-index:2}
+.portal .logo{position:absolute;left:60px;top:22px;width:132px;height:100px;object-fit:contain;z-index:6}
+.portal .plabel{position:absolute;right:60px;top:36px;font-size:10px;letter-spacing:.17em;color:#566d99;z-index:6}
+.portal .net{position:absolute;left:-14%;bottom:0;width:118%;z-index:1;-webkit-mask-image:linear-gradient(180deg,transparent,#000 18%);mask-image:linear-gradient(180deg,transparent,#000 18%)}
+.portal .copy{position:absolute;left:64px;top:170px;z-index:3}
+.portal .copy h2{margin:25px 0 0;font-size:62px;line-height:1.08;letter-spacing:-1.8px;color:#152c67}
+.signin{position:absolute;right:120px;top:120px;width:450px;z-index:4}
+.signin h3{margin:12px 0 23px;font-size:40px;letter-spacing:-1px;color:#122d68}
+.signin label{display:block;margin:18px 0 7px;font-size:12px;font-weight:650;color:#12285b}
+.field{height:47px;display:flex;align-items:center;gap:10px;padding:0 15px;border:1px solid #c2d3ec;border-radius:11px;background:#ffffff80;color:#1c355e;font-size:14px;transition:border-color .3s,box-shadow .3s}
+.field.focus{border-color:#5f98df;box-shadow:0 0 0 3px #4a8fe02a}
+.field svg{width:18px;height:18px;flex:none;stroke:#62789c;fill:none;stroke-width:1.5}
+.field .ph{color:#7286a7}
+.caret{display:inline-block;width:1.5px;height:18px;background:#1c355e;margin-left:1px;animation:blink 1s steps(1) infinite;vertical-align:middle}
+@keyframes blink{50%{opacity:0}}
+.btn-signin{width:100%;height:50px;margin-top:23px;border:1px solid #243f83;border-radius:12px;background:linear-gradient(145deg,#244c92,#112e70);color:#fff;font-size:16px;font-weight:650;box-shadow:inset 0 1px 1px #fff3,0 8px 18px #224b8e18;display:flex;align-items:center;justify-content:center;gap:10px;transition:transform .15s}
+.btn-signin.press{transform:scale(.97)}
+.spin{width:18px;height:18px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.signin .help{display:flex;gap:13px;align-items:center;margin:26px 0 18px;padding-top:20px;border-top:1px solid #c5d8f0;font-size:13px;font-weight:700;color:#15346c}
+.signin .help i{display:grid;place-items:center;width:43px;height:43px;border-radius:12px;background:#d9eaff99;color:#0b5bc3;font-style:normal}
+.signin .secure{font-size:11px;color:#5a769e}
+.hint{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);z-index:8;font-size:13px;color:#4c6490;background:#ffffffb8;padding:8px 18px;border-radius:30px;border:1px solid #fff;animation:float 2.4s ease-in-out infinite}
+@keyframes float{50%{transform:translate(-50%,-5px)}}
+.welcome{position:absolute;inset:0;z-index:20;display:grid;place-items:center;text-align:center;background:radial-gradient(ellipse at 50% 40%,#244c92,#0d2458 75%);color:#fff;clip-path:circle(0 at 1215px 515px);transition:clip-path 1.1s cubic-bezier(.7,0,.2,1)}
+.welcome.open{clip-path:circle(2000px at 1215px 515px)}
+.welcome img{width:150px;height:150px;border-radius:34px;box-shadow:0 20px 60px #0006}
+.welcome h2{margin:30px 0 8px;font-size:72px;letter-spacing:-2px}
+.welcome p{margin:0;font-size:22px;color:#c7d8f5}
+
+/* ---------- Scene 1: the site today ---------- */
+.site-wrap{position:absolute;left:90px;right:90px;top:262px;bottom:84px;display:grid;grid-template-columns:1fr 300px;gap:40px}
+.browser{display:flex;flex-direction:column;overflow:hidden;border-radius:16px;background:#fff;box-shadow:0 24px 60px #2a4d8a33;border:1px solid #fff}
+.browser .bar{height:44px;display:flex;align-items:center;gap:8px;padding:0 14px;background:#eef3fb;border-bottom:1px solid #dbe5f3}
+.browser .bar i{width:11px;height:11px;border-radius:50%;background:#f26b5e}.browser .bar i:nth-child(2){background:#f5bd4f}.browser .bar i:nth-child(3){background:#5cc75a}
+.browser .url{flex:1;margin-left:12px;height:28px;border-radius:8px;background:#fff;border:1px solid #dbe5f3;display:flex;align-items:center;padding:0 12px;font-size:13px;color:#4c6490}
+.browser .url b{color:#1f8a5b;margin-right:6px}
+.screen{position:relative;flex:1;overflow:hidden;background:#eaf3ff}
+.screen iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:#fff}
+.tabs{display:flex;gap:10px;margin-top:26px}
+.tabs button{display:flex;align-items:center;gap:9px;padding:9px 16px 9px 10px;border-radius:14px;border:1px solid #fff;background:#ffffff80;color:var(--ink);font-weight:650;font-size:14px}
+.tabs button img{width:28px;height:28px}
+.tabs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.site-wrap{grid-template-columns:1fr 272px}.site-wrap .phone{width:272px;height:100%!important;border-radius:40px;padding:10px}.site-wrap .phone .scr{border-radius:31px}
+.phone{position:relative;align-self:center;width:300px;height:610px;border-radius:46px;background:#0f1d3d;padding:12px;box-shadow:0 30px 60px #0d24584d}
+.phone .scr{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;background:#eaf3ff}
+.phone .notch{position:absolute;left:50%;top:20px;transform:translateX(-50%);width:90px;height:24px;border-radius:14px;background:#0f1d3d;z-index:3}
+.phone iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0}
+.mock{position:absolute;inset:0;padding:26px 30px;background:linear-gradient(160deg,#eef6ff,#d7e8ff);overflow:hidden}
+.mock .top{display:flex;align-items:center;justify-content:space-between}
+.mock .top img{height:46px}
+.mock .top span{font-size:12px;color:var(--muted)}
+.mock h4{margin:22px 0 4px;font-size:28px;color:#122d68}
+.mock .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:22px}
+.mock .tile{background:#ffffffb0;border:1px solid #fff;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;font-weight:650;font-size:14px;color:var(--ink)}
+.mock .tile img{width:46px;height:46px}
+.mock .tile small{font-weight:400;color:var(--muted);font-size:11px}
+.phone .mock{padding:52px 16px 16px}.phone .mock .tiles{grid-template-columns:1fr 1fr;gap:10px}.phone .mock h4{font-size:20px}.phone .mock .tile{padding:10px;font-size:12px}.phone .mock .tile img{width:34px;height:34px}.phone .mock .top img{height:34px}
+.phone .demo-tag{display:none}
+.demo-tag{position:absolute;right:12px;bottom:10px;font-size:11px;padding:4px 10px;border-radius:20px;background:#fff8e6;color:var(--warn);font-weight:700;z-index:4}
+
+/* ---------- Scene 2: login flow ---------- */
+.flow{position:absolute;left:90px;right:90px;top:215px;display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+.stepcard{position:relative;padding:24px 22px;min-height:170px;transition:transform .5s,opacity .5s}
+.stepcard .n{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--navy);color:#fff;font-weight:700}
+.stepcard h5{margin:16px 0 6px;font-size:20px;color:#122d68}
+.stepcard p{margin:0;font-size:14px;color:var(--muted);line-height:1.5}
+.stepcard.issue{border-color:#f3b3b3;box-shadow:0 0 0 3px #c63a3a22,0 18px 50px #c63a3a22}
+.stepcard.issue .n{background:var(--bad)}
+.stepcard .tagbad{position:absolute;top:22px;right:18px;font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--bad);background:#fde8e8;border-radius:20px;padding:4px 10px;opacity:0;transition:opacity .4s}
+.stepcard.issue .tagbad{opacity:1}
+.flowline{position:absolute;left:90px;right:90px;top:200px;height:3px}
+.packet{position:absolute;top:196px;left:90px;width:12px;height:12px;border-radius:50%;background:#2f6fd0;box-shadow:0 0 14px #2f6fd0;animation:travel 4s linear infinite}
+@keyframes travel{0%{left:110px;opacity:0}8%{opacity:1}92%{opacity:1}100%{left:1490px;opacity:0}}
+.issue-area{position:absolute;left:90px;right:90px;top:440px;bottom:84px;display:grid;grid-template-columns:1.1fr 1fr;gap:30px}
+.mail{overflow:hidden;display:flex;flex-direction:column;background:#fff;border-radius:18px;box-shadow:0 20px 50px #2a4d8a2e}
+.mail .mhead{padding:14px 20px;background:#f2f5fa;border-bottom:1px solid #e2e8f2;font-size:13px;color:#4c6490;display:flex;justify-content:space-between}
+.mail .mbody{position:relative;flex:1;padding:22px 26px;font-size:14px;color:#2d4366}
+.mail .mbody h6{margin:0 0 6px;font-size:20px;color:#122d68}
+.mail .mbtn{display:inline-block;margin:14px 0 10px;padding:11px 22px;border-radius:10px;background:#244c92;color:#fff;font-weight:700}
+.mail .link{display:block;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:#2f6fd0;word-break:break-all;padding:3px 4px;border-radius:4px;transition:background .3s}
+.mail .link.sel{background:#b9d4ff;color:#0e3c8a}
+.blocked{position:absolute;inset:0;display:grid;place-items:center;background:#fff5f5e8;opacity:0;transition:opacity .4s;pointer-events:none}
+.blocked.on{opacity:1;animation:shake .5s}
+.blocked div{text-align:center;color:var(--bad);font-weight:700;font-size:18px}
+.blocked div big{display:block;font-size:52px;line-height:1}
+@keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+.cursor{position:absolute;width:26px;height:26px;z-index:9;pointer-events:none;transition:left .9s cubic-bezier(.5,0,.2,1),top .9s cubic-bezier(.5,0,.2,1);filter:drop-shadow(0 2px 3px #0005)}
+.cursor.click::after{content:"";position:absolute;left:-10px;top:-10px;width:26px;height:26px;border-radius:50%;border:2px solid #2f6fd0;animation:ripple .5s ease-out}
+@keyframes ripple{from{transform:scale(.3);opacity:1}to{transform:scale(1.6);opacity:0}}
+.fix{display:flex;flex-direction:column;gap:16px}
+.fix .browser{flex:none}
+.fix .browser .url{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;overflow:hidden;white-space:nowrap}
+.fix .ok{display:flex;align-items:center;gap:14px;padding:16px 20px;border-radius:16px;background:#e8f7ef;border:1px solid #bfe6d0;color:#15603f;font-weight:700;font-size:17px}
+.fix .ok big{font-size:30px}
+.tipcard{padding:18px 22px;font-size:15px;line-height:1.55;color:#2d4366}
+.tipcard b{color:#122d68}
+.tipcard code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#e4eefc;padding:1px 6px;border-radius:5px;color:#0e3c8a}
+
+/* ---------- Scene 3: PBB ---------- */
+.kpis{position:absolute;left:90px;right:90px;top:220px;display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+.kpi{padding:24px 26px}
+.kpi .k{font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.kpi .v{margin-top:10px;font-size:58px;font-weight:800;letter-spacing:-2px;color:#122d68;font-variant-numeric:tabular-nums;line-height:1}
+.kpi .d{margin-top:8px;font-size:14px;color:var(--muted)}
+.kpi.live{background:linear-gradient(135deg,#123a82,#0d2458);border-color:#3c5fa8;color:#fff}
+.kpi.live .k{color:#a9c1ea;display:flex;align-items:center;gap:8px}.kpi.live .k b{width:9px;height:9px;border-radius:50%;background:#2fd889;animation:pulse 1.6s infinite}
+.kpi.live .v{color:#fff}.kpi.live .d{color:#bcd0f1}
+.chart-card{position:absolute;left:90px;right:90px;top:430px;bottom:84px;padding:24px 30px 20px;display:flex;flex-direction:column}
+.chart-card h5{margin:0;font-size:17px;color:#122d68}.chart-card h5 small{font-weight:400;color:var(--muted);margin-left:10px;font-size:13px}
+.chart{position:relative;flex:1;margin-top:12px}
+.chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.chart .bar{fill:#244c92;transition:fill .15s}
+.chart .bar:hover,.chart .bar.hl{fill:#4f86d9}
+.chart .grid{stroke:#c9d8ee;stroke-width:1}
+.chart text{font-size:12px;fill:#6a7fa3;font-family:inherit}
+.tip{position:absolute;pointer-events:none;padding:8px 12px;border-radius:10px;background:#0f1d3d;color:#fff;font-size:13px;white-space:nowrap;transform:translate(-50%,-110%);opacity:0;transition:opacity .12s;z-index:5}
+.tip b{font-size:16px}
+
+/* ---------- Scene 4: station board ---------- */
+#s-stations{background:radial-gradient(ellipse at 50% 0,#1b3a7c,#0a1838 70%)}
+#s-stations .eyebrow{color:#8fa8d6}#s-stations h1.title{color:#fff}#s-stations .sub{color:#a9bde0}
+.board{position:absolute;left:90px;right:90px;top:220px;bottom:96px;padding:22px 26px;border-radius:20px;background:#081129;border:1px solid #23396b;box-shadow:inset 0 0 40px #0008,0 30px 60px #0006;overflow:hidden}
+.board .row{display:grid;grid-template-columns:140px 1.1fr 1fr 1fr .9fr .9fr 1.2fr;align-items:center;gap:14px;padding:9px 0;border-bottom:1px solid #16264d}
+.board .head{font-size:12px;letter-spacing:.14em;font-weight:700;color:#e9b949;border-bottom:1px solid #2b4277}
+.flaps{display:flex;gap:3px}
+.flap{position:relative;width:26px;height:38px;border-radius:4px;background:linear-gradient(#1c2847 49%,#0b1430 50%,#18223f);color:#f4f6fb;font:800 24px/38px ui-monospace,Menlo,Consolas,monospace;text-align:center;box-shadow:inset 0 -1px 0 #0006}
+.flap::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#000a}
+.flap.go{animation:flip .09s linear}
+@keyframes flip{50%{transform:scaleY(.1)}}
+.flap.dim{color:#4e5f86}
+.board .stn .flap{background:linear-gradient(#26407a 49%,#162a5a 50%,#22396d);color:#fff}
+.board .ago{font:600 15px ui-monospace,Menlo,Consolas,monospace;color:#8fd6a9}
+.board .ago.old{color:#7c8db3}
+.board .status{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:800;letter-spacing:.1em;color:#2fd889}
+.board .status i{width:8px;height:8px;border-radius:50%;background:currentColor}
+.board .status.quiet{color:#e9b949}.board .status.idle{color:#7c8db3}
+.board-foot{position:absolute;left:90px;right:90px;bottom:60px;display:flex;justify-content:space-between;font-size:12px;color:#7f95c2}
+
+/* ---------- Scene 5: users ---------- */
+.funnel{position:absolute;left:90px;top:220px;width:860px;bottom:84px;padding:30px 34px;display:flex;flex-direction:column;justify-content:center;gap:22px}
+.fbar{position:relative}
+.fbar .lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;font-weight:650;color:#122d68;margin-bottom:8px}
+.fbar .lbl small{font-weight:400;font-size:13px;color:var(--muted);margin-left:8px}
+.fbar .lbl b{font-size:34px;font-weight:800;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.fbar .track{height:38px;border-radius:10px;background:#dfe9f8;overflow:hidden}
+.fbar .fill{height:100%;width:0;border-radius:10px;transition:width 1.4s cubic-bezier(.2,.8,.2,1)}
+.fbar:nth-child(1) .fill{background:#a7c3ea}.fbar:nth-child(2) .fill{background:#5d8ad0}.fbar:nth-child(3) .fill{background:#1f4a96}
+.conv{font-size:13px;color:var(--muted);margin:-6px 0 0 6px}
+.conv b{color:#122d68}
+.side{position:absolute;right:90px;top:220px;width:520px;bottom:84px;display:flex;flex-direction:column;gap:18px}
+.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.mini .glass{padding:16px 18px}
+.mini .v{font-size:32px;font-weight:800;color:#122d68;font-variant-numeric:tabular-nums}
+.mini .k{font-size:12px;color:var(--muted);margin-top:2px}
+.growth{flex:1;padding:20px 24px;display:flex;flex-direction:column}
+.growth h5{margin:0;font-size:16px;color:#122d68}
+.growth .chart path.ln{fill:none;stroke:#244c92;stroke-width:2.5}
+.growth .chart path.ar{fill:url(#ga)}
+.growth .chart circle{fill:#244c92;stroke:#fff;stroke-width:2}
+.ststack{padding:16px 20px}
+.ststack h5{margin:0 0 10px;font-size:14px;color:#122d68}
+.strow{display:grid;grid-template-columns:90px 1fr 70px;gap:10px;align-items:center;font-size:13px;margin:6px 0}
+.strow .t{height:12px;border-radius:6px;background:#dfe9f8;overflow:hidden}.strow .t i{display:block;height:100%;background:#2f5fb0;border-radius:6px;width:0;transition:width 1.2s}
+.strow span:last-child{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* ---------- Scene 6: app ---------- */
+#s-app .phone{position:absolute;right:170px;top:150px;width:330px;height:670px}
+.homescreen{position:absolute;inset:0;padding:70px 22px;background:linear-gradient(160deg,#3a6fc4,#13306f 60%,#0b1d48);display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:84px;gap:8px 10px}
+.homescreen .ic{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10px;color:#fff}
+.homescreen .ic i{width:56px;height:56px;border-radius:14px;background:#ffffff26;display:block}
+.homescreen .ic img{width:56px;height:56px;border-radius:14px;box-shadow:0 4px 12px #0005}
+.homescreen .ic.target img{animation:none}
+.homescreen .ic.target.tap img{animation:tap .4s}
+@keyframes tap{50%{transform:scale(.85)}}
+.appopen{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:linear-gradient(160deg,#eef6ff,#cfe2ff);transform:scale(.18);opacity:0;transform-origin:52px 108px;transition:transform .6s cubic-bezier(.2,.8,.2,1),opacity .3s}
+.appopen.on{transform:none;opacity:1}
+.appopen .in{text-align:center}
+.appopen img{width:90px;border-radius:22px}
+.appopen p{margin:14px 0 0;font-weight:800;color:#122d68;font-size:18px}
+.appopen .faceid{margin-top:26px;display:inline-flex;flex-direction:column;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.appopen .faceid svg{width:54px;height:54px;stroke:#2f6fd0;fill:none;stroke-width:1.6}
+.appopen .faceid.ok svg{stroke:var(--good)}
+.notif{position:absolute;left:10px;right:10px;top:46px;z-index:6;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:16px;background:#ffffffe8;backdrop-filter:blur(10px);box-shadow:0 8px 24px #0003;font-size:11px;color:#122d68;transform:translateY(-140%);transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.notif.on{transform:none}
+.notif img{width:30px;height:30px;border-radius:8px}
+.notif b{display:block;font-size:12px}
+.features{position:absolute;left:90px;top:250px;width:760px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.feat{padding:20px 22px}
+.feat .ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#dbe9ff;color:#1f4a96;font-size:20px}
+.feat h5{margin:12px 0 4px;font-size:18px;color:#122d68}
+.feat p{margin:0;font-size:14px;color:var(--muted);line-height:1.5}
+.roadmap{position:absolute;left:90px;width:760px;bottom:96px;display:flex;align-items:center;gap:0}
+.roadmap .node{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:6px;font-size:13px;color:var(--muted)}
+.roadmap .node b{font-size:15px;color:#122d68}
+.roadmap .node i{width:16px;height:16px;border-radius:50%;border:3px solid #244c92;background:#fff}
+.roadmap .node.done i{background:#244c92}
+.roadmap .node.now i{background:#2fd889;border-color:#1f8a5b;animation:pulse 1.6s infinite}
+.roadmap .seg{flex:1;height:3px;margin:0 12px 34px;background:linear-gradient(90deg,#244c92,#9fb6d8)}
+
+/* ---------- Scene 7: DA prototype ---------- */
+.tablet{position:absolute;left:90px;right:90px;top:205px;bottom:84px;border-radius:30px;background:#0f1d3d;padding:14px;box-shadow:0 30px 60px #0d24584d}
+.tablet .scr{position:relative;width:100%;height:100%;border-radius:20px;overflow:hidden;background:#f4f8fe;display:flex;flex-direction:column}
+.da-head{display:flex;align-items:center;gap:18px;padding:16px 24px;background:linear-gradient(120deg,#eaf3ff,#d6e7ff);border-bottom:1px solid #d3e1f4}
+.da-head img{height:40px}
+.da-head h6{margin:0;font-size:20px;color:#122d68}
+.da-head .meta{font-size:13px;color:var(--muted)}
+.da-head .prog{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:13px;color:var(--muted);font-weight:600}
+.da-head .prog .t{width:180px;height:10px;border-radius:6px;background:#d3e1f4;overflow:hidden}
+.da-head .prog .t i{display:block;height:100%;width:0;background:#1f8a5b;transition:width .6s}
+.da-head .sync{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:20px;background:#fff;border:1px solid #cfe0f5;font-size:12px;color:#244c92;font-weight:700}
+.da-head .sync.on .spin{border-color:#244c9233;border-top-color:#244c92;width:13px;height:13px}
+.da-table{flex:1;overflow:auto;padding:8px 18px 18px}
+.da-table table{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:14px}
+.da-table th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:left;padding:6px 8px;font-weight:700}
+.da-table td{background:#fff;padding:6px 8px;border-top:1px solid #e3ebf7;border-bottom:1px solid #e3ebf7}
+.da-table td:first-child{border-left:1px solid #e3ebf7;border-radius:10px 0 0 10px;font-weight:800;color:#122d68}
+.da-table td:last-child{border-right:1px solid #e3ebf7;border-radius:0 10px 10px 0}
+.da-table input{width:100%;min-width:0;height:32px;border:1px solid #d3e1f4;border-radius:8px;padding:0 8px;font:inherit;font-size:14px;color:#1c355e;background:#fbfdff;font-variant-numeric:tabular-nums;transition:background .4s,border-color .3s,box-shadow .3s}
+.da-table input.need{border-color:#e7a1a1;background:#fff5f5;box-shadow:0 0 0 2px #c63a3a1c}
+.da-table input.filled{background:#eaf7f0;border-color:#bfe2cf}
+.da-table input.flash{background:#d8ebff}
+.da-table .delay{font-weight:800;font-variant-numeric:tabular-nums;min-width:64px;display:inline-block}
+.da-table .delay.late{color:var(--bad)}.da-table .delay.ontime{color:var(--good)}
+.da-table .st{font-size:12px;font-weight:700;white-space:nowrap}.da-table .st.ok{color:var(--good)}.da-table .st.todo{color:var(--warn)}
+.da-notes{position:absolute;left:130px;right:130px;bottom:120px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px;z-index:3}
+.da-note{padding:16px 18px;font-size:14px;color:#2d4366;line-height:1.45;display:flex;gap:10px}
+.da-note i{font-style:normal;font-weight:800;color:#2f6fd0}
+
+/* ---------- Scene 8: end ---------- */
+#s-end{background:radial-gradient(ellipse at 50% 40%,#244c92,#0d2458 75%);color:#fff;text-align:center}
+#s-end .in{position:absolute;inset:0;display:grid;place-items:center;align-content:center}
+#s-end img{width:130px;border-radius:30px;box-shadow:0 20px 60px #0006}
+#s-end h2{margin:30px 0 10px;font-size:84px;letter-spacing:-2.5px}
+#s-end p{margin:0;font-size:22px;color:#c7d8f5}
+#s-end button{margin-top:40px;padding:14px 30px;border-radius:14px;border:1px solid #ffffff55;background:#ffffff14;color:#fff;font-weight:700;font-size:16px}
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage">
+
+<!-- 0 · Sign in -->
+<section class="scene" id="s-login" data-steps="2" data-name-en="Sign in" data-name-zh="登录">
+ <div class="portal">
+  <svg class="wave" viewBox="0 0 1460 850" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="pf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f8fbff"/><stop offset=".7" stop-color="#eef5ff"/><stop offset="1" stop-color="#e1edff"/></linearGradient><linearGradient id="pw" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#d5e7ff" stop-opacity=".22"/><stop offset="1" stop-color="#f6fbff" stop-opacity=".6"/></linearGradient></defs><path d="M910 0 C680 210 740 370 800 510 C860 650 850 740 750 850 L1460 850 L1460 0Z" fill="url(#pw)"/><path d="M950 0 C720 210 780 370 840 510 C900 650 890 740 790 850 L1460 850 L1460 0Z" fill="url(#pf)"/><path d="M950 0 C720 210 780 370 840 510 C900 650 890 740 790 850" fill="none" stroke="#fff" stroke-opacity=".82" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>
+  <img class="logo" src="assets/home-hallmark-transparent-v1.png" alt="Hallmark Aviation Services">
+  <span class="plabel">EMPLOYEE PORTAL</span>
+  <img class="net" src="assets/login-hallmark-network-v2.webp" alt="">
+  <div class="copy"><span class="eyebrow">People. Operations. Together.</span><h2>Providing<br>Peace of Mind.</h2></div>
+  <div class="signin">
+   <span class="eyebrow">Welcome to Hallmark</span>
+   <h3>Sign in</h3>
+   <label>Email address</label>
+   <div class="field" id="f-email"><svg viewBox="0 0 20 20"><circle cx="10" cy="6" r="3"/><path d="M3 18c0-7 14-7 14 0"/></svg><span class="val"><span class="ph">Enter your email address</span></span></div>
+   <label>Password</label>
+   <div class="field" id="f-pass"><svg viewBox="0 0 20 20"><rect x="4" y="8" width="12" height="10" rx="2"/><path d="M6 8V5a4 4 0 018 0v3"/></svg><span class="val"><span class="ph">Enter your password</span></span></div>
+   <button class="btn-signin" id="btn-signin" type="button">Sign in</button>
+   <div class="help"><i>?</i>Can't Login?</div>
+   <div class="secure">🔒 Company employee access</div>
+  </div>
+ </div>
+ <div class="hint" id="login-hint"><span class="en">Press → to begin</span><span class="zh">按 → 开始</span></div>
+ <div class="welcome" id="welcome"><div><img src="assets/station-icons/has-station-fullbleed-v3-180.png" alt=""><h2>HAS-Station</h2><p><span class="en">One portal for every Hallmark station</span><span class="zh">Hallmark 各站共用的一个平台</span></p></div></div>
+</section>
+
+<!-- 1 · Site today -->
+<section class="scene" id="s-site" data-steps="2" data-name-en="The site" data-name-zh="网站现状">
+ <div class="pad">
+  <span class="eyebrow"><span class="en">01 · Where we are</span><span class="zh">01 · 现在的样子</span></span>
+  <h1 class="title"><span class="en">HAS-Station today</span><span class="zh">HAS-Station 现在的网页</span></h1>
+  <div class="tabs" id="site-tabs"></div>
+ </div>
+ <div class="site-wrap">
+  <div class="browser"><div class="bar"><i></i><i></i><i></i><div class="url"><b>🔒</b><span id="site-url">has-station.com/home</span></div></div><div class="screen" id="site-screen"></div></div>
+  <div class="phone reveal" data-at="1"><div class="notch"></div><div class="scr" id="site-phone"></div></div>
+ </div>
+</section>
+
+<!-- 2 · Login flow & known issue -->
+<section class="scene" id="s-flow" data-steps="4" data-name-en="Login" data-name-zh="登录流程">
+ <div class="pad">
+  <span class="eyebrow"><span class="en">02 · Sign-in flow</span><span class="zh">02 · 登录流程</span></span>
+  <h1 class="title"><span class="en">From invite to Home in four steps</span><span class="zh">从收到邀请到进入首页：四步</span></h1>
+ </div>
+ <div class="packet"></div>
+ <div class="flow">
+  <div class="glass stepcard"><div class="n">1</div><h5><span class="en">Welcome email</span><span class="zh">欢迎邮件</span></h5><p><span class="en">Supervisor creates the account; HAS-Station emails the employee.</span><span class="zh">主管创建账号，系统自动发送邮件给员工。</span></p></div>
+  <div class="glass stepcard" id="step-verify"><span class="tagbad"><span class="en">KNOWN ISSUE</span><span class="zh">已知问题</span></span><div class="n">2</div><h5><span class="en">Verify email</span><span class="zh">验证邮箱</span></h5><p><span class="en">Open the link to verify and set a password.</span><span class="zh">打开链接验证邮箱并设置密码。</span></p></div>
+  <div class="glass stepcard"><div class="n">3</div><h5><span class="en">Create a passkey</span><span class="zh">创建 Passkey</span></h5><p><span class="en">Face ID / fingerprint replaces typing a password every time.</span><span class="zh">之后用 Face ID / 指纹登录，不用每次输密码。</span></p></div>
+  <div class="glass stepcard"><div class="n">4</div><h5><span class="en">Home</span><span class="zh">进入首页</span></h5><p><span class="en">PBB checklist, reports and requests for their station.</span><span class="zh">PBB checklist、报表、申请，按所属站点显示。</span></p></div>
+ </div>
+ <div class="issue-area">
+  <div class="mail reveal" data-at="1" id="mail">
+   <div class="mhead"><span><b>HAS-Station</b> · <span class="en">Verify your HAS-Station email</span><span class="zh">Verify your HAS-Station email（验证邮件）</span></span><span>Hallmark Mail</span></div>
+   <div class="mbody">
+    <h6>Verify your HAS-Station email</h6>
+    <div><span class="en">Use this link to verify your email and set your password:</span><span class="zh">点击下方链接验证邮箱并设置密码：</span></div>
+    <span class="mbtn" id="mail-btn">Verify email</span>
+    <span class="link" id="mail-link">https://has-station.com/verify-email.html?mode=verifyEmail&amp;oobCode=Xk29…&amp;continueUrl=…</span>
+    <div class="blocked" id="blocked"><div><big>⛔</big><span class="en">Link can't be opened from Hallmark email</span><span class="zh">在 Hallmark 邮箱里点链接打不开</span></div></div>
+   </div>
+  </div>
+  <div class="fix">
+   <div class="browser reveal" data-at="2"><div class="bar"><i></i><i></i><i></i><div class="url" id="paste-url"><span class="caret"></span></div></div></div>
+   <div class="ok reveal" data-at="2" id="ok" style="opacity:0"><big>✓</big><span class="en">Email verified — paste the link into the browser and it works</span><span class="zh">邮箱验证成功 —— 把链接复制到浏览器里打开就可以</span></div>
+   <div class="glass tipcard reveal" data-at="3"><span class="en"><b>What we tell new users:</b> don't click links in the Hallmark mailbox. Copy the link and paste it into Chrome / Safari. Or open <code>has-station.com/setup</code> and type the setup code from the Welcome Email.</span><span class="zh"><b>给新用户的说明：</b>Hallmark 邮箱里的链接（验证邮箱、重设密码等）不要直接点。复制链接，粘贴到 Chrome / Safari 地址栏打开；或者打开 <code>has-station.com/setup</code> 输入欢迎邮件里的设置码。</span></div>
+  </div>
+ </div>
+ <svg class="cursor" id="cursor" viewBox="0 0 24 24" style="left:1300px;top:860px;opacity:0"><path d="M3 2l7 19 2.6-7.4L20 11z" fill="#fff" stroke="#122d68" stroke-width="1.6" stroke-linejoin="round"/></svg>
+</section>
+
+<!-- 3 · PBB -->
+<section class="scene" id="s-pbb" data-steps="2" data-name-en="PBB" data-name-zh="PBB">
+ <div class="pad">
+  <span class="eyebrow"><span class="en">03 · PBB Checklist</span><span class="zh">03 · PBB Checklist 使用情况</span></span>
+  <h1 class="title"><span class="en">Jet bridge checklists, on paper no more</span><span class="zh">廊桥检查，不再用纸</span></h1>
+ </div>
+ <div class="kpis">
+  <div class="glass kpi"><div class="k"><span class="en">Checklists completed</span><span class="zh">累计 checklist</span></div><div class="v" data-k="pbb.total">0</div><div class="d"><span class="en">all stations, all time</span><span class="zh">所有站点，至今</span></div></div>
+  <div class="glass kpi"><div class="k"><span class="en">Last 30 days</span><span class="zh">最近 30 天</span></div><div class="v" data-k="pbb.last30d">0</div><div class="d" id="pbb-avg"></div></div>
+  <div class="glass kpi"><div class="k"><span class="en">Staff who used it</span><span class="zh">用过的员工</span></div><div class="v" data-k="pbb.people">0</div><div class="d"><span class="en">as driver or spotter</span><span class="zh">作为 driver 或 spotter</span></div></div>
+  <div class="glass kpi live"><div class="k"><b></b><span class="en">Today · live</span><span class="zh">今天 · 实时</span></div><div class="v"><span data-k="pbb.today.completed">0</span><span style="font-size:30px;color:#a9c1ea"> / <span data-k="pbb.today.started">0</span></span></div><div class="d"><span class="en">completed / started</span><span class="zh">已完成 / 已开始</span></div></div>
+ </div>
+ <div class="glass chart-card reveal" data-at="1"><h5><span class="en">Checklists per day</span><span class="zh">每日 checklist 数量</span><small><span class="en">last 30 days · Los Angeles time</span><span class="zh">最近 30 天 · 洛杉矶时间</span></small></h5><div class="chart" id="pbb-chart"></div></div>
+</section>
+
+<!-- 4 · Stations -->
+<section class="scene" id="s-stations" data-steps="1" data-dark="1" data-name-en="Stations" data-name-zh="各站">
+ <div class="pad">
+  <span class="eyebrow"><span class="en">04 · Station by station · live</span><span class="zh">04 · 各站使用情况 · 实时</span></span>
+  <h1 class="title"><span class="en">Departures board: who's using it</span><span class="zh">像航班信息屏一样看各站</span></h1>
+ </div>
+ <div class="board" id="board"></div>
+ <div class="board-foot"><span><span class="en">ACTIVE = PBB checklist in the last 7 days · QUIET = last 30 days · refreshes every 60 s</span><span class="zh">ACTIVE = 7 天内有 checklist · QUIET = 30 天内有 · 每 60 秒刷新</span></span><span id="board-time"></span></div>
+</section>
+
+<!-- 5 · Users -->
+<section class="scene" id="s-users" data-steps="2" data-name-en="Users" data-name-zh="用户">
+ <div class="pad">
+  <span class="eyebrow"><span class="en">05 · Adoption</span><span class="zh">05 · 用户情况</span></span>
+  <h1 class="title"><span class="en">Registered → used once → active</span><span class="zh">注册 → 用过一次 → 活跃</span></h1>
+ </div>
+ <div class="glass funnel" id="funnel">
+  <div class="fbar"><div class="lbl"><span><span class="en">Registered users</span><span class="zh">注册用户</span><small><span class="en">accounts created, not disabled</span><span class="zh">已创建且未停用的账号</span></small></span><b data-k="users.registered">0</b></div><div class="track"><div class="fill" data-w="users.registered"></div></div></div>
+  <div class="conv" id="conv1"></div>
+  <div class="fbar"><div class="lbl"><span><span class="en">Signed in at least once</span><span class="zh">至少使用过一次</span><small><span class="en">ever signed in</span><span class="zh">曾经登录过</span></small></span><b data-k="users.usedOnce">0</b></div><div class="track"><div class="fill" data-w="users.usedOnce"></div></div></div>
+  <div class="conv" id="conv2"></div>
+  <div class="fbar"><div class="lbl"><span><span class="en">Active users</span><span class="zh">活跃用户</span><small><span class="en">signed in within 7 days</span><span class="zh">7 天内登录过</span></small></span><b data-k="users.active7d">0</b></div><div class="track"><div class="fill" data-w="users.active7d"></div></div></div>
+ </div>
+ <div class="side">
+  <div class="mini">
+   <div class="glass"><div class="v" data-k="users.active24h">0</div><div class="k"><span class="en">active in 24 h</span><span class="zh">24 小时内活跃</span></div></div>
+   <div class="glass"><div class="v" data-k="users.active30d">0</div><div class="k"><span class="en">active in 30 days</span><span class="zh">30 天内活跃</span></div></div>
+   <div class="glass"><div class="v" data-k="users.neverUsed">0</div><div class="k"><span class="en">never signed in</span><span class="zh">从未登录</span></div></div>
+  </div>
+  <div class="glass growth reveal" data-at="1"><h5><span class="en">Registered accounts, last 12 weeks</span><span class="zh">注册账号增长（最近 12 周）</span></h5><div class="chart" id="growth-chart"></div></div>
+  <div class="glass ststack reveal" data-at="1"><h5><span class="en">Signed in at least once, by station</span><span class="zh">各站：用过一次 / 注册</span></h5><div id="st-users"></div></div>
+ </div>
+</section>
+
+<!-- 6 · App -->
+<section class="scene" id="s-app" data-steps="3" data-name-en="App" data-name-zh="APP">
+ <div class="pad">
+  <span class="eyebrow"><span class="en">06 · Next step</span><span class="zh">06 · 下一步</span></span>
+  <h1 class="title"><span class="en">HAS-Station as an app</span><span class="zh">把 HAS-Station 做成 APP</span></h1>
+  <p class="sub"><span class="en">Same accounts, same data. Opens from the home screen like any other app.</span><span class="zh">账号和数据不变，在手机桌面一点就开。</span></p>
+ </div>
+ <div class="features">
+  <div class="glass feat reveal" data-at="0"><div class="ico">⚡</div><h5><span class="en">One tap to open</span><span class="zh">一点就开</span></h5><p><span class="en">An icon on the home screen. No typing the address, no lost tabs.</span><span class="zh">桌面图标，不用输网址、不用找网页。</span></p></div>
+  <div class="glass feat reveal" data-at="0"><div class="ico">🙂</div><h5><span class="en">Face ID sign-in</span><span class="zh">Face ID 登录</span></h5><p><span class="en">Passkeys we already use, in an app.</span><span class="zh">沿用现在的 passkey。</span></p></div>
+  <div class="glass feat reveal" data-at="1"><div class="ico">🔔</div><h5><span class="en">Notifications</span><span class="zh">推送通知</span></h5><p><span class="en">Approvals, PBB qualification expiry and schedule changes arrive on the lock screen.</span><span class="zh">审批、PBB 资质到期、排班变化直接推送到锁屏。</span></p></div>
+  <div class="glass feat reveal" data-at="1"><div class="ico">🛫</div><h5><span class="en">Built for the ramp</span><span class="zh">为机坪设计</span></h5><p><span class="en">Big buttons and a layout made for one hand at the gate.</span><span class="zh">大按钮，单手在登机口也能操作。</span></p></div>
+ </div>
+ <div class="roadmap reveal" data-at="2">
+  <div class="node done"><i></i><b><span class="en">Web portal</span><span class="zh">网页版</span></b><span><span class="en">live today</span><span class="zh">已上线</span></span></div><div class="seg"></div>
+  <div class="node now"><i></i><b>APP</b><span><span class="en">next</span><span class="zh">下一步</span></span></div><div class="seg"></div>
+  <div class="node"><i></i><b>DA</b><span><span class="en">then</span><span class="zh">之后</span></span></div>
+ </div>
+ <div class="phone"><div class="notch"></div><div class="scr">
+  <div class="homescreen" id="homescreen"></div>
+  <div class="notif" id="notif"><img src="assets/station-icons/has-station-fullbleed-v3-180.png" alt=""><div><b>HAS-Station</b><span class="en">PBB checklist MU577 · Gate 123 completed ✓</span><span class="zh">PBB checklist MU577 · 123 号门 已完成 ✓</span></div></div>
+  <div class="appopen" id="appopen"><div class="in"><img src="assets/station-icons/has-station-fullbleed-v3-180.png" alt=""><p>HAS-Station</p><div class="faceid" id="faceid"><svg viewBox="0 0 24 24"><path d="M7 3H5a2 2 0 0 0-2 2v2M17 3h2a2 2 0 0 1 2 2v2M7 21H5a2 2 0 0 1-2-2v-2M17 21h2a2 2 0 0 0 2-2v-2M9 9v1M15 9v1M12 9v4h-1M9 16c2 1.5 4 1.5 6 0"/></svg><span>Face ID</span></div></div></div>
+ </div></div>
+</section>
+
+<!-- 7 · DA -->
+<section class="scene" id="s-da" data-steps="4" data-name-en="DA" data-name-zh="DA">
+ <div class="pad">
+  <span class="eyebrow"><span class="en">07 · Then · prototype</span><span class="zh">07 · 再下一步 · 原型</span></span>
+  <h1 class="title"><span class="en">DA (Daily Activity), built into HAS-Station</span><span class="zh">DA 开发：直接在 HAS-Station 里填</span></h1>
+ </div>
+ <div class="tablet"><div class="scr">
+  <div class="da-head"><img src="assets/home-hallmark-transparent-v1.png" alt=""><div><h6>Daily Activity · LAX / MU</h6><div class="meta" id="da-date"></div></div><span class="sync" id="da-sync"><span class="en">Flight times</span><span class="zh">航班时间</span></span><div class="prog"><span id="da-count">0 / 0</span><div class="t"><i id="da-bar"></i></div></div></div>
+  <div class="da-table"><table><thead><tr><th>Flight</th><th>A/C</th><th>STA</th><th>ATA</th><th>STD</th><th>ATD</th><th>Airborne</th><th><span class="en">Delay</span><span class="zh">延误</span></th><th><span class="en">Delay code</span><span class="zh">延误代码</span></th><th>PAX</th><th></th></tr></thead><tbody id="da-body"></tbody></table></div>
+ </div></div>
+ <div class="da-notes">
+  <div class="glass da-note reveal" data-at="1"><i>1</i><span><span class="en">Scheduled and actual times fill in from the flight data we already have.</span><span class="zh">计划和实际时间从系统已有的航班数据自动带入。</span></span></div>
+  <div class="glass da-note reveal" data-at="2"><i>2</i><span><span class="en">Delay is calculated (ATD − STD). A delay makes the delay code required.</span><span class="zh">延误时间自动计算（ATD − STD），有延误就必须填延误代码。</span></span></div>
+  <div class="glass da-note reveal" data-at="3"><i>3</i><span><span class="en">Missing fields are flagged before the DA is submitted. Fields can be edited here.</span><span class="zh">提交前标出没填的格子。表格可以直接点开编辑试试。</span></span></div>
+ </div>
+</section>
+
+<!-- 8 · End -->
+<section class="scene" id="s-end" data-steps="1" data-dark="1" data-name-en="Q&amp;A" data-name-zh="Q&amp;A">
+ <div class="in"><div><img src="assets/station-icons/has-station-fullbleed-v3-180.png" alt=""><h2><span class="en">Thank you</span><span class="zh">谢谢</span></h2><p><span class="en">Questions? · has-station.com</span><span class="zh">欢迎提问 · has-station.com</span></p><button type="button" id="signout"><span class="en">Sign out ↺</span><span class="zh">退出登录 ↺</span></button></div></div>
+</section>
+
+<div id="chrome"><div id="dots"></div><span id="keys"><kbd>←</kbd> <kbd>→</kbd> · <kbd>L</kbd> 中/EN · <kbd>F</kbd> <span class="en">full screen</span><span class="zh">全屏</span></span><span id="badge"><b></b><span id="badge-text">…</span></span></div>
+</div></div>
+
+<script>
+(()=>{
+'use strict';
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const stage=$('#stage'),scenes=$$('.scene');
+let cur=0,step=0,busy=false,data=null,live=false,run=0;
+const zh=()=>document.body.classList.contains('zh');
+const t=(en,z)=>zh()?z:en;
+
+/* ---------- Fit 1600×900 into the window ---------- */
+function fit(){const s=Math.min(innerWidth/1600,innerHeight/900);stage.style.transform=`scale(${s})`;}
+addEventListener('resize',fit);fit();
+
+/* ---------- Data: live when signed in as owner on has-station.com, otherwise demo ---------- */
+function demo(){
+ const now=Date.now(),day=86400000,la=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(ms);
+ const daily=[];let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
+ for(let i=29;i>=0;i--){const d=new Date(now-i*day),wk=[0,6].includes(d.getDay());daily.push({date:la(now-i*day),checklists:Math.round((wk?14:22)+rnd()*10+(29-i)*.35)});}
+ const last30d=daily.reduce((s,d)=>s+d.checklists,0);
+ const ago=h=>new Date(now-h*3600000).toISOString();
+ const growth=[];for(let w=1;w<=12;w++)growth.push({weekEnding:la(now-(12-w)*7*day),registered:Math.round(80+w*w*1.05+w*6)});
+ return {generatedAt:new Date(now).toISOString(),demo:true,
+  pbb:{total:2846,people:118,last30d,daily,
+   byStation:[{station:'LAX',total:1904,last30d:Math.round(last30d*.62),lastAt:ago(.3)},{station:'SFO',total:612,last30d:Math.round(last30d*.24),lastAt:ago(1.2)},{station:'JFK',total:241,last30d:Math.round(last30d*.11),lastAt:ago(5)},{station:'HNL',total:72,last30d:Math.round(last30d*.03),lastAt:ago(70)},{station:'SEA',total:17,last30d:0,lastAt:ago(24*41)}],
+   today:{started:31,completed:26,byStation:[{station:'LAX',started:21,completed:18},{station:'SFO',started:7,completed:6},{station:'JFK',started:3,completed:2}]}},
+  users:{registered:growth.at(-1).registered,usedOnce:203,neverUsed:growth.at(-1).registered-203,active24h:64,active7d:142,active30d:181,growth,
+   byStation:[{station:'LAX',registered:148,usedOnce:131,active7d:96},{station:'SFO',registered:52,usedOnce:41,active7d:29},{station:'JFK',registered:27,usedOnce:19,active7d:12},{station:'HNL',registered:13,usedOnce:8,active7d:4},{station:'SEA',registered:8,usedOnce:4,active7d:1}]}};
+}
+const onSite=/(^|\.)has-station\.com$|^localhost$|^127\.0\.0\.1$/.test(location.hostname);
+let firebaseReady=null;
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.append(s);});}
+async function idToken(){
+ if(!onSite)return null;
+ firebaseReady??=(async()=>{await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js');await loadScript('/__/firebase/init.js');return new Promise(ok=>{const off=firebase.auth().onAuthStateChanged(u=>{off();ok(u);});});})().catch(()=>null);
+ const user=await firebaseReady;return user?user.getIdToken():null;
+}
+async function refresh(){
+ let next=null;
+ try{const token=await idToken();if(token){const r=await fetch('/presentation-api/stats',{headers:{Authorization:'Bearer '+token},credentials:'same-origin'});if(r.ok)next=await r.json();}}catch{}
+ live=!!next;data=next||data&&data.demo&&data||demo();
+ const b=$('#badge');b.className=live?'live':'demo';
+ const time=new Date(data.generatedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+ $('#badge-text').textContent=live?t('LIVE · ','实时 · ')+time:t('DEMO DATA','示例数据');
+ render(false);
+}
+
+/* ---------- Helpers ---------- */
+const get=(o,p)=>p.split('.').reduce((v,k)=>v?.[k],o);
+const fmt=n=>Number(n||0).toLocaleString('en-US');
+function countUp(el,to,ms=1400){const from=Number(el.dataset.shown||0);el.dataset.shown=to;const t0=performance.now();const tick=now=>{const p=Math.min(1,(now-t0)/ms),e=1-Math.pow(1-p,3);el.textContent=fmt(Math.round(from+(to-from)*e));if(p<1)requestAnimationFrame(tick);};requestAnimationFrame(tick);}
+function since(iso){if(!iso)return '—';const m=Math.max(0,(Date.now()-Date.parse(iso))/60000);if(m<60)return Math.round(m)+t(' min ago',' 分钟前');if(m<1440)return Math.round(m/60)+t(' h ago',' 小时前');return Math.round(m/1440)+t(' d ago',' 天前');}
+
+/* ---------- Render data into scenes ---------- */
+function render(animate=true){
+ if(!data)return;
+ const scene=scenes[cur];
+ for(const el of $$('[data-k]')){const v=get(data,el.dataset.k)??0;if(scene.contains(el)&&animate)countUp(el,v);else{el.textContent=fmt(v);el.dataset.shown=v;}}
+ const reg=data.users.registered||1;
+ for(const el of $$('[data-w]'))el.style.width=(scene.id==='s-users'||!animate?(100*(get(data,el.dataset.w)||0)/reg):0)+'%';
+ $('#conv1').innerHTML=t(`↳ <b>${Math.round(100*data.users.usedOnce/reg)}%</b> of registered users have signed in`,`↳ <b>${Math.round(100*data.users.usedOnce/reg)}%</b> 的注册用户登录过`);
+ $('#conv2').innerHTML=t(`↳ <b>${Math.round(100*data.users.active7d/Math.max(1,data.users.usedOnce))}%</b> of them came back this week`,`↳ 其中 <b>${Math.round(100*data.users.active7d/Math.max(1,data.users.usedOnce))}%</b> 本周仍在使用`);
+ $('#pbb-avg').textContent=t(`≈ ${Math.round(data.pbb.last30d/30)} per day`,`平均每天约 ${Math.round(data.pbb.last30d/30)} 份`);
+ barChart($('#pbb-chart'),data.pbb.daily);
+ lineChart($('#growth-chart'),data.users.growth);
+ $('#st-users').innerHTML=data.users.byStation.slice(0,6).map(s=>`<div class="strow"><span><b>${s.station}</b></span><div class="t"><i data-pct="${100*s.usedOnce/Math.max(1,s.registered)}" style="width:${animate?0:100*s.usedOnce/Math.max(1,s.registered)}%"></i></div><span>${s.usedOnce} / ${s.registered}</span></div>`).join('');
+ if(animate&&scene.id==='s-users')requestAnimationFrame(()=>requestAnimationFrame(()=>$$('#st-users i').forEach(i=>i.style.width=i.dataset.pct+'%')));
+ board(scene.id==='s-stations'&&animate);
+}
+
+function barChart(box,rows){
+ const W=box.clientWidth||1360,H=box.clientHeight||300,pl=40,pb=24,max=Math.max(5,...rows.map(r=>r.checklists)),nice=Math.ceil(max/10)*10;
+ const bw=(W-pl)/rows.length,y=v=>(H-pb)*(1-v/nice);
+ let g='';for(let i=0;i<=4;i++){const v=nice*i/4;g+=`<line class="grid" x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;}
+ const bars=rows.map((r,i)=>{const h=(H-pb)-y(r.checklists),x=pl+i*bw+bw*.18,w=bw*.64;const label=i%5===4||i===rows.length-1?`<text x="${x+w/2}" y="${H-6}" text-anchor="middle">${r.date.slice(5).replace('-','/')}</text>`:'';return `<path class="bar" data-i="${i}" d="M${x},${H-pb} v${-Math.max(0,h-4)} q0,-4 4,-4 h${w-8} q4,0 4,4 v${Math.max(0,h-4)} z"/>${label}`;}).join('');
+ box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${g}${bars}</svg><div class="tip"></div>`;
+ const tip=$('.tip',box);
+ for(const b of $$('.bar',box)){b.addEventListener('mouseenter',()=>{const r=rows[b.dataset.i],bb=b.getBBox();tip.innerHTML=`${r.date}<br><b>${r.checklists}</b> ${t('checklists','份')}`;tip.style.left=(bb.x+bb.width/2)/W*100+'%';tip.style.top=bb.y/H*100+'%';tip.style.opacity=1;});b.addEventListener('mouseleave',()=>tip.style.opacity=0);}
+}
+function lineChart(box,rows){
+ const W=box.clientWidth||470,H=box.clientHeight||180,pb=22,pt=24,max=Math.max(1,...rows.map(r=>r.registered)),min=Math.min(...rows.map(r=>r.registered));
+ const lo=Math.max(0,min-(max-min)*.3),x=i=>10+i*(W-20)/(rows.length-1),y=v=>pt+(H-pb-pt)*(1-(v-lo)/Math.max(1,max-lo));
+ const d=rows.map((r,i)=>`${i?'L':'M'}${x(i)},${y(r.registered)}`).join(' ');
+ const last=rows.at(-1);
+ box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#244c92" stop-opacity=".22"/><stop offset="1" stop-color="#244c92" stop-opacity="0"/></linearGradient></defs><path class="ar" d="${d} L${x(rows.length-1)},${H-pb} L${x(0)},${H-pb}Z"/><path class="ln" d="${d}"/><circle cx="${x(rows.length-1)}" cy="${y(last.registered)}" r="5"/><text x="${x(rows.length-1)-8}" y="${y(last.registered)-12}" text-anchor="end" style="font-weight:700;fill:#122d68">${fmt(last.registered)}</text><text x="${x(0)}" y="${H-4}">${rows[0].weekEnding.slice(5).replace('-','/')}</text><text x="${x(rows.length-1)}" y="${H-4}" text-anchor="end">${last.weekEnding.slice(5).replace('-','/')}</text></svg><div class="tip"></div>`;
+ const svg=$('svg',box),tip=$('.tip',box);
+ svg.addEventListener('mousemove',e=>{const r=svg.getBoundingClientRect(),i=Math.max(0,Math.min(rows.length-1,Math.round(((e.clientX-r.left)/r.width*W-10)/((W-20)/(rows.length-1)))));tip.innerHTML=`${t('Week ending','截至')} ${rows[i].weekEnding}<br><b>${fmt(rows[i].registered)}</b> ${t('accounts','个账号')}`;tip.style.left=x(i)/W*100+'%';tip.style.top=y(rows[i].registered)/H*100+'%';tip.style.opacity=1;});
+ svg.addEventListener('mouseleave',()=>tip.style.opacity=0);
+}
+
+/* ---------- Split-flap station board ---------- */
+const flapChars=' 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+function flaps(text,len,cls='',animate=true){
+ const s=String(text).toUpperCase().padStart(len).slice(-len);
+ return `<span class="flaps ${cls}">${[...s].map(c=>`<span class="flap${c===' '?' dim':''}" data-c="${c}">${animate?' ':c}</span>`).join('')}</span>`;
+}
+async function spin(el){
+ const target=el.dataset.c;if(target===' '){el.textContent=' ';return;}
+ const steps=4+Math.floor(Math.random()*9);
+ for(let i=0;i<steps;i++){el.textContent=flapChars[Math.floor(Math.random()*flapChars.length)];el.classList.remove('go');void el.offsetWidth;el.classList.add('go');await sleep(55);}
+ el.textContent=target;
+}
+function board(animate){
+ const users=new Map(data.users.byStation.map(s=>[s.station,s])),today=new Map(data.pbb.today.byStation.map(s=>[s.station,s]));
+ const names=[...new Set([...data.pbb.byStation.map(s=>s.station),...data.users.byStation.map(s=>s.station)])].filter(s=>s!=='Unassigned');
+ const rows=names.map(st=>{const p=data.pbb.byStation.find(s=>s.station===st)||{total:0,last30d:0,lastAt:null},u=users.get(st)||{registered:0,active7d:0},d=today.get(st)||{started:0};return {st,p,u,d};}).sort((a,b)=>b.p.total-a.p.total||b.u.registered-a.u.registered).slice(0,9);
+ const head=`<div class="row head"><span>${t('STATION','站点')}</span><span>${t('CHECKLISTS','累计 CHECKLIST')}</span><span>${t('LAST 30 DAYS','最近 30 天')}</span><span>${t('TODAY','今天')}</span><span>${t('USERS','用户')}</span><span>${t('ACTIVE 7D','7天活跃')}</span><span>${t('LAST PBB','最近一次')}</span></div>`;
+ $('#board').innerHTML=head+rows.map(r=>{const age=r.p.lastAt?(Date.now()-Date.parse(r.p.lastAt))/86400000:99,status=age<=7?['','ACTIVE']:age<=30?['quiet','QUIET']:['idle','IDLE'];return `<div class="row"><span class="stn">${flaps(r.st.slice(0,4),3,'',animate)}</span>${flaps(r.p.total,5,'',animate)}${flaps(r.p.last30d,4,'',animate)}${flaps(r.d.started,3,'',animate)}${flaps(r.u.registered,4,'',animate)}${flaps(r.u.active7d,4,'',animate)}<span><span class="ago ${age>1?'old':''}">${since(r.p.lastAt)}</span><br><span class="status ${status[0]}"><i></i>${status[1]}</span></span></div>`;}).join('');
+ $('#board-time').textContent=(live?t('LIVE · updated ','实时 · 更新于 '):t('DEMO DATA · ','示例数据 · '))+new Date(data.generatedAt).toLocaleTimeString();
+ if(animate)$$('#board .flap').forEach((f,i)=>setTimeout(()=>spin(f),i*12));
+}
+
+/* ---------- Scene 0: login ---------- */
+async function type(el,text,secret=false,speed=55){
+ const val=$('.val',el);el.classList.add('focus');val.innerHTML='<span class="caret"></span>';let s='';
+ for(const ch of text){s+=secret?'•':ch;val.innerHTML=`${s}<span class="caret"></span>`;await sleep(speed+Math.random()*40);}
+ val.textContent=s;el.classList.remove('focus');
+}
+function resetLogin(){
+ $('#f-email .val').innerHTML='<span class="ph">Enter your email address</span>';$('#f-pass .val').innerHTML='<span class="ph">Enter your password</span>';
+ $('#btn-signin').innerHTML='Sign in';$('#welcome').classList.remove('open');$('#login-hint').style.display='';
+}
+async function loginStep(s){
+ if(s===1){$('#login-hint').style.display='none';const r=run;await type($('#f-email'),'agent@hallmark-aviation.com');if(r!==run)return;await sleep(200);await type($('#f-pass'),'••••••••••',true,70);}
+}
+async function leaveLogin(){
+ const b=$('#btn-signin');b.classList.add('press');await sleep(150);b.classList.remove('press');b.innerHTML='<span class="spin"></span>'+t('Signing in…','登录中…');
+ await sleep(800);$('#welcome').classList.add('open');await sleep(1800);
+}
+
+/* ---------- Scene 1: the site ---------- */
+const pages=[{path:'/home',en:'Home',zh:'首页',icon:'home-icon-home-v2.webp'},{path:'/has-pbb',en:'PBB Checklist',zh:'PBB Checklist',icon:'home-icon-bridge-v2.webp'},{path:'/has-report',en:'Report',zh:'报表',icon:'home-icon-report-v2.webp'},{path:'/has-form',en:'Requests',zh:'申请',icon:'home-icon-request-v2.webp'},{path:'/profile',en:'Profile',zh:'个人资料',icon:'home-icon-profile-v2.webp'}];
+let sitePage=0,siteTimer=null;
+function mockHome(){
+ const tiles=[['home-icon-bridge-v2.webp','PBB Checklist','Jet bridge'],['home-icon-flight-v2.webp','Flights','Today'],['home-icon-report-v2.webp','Report','DA · Recharge'],['home-icon-request-v2.webp','Requests','Uniform · Access'],['home-icon-checklist-v1.webp','Checklist','Departure'],['home-icon-calendar-v2.webp','Calendar','Station'],['home-icon-profile-v2.webp','Profile','My account'],['home-icon-sign-v2.webp','Approvals','Inbox']];
+ return `<div class="mock"><div class="top"><img src="assets/home-hallmark-transparent-v1.png" alt=""><span>LAX · MU</span></div><h4>${t('Good morning','早上好')}</h4><span style="color:#5b7193;font-size:13px">${new Date().toDateString()}</span><div class="tiles">${tiles.map(([i,a,b])=>`<div class="tile"><img src="assets/${i}" alt="">${a}<small>${b}</small></div>`).join('')}</div></div><span class="demo-tag">${t('Preview — open on has-station.com for live pages','预览 —— 在 has-station.com 打开可显示真实页面')}</span>`;
+}
+function frame(box,path,width){
+ const w=box.clientWidth,h=box.clientHeight,scale=w/width;
+ box.innerHTML=`<iframe src="${path}" title="${path}" style="width:${width}px;height:${h/scale}px;transform:scale(${scale})" loading="lazy"></iframe>`;
+}
+function showSite(i){
+ sitePage=i;$$('#site-tabs button').forEach((b,j)=>b.classList.toggle('on',j===i));$('#site-url').textContent='has-station.com'+pages[i].path;
+ if(live){frame($('#site-screen'),pages[i].path,1440);frame($('#site-phone'),pages[i].path,390);}
+ else{$('#site-screen').innerHTML=mockHome();$('#site-phone').innerHTML=mockHome();}
+}
+function renderTabs(){$('#site-tabs').innerHTML=pages.map((p,i)=>`<button type="button" data-i="${i}"><img src="assets/${p.icon}" alt="">${t(p.en,p.zh)}</button>`).join('');$$('#site-tabs button').forEach(b=>b.onclick=e=>{e.stopPropagation();showSite(+b.dataset.i);});}
+
+/* ---------- Scene 2: login flow animation ---------- */
+const cursor=$('#cursor');
+function moveCursor(el,dx=0.5,dy=0.5){const s=stage.getBoundingClientRect(),r=el.getBoundingClientRect(),k=s.width/1600;cursor.style.opacity=1;cursor.style.left=((r.left-s.left)+r.width*dx)/k+'px';cursor.style.top=((r.top-s.top)+r.height*dy)/k+'px';}
+async function click(){cursor.classList.remove('click');void cursor.getBoundingClientRect();cursor.classList.add('click');await sleep(300);}
+async function flowStep(s){
+ const r=run;
+ $('#step-verify').classList.toggle('issue',s>=1);
+ if(s===0){cursor.style.opacity=0;$('#blocked').classList.remove('on');}
+ if(s===1){$('#blocked').classList.remove('on');await sleep(500);moveCursor($('#mail-btn'));await sleep(1000);if(r!==run)return;await click();$('#blocked').classList.add('on');}
+ if(s===2){
+  $('#blocked').classList.remove('on');$('#ok').style.opacity=0;moveCursor($('#mail-link'),.1,.5);await sleep(950);if(r!==run)return;
+  $('#mail-link').classList.add('sel');await sleep(500);moveCursor($('#paste-url'),.3,.5);await sleep(950);if(r!==run)return;await click();
+  const url='has-station.com/verify-email.html?mode=verifyEmail&oobCode=Xk29…',el=$('#paste-url');let txt='';
+  for(const ch of url){txt+=ch;el.innerHTML=txt+'<span class="caret"></span>';await sleep(14);if(r!==run)return;}
+  el.textContent=url;$('#mail-link').classList.remove('sel');await sleep(300);$('#ok').style.opacity=1;cursor.style.opacity=0;
+ }
+ if(s===3){cursor.style.opacity=0;$('#ok').style.opacity=1;}
+}
+
+/* ---------- Scene 6: app ---------- */
+function homescreen(){
+ const icons=Array.from({length:16},(_,i)=>i===5?`<div class="ic target"><img src="assets/station-icons/has-station-fullbleed-v3-180.png" alt="">HAS-Station</div>`:`<div class="ic"><i></i></div>`);
+ $('#homescreen').innerHTML=icons.join('');
+}
+async function appStep(s){
+ const r=run;
+ if(s===0){$('#appopen').classList.remove('on');$('#notif').classList.remove('on');$('#faceid').classList.remove('ok');await sleep(900);if(r!==run)return;$('.ic.target').classList.add('tap');await sleep(400);$('.ic.target').classList.remove('tap');$('#appopen').classList.add('on');await sleep(1200);if(r!==run)return;$('#faceid').classList.add('ok');$('#faceid span').textContent='✓';}
+ if(s===1){$('#appopen').classList.add('on');await sleep(400);$('#notif').classList.add('on');}
+}
+
+/* ---------- Scene 7: DA prototype ---------- */
+const daFlights=[
+ {f:'MU577',ac:'B77W',sta:'09:35',ata:'09:28',std:'11:45',atd:'11:52',air:'12:08',code:'',pax:'298'},
+ {f:'MU583',ac:'B789',sta:'10:20',ata:'10:41',std:'12:30',atd:'13:16',air:'13:30',code:'',pax:'251'},
+ {f:'MU587',ac:'B77W',sta:'13:05',ata:'12:58',std:'15:10',atd:'15:08',air:'15:21',code:'',pax:'312'},
+ {f:'MU5115',ac:'A359',sta:'16:40',ata:'',std:'18:50',atd:'',air:'',code:'',pax:''},
+];
+const DA_COLS=['ac','sta','ata','std','atd','air','code','pax'];
+const minutes=v=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(v).trim());return m?+m[1]*60+ +m[2]:null;};
+function daRequired(row){
+ // Same rules as the current DA checker: STA needs ATA; STD needs ATD, Airborne and PAX; a delay needs a delay code; A/C type always.
+ const req=['ac'];if(row.sta)req.push('ata');if(row.std)req.push('atd','air','pax');if(delayOf(row)>0)req.push('code');return req;
+}
+function delayOf(row){const a=minutes(row.std),b=minutes(row.atd);if(a===null||b===null)return null;let d=b-a;if(d<-720)d+=1440;return d;}
+function daRow(i){
+ const row=daFlights[i],req=daRequired(row),d=delayOf(row),tr=$(`#da-body tr[data-i="${i}"]`);
+ for(const c of DA_COLS){const inp=$(`input[data-c="${c}"]`,tr);inp.classList.toggle('need',req.includes(c)&&!row[c]&&daShowNeeds);inp.classList.toggle('filled',!!row[c]);}
+ const dl=$('.delay',tr);dl.textContent=d===null?'—':d>0?`+${d} min`:t('on time','准点');dl.className='delay'+(d===null?'':d>0?' late':' ontime');
+ const missing=req.filter(c=>!row[c]).length;$('.st',tr).className='st '+(missing?'todo':'ok');$('.st',tr).textContent=missing?t(`${missing} missing`,`缺 ${missing} 项`):'✓';
+ const total=daFlights.length,done=daFlights.filter(r=>daRequired(r).every(c=>r[c])).length;$('#da-count').textContent=`${done} / ${total} ${t('complete','完成')}`;$('#da-bar').style.width=100*done/total+'%';
+}
+let daShowNeeds=false;
+function daBuild(blank){
+ $('#da-date').textContent=new Date().toLocaleDateString(zh()?'zh-CN':'en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'})+t(' · sample flights',' · 示例航班');
+ $('#da-body').innerHTML=daFlights.map((r,i)=>`<tr data-i="${i}"><td>${r.f}</td>${DA_COLS.slice(0,6).map(c=>`<td><input data-c="${c}" value="${blank?'':r[c]}" ${c==='ac'?'':'placeholder="--:--"'}></td>`).join('')}<td><span class="delay">—</span></td><td><input data-c="code" value="${blank?'':r.code}" placeholder="${t('e.g. 87','如 87')}"></td><td><input data-c="pax" value="${blank?'':r.pax}"></td><td><span class="st"></span></td></tr>`).join('');
+ for(const inp of $$('#da-body input')){inp.addEventListener('keydown',e=>e.stopPropagation());inp.addEventListener('click',e=>e.stopPropagation());inp.addEventListener('input',()=>{const i=+inp.closest('tr').dataset.i;daFlights[i][inp.dataset.c]=inp.value.trim();daRow(i);});}
+ daFlights.forEach((_,i)=>daRow(i));
+}
+const daSeed=JSON.parse(JSON.stringify(daFlights));
+async function daStep(s){
+ const r=run;
+ if(s===0){daFlights.forEach((row,i)=>Object.assign(row,daSeed[i],{ac:'',sta:'',ata:'',std:'',atd:'',air:'',code:'',pax:''}));daShowNeeds=false;daBuild(true);}
+ if(s===1){$('#da-sync').classList.add('on');$('#da-sync').insertAdjacentHTML('afterbegin','<span class="spin"></span>');
+  for(let i=0;i<daFlights.length;i++)for(const c of ['ac','sta','ata','std','atd','air','pax']){if(r!==run)return;const v=daSeed[i][c];if(!v)continue;daFlights[i][c]=v;const inp=$(`#da-body tr[data-i="${i}"] input[data-c="${c}"]`);inp.value=v;inp.classList.add('flash');setTimeout(()=>inp.classList.remove('flash'),500);daRow(i);await sleep(45);}
+  $('#da-sync .spin')?.remove();$('#da-sync').classList.remove('on');}
+ if(s===2){daShowNeeds=true;daFlights.forEach((_,i)=>daRow(i));}
+ if(s===3){const inp=$('#da-body tr[data-i="1"] input[data-c="code"]');await sleep(300);let v='';for(const ch of '87'){v+=ch;inp.value=v;await sleep(220);}daFlights[1].code='87';daRow(1);inp.focus({preventScroll:true});}
+}
+
+/* ---------- Navigation ---------- */
+function applyReveals(){const sc=scenes[cur];for(const el of $$('.reveal',sc))el.classList.toggle('shown',step>=Number(el.dataset.at||0));}
+function dots(){$('#dots').innerHTML=scenes.map((s,i)=>`<button type="button" class="${i===cur?'on':''}" data-i="${i}"><i></i><span>${t(s.dataset.nameEn,s.dataset.nameZh)}</span></button>`).join('');$$('#dots button').forEach(b=>b.onclick=e=>{e.stopPropagation();go(+b.dataset.i,0);});}
+function enter(){
+ const sc=scenes[cur];run++;
+ document.body.classList.toggle('dark-chrome',sc.dataset.dark==='1');
+ scenes.forEach((s,i)=>{s.classList.toggle('active',i===cur);s.classList.toggle('past',i<cur);});
+ applyReveals();dots();
+ if(sc.id==='s-login'){if(step===0)resetLogin();else loginStep(step);}
+ if(sc.id==='s-site'){renderTabs();showSite(sitePage);clearInterval(siteTimer);}
+ if(sc.id==='s-flow')flowStep(step);
+ if(sc.id==='s-app'){homescreen();appStep(step);}
+ if(sc.id==='s-da'){if(step===0)daStep(0);else{daStep(0);for(let s=1;s<=step;s++)daStep(s);}}
+ requestAnimationFrame(()=>render(true));
+}
+function onStep(){
+ const sc=scenes[cur];run++;applyReveals();
+ if(sc.id==='s-login')loginStep(step);
+ if(sc.id==='s-site'){if(step===1)showSite(sitePage);}
+ if(sc.id==='s-flow')flowStep(step);
+ if(sc.id==='s-app')appStep(step);
+ if(sc.id==='s-da')daStep(step);
+}
+function go(i,s=0){if(i<0||i>=scenes.length)return;cur=i;step=s;enter();}
+async function next(){
+ if(busy)return;const sc=scenes[cur],n=Number(sc.dataset.steps||1);
+ if(step<n-1){step++;onStep();return;}
+ if(sc.id==='s-login'){busy=true;try{await leaveLogin();}finally{busy=false;}}
+ go(Math.min(cur+1,scenes.length-1),0);
+}
+function prev(){if(busy)return;if(step>0){step--;const sc=scenes[cur];if(['s-da','s-flow','s-app'].includes(sc.id))enter();else onStep();return;}if(cur>0){const p=scenes[cur-1];go(cur-1,Number(p.dataset.steps||1)-1);}}
+addEventListener('keydown',e=>{
+ if(e.target.tagName==='INPUT')return;
+ if(['ArrowRight','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();next();}
+ else if(['ArrowLeft','PageUp','Backspace'].includes(e.key)){e.preventDefault();prev();}
+ else if(e.key==='l'||e.key==='L'){document.body.classList.toggle('zh');try{localStorage.setItem('has-presentation-lang',zh()?'zh':'en');}catch{}dots();render(false);if(scenes[cur].id==='s-site')renderTabs(),showSite(sitePage);if(scenes[cur].id==='s-da')daFlights.forEach((_,i)=>daRow(i));}
+ else if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();}
+ else if(e.key==='Home')go(0,0);else if(e.key==='End')go(scenes.length-1,0);
+});
+stage.addEventListener('click',e=>{if(e.target.closest('button,input,a,iframe,.chart'))return;next();});
+$('#signout').addEventListener('click',e=>{e.stopPropagation();go(0,0);});
+
+try{if(localStorage.getItem('has-presentation-lang')==='zh'||new URLSearchParams(location.search).get('lang')==='zh')document.body.classList.add('zh');}catch{}
+data=demo();go(0,0);refresh();setInterval(refresh,60000);
+})();
+</script>
+</body>
+</html>
