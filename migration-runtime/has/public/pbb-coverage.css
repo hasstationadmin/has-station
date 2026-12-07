@@ -102,6 +102,183 @@
 .has-coverage-main .has-totals .coverage-kpi { background: linear-gradient(130deg,#eff7ff,#d7eaff8a); }
 .has-coverage-main .has-table-wrap th { background: #dceaff99; }
 .has-coverage-main .has-table-wrap tbody tr:nth-child(even) { background: #f5f9ff63; }
+/* Five KPI cards: expected arrivals, expected departures, checklists, coverage, valid PBB drivers. */
+.has-coverage-main .has-totals { grid-template-columns: repeat(5,minmax(0,1fr)); }
+/* New cards reuse the existing card look; small lines match the PBB coverage card. */
+.has-coverage-main .has-totals small { display: block; color: #405b75; }
+.coverage-meter { display: block; height: 6px; margin-top: 8px; border-radius: 99px; background: #dbe8f5; overflow: hidden; }
+.coverage-meter b { display: block; height: 100%; border-radius: inherit; background: #258be8; }
+@media(max-width: 1200px) { .has-coverage-main .has-totals { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media(max-width: 700px) { .has-coverage-main .has-totals { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+.has-coverage-main #dashboard-results > .coverage-audit { margin: 0 0 14px; }
+/* PBB coverage gauge: title stays on top, ring + numbers centered in the remaining height. */
+.coverage-overview-grid > .has-chart-card { display: flex; flex-direction: column; }
+.has-coverage-main .coverage-overview-grid > .has-chart-card .has-progress-ring { margin: auto auto 0; }
+.coverage-overview-grid > .has-chart-card p { text-align: center; }
+.coverage-overview-grid > .has-chart-card .has-chart-summary { justify-content: center; margin-bottom: auto; }
+/* Arrival / Departure area charts. */
+.leg-chart-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.leg-chart-title span { font-size: 12px; font-weight: 400; color: #405b75; }
+.leg-chart-title span strong { font-size: 18px; color: #1a6fc4; }
+.has-chart-legend .leg-dot { border-radius: 50% !important; }
+.has-chart-legend .leg-dot.is-submitted { background: #38b26a !important; }
+.has-chart-legend .leg-dot.is-missing { background: #ef4444 !important; }
+.leg-chart-title .leg-missing { color: #d93636; font-weight: 600; }
+.has-chart-legend .expected-line { background: none !important; border-top: 2px dashed #9fb3c8; height: 0 !important; width: 14px !important; vertical-align: 3px; border-radius: 0 !important; }
+/* Apple-style Arrival / Departure cards (3D plane icons shared with the Home flight summary). */
+.has-coverage-main #dashboard-results .has-chart-card.leg-card, .has-coverage-main #dashboard-results .has-chart-card.leg-card p { text-align: left; }
+.leg-card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.leg-card-icon { width: 46px; height: 46px; background: center/contain no-repeat; }
+.leg-card--arrivals .leg-card-icon { background-image: url(/assets/flight-arrival-3d-v3.webp); }
+.leg-card--departures .leg-card-icon { background-image: url(/assets/flight-departure-3d-v3.webp); }
+.has-coverage-main #dashboard-results .leg-card .leg-card-label { margin: 0; font-size: 18px; font-weight: 700; color: #0f1b2b; }
+.has-coverage-main #dashboard-results .leg-card .leg-card-count { margin: 0 0 0 auto; font-size: 15px; color: #4b5a6b; white-space: nowrap; }
+.leg-card-count strong { font-size: 30px; font-weight: 700; color: #0f1b2b; letter-spacing: -.5px; }
+
+.leg-card-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 14px; border-top: 1px solid #e3e8ef; font-size: 15px; color: #4b5a6b; }
+.leg-card-foot strong { font-size: 18px; color: #0f1b2b; }
+.has-coverage-main .has-chart-scroll .leg-card-bars { display: block; width: 100%; height: auto; }
+.has-coverage-main #dashboard-results .leg-card .leg-legend { display: flex; gap: 18px; margin: 8px 0 0; font-size: 14px; color: #4b5a6b; }
+.leg-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.leg-legend i { width: 9px; height: 9px; border-radius: 50%; }
+.leg-legend i.is-sub { background: #3a86d9; }
+.leg-legend i.is-exp { background: #dfe4ec; }
+.leg-card-foot > span { display: inline-flex; align-items: baseline; gap: 8px; }
+/* Progress-track leg cards */
+.leg-card .leg-card-head { gap: 16px; margin-bottom: 30px; }
+.leg-card .leg-card-icon { flex: none; width: 58px; height: 58px; border-radius: 16px; background-size: 44px; background-color: #e8f6ec; box-shadow: inset 0 0 0 1px #ffffffb3, 0 6px 14px #1a3d6614; }
+.leg-card--departures .leg-card-icon { background-color: #e4effd; }
+.leg-card-title { min-width: 0; }
+.has-coverage-main #dashboard-results .leg-card .leg-card-label { font-size: 24px; letter-spacing: -.3px; }
+.has-coverage-main #dashboard-results .leg-card .leg-card-sub { margin: 4px 0 0; font-size: 11px; letter-spacing: .28em; text-transform: uppercase; color: #6b7a8c; }
+.has-coverage-main #dashboard-results .leg-card .leg-card-count { display: flex; align-items: baseline; gap: 6px; }
+.has-coverage-main #dashboard-results .leg-card .leg-card-count strong { font-size: 40px; line-height: 1; }
+.has-coverage-main #dashboard-results .leg-card .leg-card-count span { font-size: 24px; color: #4b5a6b; }
+.has-coverage-main #dashboard-results .leg-card .leg-card-count em { align-self: center; margin-left: 6px; padding: 4px 10px; border-radius: 99px; background: #e9eef5; font-style: normal; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #4b5a6b; }
+.leg-track { padding: 6px 10px 0; }
+.leg-track-bar { position: relative; height: 10px; border-radius: 99px; background: #e4e9f0; }
+.leg-track-bar > i { position: absolute; top: -3px; width: 1.5px; height: 16px; margin-left: -.75px; background: #c4cdd8; border-radius: 1px; }
+.leg-track-bar > b { position: absolute; left: 0; top: 0; bottom: 0; min-width: 0; border-radius: inherit; background: linear-gradient(90deg, #4a95ef, #2f7de1); }
+.leg-track-bar > b > u { position: absolute; right: -11px; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%; background: #2f7de1; border: 4px solid #fff; box-shadow: 0 2px 8px #1d5fb34d; }
+.leg-track-nums { position: relative; height: 20px; margin-top: 14px; }
+.leg-track-nums span { position: absolute; transform: translateX(-50%); font-size: 13px; color: #6b7a8c; }
+.leg-card .leg-card-foot { margin-top: 28px; padding-top: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.leg-out, .leg-done { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.leg-out { padding-right: 16px; border-right: 1px solid #e3e8ef; }
+.leg-done { padding-left: 24px; }
+.leg-out svg { flex: none; width: 24px; height: 24px; fill: none; stroke: #6b7a8c; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.leg-out span { color: #4b5a6b; }
+.leg-card .leg-out strong { font-size: 24px; margin-left: 4px; }
+.leg-ring { flex: none; width: 46px; height: 46px; }
+.leg-done span { display: flex; flex-direction: column; line-height: 1.15; color: #4b5a6b; }
+.leg-card .leg-done strong { font-size: 24px; }
+/* Narrow cards: wrap the header instead of overlapping, stack the footer, thin out dense flight numbers. */
+/* Completion block and Spotter / Driver rows */
+.has-coverage-main #dashboard-results .leg-card .leg-complete-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 12px; }
+.leg-complete-head span { font-size: 12px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; color: #4b5a6b; }
+.leg-card .leg-complete-head strong { font-size: 30px; font-weight: 600; color: #2f8cf0; letter-spacing: -.3px; }
+.leg-complete-bar { height: 14px; border-radius: 99px; background: #e4e9f0; overflow: hidden; }
+.leg-complete-bar b, .leg-part-bar b { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #3aa0f5, #2f7de1); }
+.leg-parts { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 16px; }
+.leg-parts li { display: grid; grid-template-columns: 70px 60px minmax(40px,1fr) 56px; align-items: center; gap: 14px; }
+.leg-part-name { font-weight: 600; color: #163d68; }
+.leg-part-count { color: #4b5a6b; white-space: nowrap; }
+.leg-part-bar { height: 9px; border-radius: 99px; background: #e4e9f0; overflow: hidden; }
+.leg-card .leg-parts strong { text-align: right; font-weight: 500; color: #4b5a6b; }
+/* Summary row (completion % | done / expected) and Spotter / Driver rows with a knob */
+.leg-summary { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.has-coverage-main #dashboard-results .leg-card .leg-summary p { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.has-coverage-main #dashboard-results .leg-card .leg-summary-rate strong { font-size: 36px; font-weight: 700; line-height: 1; color: #2f8cf0; letter-spacing: -.5px; }
+.has-coverage-main #dashboard-results .leg-card .leg-summary-done { align-items: flex-end; text-align: right; }
+.has-coverage-main #dashboard-results .leg-card .leg-summary-done strong { font-size: 24px; font-weight: 700; line-height: 1.1; color: #0f1b2b; }
+.leg-summary span { font-size: 14px; color: #6b7a8c; }
+.has-coverage-main #dashboard-results .leg-card .leg-parts { margin-top: 26px; gap: 20px; }
+.has-coverage-main #dashboard-results .leg-card .leg-parts li { grid-template-columns: 64px minmax(40px,1fr) 44px; gap: 16px; }
+.leg-part-bar { position: relative; overflow: visible; height: 7px; }
+.leg-part-bar b { position: relative; }
+.leg-part-bar b u { position: absolute; right: -6px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: inherit; background: #2f7de1; box-shadow: 0 0 0 3px #fff, 0 1px 4px #0f1b2b33; }
+.leg-parts li.is-spotter .leg-part-bar b, .leg-parts li.is-spotter .leg-part-bar b u { background: #f47230; }
+.leg-parts li.is-driver .leg-part-bar b, .leg-parts li.is-driver .leg-part-bar b u { background: #6a4ce2; }
+.has-coverage-main #dashboard-results .leg-card .leg-part-count { text-align: right; color: #163d68; font-weight: 600; }
+.leg-card { container-type: inline-size; }
+.leg-card .leg-card-count { flex: none; }
+@container (max-width: 470px) {
+ .leg-card .leg-card-head { gap: 10px; margin-bottom: 24px; }
+ .leg-card .leg-card-icon { width: 46px; height: 46px; border-radius: 13px; background-size: 34px; }
+ .has-coverage-main #dashboard-results .leg-card .leg-card-label { font-size: 19px; }
+ .has-coverage-main #dashboard-results .leg-card .leg-card-sub { font-size: 9.5px; letter-spacing: .14em; }
+ .has-coverage-main #dashboard-results .leg-card .leg-card-count { gap: 4px; }
+ .has-coverage-main #dashboard-results .leg-card .leg-card-count strong { font-size: 30px; }
+ .has-coverage-main #dashboard-results .leg-card .leg-card-count span { font-size: 17px; }
+ .has-coverage-main #dashboard-results .leg-card .leg-card-count em { margin-left: 2px; padding: 3px 7px; font-size: 9px; letter-spacing: .1em; }
+ .leg-card .leg-card-foot { grid-template-columns: minmax(0,1fr) auto; margin-top: 22px; padding-top: 16px; }
+ .leg-out { gap: 8px; padding-right: 12px; }
+ .leg-out svg { width: 20px; height: 20px; }
+ .leg-out span { font-size: 13px; line-height: 1.2; }
+ .leg-card .leg-out strong { font-size: 21px; margin-left: auto; }
+ .leg-done { gap: 8px; padding-left: 12px; }
+ .leg-ring { width: 36px; height: 36px; }
+ .leg-done span { font-size: 13px; }
+ .leg-card .leg-done strong { font-size: 21px; }
+ .leg-track-nums.is-dense span:nth-child(even) { display: none; }
+ .leg-card .leg-complete-head strong { font-size: 24px; }
+ .leg-complete-head span { font-size: 11px; letter-spacing: .2em; }
+ .has-coverage-main #dashboard-results .leg-card .leg-parts li { grid-template-columns: 54px minmax(30px,1fr) 40px; gap: 10px; font-size: 13px; }
+ .has-coverage-main #dashboard-results .leg-card .leg-summary-rate strong { font-size: 30px; }
+ .has-coverage-main #dashboard-results .leg-card .leg-summary-done strong { font-size: 20px; }
+ .leg-summary span { font-size: 13px; }
+}
+.leg-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px 8px; }
+.leg-wd { text-align: center; font-size: 13px; color: #7c8a9b; padding-bottom: 2px; }
+.leg-day { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.leg-tile { width: 100%; max-width: 56px; aspect-ratio: 5 / 6; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: #e8f1fd; color: #2f7de1; }
+.leg-mark { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: currentColor; }
+.leg-mark svg, .leg-status i svg { width: 16px; height: 16px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.leg-day.is-none .leg-mark { background: none; }
+.leg-day.is-none .leg-mark svg { stroke: currentColor; }
+.leg-tile small { font-size: 12px; font-weight: 700; }
+.leg-day.is-partial .leg-tile, .leg-day.is-missing .leg-tile { background: #fff3e2; color: #e07b12; }
+.leg-day.is-none .leg-tile { background: #f3f5f8; color: #b3bdc9; }
+.leg-day time { font-size: 12px; color: #7c8a9b; }
+.leg-day.is-pad { visibility: hidden; }
+.leg-status { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.leg-status i { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: currentColor; }
+.leg-status i svg { width: 13px; height: 13px; }
+.leg-status.is-ok { color: #1f8a4c; }
+.leg-status.is-warn { color: #b9590c; }
+.leg-status.is-none { color: #7c8a9b; }
+.leg-rate { color: #4b5a6b; }
+.leg-rate strong { margin-left: 6px; }
+/* Spotter / Driver ranking panels. */
+.coverage-leaders h2 small, .coverage-driver-list h3 small { display: block; margin-top: 2px; font-size: .62em; font-weight: 400; color: #405b75; }
+.coverage-leaders ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.coverage-leaders li { display: grid; grid-template-columns: 26px minmax(0,1fr) minmax(60px,150px) 46px; align-items: center; gap: 12px; }
+.leader-rank { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: #edf4ff; color: #1d5b96; }
+.leader-name { min-width: 0; font-weight: 600; color: #163d68; overflow-wrap: anywhere; }
+.leader-name small { display: block; font-weight: 400; font-size: 11px; color: #61809e; }
+.leader-bar { height: 8px; border-radius: 99px; background: #e8eef7; overflow: hidden; }
+.leader-bar b { display: block; height: 100%; border-radius: inherit; background: #f47230; }
+.coverage-leaders.is-driver .leader-bar b { background: #6a4ce2; }
+.coverage-leaders.is-driver .leader-rank { background: #f1edff; color: #4c34b0; }
+.coverage-leaders.is-spotter .leader-rank { background: #fff1e8; color: #b4501d; }
+.coverage-leaders li > strong { text-align: right; color: #163d68; }
+/* Account view: valid PBB drivers list. */
+.coverage-driver-list { margin-top: 14px; }
+.has-coverage-main #dashboard-results > .coverage-driver-list { margin-top: 14px; }
+/* Long lists scroll inside their panel without a visible scrollbar. */
+.coverage-driver-list .has-table-wrap, .has-qa-overview.has-checklist-details .has-table-wrap {
+  max-height: 420px; overflow: auto; scrollbar-width: none; -ms-overflow-style: none;
+}
+.coverage-driver-list .has-table-wrap::-webkit-scrollbar, .has-qa-overview.has-checklist-details .has-table-wrap::-webkit-scrollbar { display: none; }
+.coverage-driver-list thead th, .has-qa-overview.has-checklist-details thead th { position: sticky; top: 0; z-index: 1; background: #e6f0ff; }
+/* Back button + Station picker on the right of the date form row. */
+.has-coverage-main #dashboard-form .qa-scope-nav { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.has-coverage-main #dashboard-form .qa-scope-nav button { background: white; color: #153b69; border: 1px solid #c5d7ed; }
+.has-coverage-main #dashboard-form .qa-scope-nav button:hover { border-color: #77a9df; }
+.has-coverage-main #dashboard-form .qa-scope-nav label { display: flex; align-items: center; gap: 8px; margin: 0; }
+.coverage-license { display: block; }
+.coverage-license small { color: #61809e; }
+.coverage-license.is-soon { color: #c25412; }
 .has-coverage-main [data-download-pdf] {
   display: inline-flex; align-items: center; justify-content: center; min-height: 34px;
   padding: 6px 15px; border: 1px solid #66caff; border-radius: 999px;

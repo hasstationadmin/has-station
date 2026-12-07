@@ -29,6 +29,7 @@ import { createUnverifiedCleanup, createLoginRemover } from './unverified-cleanu
 import { createCleanupMailers } from './unverified-cleanup-mail.js';
 import { createEmailCodeMailer } from './email-code-mail.js';
 import { createPasskeyStore } from './passkey-store.js';
+import { createRecoveryRetention } from './recovery-retention.js';
 import { createEmployeeEnrollmentPolicy } from './employee-enrollment-policy.js';
 import { passkeyRoutes, passkeyToken } from './passkey-routes.js';
 import { createRolePermissions } from './role-permissions.js';
@@ -196,6 +197,7 @@ app.use((req, res, next) => {
 });
 const closers = [];
 closers.push(recoveryWorker);
+closers.push(createRecoveryRetention({db:employees.db}));
 {const cleanupMail=createCleanupMailers({firebase,origin}),adminEmails=require('./has/server/employees').ADMIN_EMAILS,owners=require('./has/server/serverOwners');closers.push(createUnverifiedCleanup({db:employees.db,firebase,removeLogin:createLoginRemover({db:employees.db,directory:require('./has/server/firebaseDirectory').createFirebaseDirectory(),deleteLoginCredentials:(uid,actor)=>passkeys.deleteAccount(uid,actor)}),sendWarning:cleanupMail.sendWarning,sendRemoved:cleanupMail.sendRemoved,isProtected:email=>adminEmails.has(email)||owners.isOwner(email),hasPasskey:uid=>passkeys.db.prepare('SELECT 1 FROM passkey_credentials WHERE uid=?').get(uid)!==undefined}));}
 closers.push(createWelcomeReminders({db:employees.db,firebase,send:verificationMailer,blocked:user=>accountStatus.blocked(employees.db,user)||require('./has/server/welcomeDeliveryGuard.cjs').accountUsed(passkeys.db,user.uid)}));
 closers.push(require('./has/server/hasPbbExpiryMail').createExpiryMailer({db:employees.db,employees}));

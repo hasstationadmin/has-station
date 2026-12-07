@@ -6,3 +6,8 @@
 
 /* Keep inputs aligned when paired labels have different helper text heights. */
 .fields>label>input{margin-top:auto}
+
+/* Notice at collection for the Account Recovery Request form, and the footer privacy link. */
+.privacy-collection{font-size:11px;line-height:1.7;color:#7388a5;margin:20px 0 0}
+.page-note .privacy-link{margin-left:12px;color:#5c7da5}
+@media(max-width:600px){.page-note .privacy-link{display:inline-block;margin:4px 0 0}}

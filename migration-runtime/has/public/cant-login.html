@@ -44,13 +44,14 @@
           <label class="wide" id="reason-field">Why can't you log in?<span>Describe the issue and any error message. Please do not include your password.</span><textarea name="reason" minlength="10" maxlength="3000" rows="5" required placeholder="Tell us what happens when you try to sign in…"></textarea></label>
         </div>
         <p id="form-status" class="form-status" role="status" aria-live="polite"></p>
+        <p class="privacy-collection" id="recovery-privacy">We use these details only to verify your identity and resolve this request. We delete the request 180 days after it is closed. See our <a href="/privacy#collect">Employee Privacy Notice</a>.</p>
         <div class="form-footer"><p>We'll follow up by email.<br>Please check your inbox and spam folder.</p><button type="submit" id="send-request">Submit request <span aria-hidden="true">→</span></button></div>
       </form>
       <section id="request-success" tabindex="-1" hidden aria-labelledby="success-title"><span class="success-check" aria-hidden="true">✓</span><h2 id="success-title">Request submitted</h2><p id="request-success-message">Your Account Recovery Request is saved. We will check your details and email you with the next steps.</p><p><strong>Please keep an eye on your email.</strong><br>Check your inbox and spam folder for a reply.</p><p id="request-reference"></p><button id="request-passkey-rebuild" class="request-assistance-link" type="button" hidden>Passkey recovery did not work? Request login recreation</button><a class="return-button" href="/has-login.html">Back to sign in</a></section>
       <section id="reset-success" tabindex="-1" hidden aria-labelledby="reset-success-title"><span class="success-check" aria-hidden="true">✓</span><h2 id="reset-success-title">Check your email</h2><p id="email-success-message">If this email address is registered, check your inbox and spam folder for a password reset link.</p><a class="return-button" href="/has-login.html">Back to sign in</a><button type="button" class="request-assistance-link" id="success-manual-help">Still need help? Request administrator assistance</button></section>
       <section id="passkey-confirmation" hidden tabindex="-1" aria-labelledby="passkey-confirm-title"><h2 id="passkey-confirm-title">Reset your passkeys</h2><p>Confirm to remove your old passkeys and sign out existing sessions. Then sign in with your existing password and create a new passkey.</p><button id="confirm-passkey-reset" type="button">Reset passkeys</button><button id="confirm-passkey-rebuild" class="request-assistance-link" type="button">Still unable to sign in? Request login recreation</button><p id="passkey-confirm-status" class="form-status" role="status" aria-live="polite"></p><a id="passkey-reset-signin" class="return-button" href="/has-login.html" hidden>Sign in &amp; create a new passkey</a></section>
     </section>
-    <p class="page-note">Hallmark Aviation Services <span>Providing Peace of Mind.</span></p>
+    <p class="page-note">Hallmark Aviation Services <span>Providing Peace of Mind.</span> <a class="privacy-link" href="/privacy">Privacy Notice</a></p>
   </main>
 </body>
 </html>

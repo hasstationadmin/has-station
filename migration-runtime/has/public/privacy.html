@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<!-- Public page: the "data-public-page" attribute keeps scripts/prepare-portal.cjs from adding the signed-in session runtime. -->
+<head data-public-page>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#eaf2ff">
+  <title>Employee Privacy Notice · HAS-Station</title>
+  <link rel="icon" type="image/png" href="/assets/station-icons/has-station-fullbleed-v3-32.png">
+  <link rel="stylesheet" href="/privacy.css?v=20261207-privacy-v1">
+</head>
+<body>
+  <header class="page-header"><a href="/has-login.html" aria-label="Back to sign in"><img src="/assets/home-hallmark-transparent-v1.png" alt="Hallmark Aviation Services"></a><span>EMPLOYEE PORTAL</span></header>
+  <main>
+    <a class="back-link" href="/has-login.html"><span aria-hidden="true">←</span> Back to sign in</a>
+    <article class="notice">
+      <span class="eyebrow">PRIVACY</span>
+      <h1>Employee Privacy Notice</h1>
+      <p class="effective">Effective date: December 7, 2026</p>
+
+      <p>Hallmark Aviation Services, L.P. ("Hallmark", "we", "us") operates HAS-Station, the employee portal at has-station.com. This notice explains what personal information the portal collects about employees and other authorized users, why we collect it, who we share it with, how long we keep it, and the choices and rights you have. It is our notice at collection and our privacy policy for the portal.</p>
+
+      <nav class="toc" aria-label="Contents"><ol>
+        <li><a href="#collect">Information we collect</a></li>
+        <li><a href="#use">How we use it</a></li>
+        <li><a href="#share">Who we share it with</a></li>
+        <li><a href="#retention">How long we keep it</a></li>
+        <li><a href="#security">How we protect it</a></li>
+        <li><a href="#rights">Your California privacy rights</a></li>
+        <li><a href="#tracking">Cookies, tracking and Do Not Track</a></li>
+        <li><a href="#contact">Contact us and changes</a></li>
+      </ol></nav>
+
+      <h2 id="collect">1. Information we collect</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th scope="col">Category</th><th scope="col">Examples</th><th scope="col">Source</th></tr></thead>
+        <tbody>
+          <tr><td>Identifiers and contact details</td><td>Name, work or personal email address, username, employee ID (EID), phone number when a form asks for it</td><td>You and your employer's records</td></tr>
+          <tr><td>Employment information</td><td>Station, account (airline) assignment, position, department, manager, portal role and permissions, account status</td><td>Your employer's records</td></tr>
+          <tr><td>Account sign-in information <em>(sensitive personal information)</em></td><td>Login email together with your password, passkeys (we store only the public key and a device name you choose), one-time email codes (stored only as a hash, for a few minutes)</td><td>You</td></tr>
+          <tr><td>Security and activity records</td><td>Sign-in and sign-out times, session records, security-relevant changes, and the IP address and browser details in our server logs</td><td>Collected automatically when you use the portal</td></tr>
+          <tr><td>Work records</td><td>Operational forms, checklists and reports, attendance and approval requests, expense reports, and the electronic signatures you add to them</td><td>You and your co-workers</td></tr>
+          <tr><td>Support requests</td><td>The details you enter on the <a href="/cant-login">Can't Login</a> page: contact email, name, station, account, EID and your description of the problem</td><td>You</td></tr>
+        </tbody>
+      </table></div>
+      <p>We do not use the portal to collect Social Security numbers, financial account numbers, precise geolocation, biometric data or health information. Face ID, fingerprint and Windows Hello stay on your own device; the portal never receives them.</p>
+
+      <h2 id="use">2. How we use it</h2>
+      <ul>
+        <li>To create and run your portal account and verify that it is you when you sign in.</li>
+        <li>To keep accounts and the portal secure, detect and investigate misuse, and respond to security incidents.</li>
+        <li>To carry out station operations and employment administration, such as reports, approvals, attendance and expenses.</li>
+        <li>To answer your support and account recovery requests.</li>
+        <li>To meet our legal obligations and to establish or defend legal claims.</li>
+      </ul>
+      <p>We use account sign-in information only to give you access and keep the portal secure, and not to infer anything about you. <strong>We do not sell your personal information, and we do not share it for cross-context behavioral advertising.</strong></p>
+
+      <h2 id="share">3. Who we share it with</h2>
+      <p>We share personal information only with service providers that process it for us under contract, and only as needed to run the portal:</p>
+      <ul>
+        <li><strong>Google</strong>: Firebase Authentication (sign-in and passwords), Gmail (system emails such as verification codes and password reset links) and Google Drive (storage of operational documents).</li>
+        <li><strong>Discord</strong>: delivery of completed bridge (PBB) operational reports to a restricted company channel.</li>
+        <li><strong>Our hosting provider</strong>, which runs the servers the portal is hosted on.</li>
+        <li><strong>Browser push services</strong> (from Apple, Google or Mozilla, depending on your browser), only if you turn on portal notifications.</li>
+      </ul>
+      <p>We may also disclose information when the law requires it, to protect the safety of people or the portal, or as part of a company reorganization.</p>
+
+      <h2 id="retention">4. How long we keep it</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th scope="col">Information</th><th scope="col">How long we keep it</th></tr></thead>
+        <tbody>
+          <tr><td>One-time email codes</td><td>Until used or expired (minutes)</td></tr>
+          <tr><td>Sign-in sessions</td><td>Until you sign out, or at most 8 hours</td></tr>
+          <tr><td>Account recovery requests</td><td>180 days after the request is closed</td></tr>
+          <tr><td>Completed bridge (PBB) report PDFs in the portal</td><td>90 days after completion</td></tr>
+          <tr><td>Portal account, passkeys and sign-in information</td><td>While you are authorized to use the portal. Sign-in is disabled when your employment or access ends, and these details are deleted within 90 days after that.</td></tr>
+          <tr><td>Security and server logs</td><td>Up to 1 year</td></tr>
+          <tr><td>Work records and employment information</td><td>As long as required by law and our records policy, generally 4 years after the record is created or your employment ends</td></tr>
+        </tbody>
+      </table></div>
+
+      <h2 id="security">5. How we protect it</h2>
+      <p>The portal uses encrypted connections (HTTPS) everywhere, and signing in requires a passkey or an email verification code in addition to your password. Sessions time out after inactivity, access is limited by role, and security-relevant changes are logged. Passwords are handled by Google Firebase Authentication; we never see or store them in readable form. No system is perfectly secure. If a breach affects your personal information, we will notify you as California law requires.</p>
+
+      <h2 id="rights">6. Your California privacy rights</h2>
+      <p>If you are a California resident, you can ask us to:</p>
+      <ul>
+        <li><strong>Know and access</strong> the personal information we hold about you and how we use and share it.</li>
+        <li><strong>Delete</strong> personal information we collected from you.</li>
+        <li><strong>Correct</strong> inaccurate personal information.</li>
+      </ul>
+      <p>Because we use sensitive personal information only for the purposes the law allows, no request to limit its use is needed. We will not retaliate or discriminate against you for using these rights. Some records may have to be kept, for example where employment or safety laws require it. If so, we will tell you which ones and why.</p>
+      <p>To make a request, email <a href="mailto:admin@has-station.com">admin@has-station.com</a> with the subject "Privacy request". To confirm that the request comes from you, we will compare the details you give with your employment records. You may use an authorized agent; we will ask for proof that you authorized them. We respond within 45 days, and if we need more time we will tell you.</p>
+      <p>You can also see much of your information directly in the portal, and you can manage your passkeys from the sign-in security settings.</p>
+
+      <h2 id="tracking">7. Cookies, tracking and Do Not Track</h2>
+      <p>The portal has no advertising or analytics tools, and it does not track you across other websites. It uses your browser's storage only for sign-in and to remember settings on your device. Because we do not track you across sites, "Do Not Track" and Global Privacy Control signals do not change how the portal works. The portal is meant for adult employees and is not directed to anyone under 16.</p>
+
+      <h2 id="contact">8. Contact us and changes</h2>
+      <p>For questions about this notice or your information, email <a href="mailto:admin@has-station.com">admin@has-station.com</a>. If we make a significant change to this notice, we will update the effective date above and let portal users know.</p>
+    </article>
+    <p class="page-note">Hallmark Aviation Services <span>Providing Peace of Mind.</span></p>
+  </main>
+</body>
+</html>
