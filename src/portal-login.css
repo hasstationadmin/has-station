@@ -12,6 +12,7 @@
 @media(max-width:760px){.portal-glass .signin-content .login-credentials>label{font-size:12px}.portal-glass .signin-content #has-login-email,.portal-glass .signin-content #has-login-password{font-size:16px}}
 
 
-/* Privacy notice link under the sign-in form (the page footer is hidden on phones). */
-.signin-content .privacy-link{display:block;margin-top:12px;font-size:11px;color:#5c7da5;text-align:center}
-.signin-content .privacy-link:hover{color:#175ab1}
+/* Privacy notice link: second line of the "Company employee access" note, aligned with its text. */
+.portal-glass .signin-content .secure-note{display:grid;grid-template-columns:max-content max-content;column-gap:9px;row-gap:6px;align-items:center}
+.signin-content .secure-note .privacy-link{grid-column:2;width:fit-content;font-size:11px;color:#5c7da5}
+.signin-content .secure-note .privacy-link:hover{color:#175ab1}
