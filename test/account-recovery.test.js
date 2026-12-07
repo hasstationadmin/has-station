@@ -423,3 +423,25 @@ test('administrator sees email sync failure and can retry the exact request revi
  document.querySelector('[data-retry-email-sync]').click();await new Promise(resolve=>setImmediate(resolve));
  const call=calls.find(c=>c.options.method==='POST');assert(call.url.endsWith('/request-1/retry-email-sync'));assert.equal(JSON.parse(call.options.body).revision,5);
 });
+
+test('failed recreation can be closed after login deletion without losing failure history or retrying',async t=>{
+ const {store}=basic(t);let record=store.create(fields({issue:'passkey-rebuild'}));
+ record.status='approved';record.rebuild={state:'failed',oldDeleted:true,error:'database is locked',operationId:'failed-operation'};store.put(record);
+ assert.equal(store.read(owner,record.id).canClose,true);
+ const closed=store.close(owner,record.id,{revision:record.revision,note:'Closed for separate account handling; login remains unavailable.'});
+ assert.equal(closed.status,'completed');assert.equal(closed.canRetryRebuild,false);assert.equal(closed.canReview,false);assert.equal(closed.rebuild.error,'database is locked');assert.equal(closed.rebuild.oldDeleted,true);
+ let recreations=0;const worker=createRecoveryWorker({store,send:async()=> 'sent',firebase:{},employees:{},passkeys:{},recreate:async()=>{recreations++;},intervalMs:0});t.after(()=>worker.close());await worker.flush();assert.equal(recreations,0);
+ const reopened=store.reopen(owner,record.id,{revision:closed.revision});assert.equal(reopened.canRetryRebuild,true);assert.equal(reopened.rebuild.error,'database is locked');
+});
+
+test('failed approved recreation renders a separate Close case button and submits the closure note',async()=>{
+ const {window,document}=parseHTML('<html><body><div id="uniform-content"></div></body></html>'),calls=[];
+ const record={id:'request-failed',reference:'AR-3B60FB01',revision:5,status:'approved',canClose:true,canRetryRebuild:true,fields:{issueKey:'passkey-rebuild',name:'Daniel Sibrian',email:'employee@example.test',reason:'Recovery failed'},history:[],rebuild:{state:'failed',oldDeleted:true,error:'database is locked'}};
+ const context=vm.createContext({window,document,Event:window.Event,AbortSignal,location:{origin},firebase:{auth:()=>({currentUser:{getIdToken:async()=> 'token'}})},fetch:async(url,options)=>{calls.push({url,options});return {ok:true,json:async()=>record};}});
+ vm.runInContext(fs.readFileSync(new URL('../migration-runtime/has/public/account-recovery-request.js',import.meta.url),'utf8'),context);
+ const event=new window.Event('open-report-request');event.detail={kind:'account-recovery',id:record.id};window.dispatchEvent(event);await new Promise(resolve=>setImmediate(resolve));
+ assert(document.querySelector('[data-close]'));assert.equal(document.querySelector('.recovery-review-form'),null);
+ document.querySelector('[data-close]').click();assert.equal(calls.filter(c=>c.options.method==='POST').length,0);
+ document.querySelector('[name=closureNote]').value='Closed for separate account handling.';document.querySelector('[data-close]').click();await new Promise(resolve=>setImmediate(resolve));
+ const call=calls.find(c=>c.options.method==='POST');assert(call.url.endsWith('/request-failed/close'));assert.equal(JSON.parse(call.options.body).note,'Closed for separate account handling.');assert.equal(JSON.parse(call.options.body).revision,5);
+});

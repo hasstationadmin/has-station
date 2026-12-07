@@ -10,3 +10,5 @@
 }
 
 @media(max-width:760px){.station-mobile-navigation>.mobile-home-bottom-nav:has([data-mobile-epn]:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}.station-mobile-navigation>.mobile-home-bottom-nav>a[hidden]{display:none!important}}
+
+@media(max-width:760px){.mobile-home-bottom-nav [data-mobile-organization]>span{font-size:10px;white-space:nowrap;letter-spacing:-.2px}.mobile-home-bottom-nav [data-mobile-organization]{min-width:0}}

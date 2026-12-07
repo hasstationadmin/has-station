@@ -9,13 +9,14 @@
   let accountEditorHost=null;
   let permissionManager=false,personDirty=false,profileDirty=false;
   let permissionStation='',permissionAccount='';
-  let data={employees:[],accounts:[],access:null},user=null,scope='LAX|MU',selected=null,zoom=1,view='chart',saving=false,loaded=false;
+  let data={employees:[],accounts:[],access:null},user=null,scope='all',selected=null,zoom=1,view='chart',saving=false,loaded=false;
+  let activeStation='LAX';
   const collapsed=new Set();
   let assignmentId=null,mergeId=null,reportingWorkspace=null;
   const titleCache=new Map();
   const key=row=>row.station+'|'+row.account;
   const initials=name=>name.split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toUpperCase();
-  const label=value=>value==='all'?'All workspaces':value==='HQ|HQ'?'Headquarters':value==='station:LAX'?'LAX · All accounts':value.endsWith('|')?value.slice(0,-1)+' · Station only':value.replace('|',' / ');
+  const label=value=>value==='all'?'All workspaces':value==='HQ|HQ'?'Headquarters':value.startsWith('station:')?value.slice(8)+' · All accounts':value.endsWith('|')?value.slice(0,-1)+' · Station only':value.replace('|',' / ');
   function role(){
     if(!preview)return data.access;
     const value=$('#demo-role').value;
@@ -26,41 +27,73 @@
   const chartRow=row=>model.membershipView(row,data.employees,chartScope());
   const accessProfileIds=()=>data.access?.profileEditableEmployeeIds;
   function reportingContext(){const row=data.employees.find(value=>value.id===selected),rows=model.forWorkspace(data.employees,reportingWorkspace),shown=rows.find(value=>value.id===selected),access={...role(),...(reportingWorkspace||{})};return {row,shown,rows,access,secondary:shown?.membershipSlot>0,editable:model.canEdit(shown,access,rows)};}
-  function scopedRows(){return data.employees.filter(row=>scope==='all'||(row.stationOnly&&(row.workspaceStations||[row.station]).includes(scope==='station:LAX'?'LAX':scope.split('|')[0]))||(scope==='HQ|HQ'?employeeAccountGroups.isHeadquarter(row):scope==='station:LAX'?employeeAccountGroups.memberships(row).some(account=>account.station==='LAX'):employeeAccountGroups.memberships(row).some(account=>key(account)===scope)));}
-  function contextRows(){
-    const rows=scopedRows().map(chartRow),ids=new Set(rows.map(row=>row.id));
-    // Keep the chain above the chosen team visible, when that chain is available to this user.
-    for(const row of rows)for(const manager of model.reportingManagers(row,model.forWorkspace(data.employees,chartScope())))ids.add(manager.id);
-    return data.employees.filter(row=>ids.has(row.id)).map(chartRow);
+  const stationRows=()=>data.employees.filter(row=>row.stationOnly||row.station==='HQ'?row.station===activeStation:employeeAccountGroups.memberships(row).some(value=>value.station===activeStation));
+  function scopedRows(){return stationRows().filter(row=>scope==='all'||scope.startsWith('station:')||(row.stationOnly||(scope==='HQ|HQ'?employeeAccountGroups.isHeadquarter(row):employeeAccountGroups.memberships(row).some(account=>key(account)===scope))));}
+  function contextFor(workspace){
+    const local=data.employees.filter(row=>row.stationOnly?row.station===activeStation:model.sameScope(row,workspace)||employeeAccountGroups.memberships(row).some(value=>model.sameScope(value,workspace)));
+    const projected=model.forWorkspace(local,workspace),rows=projected.filter(row=>row.station===activeStation&&(workspace.account?(!row.stationOnly&&model.sameScope(row,workspace)):row.stationOnly)),ids=new Set(rows.map(row=>row.id));
+    for(let index=0;index<rows.length;index++)for(const manager of model.reportingManagers(rows[index],projected))if(manager.station===activeStation&&!ids.has(manager.id)){ids.add(manager.id);rows.push(manager);}
+    return rows;
+  }  function stationChartRows(){
+    const wholeStation=scope==='all'||scope.startsWith('station:');
+    const workspaces=wholeStation?(data.accounts||[]).filter(value=>value.station===activeStation):[{station:scope.split('|')[0],account:scope.split('|')[1]}];
+    const merged=new Map();
+    if(wholeStation)for(const row of data.employees.filter(row=>row.stationOnly&&row.station===activeStation))merged.set(row.id,{...row,employeeId:row.id});
+    for(const workspace of workspaces){
+      const members=contextFor(workspace),identities=new Map(members.map(row=>[row.id,row.stationOnly||!row.membershipSlot?row.id:'chart-membership:'+JSON.stringify([row.id,row.station,row.account])]));
+      for(const row of members){const id=identities.get(row.id);merged.set(id,{...row,id,employeeId:row.id,chartWorkspace:row.stationOnly?null:workspace,reportsTo:identities.get(row.reportsTo)||row.reportsTo});}
+    }
+    return [...merged.values()];
+  }
+  function collapseAccountBranches(){
+    if(scope!=='all'&&!scope.startsWith('station:'))return;
+    const rows=groupedRows(stationChartRows()),byId=new Map(rows.map(row=>[row.id,row]));
+    for(const row of rows){const parent=byId.get(row.reportsTo);if(!row.stationOnly&&(!parent||parent.stationOnly)&&rows.some(child=>child.reportsTo===row.id))collapsed.add(row.id);}
   }
   function avatar(row){return `<span class="org-avatar tone-${row.id.length%4}" aria-hidden="true">${escape(initials(row.name||row.nickname||'?'))}${row.avatar?'<img class="org-avatar-photo" src="'+escape(row.avatar)+'" alt="" loading="lazy">':''}</span>`;}
   document.addEventListener('error',event=>{if(event.target.matches?.('.org-avatar-photo'))event.target.remove();},true);
-  function card(row){const current=role(),match=$('#org-search').value.trim().toLowerCase(),matches=(!match||(row.name+' '+(row.nickname||'')+' '+row.position).toLowerCase().includes(match));return `<button type="button" ${organizationOnly&&!current?.canOpenPersonnel?'disabled aria-disabled="true"':''} class="org-card${row.id===current?.employeeId?' is-you':''}${selected===row.id?' is-selected':''}${model.rank(row.position)>=0&&model.rank(row.position)<6||row.position==='President'?' is-senior':''}${match?(matches?' is-match':' is-dim'):''}" data-person="${escape(row.id)}" aria-label="${escape(row.name+', '+row.position+(row.id===current?.employeeId?', You':''))}">${avatar(row)}${row.membershipSlot?'<span class="org-membership-badge">'+(row.membershipSlot===1?'2nd Acc':'3rd Acc')+'</span>':''}${row.id===current?.employeeId?'<span class="org-you"><span aria-hidden="true">●</span> YOU</span>':''}<strong>${escape(row.name||row.nickname||(row.createdForOrganization?'Vacant · Assign employee':'Unnamed employee'))}</strong><span class="org-title">${escape(employeePositions.normalize(row.position))}</span><span class="org-location">${escape(row.station==='HQ'?'HEADQUARTERS':row.station+(row.stationOnly?' · Station only':' / '+(row.account==='REGION'?'STATION OPERATIONS':row.account)))}</span></button>`;}
+  function card(row){const current=role(),match=$('#org-search').value.trim().toLowerCase(),matches=(!match||(row.name+' '+(row.nickname||'')+' '+row.position).toLowerCase().includes(match));return `<button type="button" ${organizationOnly&&!current?.canOpenPersonnel?'disabled aria-disabled="true"':''} class="org-card${(row.employeeId||row.id)===current?.employeeId?' is-you':''}${selected===(row.employeeId||row.id)?' is-selected':''}${model.rank(row.position)>=0&&model.rank(row.position)<6||row.position==='President'?' is-senior':''}${match?(matches?' is-match':' is-dim'):''}" data-person="${escape(row.employeeId||row.id)}" data-chart-workspace="${escape(row.chartWorkspace?key(row.chartWorkspace):'')}" aria-label="${escape(row.name+', '+row.position+((row.employeeId||row.id)===current?.employeeId?', You':''))}">${avatar(row)}${row.membershipSlot?'<span class="org-membership-badge">'+(row.membershipSlot===1?'2nd Acc':'3rd Acc')+'</span>':''}${(row.employeeId||row.id)===current?.employeeId?'<span class="org-you"><span aria-hidden="true">●</span> YOU</span>':''}<strong>${escape(row.name||row.nickname||(row.createdForOrganization?'Vacant · Assign employee':'Unnamed employee'))}</strong>${row.unassigned?'<span class="org-pending-line">Reporting manager · To be assigned</span>':''}<span class="org-title">${escape(employeePositions.normalize(row.position))}</span><span class="org-location">${escape(row.station==='HQ'?'HEADQUARTERS':row.station+(row.stationOnly?' · Station only':' / '+(row.account==='REGION'?'STATION OPERATIONS':row.account)))}</span></button>`;}
   function renderNode(row,rows,path=new Set()){
     if(path.has(row.id))return '';const next=new Set([...path,row.id]),children=rows.filter(r=>r.reportsTo===row.id&&!next.has(r.id));
-    const anchor=row.members?`<div class="org-team-group org-anchor"><span class="org-team-label">${row.position==='Duty Manager'?'DUTY MANAGER TEAM':'SUPERVISOR TEAM'}</span><div class="org-team-members">${row.members.map(member=>card(member)).join('')}</div><span class="org-team-note">${row.position==='Duty Manager'?'Duty Managers in this account':'Agents report to all Supervisors in this account'}</span></div>`:card(row).replace('class="org-card','class="org-anchor org-card');
-    const insert=row.reportsTo&&rows.some(parent=>parent.id===row.reportsTo)&&!row.unassigned&&insertionTitles(row.id).length?`<button type="button" class="org-insert-on-line" data-insert-target="${escape(row.id)}" aria-label="Insert a level above ${escape(row.name)}" title="Insert a level above ${escape(row.name)}">＋</button>`:'';
-    return `<li>${insert}${anchor}${children.length?`<button type="button" class="org-expand" data-expand="${escape(row.id)}" aria-expanded="${!collapsed.has(row.id)}">${children.length} ${row.members?'team members':'direct report'+(children.length===1?'':'s')} <span aria-hidden="true">${collapsed.has(row.id)?'+':'−'}</span></button>${collapsed.has(row.id)?'':`<ul class="org-list${children.length>5&&children.every(child=>['Agent','Lead'].includes(child.position))?' org-member-grid':''}">${children.map(child=>renderNode(child,rows,next)).join('')}</ul>`}`:''}</li>`;
+    const anchor=row.members?`<div class="org-team-group org-anchor"><span class="org-team-label">${escape(row.teamLabel||row.position.toUpperCase()+' TEAM')}</span><div class="org-team-members">${row.members.map(member=>card(member)).join('')}</div><span class="org-team-note">${escape(row.teamNote||row.position+'s in this account')}</span></div>`:card(row).replace('class="org-card','class="org-anchor org-card');
+    const insert=row.reportsTo&&rows.some(parent=>parent.id===row.reportsTo)&&!row.unassigned&&!row.membershipSlot&&insertionTitles(row.employeeId||row.id).length?`<button type="button" class="org-insert-on-line" data-insert-target="${escape(row.employeeId||row.id)}" aria-label="Insert a level above ${escape(row.name)}" title="Insert a level above ${escape(row.name)}">＋</button>`:'';
+    const poolTitle=children.length&&children.every(child=>['Agent','Lead'].includes(child.position))?'AGENT & LEAD TEAM':children.length>1&&children.every(child=>child.position==='Business Manager')?'BUSINESS MANAGER TEAM':'';
+    const expanded=children.some(child=>!collapsed.has(child.id)&&rows.some(report=>report.reportsTo===child.id));
+    const content=collapsed.has(row.id)?'':children.map(child=>renderNode(child,rows,next)).join('');
+    const branch=poolTitle?`<ul class="org-list org-pooled-branch"><li><div class="org-team-group org-peer-pool org-anchor"><span class="org-team-label">${poolTitle}</span><ul class="org-pool-members${expanded?' is-expanded':''}">${content}</ul></div></li></ul>`:`<ul class="org-list">${content}</ul>`;
+    return `<li>${insert}${anchor}${children.length?`<button type="button" class="org-expand" data-expand="${escape(row.id)}" aria-expanded="${!collapsed.has(row.id)}">${children.length} ${row.members?'team members':'direct report'+(children.length===1?'':'s')} <span aria-hidden="true">${collapsed.has(row.id)?'+':'−'}</span></button>${collapsed.has(row.id)?'':branch}`:''}</li>`;
+
   }
   function groupedRows(rows){
     const groups=new Map();
-    for(const row of rows.filter(r=>['Supervisor','Duty Manager'].includes(employeePositions.normalize(r.position))&&!r.unassigned)){
-      const position=employeePositions.normalize(row.position);
-      const id=position==='Supervisor'?model.supervisorGroup(row):'chart-duty-team:'+JSON.stringify([row.station,row.account,row.reportsTo||'']);
-      if(!groups.has(id))groups.set(id,[]);groups.get(id).push(row);
+    for(const row of rows.filter(r=>model.teamTitles.includes(employeePositions.normalize(r.position)))){
+      const id=model.memberTeam(row);if(!groups.has(id))groups.set(id,{id,members:[]});groups.get(id).members.push(row);
     }
-    const memberIds=new Map([...groups].flatMap(([id,members])=>members.map(member=>[member.id,id])));
-    // A Supervisor reporting to the Duty Manager team connects to that account's Duty Manager box.
-    for(const [id,members] of groups){const key=model.memberTeam(members[0]);if(key&&!memberIds.has(key))memberIds.set(key,id);}
-    return [...rows.filter(row=>!memberIds.has(row.id)).map(row=>({...row,reportsTo:memberIds.get(row.reportsTo)||row.reportsTo})),...[...groups].map(([id,members])=>({id,members,name:employeePositions.normalize(members[0].position)+' team',position:employeePositions.normalize(members[0].position),station:members[0].station,account:members[0].account,reportsTo:memberIds.get(members[0].reportsTo)||members[0].reportsTo}))];
+    const memberIds=new Map([...groups.values()].flatMap(group=>group.members.map(member=>[member.id,group.id])));
+    const parentOf=row=>memberIds.get(row.reportsTo)||row.reportsTo||'';
+    // Combine the two supervisor titles only when both report to the same upper manager.
+    for(const senior of [...groups.values()].filter(group=>employeePositions.normalize(group.members[0].position)==='Senior Supervisor')){
+      const first=senior.members[0],supervisorId=model.supervisorGroup(first),supervisors=groups.get(supervisorId),parent=parentOf(first);
+      if(!supervisors||!parent||!rows.some(row=>row.id===parent)&&!groups.has(parent))continue;
+      if(![...senior.members,...supervisors.members].every(row=>parentOf(row)===parent))continue;
+      const id='chart-supervision:'+JSON.stringify([first.station,first.account,parent]);
+      const combined={id,members:[...senior.members,...supervisors.members],teamLabel:'SUPERVISOR TEAM',teamNote:'Senior Supervisors and Supervisors in this account'};
+      groups.delete(senior.id);groups.delete(supervisorId);groups.set(id,combined);
+      memberIds.set(senior.id,id);memberIds.set(supervisorId,id);
+      for(const member of combined.members)memberIds.set(member.id,id);
+    }
+    for(const group of groups.values())memberIds.set(group.id,group.id);
+    return [...rows.filter(row=>!memberIds.has(row.id)).map(row=>({...row,reportsTo:memberIds.get(row.reportsTo)||row.reportsTo})),...[...groups.values()].map(group=>{
+      const first=group.members[0];return {...group,name:group.teamNote?'Supervisors and Senior Supervisors':employeePositions.normalize(first.position)+' team',position:employeePositions.normalize(first.position),station:first.station,account:first.account,reportsTo:memberIds.get(first.reportsTo)||first.reportsTo};
+    })];
   }
-  function drawConnections(){if($('#person-dialog').open)return;for(const surface of [$('#org-tree'),...$('#org-unassigned').querySelectorAll('.org-unassigned-tree')])drawSurfaceConnections(surface);}
+  function drawConnections(){if($('#person-dialog').open)return;for(const surface of [...$('#org-tree').querySelectorAll('.org-station-tree'),...$('#org-unassigned').querySelectorAll('.org-unassigned-tree')])drawSurfaceConnections(surface);}
   function drawSurfaceConnections(tree){
     tree.querySelector('.org-connectors')?.remove();
     if(!tree.getClientRects().length)return;
-    const viewportWidth=tree===$('#org-tree')?$('#org-canvas').clientWidth:tree.parentElement.clientWidth;
+    const viewportWidth=tree.parentElement.clientWidth;
     const available=Math.max(1,(viewportWidth-52)/zoom);
-    for(const grid of tree.querySelectorAll('.org-member-grid')){const card=grid.querySelector('.org-card'),cardWidth=card?card.getBoundingClientRect().width/zoom:182,columns=Math.max(1,Math.min(5,Math.floor((available+20)/(cardWidth+20))));grid.style.setProperty('--org-member-columns',String(columns));}
+    for(const grid of tree.querySelectorAll('.org-member-grid,.org-pool-members:not(.is-expanded)')){const card=grid.querySelector('.org-card'),cardWidth=card?card.getBoundingClientRect().width/zoom:182,columns=grid.matches('.org-pool-members')?Math.max(1,Math.min(5,grid.children.length)):Math.max(1,Math.min(5,Math.floor((available+20)/(cardWidth+20))));grid.style.setProperty('--org-member-columns',String(columns));}
     const bounds=tree.getBoundingClientRect(),scale=zoom,width=bounds.width/scale,height=bounds.height/scale;
     const point=(element,bottom)=>{const rect=element.getBoundingClientRect();return {x:(rect.left+rect.width/2-bounds.left)/scale,y:((bottom?rect.bottom:rect.top)-bounds.top)/scale};};
     const paths=[];
@@ -89,24 +122,20 @@
     if(loaded&&!permissionManager&&new URLSearchParams(location.search).get('person')&&!requestedPersonOpened)openRequestedPerson();
     if($('#person-dialog').open)return;
     if(!organizationOnly&&$('#hr-admin-content').hidden&&!permissionManager)return;
-    const rows=scopedRows().map(chartRow),contexts=groupedRows(contextRows());
+    const rows=scopedRows();
     $('#people-count').textContent=rows.length;
     $('#team-count').textContent=rows.filter(r=>r.reportsTo).length;
-    $('#chart-heading').textContent=label(scope);
-    $('#chart-description').textContent=scope==='HQ|HQ'?'The people and departments behind our shared direction.':(organizationOnly&&!role()?.canOpenPersonnel?'Your account’s organization and reporting lines.':'Select a person to view their profile and reporting line.');
+    $('#chart-heading').textContent=(activeStation==='HQ'?'Headquarters':activeStation)+' · '+(scope==='all'||scope.startsWith('station:')?'All accounts':label(scope));
+    $('#chart-description').textContent='One connected chart for this station. Choose an account to focus on its branch, or expand a team below.';
+    renderStationNavigation();
     const query=$('#org-search').value.trim().toLowerCase();
-    let display=contexts;
-    if(query){
-      const ids=new Set();for(const row of contexts.filter(r=>(r.name+' '+(r.nickname||'')+' '+r.position+' '+(r.members||[]).map(member=>member.name+' '+member.position).join(' ')).toLowerCase().includes(query))){ids.add(row.id);let parent=row.reportsTo,seen=new Set();while(parent&&!seen.has(parent)){seen.add(parent);const manager=contexts.find(r=>r.id===parent);if(!manager)break;ids.add(parent);collapsed.delete(parent);parent=manager.reportsTo;}}
-      display=contexts.filter(r=>ids.has(r.id));
-    }
-    const ids=new Set(display.map(r=>r.id)),unassigned=display.filter(r=>r.unassigned||!r.reportsTo&&r.position!=='President'&&data.employees.some(other=>other.id!==r.id));
-    const unassignedIds=new Set(unassigned.map(r=>r.id));
-    const roots=display.filter(r=>(!r.reportsTo||!ids.has(r.reportsTo))&&!unassignedIds.has(r.id));
-    $('#org-tree').innerHTML=roots.length?`<ul class="org-list">${roots.map(row=>renderNode(row,display)).join('')}</ul>`:'';
-    $('#org-unassigned').innerHTML=unassigned.length?`<section class="hr-unassigned"><h3>Reporting line not assigned · ${unassigned.length}</h3><div><div class="org-unassigned-tree"><ul class="org-list">${unassigned.map(row=>renderNode(row,display)).join('')}</ul></div></div></section>`:'';
-    $('#hr-status').textContent=!loaded?'Sign in to view your organization.':!data.employees.length?'No employees are available in this workspace.':!display.length?'No people match your search.':!roots.length&&unassigned.length?'Assign reporting managers in each profile to build your organization chart.':'';
-    $('#org-canvas').hidden=!roots.length;
+    let display=groupedRows(stationChartRows());
+    if(query){const ids=new Set();for(const row of display.filter(r=>(r.name+' '+(r.nickname||'')+' '+r.position+' '+(r.members||[]).map(member=>member.name+' '+(member.nickname||'')+' '+member.position).join(' ')).toLowerCase().includes(query))){ids.add(row.id);let parent=row.reportsTo,seen=new Set();while(parent&&!seen.has(parent)){seen.add(parent);const manager=display.find(r=>r.id===parent);if(!manager)break;ids.add(parent);collapsed.delete(parent);parent=manager.reportsTo;}}display=display.filter(row=>ids.has(row.id));}
+    const ids=new Set(display.map(row=>row.id)),roots=display.filter(row=>!row.reportsTo||!ids.has(row.reportsTo));
+    $('#org-tree').innerHTML=display.length?`<div class="org-station-scroll org-account-scroll"><div class="org-station-tree"><ul class="org-list">${roots.map(row=>renderNode(row,display)).join('')}</ul></div></div>`:'';
+    $('#org-unassigned').innerHTML='';
+    $('#hr-status').textContent=!loaded?'Sign in to view your organization.':!rows.length?'No employees are available in this station.':!display.length?'No people match your search.':'';
+    $('#org-canvas').hidden=!display.length;
     const accountsByStation=new Map();
     for(const account of data.accounts||[]){
       if(!accountsByStation.has(account.station))accountsByStation.set(account.station,[]);
@@ -141,12 +170,35 @@
     }
     applyZoom();
   }
-  function populateScopes(){
-    const values=organizationOnly?(data.accounts||[]).map(key):['all',...(preview?['HQ|HQ','station:LAX']:[]),...(data.accounts||[]).map(key)];
-    const unique=[...new Set(values)];if(!unique.includes(scope))scope=unique[0]||'all';
-    $('#org-scope').innerHTML=unique.map(value=>`<option value="${escape(value)}">${escape(label(value))}</option>`).join('');$('#org-scope').value=scope;
+  const stationOptions=()=>[...new Set((data.accounts||[]).map(row=>row.station))].sort((a,b)=>a==='LAX'?-1:b==='LAX'?1:a.localeCompare(b));
+  function renderStationNavigation(){
+    const stations=stationOptions();
+    $('#org-stations').innerHTML=stations.map(station=>`<button type="button" data-org-station="${escape(station)}" aria-current="${station===activeStation?'page':'false'}">${escape(station==='HQ'?'Headquarters':station)}</button>`).join('');
+    $('#org-all-workspaces').setAttribute('aria-pressed',String(scope==='all'));
+    $('#org-station-page').textContent=(stations.indexOf(activeStation)+1)+' / '+stations.length;
+    $('#org-prev-station').disabled=stations.indexOf(activeStation)<=0;
+    $('#org-next-station').disabled=stations.indexOf(activeStation)>=stations.length-1;
   }
-  function chooseScope(value){scope=value;$('#org-scope').value=value;collapsed.clear();if(scope==='HQ|HQ')data.employees.filter(r=>r.reportsTo==='president').forEach(r=>collapsed.add(r.id));if(scope==='station:LAX')data.employees.filter(r=>r.reportsTo==='regional').forEach(r=>collapsed.add(r.id));render();requestAnimationFrame(()=>{if(scope==='all'){fitChart();return;}const canvas=$('#org-canvas');canvas.scrollLeft=Math.max(0,(canvas.scrollWidth-canvas.clientWidth)/2);});}
+  function populateScopes(){
+    const stations=stationOptions();if(!stations.includes(activeStation))activeStation=stations[0]||'LAX';
+    const values=['all',...stations.map(station=>'station:'+station),...(data.accounts||[]).map(key)];
+    if(!values.includes(scope))scope='all';
+    $('#org-scope').innerHTML=values.map(value=>`<option value="${escape(value)}">${escape(label(value))}</option>`).join('');$('#org-scope').value=scope;
+  }
+  function currentOrganizationScope(explicit){
+    const candidates=[explicit],params=new URLSearchParams(location.search);
+    if(params.get('station')&&params.get('account'))candidates.push({station:params.get('station'),account:params.get('account')});
+    try{candidates.push(JSON.parse(window.workspaceHeaders?.()['X-Workspace-Account']||'null'));}catch{}
+    try{candidates.push(JSON.parse(sessionStorage.getItem('workspace-account:'+user?.uid)||'null'));}catch{}
+    candidates.push(window.workspaceProfile?.profile);
+    const candidate=candidates.find(value=>value?.station&&value?.account&&(data.accounts||[]).some(account=>model.sameScope(value,account)));
+    return candidate?key((data.accounts||[]).find(account=>model.sameScope(candidate,account))):(data.accounts?.[0]?key(data.accounts[0]):'all');
+  }
+  window.addEventListener('workspace-account-ready',event=>{if(organizationOnly&&loaded&&event.detail?.scope)chooseScope(currentOrganizationScope(event.detail.scope));});
+  function chooseScope(value){scope=value;if(value!=='all')activeStation=value.startsWith('station:')?value.slice(8):value.split('|')[0];$('#org-scope').value=value;collapsed.clear();collapseAccountBranches();zoom=1;$('#org-chart-panel').classList.remove('is-org-fitted');render();$('#org-canvas').scrollTop=0;}
+  $('#org-all-workspaces').onclick=()=>chooseScope('all');
+  $('#org-stations').onclick=event=>{const button=event.target.closest('[data-org-station]');if(button){activeStation=button.dataset.orgStation;chooseScope('all');}};
+  for(const [id,offset] of [['org-prev-station',-1],['org-next-station',1]])$('#'+id).onclick=()=>{const stations=stationOptions(),station=stations[stations.indexOf(activeStation)+offset];if(station){activeStation=station;chooseScope('all');}};
   function setView(value){view=value;for(const [name,panel] of [['chart','org-chart-panel'],['accounts','org-accounts-panel']]){const button=$('#'+name+'-tab');button.setAttribute('aria-selected',String(value===name));button.tabIndex=value===name?0:-1;$('#'+panel).hidden=value!==name;}$('#org-search').disabled=value!=='chart';}
   function applyZoom(){$('#org-tree').style.zoom=String(zoom);$('#org-unassigned').querySelectorAll('.org-unassigned-tree').forEach(surface=>surface.style.zoom=String(zoom));$('#zoom-reset').textContent=Math.round(zoom*100)+'%';requestAnimationFrame(drawConnections);}
   function fitChart(){
@@ -157,21 +209,21 @@
       drawConnections();
       let widthScale=1,totalHeight=0;
       for(const surface of surfaces){
-        const list=surface.querySelector(':scope > .org-list'),bounds=list.getBoundingClientRect();
+        const list=surface.querySelector(':scope > .org-list');if(!surface.isConnected||!list)return;const bounds=list.getBoundingClientRect();
         widthScale=Math.min(widthScale,Math.max(1,surface.parentElement.clientWidth-56)/(bounds.width/zoom));
         totalHeight+=bounds.height/zoom;
       }
       const height=Math.max(300,Math.min(650,innerHeight-220));
-      zoom=Math.min(1,widthScale,height/Math.max(1,totalHeight));applyZoom();
+      zoom=Math.min(1,widthScale);applyZoom();
       requestAnimationFrame(()=>{
         if(passes>1){fit(passes-1);return;}
-        for(const surface of surfaces){surface.parentElement.scrollLeft=0;surface.parentElement.scrollTop=0;}
+        for(const surface of surfaces){if(surface.isConnected){surface.parentElement.scrollLeft=0;surface.parentElement.scrollTop=0;}}
       });
     };
     requestAnimationFrame(()=>fit(3));
   }
   const chartPanel=$('#org-chart-panel');let drag=null,blockChartClickUntil=0;
-  const chartViewport=target=>target.closest('#org-canvas,.hr-unassigned > div');
+  const chartViewport=target=>target.closest('.org-account-scroll,.hr-unassigned > div');
   chartPanel.addEventListener('pointerdown',event=>{
     const viewport=chartViewport(event.target);
     if(!viewport||event.button!==0||event.pointerType==='touch')return;
@@ -206,7 +258,7 @@
   $('#hr-account-form').onsubmit=async event=>{event.preventDefault();if(saving)return;const form=event.currentTarget,account={station:form.elements.station.value.trim().toUpperCase(),account:form.elements.account.value.trim().toUpperCase()};saving=true;$('#save-hr-account').disabled=true;try{await changeAccount(account,false);$('#hr-account-dialog').close();$('#hr-account-status').textContent=label(key(account))+' added.';}catch(error){$('#hr-account-form-status').textContent=error.message;}finally{saving=false;$('#save-hr-account').disabled=false;}};
   $('#confirm-hr-delete-account').onclick=async()=>{if(saving||!deletingAccount)return;saving=true;$('#confirm-hr-delete-account').disabled=true;try{await changeAccount(deletingAccount,true);$('#hr-delete-account-dialog').close();$('#hr-account-status').textContent=label(key(deletingAccount))+' deleted.';deletingAccount=null;}catch(error){$('#hr-delete-account-status').textContent=error.message;}finally{saving=false;$('#confirm-hr-delete-account').disabled=false;}};
   $('#cancel-hr-delete-account').onclick=()=>{if(!saving)$('#hr-delete-account-dialog').close();};$('#hr-delete-account-dialog').addEventListener('cancel',event=>{if(saving)event.preventDefault();});
-  async function api(options,suffix=''){const send=async(sendOptions,path)=>{const token=await user.getIdToken();const response=await fetch((window.MU_API_BASE||'https://has-station.com').replace(/\/$/,'')+(organizationOnly?'/organization-api':'/employee-admin-api/organization')+path,{cache:'no-store',...sendOptions,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'}});return {response,result:await response.json()};};let {response,result}=await send(options,suffix);/* If someone else saved in the meantime, pick up the latest version automatically and send the edit once more. */if(response.status===409&&options?.method==='POST'&&typeof options.body==='string'){const body=JSON.parse(options.body);if(Object.hasOwn(body,'revision')){const latest=await send(undefined,'?summary=1');if(latest.response.ok&&latest.result.revision!==body.revision){body.revision=latest.result.revision;({response,result}=await send({...options,body:JSON.stringify(body)},suffix));}}}if(!response.ok)throw Error(result.error||'Organization unavailable.');return result;}
+  async function api(options,suffix=''){const send=async(sendOptions,path)=>{const token=await user.getIdToken();const response=await fetch((window.MU_API_BASE||'https://has-station.com').replace(/\/$/,'')+(organizationOnly?'/organization-api':'/employee-admin-api/organization')+path,{cache:'no-store',...sendOptions,headers:{...(organizationOnly?(window.workspaceHeaders?.()||{}):{}),Authorization:'Bearer '+token,'Content-Type':'application/json'}});return {response,result:await response.json()};};let {response,result}=await send(options,suffix);/* If someone else saved in the meantime, pick up the latest version automatically and send the edit once more. */if(response.status===409&&options?.method==='POST'&&typeof options.body==='string'){const body=JSON.parse(options.body);if(Object.hasOwn(body,'revision')){const latest=await send(undefined,'?summary=1');if(latest.response.ok&&latest.result.revision!==body.revision){body.revision=latest.result.revision;({response,result}=await send({...options,body:JSON.stringify(body)},suffix));}}}if(!response.ok)throw Error(result.error||'Organization unavailable.');return result;}
   function insertionTitles(id){if(organizationOnly)return [];if(chartRow(data.employees.find(row=>row.id===id)||{}).membershipSlot)return [];const cacheKey=data.revision+'|'+role()?.employeeId+'|'+role()?.mode+'|'+id;if(titleCache.has(cacheKey))return titleCache.get(cacheKey);const values=employeePositions.selectablePositions.filter(position=>{try{model.insertionPlan(id,position,'New employee',role(),data.employees);return true;}catch{return false;}});titleCache.set(cacheKey,values);return values;}
   function updateInsertTitles(){const form=$('#insert-form'),titles=insertionTitles(form.elements.target.value);form.elements.position.innerHTML=titles.map(title=>`<option>${escape(title)}</option>`).join('');const target=groupedRows(data.employees).find(row=>row.id===form.elements.target.value),manager=target&&data.employees.find(row=>row.id===target.reportsTo);$('#insert-route').textContent=target?`${manager?.name||'Supervisor team'} → New level → ${target.name}`:'';$('#confirm-insert').disabled=!titles.length;}
   function openInsert(targetId){const target=groupedRows(data.employees).find(row=>row.id===targetId);if(!target)return;const form=$('#insert-form');form.reset();form.elements.target.innerHTML=`<option value="${escape(target.id)}">${escape(target.name+' · '+label(key(target)))}</option>`;$('#insert-status').textContent='';updateInsertTitles();$('#insert-dialog').showModal();}
@@ -224,7 +276,7 @@
   function openRequestedPerson(){if(requestedPersonOpened)return;const id=new URLSearchParams(location.search).get('person');if(id&&data.employees.some(row=>row.id===id)){requestedPersonOpened=true;showPerson(id);}}
   const assignments=window.createEmployeeAssignmentPanel({dialog:$('#person-dialog'),form:$('#person-form'),onChange:()=>{profileDirty=true;},status:message=>$('#person-status').textContent=message});
   function showPerson(id,requestedScope){
-    if(organizationOnly){if(role()?.canOpenPersonnel)location.assign('/admin?person='+encodeURIComponent(id));return;}
+    if(organizationOnly){if(role()?.canOpenPersonnel===true)location.assign('/admin?person='+encodeURIComponent(id));return;}
     if(permissionManager&&(personDirty||profileDirty)&&id!==selected){$('#person-status').textContent='Save your changes or discard edits before selecting another employee.';return;}personDirty=false;profileDirty=false;
     selected=id;const row=data.employees.find(r=>r.id===id);if(!row)return;loadSecurityActions(row);
     const memberships=permissionMemberships(row);
@@ -351,7 +403,7 @@
   $('#permission-list').addEventListener('click',event=>{if(event.target.closest('[data-reload-permission-editor]')){void mountPermissionEditor(true);return;}if(event.target.closest('[data-retry-account-disable]')){const input=$('[data-account-disable]');input.checked=true;void changeAccountStatus(input);}});
   $('#permission-list').addEventListener('change',event=>{if(event.target.matches('[data-account-disable]'))void changeAccountStatus(event.target);});
   $('#person-form').addEventListener('submit',async event=>{
-    event.preventDefault();if(saving)return;if(role()?.pbbOnly){if(!data.access?.pbbEditableEmployeeIds?.includes(selected))return;saving=true;$('#save-person').disabled=true;$('#person-status').textContent='Saving PBB settings…';try{const identity=user,token=await identity.getIdToken(),changes=Object.fromEntries(['pbbId','pbbExpiry','pbbMscId','pbbMscExpiry'].filter(key=>data.access?.canViewMsc!==false||!key.startsWith('pbbMsc')).map(key=>[key,event.currentTarget.elements[key].value.trim()]));const response=await fetch((window.MU_API_BASE||location.origin).replace(/\/$/,'')+'/employee-admin-api/pbb',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({id:selected,revision:data.revision,...changes})});const result=await response.json();if(user!==identity)throw Error('Your sign-in changed. Reload the page.');if(!response.ok)throw Error(result.error||'Unable to save PBB settings.');const id=selected;data=await api(undefined,'?summary=1');profileDirty=false;showPerson(id);$('#person-status').textContent='PBB settings saved.';}catch(error){$('#person-status').textContent=error.message;}finally{saving=false;$('#save-person').disabled=false;}return;}if(accessProfileIds()&&!accessProfileIds().includes(selected)){ $('#person-status').textContent='Edit profile permission is required.';return;}if(permissionManager&&personDirty){$('#person-status').textContent='Save permission changes before saving profile changes.';return;}if(mergeId){void mergePerson();return;}const context=reportingContext();if(context.secondary){if(!context.editable)return;saving=true;$('#save-person').disabled=true;try{const reportsTo=event.currentTarget.elements.reportsTo.value;model.validateLine(context.shown,reportsTo,context.rows);data=await api({method:'POST',body:JSON.stringify({id:selected,scope:reportingWorkspace,reportsTo,revision:data.revision})},'/membership-reporting');const currentScope=reportingWorkspace;showPerson(selected,currentScope);$('#person-status').textContent='Reporting line saved for '+label(key(currentScope))+'.';}catch(error){$('#person-status').textContent=error.message;}finally{saving=false;assignments.setBusy(false);$('#save-person').disabled=false;}return;}const row=data.employees.find(r=>r.id===selected),access=role(),form=event.currentTarget;
+    event.preventDefault();if(saving)return;if(role()?.pbbOnly){if(!data.access?.pbbEditableEmployeeIds?.includes(selected))return;saving=true;$('#save-person').disabled=true;$('#person-status').textContent='Saving PBB settings…';try{const identity=user,token=await identity.getIdToken(),changes=Object.fromEntries(['pbbId','pbbExpiry','pbbMscId','pbbMscExpiry'].filter(key=>data.access?.canViewMsc!==false||!key.startsWith('pbbMsc')).map(key=>[key,event.currentTarget.elements[key].value.trim()]));const response=await fetch((window.MU_API_BASE||location.origin).replace(/\/$/,'')+'/employee-admin-api/pbb',{method:'POST',headers:{...(organizationOnly?(window.workspaceHeaders?.()||{}):{}),Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({id:selected,revision:data.revision,...changes})});const result=await response.json();if(user!==identity)throw Error('Your sign-in changed. Reload the page.');if(!response.ok)throw Error(result.error||'Unable to save PBB settings.');const id=selected;data=await api(undefined,'?summary=1');profileDirty=false;showPerson(id);$('#person-status').textContent='PBB settings saved.';}catch(error){$('#person-status').textContent=error.message;}finally{saving=false;$('#save-person').disabled=false;}return;}if(accessProfileIds()&&!accessProfileIds().includes(selected)){ $('#person-status').textContent='Edit profile permission is required.';return;}if(permissionManager&&personDirty){$('#person-status').textContent='Save permission changes before saving profile changes.';return;}if(mergeId){void mergePerson();return;}const context=reportingContext();if(context.secondary){if(!context.editable)return;saving=true;$('#save-person').disabled=true;try{const reportsTo=event.currentTarget.elements.reportsTo.value;model.validateLine(context.shown,reportsTo,context.rows);data=await api({method:'POST',body:JSON.stringify({id:selected,scope:reportingWorkspace,reportsTo,revision:data.revision})},'/membership-reporting');const currentScope=reportingWorkspace;showPerson(selected,currentScope);$('#person-status').textContent='Reporting line saved for '+label(key(currentScope))+'.';}catch(error){$('#person-status').textContent=error.message;}finally{saving=false;assignments.setBusy(false);$('#save-person').disabled=false;}return;}const row=data.employees.find(r=>r.id===selected),access=role(),form=event.currentTarget;
     if(!model.canEdit(row,access,data.employees))return;
     if(access.mode==='admin'&&!form.elements.scope.value&&!assignments.isStationOnly()){$('#person-status').textContent='Assign a Main account before saving.';return;}
     const changes=Object.fromEntries(['name','nickname','email','position','companyEmail','reportsTo'].map(field=>[field,form.elements[field].value.trim()]));
@@ -373,7 +425,7 @@
       if(permissionManager){const tab=$('.hr-profile-tabs [aria-selected=true]').id.split('-')[1];showPerson(row.id);personTab(tab);}else{$('#person-dialog').close();selected=null;render();}const toast=$('#hr-toast');toast.textContent=preview?'Preview updated · Saved in this browser':'Employee profile updated';toast.hidden=false;setTimeout(()=>toast.hidden=true,4000);
     }catch(error){$('#person-status').textContent=error.message;}finally{saving=false;assignments.setBusy(false);$('#save-person').disabled=false;}
   });
-  document.addEventListener('click',event=>{const remove=event.target.closest('[data-delete-scope]');if(remove){if(remove.disabled||!canManageAccounts())return;const [station,account]=remove.dataset.deleteScope.split('|');deletingAccount={station,account};$('#hr-delete-account-description').textContent='Delete '+station+' / '+account+'? Only empty accounts can be deleted.';$('#hr-delete-account-status').textContent='';$('#hr-delete-account-dialog').showModal();return;}const insert=event.target.closest('[data-insert-target]');if(insert){openInsert(insert.dataset.insertTarget);return;}const person=event.target.closest('[data-person]');if(person){showPerson(person.dataset.person);return;}const expand=event.target.closest('[data-expand]');if(expand){const id=expand.dataset.expand;collapsed.has(id)?collapsed.delete(id):collapsed.add(id);render();}const account=event.target.closest('[data-scope]');if(account){setView('chart');chooseScope(account.dataset.scope);}});
+  document.addEventListener('click',event=>{const remove=event.target.closest('[data-delete-scope]');if(remove){if(remove.disabled||!canManageAccounts())return;const [station,account]=remove.dataset.deleteScope.split('|');deletingAccount={station,account};$('#hr-delete-account-description').textContent='Delete '+station+' / '+account+'? Only empty accounts can be deleted.';$('#hr-delete-account-status').textContent='';$('#hr-delete-account-dialog').showModal();return;}const insert=event.target.closest('[data-insert-target]');if(insert){openInsert(insert.dataset.insertTarget);return;}const person=event.target.closest('[data-person]');if(person){const parts=person.dataset.chartWorkspace?.split('|');showPerson(person.dataset.person,parts?{station:parts[0],account:parts[1]}:undefined);return;}const expand=event.target.closest('[data-expand]');if(expand){const id=expand.dataset.expand;collapsed.has(id)?collapsed.delete(id):collapsed.add(id);render();}const account=event.target.closest('[data-scope]');if(account){setView('chart');chooseScope(account.dataset.scope);}});
   $('#org-scope').onchange=event=>chooseScope(event.target.value);$('#org-search').oninput=render;
   for(const value of ['chart','accounts']){$('#'+value+'-tab').onclick=()=>setView(value);$('#'+value+'-tab').onkeydown=event=>{if(['ArrowRight','ArrowLeft','Home','End'].includes(event.key)){event.preventDefault();const next=event.key==='Home'?'chart':event.key==='End'?'accounts':value==='chart'?'accounts':'chart';setView(next);$('#'+next+'-tab').focus();}};}
   $('#close-person').onclick=closePerson;$('#cancel-person').onclick=closePerson;$('#person-dialog').addEventListener('cancel',event=>{event.preventDefault();closePerson();});
@@ -398,6 +450,12 @@
     document.querySelectorAll('a[href="/home"],a[href="/admin"]').forEach(link=>link.href+='?preview=1');
   }else if(window.firebase?.apps?.length){
     const accountScript=document.createElement('script');accountScript.src='/flight-account.js?v=20261127-supervisor-personnel';document.head.append(accountScript);
-    firebase.auth().onAuthStateChanged(async current=>{user=current;$('#person-dialog').close();if(accountEditorHost){document.body.append($('#person-dialog'));$('#person-dialog').classList.remove('account-inline-editor');accountEditorHost=null;}permissionManager=false;personDirty=false;$('#person-dialog').classList.remove('hr-permission-manager');data={employees:[],accounts:[],access:null};loaded=false;render();if(!user){$('#hr-status').innerHTML='Sign in to view HR. <a href="/login.html">Sign in →</a>';return;}try{data=await api(undefined,organizationOnly?'':'?summary=1');loaded=true;populateScopes();chooseScope(scope);openRequestedPerson();}catch(error){$('#hr-status').textContent=error.message;}});
+    firebase.auth().onAuthStateChanged(async current=>{user=current;$('#person-dialog').close();if(accountEditorHost){document.body.append($('#person-dialog'));$('#person-dialog').classList.remove('account-inline-editor');accountEditorHost=null;}permissionManager=false;personDirty=false;$('#person-dialog').classList.remove('hr-permission-manager');data={employees:[],accounts:[],access:null};loaded=false;render();if(!user){$('#hr-status').innerHTML='Sign in to view HR. <a href="/login.html">Sign in →</a>';return;}try{data=await api(undefined,organizationOnly?'':'?summary=1');loaded=true;populateScopes();chooseScope(organizationOnly?currentOrganizationScope():scope);openRequestedPerson();}catch(error){$('#hr-status').textContent=error.message;}});
   }else{$('#hr-status').innerHTML='Sign in to view HR. <a href="/login.html">Sign in →</a>';}
 })();
+
+
+
+
+
+

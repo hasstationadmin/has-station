@@ -1,13 +1,14 @@
 (() => {
  const $=id=>document.getElementById(id),esc=escapeHtml;let timer,chartObserver,requestVersion=0,dashboardRecords=[];
- const qa=document.body.classList.contains('qa-workspace');
- const scopeNav=document.createElement('div');scopeNav.className='qa-scope-nav';scopeNav.hidden=true;if(qa)$('dashboard-form').append(scopeNav);
+ // qaLayout: QA coverage layout (both pages). qa: QA data and permissions (qa.html only; the PBB dashboard page sets data-pbb-mode="dashboard").
+ const qaLayout=document.body.classList.contains('qa-workspace'),qa=qaLayout&&document.body.dataset.pbbMode!=='dashboard';
+ const scopeNav=document.createElement('div');scopeNav.className='qa-scope-nav';scopeNav.hidden=true;if(qaLayout)$('dashboard-form').append(scopeNav);
  const monthNav=document.createElement('nav');monthNav.className='has-month-navigation';monthNav.setAttribute('aria-label','Checklist month');monthNav.innerHTML='<button type="button" data-month-step="-1" aria-label="Previous month">‹</button><label>Month<input type="month" id="dashboard-month" aria-label="Checklist month"></label><button type="button" data-month-step="1" aria-label="Next month">›</button><span id="dashboard-month-label" aria-live="polite"></span>';$('dashboard-form').before(monthNav);
  function setMonth(value){if(!/^\d{4}-\d{2}$/.test(value))return;const [year,month]=value.split('-').map(Number);if(year<1900||year>9998||month<1||month>12)return;$('dashboard-start').value=value+'-01';$('dashboard-end').value=value+'-'+new Date(Date.UTC(year,month,0)).getUTCDate();load();}
  monthNav.querySelectorAll('[data-month-step]').forEach(button=>button.onclick=()=>{const value=$('dashboard-start').value||new Date().toISOString().slice(0,10);const date=new Date(value+'T12:00:00Z');date.setUTCDate(1);date.setUTCMonth(date.getUTCMonth()+Number(button.dataset.monthStep));setMonth(date.toISOString().slice(0,7));});$('dashboard-month').onchange=event=>setMonth(event.target.value);
 
- if(qa){
-  document.title='QA · PBB';
+ if(qaLayout){
+  if(qa)document.title='QA · PBB';
   $('dashboard-station').closest('label').hidden=true;
   $('dashboard-account').closest('label').hidden=true;
  }
@@ -63,7 +64,8 @@
   const stationOptions=[...$('dashboard-station').options].map(({value})=>
    `<option value="${esc(value)}" ${d.station===value?'selected':''}>${value==='ALL'?'All stations':esc(value)}</option>`).join('');
   // Back button and Station picker sit in the date form row (right side), not inside this panel.
-  scopeNav.innerHTML=(account?`<button type="button" data-qa-back>← All accounts in ${esc(d.station)}</button>`:'')+(station?`<label class="coverage-station-picker">Station <select data-qa-station>${stationOptions}</select></label>`:'');
+  const canUp=key=>$('dashboard-'+key).options[0]?.value==='ALL';
+  scopeNav.innerHTML=(account&&canUp('account')?`<button type="button" data-qa-back>← All accounts in ${esc(d.station)}</button>`:'')+(station&&canUp('station')?`<label class="coverage-station-picker">Station <select data-qa-station>${stationOptions}</select></label>`:'');
   scopeNav.hidden=!scopeNav.innerHTML;
   const legend=account?'':'<div class="coverage-legend"><span><i class="is-done"></i>Completed</span><span><i class="is-partial"></i>Spotter only</span><span><i class="is-driver"></i>Driver only</span></div>';
   const filters=account?'':'<div class="coverage-filters" aria-label="Coverage filter"><button type="button" data-coverage-filter="all">All</button><button type="button" data-coverage-filter="covered">With coverage</button><button type="button" data-coverage-filter="uncovered">No coverage</button></div>';
@@ -75,7 +77,7 @@
  function driverList(d){
   const info=d.drivers;if(!info||!info.list)return '';
   const lic=l=>{const left=daysLeft(l.expiry,info.today);return '<span class="coverage-license'+(left<=30?' is-soon':'')+'">'+(l.terminal?'<b>'+esc(l.terminal)+'</b> ':'')+esc(l.expiry)+' <small>('+(left===0?'expires today':left+' day'+(left===1?'':'s')+' left')+')</small></span>';};
-  return '<section class="has-panel coverage-driver-list" aria-label="Valid PBB drivers"><h2>Valid PBB drivers <small>'+info.valid+' of '+info.total+' employees · Soonest expiry first · Orange: expires within 30 days</small></h2>'+(info.list.length?'<div class="has-table-wrap"><table><thead><tr><th>#</th><th>Employee</th><th>Title</th><th>Account</th><th>Valid PBB license · Expiry</th></tr></thead><tbody>'+info.list.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(p.name||'—')+'</td><td>'+esc(p.position||'—')+'</td><td>'+esc(p.station+' / '+p.account)+'</td><td>'+p.licenses.map(lic).join('')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="has-empty-checklists">No employees in this account have a valid PBB license.</p>')+'</section>';
+  return '<section class="has-panel coverage-driver-list" aria-label="Valid PBB drivers"><h2>Valid PBB drivers</h2>'+(info.list.length?'<div class="has-table-wrap"><table><thead><tr><th>#</th><th>Employee</th><th>Title</th><th>Account</th><th>Valid PBB license · Expiry</th><th aria-label="Actions"></th></tr></thead><tbody>'+info.list.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(p.name||'—')+'</td><td>'+esc(p.position||'—')+'</td><td>'+esc(p.station+' / '+p.account)+'</td><td>'+p.licenses.map(lic).join('')+'</td><td><button type="button" data-edit-pbb="'+esc(p.id)+'" aria-label="Edit PBB ID for '+esc(p.name)+'">Edit</button></td></tr>').join('')+'</tbody></table></div>':'<p class="has-empty-checklists">No employees in this account have a valid PBB license.</p>')+'</section>';
  }
  function submittedTime(value){const date=new Date(value);if(Number.isNaN(date.getTime()))return esc(value);const part=options=>Object.fromEntries(new Intl.DateTimeFormat('en-US',options).formatToParts(date).map(item=>[item.type,item.value])),d=part({year:'numeric',month:'2-digit',day:'2-digit'}),t=part({hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'short'});/* Shown in the viewer's local time; the UTC value stays in the tooltip. */return '<time class="has-submitted-time" datetime="'+esc(value)+'" title="'+esc(date.toISOString())+'"><span>'+d.year+'-'+d.month+'-'+d.day+'</span><span>'+t.hour+':'+t.minute+':'+t.second+' '+esc(t.timeZoneName||'')+'</span></time>';}
  const headings='<th>Expected flights</th><th>Submitted flights</th><th>Submitted checklists</th><th>In progress</th>';
@@ -87,7 +89,7 @@
   const label=role==='spotter'?'Spotter':'Driver',total=info?.checklists||0,top=info?.top||[],pct=n=>total?Math.round(n/total*100):0,max=Math.max(1,...top.map(p=>p.count));
   // Bar length is relative to the most frequent person, so the leader fills the track; the % stays the true share.
   const rows=top.map((p,i)=>{const w=Math.round(p.count/max*100);return `<li><span class="leader-rank">${i+1}</span><span class="leader-name">${esc(p.name)}<small>${p.count} checklist${p.count===1?'':'s'} · Arr ${p.arrivals} · Dep ${p.departures}${showAccounts&&p.accounts.length?' · '+esc(p.accounts.join(', ')):''}</small></span><span class="leader-bar"><b style="width:${w}%" data-charge-width="${w}" data-charge-key="leader-${role}-${i}"></b></span><strong data-charge-number="${pct(p.count)}" data-charge-suffix="%" data-charge-key="leader-pct-${role}-${i}">${pct(p.count)}%</strong></li>`;}).join('');
-  return `<section class="has-panel coverage-leaders is-${role}"><h2>${label} <small>Most frequent · share of ${total} ${label} signature${total===1?'':'s'} · ${info?.people||0} people</small></h2>${rows?`<ol>${rows}</ol>`:`<p class="has-empty-checklists">No ${label} signatures in this date range.</p>`}</section>`;
+  return `<section class="has-panel coverage-leaders is-${role}"><h2>${label}</h2>${rows?`<ol>${rows}</ol>`:`<p class="has-empty-checklists">No ${label} signatures in this date range.</p>`}</section>`;
  }
  const legName={Arrivals:'Arrival',Departures:'Departure'};
  // One card per leg: completion % and done / expected, Spotter / Driver part progress, outstanding count and a completion ring.
@@ -99,7 +101,7 @@
   const charge=(v,k)=>expected?`data-charge-number="${share(v)}" data-charge-digits="1" data-charge-suffix="%" data-charge-key="${k}-${key}"`:'';
   const part=(role,label)=>{const v=cap(sum(r=>num(r[role+leg])));return `<li class="is-${role}" title="${label}: ${v} of ${expected} (${pct(v)})"><span class="leg-part-name">${label}</span><span class="leg-part-bar"><b style="width:${share(v)}%" data-charge-width="${share(v)}" data-charge-key="leg-${role}-bar-${key}"><u></u></b></span><span class="leg-part-count">${v}/${expected}</span></li>`;};
   const clip='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4.5" width="14" height="16.5" rx="2.5"/><path d="M9 4.5V3.6c0-.6.4-1.1 1-1.1h4c.6 0 1 .5 1 1.1v.9"/><path d="M9 13l2.2 2.2L15.5 11"/></svg>';
-  return `<section class="has-chart-card leg-card leg-card--${noun}"><header class="leg-card-head"><span class="leg-card-icon" aria-hidden="true"></span><div class="leg-card-title"><h2 class="leg-card-label">${legName[leg]}</h2><p class="leg-card-sub">Flight checklists</p></div><p class="leg-card-count"><em>${expected} flight${expected===1?'':'s'}</em></p></header><div class="leg-summary"><p class="leg-summary-rate"><strong ${charge(done,'leg-pct')}>${pct(done)}</strong><span>Completion</span></p><p class="leg-summary-done"><strong><b data-charge-number="${done}" data-charge-key="leg-done-${key}">${done}</b> / ${expected}</strong><span>${expected-done} outstanding</span></p></div><ul class="leg-parts">${part('spotter','Spotter')}${part('driver','Driver')}</ul><footer class="leg-card-foot"><div class="leg-out">${clip}<span>Outstanding checklists</span><strong data-charge-number="${expected-done}" data-charge-key="leg-out-${key}">${expected-done}</strong></div><div class="leg-done"><svg class="leg-ring" viewBox="0 0 40 40" data-charge-percent="${expected?share(done):''}" data-charge-key="leg-ring-${key}" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="none" stroke="#e3e9f1" stroke-width="5"/><circle cx="20" cy="20" r="15" fill="none" stroke="#2f7de1" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="${share(done)} 100" transform="rotate(-90 20 20)"/></svg><span>Completion<strong ${charge(done,'leg-rate')}>${pct(done)}</strong></span></div></footer></section>`;
+  return `<section class="has-chart-card leg-card leg-card--${noun}"><header class="leg-card-head"><span class="leg-card-icon" aria-hidden="true"></span><div class="leg-card-title"><h2 class="leg-card-label">${legName[leg]}</h2><p class="leg-card-sub">Flight checklists</p></div><p class="leg-card-count"><em>${expected} flight${expected===1?'':'s'}</em></p></header><div class="leg-summary"><div class="leg-summary-completion"><svg class="leg-ring" viewBox="0 0 40 40" data-charge-percent="${expected?share(done):''}" data-charge-key="leg-ring-${key}" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="none" stroke="#e3e9f1" stroke-width="5"/><circle cx="20" cy="20" r="15" fill="none" stroke="#2f7de1" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="${share(done)} 100" transform="rotate(-90 20 20)"/></svg><p class="leg-summary-rate"><strong ${charge(done,'leg-pct')}>${pct(done)}</strong><span>Completion</span></p></div><p class="leg-summary-done"><strong><b data-charge-number="${done}" data-charge-key="leg-done-${key}">${done}</b> / ${expected}</strong><span>${expected-done} outstanding</span></p></div><ul class="leg-parts">${part('spotter','Spotter')}${part('driver','Driver')}</ul><footer class="leg-card-foot"><div class="leg-out">${clip}<span>Outstanding checklists</span><strong data-charge-number="${expected-done}" data-charge-key="leg-out-${key}">${expected-done}</strong></div></footer></section>`;
  }
  function charts(d,plotWidth=550){
   const sum=key=>d.daily.reduce((n,r)=>n+r[key],0),expected=sum('expectedFlights'),covered=sum('coveredFlights'),percent=expected?Math.min(100,Math.round(covered/expected*100)):0;
@@ -115,7 +117,7 @@
   const query=new URLSearchParams();if(qa)query.set('qa','1');if(initial&&!qa){const link=new URLSearchParams(location.search);for(const key of ['station','account'])if(link.has(key))query.set(key,link.get(key));}if(!initial){query.set('station',$('dashboard-station').value);query.set('account',$('dashboard-account').value);query.set('start',$('dashboard-start').value);query.set('end',$('dashboard-end').value);}
   const d=await apiJson('/has-pbb-api/dashboard?'+query);if(version!==requestVersion)return;$('dashboard-panel').hidden=false;dashboardRecords=d.records;
   if(qa)$('qa-account-settings').hidden=!d.canManageAccounts;
-  if(initial||qa||d.opsTeam){let reset=false;for(const key of ['station','account']){const select=$('dashboard-'+key),previous=initial?d[key]:select.value;select.innerHTML=(qa||d.opsTeam&&key==='account'?`<option value="ALL">All ${key==='station'?'stations':'accounts'}</option>`:'')+[...new Set(d.scopes.map(s=>s[key]))].sort().map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');if([...select.options].some(option=>option.value===previous))select.value=previous;else if(qa){select.value='ALL';reset=true;}}if(initial){$('dashboard-start').value=d.start;$('dashboard-end').value=d.end;}else if(reset){await load();return;}}
+  if(initial||qaLayout||d.opsTeam){let reset=false;for(const key of ['station','account']){const select=$('dashboard-'+key),previous=initial?d[key]:select.value;select.innerHTML=(qa||d.opsTeam&&key==='account'||qaLayout&&new Set(d.scopes.map(s=>s[key])).size>1?`<option value="ALL">All ${key==='station'?'stations':'accounts'}</option>`:'')+[...new Set(d.scopes.map(s=>s[key]))].sort().map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');if([...select.options].some(option=>option.value===previous))select.value=previous;else if(qaLayout&&select.options[0]?.value==='ALL'){select.value='ALL';reset=true;}}if(initial){$('dashboard-start').value=d.start;$('dashboard-end').value=d.end;}else if(reset){await load();return;}}
   $('dashboard-month').value=d.start.slice(0,7);$('dashboard-month-label').textContent=d.start+' – '+d.end;
   const total=key=>d.daily.reduce((sum,r)=>sum+r[key],0),title=d.opsTeam?'LAX/OPS employee participation'+(d.account==='ALL'?' - All accounts':' - '+d.account):d.station==='ALL'&&d.account==='ALL'?'Overall statistics':`${d.station==='ALL'?'All stations':d.station} / ${d.account==='ALL'?'All accounts':d.account}`;
   $('dashboard-results').innerHTML=`<section class="has-panel"><h2>${esc(title)}</h2><div class="has-totals"><div><strong>${total('expectedArrivals')}</strong>Expected arrivals</div><div><strong>${total('expectedDepartures')}</strong>Expected departures</div><div><strong>${total('submittedChecklists')}</strong>Checklists submitted<small>Arrivals ${total('checklistsArrivals')} · Departures ${total('checklistsDepartures')}</small></div></div><small>Expected movements include Arrival and Departure, plus Tow Off and Tow In when a tow checklist is started for that day. Each movement counts once after a bridge checklist has both signatures. Additional bridge checklists count separately. Coverage includes scheduled movements only.</small>${charts(d)}<h3>Daily submissions</h3><div class="has-table-wrap"><table><thead><tr><th>Date</th>${dailyHeadings}</tr></thead><tbody>${d.daily.map(r=>`<tr><td>${r.date}</td>${dailyCells(r)}</tr>`).join('')}</tbody></table></div></section><section class="has-panel"><h2>By station and account</h2><div class="has-table-wrap"><table><thead><tr><th>Station</th><th>Account</th><th>Arrivals / week</th><th>Departures / week</th>${headings}</tr></thead><tbody>${d.byScope.map(r=>`<tr><td>${esc(r.station)}</td><td>${esc(r.account)}</td><td>${r.weeklyArrivals}</td><td>${r.weeklyDepartures}</td>${cells(r)}</tr>`).join('')}</tbody></table></div></section><section class="has-panel"><h2>Checklist details</h2><div class="has-table-wrap"><table><thead><tr><th>Station / Account</th><th>Date</th><th>Flight / Gate</th><th>Operation</th><th>Bridge</th><th>Driver</th><th>Spotter</th><th>Submitted</th><th>PDF</th></tr></thead><tbody>${d.records.map(r=>`<tr><td>${esc(r.station)} / ${esc(r.account)}</td><td>${r.date}</td><td>${esc(r.flightNo)} / ${esc(r.gate)}</td><td>${({'tow-off':'Tow Off','tow-in':'Tow In',arrival:'Arrival',departure:'Departure'})[r.movement||r.type]||'Arrival'}</td><td>${r.bridge}</td><td>${esc(r.operators.driver||'—')}</td><td>${esc(r.operators.spotter||'—')}</td><td>${r.completedAt?submittedTime(r.completedAt):r.spotterSubmittedAt?'Spotter complete':'In progress'}</td><td>${(r.completedAt||r.spotterSubmittedAt)&&r.pdfAvailable!==false?`<button type="button" data-download-pdf="${esc(r.id)}">${r.completedAt?'Download':'Download Spotter'}</button>`:(r.completedAt||r.spotterSubmittedAt)?'Expired · 90 days':'—'}</td></tr>`).join('')}</tbody></table></div></section>`;
@@ -140,21 +142,17 @@
   const coverage=document.createElement('div'),detail=document.createElement('div');
   coverage.className='coverage-overview-grid';detail.className='coverage-detail-grid';
   coverage.append(gauge);
-  if(qa)coverage.insertAdjacentHTML('beforeend',qaOverview(d));
+  if(qaLayout)coverage.insertAdjacentHTML('beforeend',qaOverview(d));
   else coverage.append(scopeTable);
   detail.append(arrivalChart,departureChart);
-  const notes=document.createElement('details');
-  notes.className='coverage-method';
-  notes.innerHTML='<summary>How coverage is calculated</summary>';
-  notes.append(method);
   const sections=[heading,totals,coverage,detail];
   if(d.drivers?.leaders){const people=document.createElement('div');people.className='coverage-detail-grid coverage-people-grid';people.innerHTML=leaderPanel('spotter',d.drivers.leaders.spotter,d.account==='ALL')+leaderPanel('driver',d.drivers.leaders.driver,d.account==='ALL');sections.push(people);}
   // QA page: the daily audit table is dropped; the Arrival/Departure charts show the same per-day numbers.
-  results.replaceChildren(...sections,...(qa?[]:[audit]),notes);
-  if(qa&&d.account!=='ALL'){
+  results.replaceChildren(...sections,...(qaLayout?[]:[audit]));
+  if(qaLayout&&d.account!=='ALL'){
    const panel=coverage.querySelector('.has-qa-overview');recordTable.querySelector('h2')?.remove();panel.append(...recordTable.childNodes);
    const holder=document.createElement('div');holder.innerHTML=driverList(d);if(holder.firstElementChild)results.append(holder.firstElementChild);
-  }else if(!qa)results.append(recordTable);
+  }else if(!qaLayout)results.append(recordTable);
   applyCoverageFilter();
   results.querySelectorAll('.has-totals strong,.has-chart-summary strong').forEach((number,index)=>{
    if(number.dataset.chargeNumber!==undefined)return;
@@ -181,11 +179,39 @@
   await load();
   $('dashboard-panel').querySelector('[data-qa-station], [data-qa-scope]')?.focus();
  };
+ async function editDriver(id,trigger){
+  trigger.disabled=true;
+  try{
+   const path='/employee-admin-api/pbb?'+new URLSearchParams({station:$('dashboard-station').value,account:$('dashboard-account').value});
+   const data=await apiJson(path),person=data.employees.find(row=>row.id===id);
+   if(!person?.canEdit)throw Error('You do not have permission to edit this employee’s PBB settings.');
+   const keys=['pbbId','pbbExpiry',...(data.canViewMsc!==false?['pbbMscId','pbbMscExpiry']:[])];
+   const labels={pbbId:'PBB ID',pbbExpiry:'Valid through',pbbMscId:'MSC PBB ID',pbbMscExpiry:'MSC valid through'};
+   const dialog=document.createElement('dialog');dialog.className='coverage-pbb-editor';
+   dialog.setAttribute('aria-labelledby','coverage-pbb-edit-title');
+   dialog.innerHTML='<form><h2 id="coverage-pbb-edit-title">Edit PBB ID</h2><p>'+esc(person.name)+'</p><fieldset>'+keys.map(key=>'<label>'+labels[key]+'<input name="'+key+'" type="'+(key.endsWith('Expiry')?'date':'text')+'" '+(key.endsWith('Expiry')?'':'maxlength="80"')+'></label>').join('')+'</fieldset><p role="status" aria-live="polite"></p><footer><button type="button">Cancel</button><button type="submit">Save</button></footer></form>';
+   document.body.append(dialog);const form=dialog.querySelector('form'),status=dialog.querySelector('[role=status]');let saving=false;
+   for(const key of keys)form.elements[key].value=person[key]||'';
+   dialog.querySelector('button[type=button]').onclick=()=>dialog.close();
+   dialog.oncancel=event=>{if(saving)event.preventDefault();};dialog.onclose=()=>dialog.remove();
+   form.onsubmit=async event=>{event.preventDefault();if(saving)return;
+    const values=Object.fromEntries(keys.map(key=>[key,form.elements[key].value.trim()]));
+    for(const [idKey,dateKey] of [['pbbId','pbbExpiry'],['pbbMscId','pbbMscExpiry']])if(keys.includes(idKey)&&Boolean(values[idKey])!==Boolean(values[dateKey])){status.textContent='Enter each PBB ID together with its valid-through date.';return;}
+    saving=true;form.querySelectorAll('button,fieldset').forEach(el=>el.disabled=true);status.textContent='Saving…';
+    try{await apiJson(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:person.id,revision:data.revision,...values})});dialog.close();await load();$('has-status').textContent='PBB settings saved.';}
+    catch(error){status.textContent=error.message;}
+    finally{saving=false;form.querySelectorAll('button,fieldset').forEach(el=>el.disabled=false);}
+   };
+   dialog.showModal();
+  }catch(error){$('has-status').textContent=error.message;}finally{trigger.disabled=false;}
+ }
+
  const onResultsClick=async event=>{
+  const edit=event.target.closest("[data-edit-pbb]");if(edit){await editDriver(edit.dataset.editPbb,edit);return;}
   const filter=event.target.closest('[data-coverage-filter]');
   if(filter){coverageFilter=filter.dataset.coverageFilter;applyCoverageFilter();return;}
   const scope=event.target.closest('[data-qa-scope]'),back=event.target.closest('[data-qa-back]');
-  if(qa&&(scope||back)){
+  if(qaLayout&&(scope||back)){
    const station=$('dashboard-station'),account=$('dashboard-account');
    if(back){if(account.value!=='ALL')account.value='ALL';else station.value='ALL';}
    else if(station.value==='ALL')station.value=scope.dataset.qaScope;else account.value=scope.dataset.qaScope;

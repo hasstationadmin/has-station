@@ -2,12 +2,19 @@
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./employee-positions'));else root.organizationModel=factory(root.employeePositions);})(typeof globalThis==='object'?globalThis:this,function(positions){
   const stationTitles=positions.groups[0].positions;
   const normalize=positions.normalize;
-  const rank=title=>stationTitles.indexOf(normalize(title));
+  const rank=title=>stationTitles.indexOf(normalize(title)==='Agent'?'Lead':normalize(title));
   // A team is everyone with one title in one account. Agents and Leads report to the Supervisor
   // team; Supervisors report to the Duty Manager team.
-  const teamTitles=['Supervisor','Duty Manager'];
+  const teamTitles=['Supervisor','Senior Supervisor','Duty Manager'];
   const teamKey=(scope,title)=>'team:'+scope.station+':'+scope.account+':'+title;
-  const teamTitleFor=row=>['Agent','Lead'].includes(normalize(row?.position))?'Supervisor':normalize(row?.position)==='Supervisor'?'Duty Manager':'';
+  const managerTitles=(row,rows)=>{
+    const title=normalize(row?.position),has=title=>rows.some(manager=>manager.id!==row.id&&!manager.accountDisabled&&sameScope(manager,row)&&normalize(manager.position)===title);
+    if(['Agent','Lead'].includes(title))return has('Supervisor')||has('Senior Supervisor')?['Supervisor','Senior Supervisor']:['Business Manager'];
+    if(['Supervisor','Senior Supervisor'].includes(title))return has('Duty Manager')?['Duty Manager']:has('Business Manager')?['Business Manager']:title==='Supervisor'?['Senior Supervisor']:[];
+    if(title==='Duty Manager')return ['Business Manager'];
+    return null;
+  };
+  const teamTitleFor=row=>['Agent','Lead'].includes(normalize(row?.position))?'Supervisor':['Supervisor','Senior Supervisor'].includes(normalize(row?.position))?'Duty Manager':'';
   const reportingTeam=row=>teamTitleFor(row)?teamKey(row,teamTitleFor(row)):'';
   const memberTeam=row=>teamTitles.includes(normalize(row?.position))?teamKey(row,normalize(row.position)):'';
   const supervisorGroup=row=>teamKey(row,'Supervisor');
@@ -18,34 +25,35 @@
     if(!scope)return row;const slot=membershipIndex(row,scope);
     if(row.stationOnly&&slot===0)return {...row,mainScope:{station:row.station,account:row.account},station:scope.station,account:''};
     if(slot<=0)return row;
-    const saved=(row.membershipReporting||[]).find(value=>sameScope(value,scope)),teamTitle=teamTitleFor(row),supervisors=rows.filter(person=>teamTitle&&normalize(person.position)===teamTitle&&membershipIndex(person,scope)>=0&&!(sameScope(person,scope)?person.unassigned:(person.membershipReporting||[]).find(value=>sameScope(value,scope))?.unassigned));
-    return {...row,mainScope:{station:row.station,account:row.account},station:scope.station,account:scope.account,membershipSlot:slot,reportsTo:saved?.reportsTo??(supervisors.length?teamKey(scope,teamTitle):''),unassigned:saved?.unassigned??false,isInserted:false};
+    const saved=(row.membershipReporting||[]).find(value=>sameScope(value,scope));
+    return {...row,mainScope:{station:row.station,account:row.account},station:scope.station,account:scope.account,membershipSlot:slot,reportsTo:saved?.reportsTo||'',unassigned:saved?.unassigned??false,isInserted:false};
   }
   const forWorkspace=(rows,scope)=>applyDefaultReporting(rows.map(row=>membershipView(row,rows,scope)));
   function applyDefaultReporting(rows){
-    const agents=rows.map(row=>{
-      if(row.reportsTo||row.unassigned||!reportingTeam(row))return row;
-      try{validateLine(row,reportingTeam(row),rows);return {...row,reportsTo:reportingTeam(row)};}catch{return row;}
+    let next=rows.map(row=>({...row}));
+    // Resolve managers before their reports. Explicitly unassigned positions remain editable.
+    for(const title of ['Business Manager','Duty Manager','Senior Supervisor','Supervisor','Lead','Agent'])next=next.map(row=>{
+      if(normalize(row.position)!==title||row.unassigned||row.accountDisabled)return row;
+      if(row.reportsTo){try{validateLine(row,row.reportsTo,next);return row;}catch{}}
+      const allowed=managerTitles(row,next);
+      if(allowed){
+        for(const managerTitle of allowed){
+          const candidates=next.filter(manager=>manager.id!==row.id&&!manager.accountDisabled&&sameScope(manager,row)&&normalize(manager.position)===managerTitle);
+          const id=teamTitles.includes(managerTitle)&&candidates.length&&(candidates.length>1||managerTitle!=='Senior Supervisor')?teamKey(row,managerTitle):candidates.length===1?candidates[0].id:'';
+          if(id){try{validateLine(row,id,next);return {...row,reportsTo:id};}catch{}}
+        }
+        return {...row,reportsTo:''};
+      }
+      const eligible=next.filter(manager=>manager.id!==row.id&&!manager.unassigned&&!manager.accountDisabled&&normalize(manager.position)==='General Manager'&&(manager.station===row.station||['HQ','HEADQUARTER','HEADQUARTERS'].includes(manager.station))&&!descendants(row.id,next).has(manager.id));
+      const local=eligible.filter(manager=>manager.station===row.station),managers=local.length?local:eligible;return managers.length===1?{...row,reportsTo:managers[0].id}:{...row,reportsTo:''};
     });
-    const defaults=agents.map(row=>{
-      if(row.reportsTo||row.unassigned||normalize(row.position)!=='Supervisor')return row;
-      const managers=agents.filter(manager=>manager.id!==row.id&&!manager.accountDisabled&&!manager.unassigned&&positions.permissionRole(manager.position)==='Business Manager'&&sameScope(manager,row)&&!descendants(row.id,agents).has(manager.id));
-      return managers.length===1?{...row,reportsTo:managers[0].id}:row;
-    });
-    return defaults.map(row=>{
-      if(row.reportsTo||row.unassigned||positions.permissionRole(row.position)!=='Business Manager')return row;
-    if(normalize(row.position)==='Senior Supervisor'){const managers=defaults.filter(manager=>manager.id!==row.id&&!manager.unassigned&&!manager.accountDisabled&&normalize(manager.position)==='Business Manager'&&sameScope(manager,row)&&!descendants(row.id,defaults).has(manager.id));if(managers.length===1)return {...row,reportsTo:managers[0].id};}
-    const eligible=defaults.filter(manager=>manager.id!==row.id&&!manager.unassigned&&normalize(manager.position)==='General Manager'&&!descendants(row.id,defaults).has(manager.id));
-    const local=eligible.filter(manager=>manager.station===row.station),headquarters=eligible.filter(manager=>['HQ','HEADQUARTER','HEADQUARTERS'].includes(manager.station));
-    const managers=local.length?local:headquarters;
-    const sameAccount=managers.filter(manager=>manager.account===row.account||(manager.additionalAccounts||[]).some(scope=>scope.station===row.station&&scope.account===row.account));
-    const matches=sameAccount.length?sameAccount:managers;
-    return matches.length===1?{...row,reportsTo:matches[0].id}:row;
-  });}
-  function reportingManagers(row,rows){return isGroup(row.reportsTo)?rows.filter(manager=>!manager.unassigned&&!manager.accountDisabled&&memberTeam(manager)===row.reportsTo):rows.filter(manager=>manager.id===row.reportsTo);}
+    return next;
+  }
+
+  function reportingManagers(row,rows){return isGroup(row.reportsTo)?rows.filter(manager=>!manager.accountDisabled&&memberTeam(manager)===row.reportsTo):rows.filter(manager=>manager.id===row.reportsTo);}
   function descendants(id,rows){
     const children=new Map(),teams=new Map();
-    for(const row of rows)if(!row.unassigned&&!row.accountDisabled&&memberTeam(row)){const key=memberTeam(row);if(!teams.has(key))teams.set(key,[]);teams.get(key).push(row.id);}
+    for(const row of rows)if(!row.accountDisabled&&memberTeam(row)){const key=memberTeam(row);if(!teams.has(key))teams.set(key,[]);teams.get(key).push(row.id);}
     for(const row of rows){const managers=isGroup(row.reportsTo)?teams.get(row.reportsTo)||[]:[row.reportsTo];for(const manager of managers){if(!manager)continue;if(!children.has(manager))children.set(manager,[]);children.get(manager).push(row.id);}}
     const found=new Set(),queue=[id];for(let i=0;i<queue.length;i++)for(const child of children.get(queue[i])||[])if(child!==id&&!found.has(child)){found.add(child);queue.push(child);}return found;
   }
@@ -72,18 +80,21 @@
   function validateLine(row,managerId,rows){
     if(!managerId)return '';
     if(isGroup(managerId)){
-      if(!reportingTeam(row)||managerId!==reportingTeam(row))throw Error(reportingTeam(row)?'Choose the '+teamTitleFor(row)+' team in this employee’s account.':'Only Agents, Leads and Supervisors can report to a team.');
-      const managers=reportingManagers({...row,reportsTo:managerId},rows).filter(manager=>!manager.accountDisabled);if(!managers.length)throw Error('Add a '+teamTitleFor(row)+' to this account first.');
+      const allowed=managerTitles(row,rows),managers=reportingManagers({...row,reportsTo:managerId},rows);
+      if(!allowed||!managers.length||managers.some(manager=>!sameScope(manager,row)||!allowed.includes(normalize(manager.position))))throw Error('Choose an available reporting team in this employee’s account.');
       if(managers.some(manager=>manager.id===row.id||descendants(row.id,rows).has(manager.id)))throw Error('A reporting line cannot create a cycle.');
       return managerId;
     }
     if(managerId===row.id||descendants(row.id,rows).has(managerId))throw Error('A person cannot report to themselves or someone below them.');
     const manager=rows.find(r=>r.id===managerId);if(!manager||manager.accountDisabled)throw Error('Choose an existing manager.');
+    const allowed=managerTitles(row,rows);
+    if(allowed&&(!sameScope(row,manager)||!allowed.includes(normalize(manager.position))))throw Error('Choose the reporting manager required by this account’s reporting order.');
     if(rank(manager.position)>=0&&rank(row.position)>=0&&rank(manager.position)>=rank(row.position))throw Error('The reporting manager must hold a higher title.');
     return managerId;
   }
   function managersFor(row,access,rows){const managers=rows.filter(manager=>{if(manager.accountDisabled)return false;if(access.mode!=='admin'&&(!sameScope(row,manager)||manager.id!==access.employeeId&&!canEdit(manager,access,rows)))return false;try{validateLine(row,manager.id,rows);return true;}catch{return false;}});
-    if(reportingTeam(row)){const id=reportingTeam(row),title=teamTitleFor(row);try{validateLine(row,id,rows);const members=reportingManagers({...row,reportsTo:id},rows);if(access.mode==='admin'||members.some(manager=>manager.id===access.employeeId||canEdit(manager,access,rows)))managers.unshift({id,name:'All '+title+'s · '+members.map(member=>member.name).join(', '),position:title+' team',station:row.station,account:row.account});}catch{}}
+    for(const title of managerTitles(row,rows)||[]){if(!teamTitles.includes(title))continue;const id=teamKey(row,title);try{validateLine(row,id,rows);const members=reportingManagers({...row,reportsTo:id},rows);if(access.mode==='admin'||members.some(manager=>manager.id===access.employeeId||canEdit(manager,access,rows)))managers.unshift({id,name:'All '+title+'s · '+members.map(member=>member.name).join(', '),position:title+' team',station:row.station,account:row.account});}catch{}}
+
     return managers;
   }
   function insertionPlan(targetId,position,name,access,rows){
@@ -148,5 +159,8 @@
     for(const row of next)if(row.reportsTo)validateLine(row,row.reportsTo,next);
     return {employees:next};
   }
-  return {sameScope,membershipIndex,membershipView,forWorkspace,applyDefaultReporting,descendants,canEdit,canDelete,titlesFor,validateLine,managersFor,rank,supervisorGroup,reportingTeam,memberTeam,teamTitleFor,isGroup,reportingManagers,insertionPlan,mainAccountPlan,assignmentPlan,removalPlan,assignable};
+  return {managerTitles,teamKey,teamTitles,sameScope,membershipIndex,membershipView,forWorkspace,applyDefaultReporting,descendants,canEdit,canDelete,titlesFor,validateLine,managersFor,rank,supervisorGroup,reportingTeam,memberTeam,teamTitleFor,isGroup,reportingManagers,insertionPlan,mainAccountPlan,assignmentPlan,removalPlan,assignable};
 });
+
+
+

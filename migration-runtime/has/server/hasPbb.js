@@ -437,13 +437,13 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const daily=[];for(let d=Date.parse(start);d<=Date.parse(end);d+=86400000){const date=new Date(d).toISOString().slice(0,10);daily.push({date,expectedFlights:selectedScopes.reduce((n,s)=>n+expected(date,s),0),expectedArrivals:selectedScopes.reduce((n,s)=>n+expectedLeg(date,s,'inbound'),0),expectedDepartures:selectedScopes.reduce((n,s)=>n+expectedLeg(date,s,'outbound'),0),...counts(rows.filter(r=>r.date===date))});}
   // QA: employees in the selected scope with a PBB license whose expiry is today or later (Pacific time), as on Admin statistics.
   let drivers;
-  if(req.pbbQa){
+  {
    const ptToday=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
    const staff=roster.employees.filter(row=>!employeeAccounts.isHeadquarter(row)&&selectedScopes.some(s=>employeeAccounts.belongs(row,s)));
    const valid=staff.map(row=>({row,licenses:terminalLicense.all(row).filter(l=>terminalLicense.valid(l,ptToday)).map(({terminal,expiry})=>({terminal,expiry})).sort((a,b)=>a.expiry.localeCompare(b.expiry))})).filter(x=>x.licenses.length);
    // Who signs most often as Spotter / Driver in this range (any signed part counts; automatic OPS arrival Spotter excluded).
    const leaders=role=>{const people=new Map();for(const r of rows){const s=r.signatures?.[role];if(!s?.name||role==='spotter'&&s.source==='configured-ops-arrival')continue;const key=String(s.employeeId||s.uid||s.name.trim().toLowerCase());const entry=people.get(key)||{name:s.name,count:0,arrivals:0,departures:0,accounts:new Set()};entry.count++;entry[legOf(r)==='Arrivals'?'arrivals':'departures']++;entry.accounts.add(r.account);people.set(key,entry);}return {people:people.size,checklists:[...people.values()].reduce((n,e)=>n+e.count,0),top:[...people.values()].sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name)).slice(0,10).map(e=>({...e,accounts:[...e.accounts].sort()}))};};
-   drivers={leaders:{spotter:leaders('spotter'),driver:leaders('driver')},today:ptToday,total:staff.length,valid:valid.length,...(station!=='ALL'&&account!=='ALL'?{list:valid.map(({row,licenses})=>({name:row.name||'',position:row.position||'',station:employeeAccounts.scope(row).station,account:employeeAccounts.scope(row).account,licenses})).sort((a,b)=>a.licenses.at(-1).expiry.localeCompare(b.licenses.at(-1).expiry)||a.name.localeCompare(b.name))}:{})};
+   drivers={leaders:{spotter:leaders('spotter'),driver:leaders('driver')},today:ptToday,total:staff.length,valid:valid.length,...(station!=='ALL'&&account!=='ALL'?{list:valid.map(({row,licenses})=>({id:row.id,name:row.name||'',position:row.position||'',station:employeeAccounts.scope(row).station,account:employeeAccounts.scope(row).account,licenses})).sort((a,b)=>a.licenses.at(-1).expiry.localeCompare(b.licenses.at(-1).expiry)||a.name.localeCompare(b.name))}:{})};
   }
   const byScope=selectedScopes.map(s=>({...s,weeklyArrivals:configured.filter(pair=>same(pair,s)).reduce((n,pair)=>n+pair.inbound.days.length,0),weeklyDepartures:configured.filter(pair=>same(pair,s)).reduce((n,pair)=>n+pair.outbound.days.length,0),expectedFlights:daily.reduce((n,d)=>n+expected(d.date,s),0),...counts(rows.filter(r=>same(r,s)))}));
   const missing=[];
@@ -460,7 +460,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
     }
    }
   }
-  res.json({opsTeam,station:opsTeam?'LAX':allowed?.station||station,account:allowed?.account||account,start,end,daily,scopes:allowed?[allowed]:scopes,byScope,...(req.pbbQa?{drivers,missing,canManageAccounts:qaOperator(req.hasUser),accountVisibilityRevision:qaPolicy.revision}:{}),records:(req.pbbQa&&(station==='ALL'||account==='ALL')?[]:rows).map(({answers,signatures,evidence,...r})=>({...r,spotterSubmittedAt:spotterSubmittedAt({signatures}),pdfAvailable:pdfAvailable({...r,signatures},store.now()),operators:Object.fromEntries(Object.entries(signatures).map(([role,s])=>[role,s.name]))}))});
+  res.json({opsTeam,station:opsTeam?'LAX':allowed?.station||station,account:allowed?.account||account,start,end,daily,scopes:allowed?[allowed]:scopes,byScope,drivers,...(req.pbbQa?{missing,canManageAccounts:qaOperator(req.hasUser),accountVisibilityRevision:qaPolicy.revision}:{}),records:(req.pbbQa&&(station==='ALL'||account==='ALL')?[]:rows).map(({answers,signatures,evidence,...r})=>({...r,spotterSubmittedAt:spotterSubmittedAt({signatures}),pdfAvailable:pdfAvailable({...r,signatures},store.now()),operators:Object.fromEntries(Object.entries(signatures).map(([role,s])=>[role,s.name]))}))});
  }));
  let backfillQueue=Promise.resolve(),closed=false;
  function backfillPdfTimes(scope,month){

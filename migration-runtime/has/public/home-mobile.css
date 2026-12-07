@@ -38,3 +38,5 @@
 
 /* Mobile navigation lives in the bottom bar; shared menus must stay off the header. */
 @media(max-width:760px){body.home-page .home-topbar .top-nav{display:none!important}}
+
+@media(max-width:760px){.mobile-home-bottom-nav [data-mobile-organization]>span{font-size:10px;white-space:nowrap;letter-spacing:-.2px}.mobile-home-bottom-nav [data-mobile-organization]{min-width:0}}

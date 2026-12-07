@@ -1,0 +1,6 @@
+const test=require('node:test'),assert=require('node:assert/strict'),{createOrganizationView}=require('../migration-runtime/has/server/organizationView');
+const scope={station:'LAX',account:'MU'},people=[{id:'me',name:'Agent',position:'Agent',reportsTo:'team:LAX:MU:Supervisor',...scope},{id:'sup',name:'Supervisor',position:'Supervisor',...scope},{id:'gm',name:'GM',position:'General Manager',station:'LAX',account:'',stationOnly:true},{id:'foreign',name:'Other',position:'Supervisor',station:'SFO',account:'MU'}];
+const service=admin=>createOrganizationView({store:{get:()=>({revision:1,accounts:[scope,{station:'SFO',account:'MU'}]})},profiles:{linked:()=>people[0]},accessFor:()=>admin?{mode:'admin'}:null,rows:()=>people});
+test('Organization viewer keeps visible team reporting and station leaders',()=>{const result=service(false).view({});assert.equal(result.employees.find(r=>r.id==='me').reportsTo,'team:LAX:MU:Supervisor');assert.equal(result.employees.find(r=>r.id==='gm').stationOnly,true);assert(!result.employees.some(r=>r.id==='foreign'));assert.deepEqual(result.accounts.map(r=>r.station),['LAX']);});
+test('Administrator organization view contains every permitted station',()=>{const result=service(true).view({});assert.equal(result.accounts.length,2);assert(result.employees.some(r=>r.id==='foreign'));});
+

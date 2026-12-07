@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HAS-Station · Station Briefing</title>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script defer src="/__/firebase/init.js"></script>
+<meta name="claude:search" content="An animated, full-screen station briefing deck for the HAS-Station employee portal, navigated with arrow keys like a keynote. It covers sign-in security, common sign-in questions with email mock-ups, PBB checklist progress by station with clickable drill-downs, registration figures, the mobile app vision and a planned daily flight activity report built from schedule, MVT and ETAB data.">
+<style>
+:root{
+  --bg:#f4f6fb;--ink:#0f1a33;--mute:#5b6785;--dim:#8d97ae;--line:rgba(30,60,140,.11);
+  --blue:#2f6bff;--cyan:#0aa88f;--amber:#e08a00;--violet:#7356f0;--red:#e0445a;--green:#12a663;
+  --glass:rgba(255,255,255,.78);--glass2:#f3f6fd;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);overflow:hidden;
+  font-family:"Inter","SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.mono{font-family:"JetBrains Mono","SF Mono","Cascadia Code",Consolas,monospace}
+#aurora{position:fixed;inset:-20%;pointer-events:none;z-index:0;
+  background:radial-gradient(40% 35% at 20% 25%,rgba(79,140,255,.18),transparent 70%),
+             radial-gradient(35% 30% at 80% 70%,rgba(51,223,196,.12),transparent 70%),
+             radial-gradient(30% 30% at 60% 10%,rgba(157,128,255,.12),transparent 70%);
+  animation:drift 26s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate(4%,-3%) rotate(6deg)}}
+#grid{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:64px 64px;mask-image:radial-gradient(ellipse at center,#000 20%,transparent 75%)}
+#viewport{position:fixed;inset:0;z-index:1;overflow:hidden}
+#stage{width:1920px;height:1080px;position:absolute;left:50%;top:50%;transform-origin:center center}
+
+/* chrome */
+.top{position:absolute;left:0;right:0;top:0;height:84px;display:flex;align-items:center;justify-content:space-between;padding:0 64px;z-index:5}
+.brand{display:flex;gap:14px;align-items:center;font-weight:700;letter-spacing:.18em;font-size:15px}
+.brand i{width:30px;height:30px;border-radius:9px;background:conic-gradient(from 210deg,var(--blue),var(--cyan),var(--violet),var(--blue));display:block;box-shadow:0 0 24px rgba(79,140,255,.6)}
+.brand span{color:var(--mute);font-weight:500;letter-spacing:.12em}
+.clocks{display:flex;gap:28px;align-items:center;font-size:15px;color:var(--mute)}
+.clocks b{color:var(--ink);font-weight:600;font-size:17px;margin-left:8px}
+.live{display:flex;align-items:center;gap:8px;color:var(--green);font-weight:700;letter-spacing:.16em;font-size:13px}
+.live:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(62,224,143,.7);animation:ping 1.8s infinite}
+.live.off{color:var(--dim)}.live.off:before{background:var(--dim);animation:none}
+@keyframes ping{70%{box-shadow:0 0 0 12px rgba(62,224,143,0)}100%{box-shadow:0 0 0 0 rgba(62,224,143,0)}}
+.bottom{position:absolute;left:64px;right:64px;bottom:34px;display:flex;align-items:center;gap:24px;z-index:5;color:var(--dim);font-size:14px}
+.prog{flex:1;display:flex;gap:6px}
+.prog i{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;position:relative;cursor:pointer}
+.prog i.on:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--blue),var(--cyan))}
+.idx{font-variant-numeric:tabular-nums;color:var(--mute);min-width:70px;text-align:right}
+
+/* scenes */
+.scene{position:absolute;inset:0;padding:130px 140px 100px;opacity:0;visibility:hidden;transition:opacity .7s ease,visibility 0s .7s}
+.scene.active{opacity:1;visibility:visible;transition:opacity .7s ease}
+.a{opacity:0;transform:translateY(30px);filter:blur(10px)}
+.scene.active .a{animation:rise 1s cubic-bezier(.16,.8,.2,1) forwards;animation-delay:calc(var(--d,0) * 110ms + 120ms)}
+@keyframes rise{to{opacity:1;transform:none;filter:none}}
+.eyebrow{font-size:16px;letter-spacing:.32em;text-transform:uppercase;color:var(--cyan);font-weight:600;display:flex;align-items:center;gap:14px}
+.eyebrow:before{content:"";width:36px;height:1px;background:var(--cyan)}
+h1{font-size:92px;line-height:1.02;font-weight:700;letter-spacing:-.035em;margin:22px 0 0}
+h2{font-size:64px;line-height:1.05;font-weight:700;letter-spacing:-.03em;margin:18px 0 0}
+.grad{background:linear-gradient(100deg,#fff 10%,#9fc0ff 45%,var(--cyan) 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:26px;line-height:1.5;color:var(--mute);margin-top:22px;max-width:1100px}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:22px;backdrop-filter:blur(18px);position:relative;overflow:hidden}
+.card:before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(140deg,rgba(255,255,255,.18),transparent 40%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.tag{display:inline-flex;align-items:center;gap:8px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;padding:7px 12px;border-radius:999px;border:1px solid currentColor}
+.cta{display:inline-flex;align-items:center;gap:14px;padding:18px 28px;border-radius:16px;font-size:20px;font-weight:600;color:#04060c;text-decoration:none;cursor:pointer;border:0;
+  background:linear-gradient(100deg,#fff,#cfe0ff);box-shadow:0 10px 40px rgba(79,140,255,.35);transition:transform .25s,box-shadow .25s}
+.cta:hover{transform:translateY(-2px);box-shadow:0 16px 60px rgba(79,140,255,.55)}
+.cta .dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 12px var(--green)}
+.snap{font-size:15px;color:var(--dim);margin-top:14px}
+
+/* cover */
+#cover-map{position:absolute;inset:0}
+.cover-text{position:relative;z-index:2;margin-top:120px}
+.cover-text h1{font-size:132px}
+.cover-meta{display:flex;gap:56px;margin-top:56px}
+.cover-meta div{font-size:16px;color:var(--mute);letter-spacing:.12em;text-transform:uppercase}
+.cover-meta b{display:block;color:var(--ink);font-size:30px;letter-spacing:0;text-transform:none;margin-top:8px;font-weight:600}
+
+/* security */
+.sec-wrap{display:grid;grid-template-columns:520px 1fr;gap:56px;margin-top:56px}
+.gauge{padding:40px;display:flex;flex-direction:column;align-items:center}
+.gauge svg{width:400px;height:400px}
+.gauge .lvl{font-size:76px;font-weight:800;letter-spacing:.04em;margin-top:-250px;color:#fff}
+.gauge .lvl-s{color:#fff;font-weight:600;font-size:14px;letter-spacing:.22em;margin-top:6px;margin-bottom:150px}
+.laws{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.law{padding:30px 32px}
+.law .code{font-size:15px;color:var(--cyan);letter-spacing:.12em}
+.law h3{font-size:30px;margin:10px 0 12px;letter-spacing:-.01em}
+.law p{color:var(--mute);font-size:19px;line-height:1.5}
+.ctrls{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:24px}
+.ctrl{display:flex;gap:18px;align-items:center;padding:22px 26px;font-size:20px}
+.ctrl .ck{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(62,224,143,.12);color:var(--green);flex:none}
+.ctrl small{display:block;color:var(--mute);font-size:15px;margin-top:4px}
+
+/* issues */
+.iss{display:grid;grid-template-columns:1.95fr 1fr;gap:24px;margin-top:34px}
+.iss .card{padding:30px 32px}
+/* email / code mock panels */
+.steps3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:22px}
+.mk{border-radius:18px;overflow:hidden;background:#f4f7fd;color:#1b2440;box-shadow:0 20px 50px rgba(0,0,0,.35);opacity:.38;transform:scale(.97);transition:all .6s cubic-bezier(.16,.8,.2,1);position:relative}
+.mk.on{opacity:1;transform:scale(1);box-shadow:0 24px 70px rgba(79,140,255,.35),0 0 0 2px rgba(79,140,255,.7)}
+.mk .bar0{display:flex;align-items:center;gap:6px;padding:10px 14px;background:#e3e9f6;font-size:12px;color:#5a6684}
+.mk .bar0 i{width:9px;height:9px;border-radius:50%;background:#c6cfe2}
+.mk .stp{position:absolute;top:8px;right:10px;font-size:11px;font-weight:800;letter-spacing:.12em;color:#fff;background:#4f6cf0;border-radius:999px;padding:4px 9px}
+.mk .bd{padding:18px 18px 20px}
+.mk .meta{font-size:12px;color:#6b7694;line-height:1.5}
+.mk .meta b{color:#1b2440}
+.mk .sj{font-size:17px;font-weight:700;margin:10px 0 12px;color:#121a33}
+.mk .hero{height:54px;border-radius:12px;background:linear-gradient(120deg,#1f3a8a,#4f6cf0 60%,#7aa2ff);display:flex;align-items:center;padding:0 14px;color:#fff;font-weight:800;letter-spacing:.14em;font-size:12px;margin-bottom:12px}
+.mk p{font-size:12.5px;line-height:1.55;color:#4a5573;margin-bottom:8px}
+.mk .btn{display:block;text-align:center;border-radius:10px;padding:10px;font-weight:700;font-size:13px;color:#fff;background:linear-gradient(100deg,#6d8dff,#8f7bff);margin-top:12px}
+.mk .ln2{height:7px;border-radius:4px;background:#dfe5f2;margin-top:7px}
+.mk .codebox{display:flex;gap:6px;justify-content:center;margin:16px 0 6px}
+.mk .codebox span{width:34px;height:44px;border-radius:9px;border:1.5px solid #cfd8ea;background:#fff;display:grid;place-items:center;font-size:22px;font-weight:800;color:#121a33;transition:all .25s}
+.mk .codebox span.f{border-color:#4f6cf0;box-shadow:0 0 0 3px rgba(79,108,240,.18)}
+.mk .ok{margin-top:10px;text-align:center;font-weight:700;font-size:13px;color:#16a36a;opacity:0;transition:opacity .4s}
+.mk .ok.on{opacity:1}
+.mk.em .bd{padding:12px 14px 14px;background:#fff}
+.em .eh{display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1px solid #eef1f7;margin-bottom:8px}
+.em .eh b{font-size:14px;color:#1f2a66;letter-spacing:.02em}.em .eh b i{color:#5b6cf0;font-style:normal}
+.em .eh small{font-size:7.5px;color:#8a93ad;letter-spacing:.08em}
+.em .ey{font-size:8.5px;font-weight:800;color:#5b5ff0;letter-spacing:.04em}
+.em .sj{font-size:16px;color:#1f2a66;margin:4px 0 6px}
+.em p{font-size:10.5px;line-height:1.5;color:#5d6788;margin-bottom:6px}
+.em p u{color:#3f3fd8}.em p em{font-style:normal;font-weight:800;color:#d26a00}
+.em p.fine{font-size:9.5px;color:#8a93ad}
+.scode{display:inline-block;border:1px solid #d9e0f3;background:#f3f6fd;border-radius:12px;padding:8px 14px;margin:4px 0 8px}
+.scode small{display:block;font-size:8px;letter-spacing:.16em;color:#6b7694;font-weight:700}
+.scode b{font-size:19px;letter-spacing:.14em;color:#1f2a66}
+.scode.c6{display:block;text-align:center}
+.scode.c6 small:last-child{letter-spacing:0;font-weight:500;margin-top:2px}
+.vbtn{display:inline-block;background:#5048d8;color:#fff;font-weight:700;font-size:11px;border-radius:10px;padding:9px 14px;margin:2px 0 6px}
+.cl2{color:#c0392b!important;font-weight:800;text-decoration:underline}
+.enter{border-top:1px dashed #d9e0f3;padding-top:8px;text-align:center}
+.enter small{font-size:9px;color:#8a93ad}
+.enter .codebox{margin:6px 0 2px}.enter .codebox span{width:30px;height:38px;font-size:19px}
+.stepline{display:flex;gap:10px;margin-top:16px;font-size:14px;color:var(--mute)}
+.stepline span{flex:1;text-align:center}
+/* gate mock */
+.gate{margin-top:18px;border-radius:20px;background:linear-gradient(160deg,#f6f8ff,#e9eefb);color:#1b2440;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.gate .gh{display:flex;align-items:center;gap:12px}
+.gate .gh i{width:40px;height:40px;border-radius:12px;background:#dce6ff;display:grid;place-items:center;font-style:normal;color:#4f6cf0;font-size:20px}
+.gate .gh b{font-size:20px;color:#1c2a6b}
+.gate .gh small{display:block;font-size:12px;color:#6b7694}
+.gate .lbl{font-size:13px;font-weight:700;color:#3a4566;margin:16px 0 8px}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.role{border-radius:12px;border:1.5px solid #d6deef;background:#fff;padding:11px;text-align:center;font-weight:600;font-size:14px;color:#3a4566;transition:all .4s;position:relative}
+.role.dis{background:#eef1f7;color:#a5aec4;border-style:dashed}
+.role.sel{border-color:#4f6cf0;color:#2c47c9;box-shadow:0 0 0 3px rgba(79,108,240,.15)}
+.role .lock{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:13px}
+.who{display:flex;gap:12px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid #d6deef}
+.who .av{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#4f6cf0,#33dfc4);color:#fff;display:grid;place-items:center;font-weight:800}
+.who b{font-size:15px;color:#1c2a6b}
+.who .lic{font-size:12px;color:#6b7694;line-height:1.5}
+.lic .miss{color:#d64553;font-weight:700}
+.lic .have{color:#16a36a;font-weight:700}
+.gnote{font-size:15px;color:var(--mute);margin-top:14px;line-height:1.5}
+.gnote b{color:var(--amber)}
+.iss h3{font-size:30px;margin:14px 0 6px}
+.iss .sub{color:var(--mute);font-size:18px}
+.mails{display:flex;gap:20px;margin-top:30px}
+.mail{flex:1;padding:22px;border-radius:16px;background:var(--glass2);border:1px solid var(--line);transform:translateY(0);animation:bob 5s ease-in-out infinite}
+.mail:nth-child(2){animation-delay:-2.5s}
+@keyframes bob{50%{transform:translateY(-8px)}}
+.mail .from{font-size:14px;color:var(--mute)}
+.mail .subj{font-size:21px;font-weight:600;margin:8px 0 12px}
+.mail .bar{height:8px;border-radius:6px;background:rgba(255,255,255,.08);margin-top:8px}
+.otp{display:flex;gap:12px;margin-top:28px;align-items:center}
+.otp span{width:64px;height:80px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.25);display:grid;place-items:center;font-size:40px;font-weight:700;color:#fff}
+.otp span.f{border-color:var(--cyan);box-shadow:0 0 0 4px rgba(51,223,196,.12)}
+.otp em{font-style:normal;color:var(--mute);font-size:17px;margin-left:14px}
+.flow{margin-top:30px;display:flex;flex-direction:column;gap:18px}
+.frow{display:flex;align-items:center;gap:16px;font-size:19px}
+.pill{padding:14px 18px;border-radius:14px;background:var(--glass2);border:1px solid var(--line);min-width:220px}
+.pill small{display:block;color:var(--mute);font-size:13px;letter-spacing:.1em;text-transform:uppercase}
+.pill b{font-size:22px}
+.arrow{color:var(--dim);font-size:26px}
+.res{padding:14px 18px;border-radius:14px;font-weight:600}
+.res.bad{color:var(--red);background:rgba(255,107,122,.1);border:1px solid rgba(255,107,122,.35)}
+.res.good{color:var(--green);background:rgba(62,224,143,.1);border:1px solid rgba(62,224,143,.35)}
+
+/* stations */
+.st-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:26px;margin-top:50px}
+.st{padding:34px 30px;cursor:pointer;transition:transform .35s,border-color .35s}
+.st:hover{transform:translateY(-6px);border-color:rgba(79,140,255,.5)}
+.st .code{font-size:64px;font-weight:800;letter-spacing:-.02em}
+.st .name{color:var(--mute);font-size:16px;letter-spacing:.1em;text-transform:uppercase}
+.ring{width:170px;height:170px;margin:26px auto 18px;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .v{position:absolute;inset:0;display:grid;place-items:center;font-size:40px;font-weight:700}
+.st .stag{position:absolute;top:26px;right:26px;font-size:12px;font-weight:700;letter-spacing:.16em;color:var(--amber);border:1px solid rgba(224,138,0,.35);background:rgba(224,138,0,.06);border-radius:999px;padding:6px 11px}
+.ring .v small{display:block;font-size:13px;color:var(--mute);font-weight:500;letter-spacing:.1em;text-align:center}
+.st .rows div{display:flex;justify-content:space-between;font-size:17px;padding:9px 0;border-top:1px solid var(--line);color:var(--mute)}
+.st .rows b{color:var(--ink);font-variant-numeric:tabular-nums}
+.st-foot{display:flex;align-items:center;gap:28px;margin-top:40px}
+
+/* adoption */
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:22px;margin-top:46px}
+.kpi{padding:28px}
+.kpi .n{font-size:68px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:18px;margin-top:2px}
+.kpi .s{font-size:14px;color:var(--mute);margin-top:6px}
+.kpi .track{height:6px;border-radius:6px;background:rgba(255,255,255,.07);margin-top:18px;overflow:hidden}
+.kpi .track i{display:block;height:100%;width:0;border-radius:6px;transition:width 1.8s cubic-bezier(.16,.8,.2,1) .5s}
+.bars{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:22px}
+.bars .card{padding:26px 30px}
+.bars h4{font-size:20px;margin-bottom:18px;display:flex;justify-content:space-between}
+.bars h4 span{color:var(--mute);font-weight:400;font-size:15px}
+.br{display:grid;grid-template-columns:48px 1fr 130px;align-items:center;gap:14px;margin:12px 0;font-size:16px}
+.br .t{height:14px;border-radius:7px;background:rgba(255,255,255,.07);overflow:hidden}
+.br .t i{display:block;height:100%;width:0;border-radius:7px;transition:width 1.6s cubic-bezier(.16,.8,.2,1)}
+.br em{font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums;font-size:15px}
+
+/* app vision */
+.vision{display:grid;grid-template-columns:1fr 520px;gap:80px;align-items:center;margin-top:10px}
+.phone{width:468px;height:984px;zoom:.86;border-radius:72px;padding:14px;margin:0 auto;background:linear-gradient(160deg,#2a3350,#0b0f1c);box-shadow:0 40px 120px rgba(79,140,255,.25),inset 0 0 0 2px rgba(255,255,255,.08);position:relative;animation:float 7s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-14px) rotate(-1deg)}}
+.screen{position:absolute;inset:14px;border-radius:60px;overflow:hidden;background:#070b16}
+.notch{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:126px;height:37px;border-radius:20px;background:#000;z-index:3}
+.app{position:absolute;inset:0;padding:80px 26px 26px;opacity:0;transform:translateX(40px);transition:all .7s cubic-bezier(.16,.8,.2,1)}
+.app.on{opacity:1;transform:none}
+.app .real{position:absolute;left:0;top:54px;width:440px;height:902px;border:0;background:#fff;z-index:2;opacity:0;pointer-events:none;transition:opacity .6s}
+.app .real.ok{opacity:1}
+.app .shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top center;z-index:2;background:#eef3fb}
+.app .sbar{position:absolute;left:0;right:0;top:0;height:54px;z-index:2;background:#eef3fb;opacity:0;transition:opacity .6s}
+.app .real.ok~.sbar,.app .sbar.ok{opacity:1}
+.app .faceid{z-index:5}
+.logo .rlogo{display:none}.logo.has-img .rlogo{display:block;margin:0 auto}.logo.has-img .dlogo{display:none}
+.app h5{font-size:28px;margin-bottom:6px}
+/* phone screens (light, like the real site) */
+.screen{background:linear-gradient(170deg,#eef3ff,#f9fbff 60%,#eef2fb);color:#1c2a6b}
+.app.lg{padding:60px 22px 18px;text-align:center}
+.lg .logo b{display:block;font-size:22px;letter-spacing:.06em;color:#1c2a6b;margin-top:-4px}
+.lg .logo small{display:block;font-size:10px;font-weight:800;letter-spacing:.08em;color:#1c2a6b}
+.lg .logo em{display:block;font-size:10px;color:#1c2a6b;font-style:italic}
+.lg .ep{font-size:9px;letter-spacing:.22em;color:#5b6785;margin:12px 0 6px}
+.lg h5{font-size:30px;color:#1c2a6b;margin:0}
+.lg .wl{font-size:12px;color:#5b6785;margin-bottom:12px}
+.lg .pk{display:flex;gap:10px;align-items:center;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid #d6def3;background:#f3f6ff;transition:all .3s}
+.lg .pk.tap{background:#e1e9ff;border-color:#4f6cf0;box-shadow:0 0 0 4px rgba(79,108,240,.15);transform:scale(.98)}
+.lg .pk .fi{font-size:24px;color:#4f6cf0}
+.lg .pk b{font-size:11.5px;color:#1c2a6b;display:block}
+.lg .pk small{font-size:9.5px;color:#5b6785;line-height:1.35;display:block}
+.lg .or{font-size:9px;color:#8d97ae;margin:10px 0 4px;border-top:1px solid #dfe5f2;height:0;position:relative}
+.lg .or span{position:relative;top:-7px;background:#f5f8ff;padding:0 8px}
+.lg label{display:block;text-align:left;font-size:10.5px;font-weight:700;color:#1c2a6b;margin:12px 0 5px}
+.lg .in{text-align:left;font-size:12px;color:#8d97ae;border:1px solid #d6def3;background:#fff;border-radius:10px;padding:10px;position:relative}
+.lg .in span{position:absolute;right:10px;font-size:10px}
+.app .sb{margin-top:14px;border-radius:12px;padding:11px;color:#fff;font-weight:700;font-size:14px;background:linear-gradient(100deg,#4b5fc9,#26297a);text-align:center}
+.lg .cl{margin-top:14px;text-align:right;font-size:11px;font-weight:700;color:#1c2a6b}
+.lg .pn{margin-top:10px;font-size:9.5px;color:#5b6785}
+.faceid{position:absolute;left:50%;top:44%;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:36px;background:rgba(20,26,46,.82);backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;opacity:0;transform:scale(.85);transition:all .35s}
+.faceid.on{opacity:1;transform:none}
+.faceid b{font-size:13px}
+.fx{width:64px;height:64px;border:3px solid #fff;border-radius:18px;position:relative;overflow:hidden}
+.fx i{position:absolute;left:0;right:0;height:3px;background:#5fe0c4;top:0;animation:scan 1s ease-in-out infinite alternate}
+.fx.ok{border-color:#3ee08f}.fx.ok i{display:none}
+.fx.ok:after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;font-size:34px;color:#3ee08f}
+@keyframes scan{to{top:58px}}
+.app.hm{padding:56px 18px 18px}
+.hm .hd{display:flex;align-items:center;gap:8px;font-size:13px}
+.hm .hd b{letter-spacing:.08em;color:#1c2a6b;flex:1}
+.hm .st{font-size:11px;border:1px solid #d6def3;background:#fff;border-radius:8px;padding:4px 8px}
+.hm .av,.who2 .av{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#4f6cf0,#22b39c);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}
+.hm .dt{font-size:11px;color:#5b6785;margin-top:16px}
+.hm h5{font-size:26px;color:#1c2a6b;margin:2px 0 14px}
+.hm .qk{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hm .qk div{background:#fff;border:1px solid #dfe5f2;border-radius:14px;padding:12px;font-size:12.5px;font-weight:700;color:#1c2a6b;box-shadow:0 4px 14px rgba(30,60,140,.06)}
+.hm .qk i{display:block;font-style:normal;font-size:20px;margin-bottom:6px}
+.hm .tc{margin-top:14px;background:#fff;border:1px solid #dfe5f2;border-radius:14px;padding:12px}
+.hm .tc small{font-size:9.5px;letter-spacing:.14em;color:#5b6785;font-weight:700}
+.hm .fr{display:grid;grid-template-columns:58px 1fr;font-size:11.5px;margin-top:9px;color:#5b6785}
+.hm .fr b{color:#1c2a6b;grid-row:span 2}
+.hm .fr em{font-style:normal;font-size:10px;color:#8d97ae}
+.hm .nb{position:absolute;left:12px;right:12px;bottom:14px;display:flex;justify-content:space-around;font-size:10.5px;color:#8d97ae;background:#fff;border:1px solid #dfe5f2;border-radius:16px;padding:10px 4px}
+.hm .nb .on{color:#4f6cf0;font-weight:800}
+.app.cg{padding:58px 16px 16px}
+.cgh{display:flex;align-items:center;gap:10px}
+.cgh i{width:38px;height:38px;border-radius:11px;background:#dce6ff;color:#4f6cf0;display:grid;place-items:center;font-style:normal;font-size:18px}
+.cgh b{font-size:19px;color:#1c2a6b;display:block}
+.cgh small{font-size:10.5px;color:#6b7694}
+.cgh span{margin-left:auto;font-size:9.5px;font-weight:800;color:#6b7694;background:#e9edf5;border-radius:7px;padding:4px 7px}
+.cgb{margin-top:14px;background:#fff;border:1px solid #dfe5f2;border-radius:14px;padding:12px}
+.cgb small{display:block;font-size:11px;font-weight:700;color:#1c2a6b}
+.cgb .sel{margin-top:8px;border:1px solid #d6def3;border-radius:10px;padding:9px;text-align:center;font-weight:800;color:#1c2a6b}
+.cgb .gt{font-size:22px;letter-spacing:.3em;color:#4f6cf0;font-weight:800;text-align:center}
+.lbl2{font-size:11.5px;font-weight:700;color:#3a4566;margin:14px 0 7px}
+.rl{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rl span{border:1.5px solid #d6deef;background:#fff;border-radius:10px;padding:9px;text-align:center;font-size:12px;font-weight:600;color:#3a4566}
+.rl span.on{border-color:#4f6cf0;color:#2c47c9;box-shadow:0 0 0 3px rgba(79,108,240,.15)}
+.who2{display:flex;gap:10px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid #d6deef}
+.who2 b{font-size:13px;color:#1c2a6b;display:block}
+.who2 small{font-size:9.5px;color:#6b7694}
+.app .s{color:var(--mute);font-size:14px;margin-bottom:22px}
+.tile{border-radius:18px;padding:18px;margin-bottom:14px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.tile b{font-size:30px;display:block}
+.tile small{color:var(--mute);font-size:13px}
+.tile .ln{height:6px;border-radius:4px;background:rgba(255,255,255,.08);margin-top:10px;overflow:hidden}
+.tile .ln i{display:block;height:100%}
+.feat{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:44px}
+.feat .card{padding:24px 26px;font-size:20px}
+.feat small{display:block;color:var(--mute);font-size:16px;margin-top:6px}
+.feat .ic{font-size:26px;margin-bottom:10px;display:block}
+
+/* pipeline */
+.pipe{position:relative;height:610px;margin-top:34px}
+.pipe svg.wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.wire{fill:none;stroke-width:2.5;stroke-dasharray:8 10;animation:flow 1.1s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-36}}
+.node{position:absolute;padding:24px 28px;width:430px}
+.node .k{font-size:13px;letter-spacing:.18em;text-transform:uppercase;font-weight:700}
+.node h4{font-size:26px;margin:8px 0 6px}
+.node .u{font-size:14px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{font-size:15px;padding:6px 12px;border-radius:9px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.engine{position:absolute;left:640px;top:205px;width:200px;height:200px;border-radius:50%;display:grid;place-items:center;text-align:center;font-weight:700;font-size:20px;
+  background:radial-gradient(circle,rgba(79,140,255,.35),rgba(79,140,255,.05) 70%);border:1px solid rgba(79,140,255,.5)}
+.engine:after{content:"";position:absolute;inset:-14px;border-radius:50%;border:1px dashed rgba(51,223,196,.5);animation:spin 14s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.mvt{position:absolute;right:0;top:0;width:640px;padding:28px 30px}
+.mvt pre{font-size:24px;line-height:1.6;color:#dfe7ff;min-height:200px;white-space:pre}
+.mvt pre .tk{border-radius:6px;padding:0 3px;transition:background .4s,color .4s}
+.decode{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.decode div{padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);opacity:0;transform:translateY(8px);transition:all .5s}
+.decode div.on{opacity:1;transform:none}
+.decode small{display:block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.decode b{font-size:22px}
+.cor{margin-top:14px;font-size:15px;color:var(--amber)}
+
+/* report table */
+.rep{display:grid;grid-template-columns:1fr 430px;gap:30px;margin-top:40px}
+.tbl{padding:10px 0 0;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:18px;font-variant-numeric:tabular-nums}
+th{font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);font-weight:600;text-align:left;padding:14px 12px;border-bottom:1px solid var(--line)}
+th .src{display:block;width:100%;height:3px;border-radius:2px;margin-top:8px}
+td{padding:13px 12px;border-bottom:1px solid rgba(140,170,255,.07);white-space:nowrap}
+tr.dayrow td:first-child{font-weight:700}
+td .c{opacity:0;display:inline-block;transform:translateY(6px);transition:all .45s}
+td .c.on{opacity:1;transform:none}
+td.s1 .c.on{color:#bcd2ff}
+td.s2 .c.on{color:#a9f3e6}
+td.dl{white-space:normal;font-size:15px;color:var(--amber);max-width:330px}
+td.hd .c{color:var(--amber);font-size:13px;letter-spacing:.12em;border:1px dashed rgba(255,181,71,.5);border-radius:8px;padding:3px 8px}
+.legend{display:flex;gap:26px;padding:14px 20px;font-size:15px;color:var(--mute)}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:8px;vertical-align:middle}
+.side .card{padding:28px;margin-bottom:22px}
+.side h4{font-size:24px;margin:12px 0 10px}
+.side p{color:var(--mute);font-size:17px;line-height:1.55}
+.codes{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.codes span{font-size:14px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);color:var(--mute)}
+.codes span.h{border-color:rgba(255,181,71,.55);color:var(--amber);background:rgba(255,181,71,.07)}
+.codes span.x{border-color:rgba(255,255,255,.08);color:var(--dim);text-decoration:line-through}
+
+/* automation */
+.auto{margin-top:60px}
+.week{display:grid;grid-template-columns:repeat(7,1fr) 260px 340px;gap:14px;align-items:stretch}
+.day{padding:22px 16px;text-align:center;border-radius:18px;border:1px solid var(--line);background:var(--glass);position:relative;overflow:hidden}
+.day b{display:block;font-size:22px}
+.day small{color:var(--mute);font-size:14px}
+.day .fill{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(0deg,rgba(51,223,196,.35),rgba(51,223,196,.04));transition:height .5s}
+.day.done .fill{height:100%}
+.day.done b{color:var(--cyan)}
+.gen,.send{border-radius:18px;border:1px solid var(--line);background:var(--glass);padding:22px;display:flex;flex-direction:column;justify-content:center;gap:8px;transition:all .6s}
+.gen.on{border-color:rgba(79,140,255,.6);box-shadow:0 0 40px rgba(79,140,255,.25)}
+.send.on{border-color:rgba(62,224,143,.6);box-shadow:0 0 40px rgba(62,224,143,.25)}
+.gen b,.send b{font-size:22px}
+.gen small,.send small{color:var(--mute);font-size:15px}
+.env{font-size:40px;transition:transform 1s cubic-bezier(.5,0,.2,1),opacity 1s}
+.send.on .env{transform:translateX(60px) translateY(-30px) rotate(-12deg);opacity:0}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:56px}
+.steps .card{padding:30px}
+.steps .n{font-size:15px;color:var(--cyan);letter-spacing:.2em;font-weight:700}
+.steps h4{font-size:26px;margin:10px 0 8px}
+.steps p{color:var(--mute);font-size:18px;line-height:1.5}
+
+/* end */
+.end{display:flex;flex-direction:column;justify-content:center;height:100%;position:relative;z-index:2}
+.end h1{font-size:150px}
+.help{position:absolute;right:64px;top:92px;font-size:13px;color:var(--dim);z-index:5}
+/* ===== white theme overrides ===== */
+#aurora{background:radial-gradient(40% 35% at 15% 20%,rgba(47,107,255,.10),transparent 70%),radial-gradient(35% 30% at 85% 75%,rgba(10,168,143,.08),transparent 70%),radial-gradient(30% 30% at 60% 5%,rgba(115,86,240,.07),transparent 70%)}
+#grid{opacity:.7}
+.prog i{background:rgba(15,26,51,.08)}
+.grad{background:linear-gradient(100deg,#0f1a33 5%,#2f6bff 50%,#0aa88f 95%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.card{box-shadow:0 1px 2px rgba(15,26,51,.04),0 14px 40px rgba(30,60,140,.08)}
+.card:before{background:linear-gradient(140deg,rgba(255,255,255,.9),transparent 40%)}
+.cta{color:#fff;background:linear-gradient(100deg,#0f1a33,#24386e);box-shadow:0 10px 30px rgba(15,26,51,.25)}
+.cta:hover{box-shadow:0 16px 44px rgba(15,26,51,.35)}
+.gauge .lvl,.gauge .lvl-s{color:var(--ink)}
+.gauge svg circle:first-of-type,.ring circle:first-child{stroke:rgba(15,26,51,.08)}
+.kpi .track,.br .t{background:rgba(15,26,51,.07)}
+.chip{background:#f1f4fb}
+.mvt pre{color:var(--ink)}
+.decode div{background:#f6f8fd}
+td.s1 .c.on{color:#2f5fd9}
+td.s2 .c.on{color:#078a75}
+.codes span.x{border-color:rgba(15,26,51,.08)}
+.mk,.gate{border:1px solid var(--line);box-shadow:0 14px 40px rgba(30,60,140,.12)}
+.mk.on{box-shadow:0 20px 50px rgba(47,107,255,.22),0 0 0 2px rgba(47,107,255,.7)}
+.engine{color:var(--ink);background:radial-gradient(circle,rgba(47,107,255,.18),rgba(47,107,255,.03) 70%)}
+
+.phone{box-shadow:0 40px 100px rgba(30,60,140,.28),inset 0 0 0 2px rgba(255,255,255,.08)}
+.day .fill{background:linear-gradient(0deg,rgba(10,168,143,.22),rgba(10,168,143,.03))}
+
+/* ===== account drawer ===== */
+.st .more{margin-top:16px;font-size:15px;font-weight:600;color:var(--blue)}
+.drawer-bg{position:absolute;inset:0;z-index:20;background:rgba(15,26,51,.28);backdrop-filter:blur(4px);opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+.drawer-bg.on{opacity:1;visibility:visible;transition:opacity .35s}
+.drawer{position:absolute;top:24px;bottom:24px;right:24px;width:1240px;z-index:21;background:#fff;border-radius:28px;box-shadow:0 30px 90px rgba(15,26,51,.3);
+  transform:translateX(110%);visibility:hidden;transition:transform .55s cubic-bezier(.16,.8,.2,1),visibility 0s .55s;display:flex;flex-direction:column;overflow:hidden}
+.drawer.on{transform:none;visibility:visible;transition:transform .55s cubic-bezier(.16,.8,.2,1)}
+.dh{display:flex;align-items:flex-start;justify-content:space-between;padding:34px 40px 0}
+.dh .code{font-size:60px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.dh .name{color:var(--mute);font-size:16px;letter-spacing:.12em;text-transform:uppercase;margin-top:8px}
+.dx{width:48px;height:48px;border-radius:14px;border:1px solid var(--line);background:#f6f8fd;font-size:26px;cursor:pointer;color:var(--mute)}
+.dstats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:24px 40px 0}
+.dstats div{border:1px solid var(--line);border-radius:16px;padding:16px 18px;background:#f8faff}
+.dstats small{display:block;font-size:13px;color:var(--mute);letter-spacing:.06em}
+.dstats b{font-size:30px;font-variant-numeric:tabular-nums}
+.dstats em{font-style:normal;font-size:14px;color:var(--mute);margin-left:6px}
+.dtool{display:flex;gap:12px;align-items:center;padding:20px 40px 14px}
+.dtool input[type=search]{flex:1;height:46px;border-radius:12px;border:1px solid var(--line);padding:0 16px;font:inherit;font-size:16px;background:#f8faff;color:var(--ink);outline:none}
+.dtool input[type=search]:focus{border-color:var(--blue)}
+.dbtn{height:46px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:#fff;font:inherit;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none;white-space:nowrap}
+.dbtn.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+.dmeta{padding:0 40px 10px;font-size:14px;color:var(--mute)}
+.dbody{flex:1;overflow:auto;padding:0 40px 32px}
+.seg{display:flex;background:#f1f4fb;border-radius:12px;padding:4px;gap:4px}
+.seg button{border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:var(--mute);padding:9px 14px;border-radius:9px;cursor:pointer}
+.seg button.on{background:var(--ink);color:#fff}
+.dcard{border:1px solid var(--line);border-radius:20px;padding:22px 24px;background:#fbfcff}
+.dcard .bt{font-size:19px;display:flex;align-items:center;gap:16px;margin-bottom:14px}
+.lgd{font-size:13px;font-weight:500;color:var(--mute);display:inline-flex;align-items:center;gap:6px}
+.lgd i{width:9px;height:9px;border-radius:50%;display:inline-block;margin-left:8px}
+.dgrid1{display:grid;grid-template-columns:300px 1fr;gap:18px;margin-top:4px}
+.dgrid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+.covc{text-align:center}
+.cring{position:relative;width:170px;height:170px;margin:6px auto 10px}
+.cring .cv{position:absolute;inset:0;display:grid;place-content:center}
+.cring .cv b{font-size:40px;color:var(--blue)}
+.cring .cv small{font-size:12px;color:var(--mute)}
+.cn{display:flex;justify-content:center;gap:18px;font-size:14px;color:var(--mute)}
+.cn b{font-size:22px;color:var(--ink);margin-right:4px}
+.accs{display:grid;grid-template-columns:repeat(10,1fr);gap:8px}
+.ac{border:1px solid var(--line);border-radius:12px;padding:8px 4px;text-align:center;background:#fff}
+.st .more{display:flex;justify-content:space-between;align-items:center}
+.st .xchk{font-size:13px;font-weight:700;color:var(--ink);text-decoration:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px}
+.st .xchk:hover{border-color:var(--blue);color:var(--blue)}
+.st.sta-c .stag{color:var(--blue);border-color:rgba(47,107,255,.3);background:rgba(47,107,255,.06)}
+.st.sta-s{background:#fffaf1;border-color:rgba(224,138,0,.35)}
+.st.sta-n .stag{color:var(--mute);border-color:var(--line);background:transparent}
+.ac.c{background:#eef3ff;border-color:rgba(47,107,255,.3)}
+.ac.s{background:#fff6ea;border-color:rgba(224,138,0,.4)}
+.ac b{font-size:14px}
+.ar{position:relative;width:54px;height:54px;margin:4px auto 0}
+.ar span{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;font-weight:700}
+.dch{display:flex;align-items:center;gap:12px}
+.dch .ico{font-size:30px}
+.dch b{font-size:24px}.dch small{display:block;font-size:11px;letter-spacing:.2em;color:var(--mute)}
+.dch .fl{margin-left:auto;font-size:12px;letter-spacing:.12em;color:var(--mute);background:#f1f4fb;border-radius:999px;padding:6px 12px}
+.drow{display:flex;justify-content:space-between;align-items:flex-end;margin:16px 0 8px}
+.drow .big{font-size:40px;font-weight:800;color:var(--blue)}
+.drow .big small,.drow .frac small{display:block;font-size:14px;font-weight:400;color:var(--mute)}
+.drow .frac{text-align:right}.drow .frac b{font-size:26px}
+.sl,.lb{display:grid;grid-template-columns:80px 1fr 70px;align-items:center;gap:12px;margin-top:10px;font-size:15px}
+.sl em,.lb em{font-style:normal;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.tr{height:8px;border-radius:5px;background:rgba(15,26,51,.07);overflow:hidden}
+.tr i{display:block;height:100%;width:0;border-radius:5px;transition:width 1.2s cubic-bezier(.16,.8,.2,1)}
+.lb{grid-template-columns:26px 1fr 140px 44px;padding:6px 0;border-bottom:1px solid rgba(30,60,140,.06)}
+.lb .rk{font-weight:800;font-size:14px}
+.lb .nm b{font-size:15px;display:block}.lb .nm small{font-size:12px;color:var(--mute)}
+.none{color:var(--mute);font-size:15px;padding:10px 0}
+.node.clk{cursor:pointer;transition:transform .3s,box-shadow .3s}
+.node.clk:hover{transform:translateY(-4px);box-shadow:0 18px 50px rgba(47,107,255,.18)}
+.chip.go{position:absolute;top:20px;right:22px;background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600;font-size:13px;padding:5px 10px}
+.sch-top{display:flex;align-items:center;gap:24px;flex-wrap:wrap;margin-top:4px}
+.tabs{display:flex;gap:6px}
+.tabs span{padding:8px 16px;font-weight:700;font-size:15px;color:var(--mute);border-bottom:3px solid transparent}
+.tabs span.on{color:#5b3ff0;border-color:#5b3ff0}
+.nc{font-size:13px;color:var(--mute);display:flex;gap:6px;align-items:center}
+.nc span{border:1px solid var(--line);border-radius:7px;padding:3px 8px;font-weight:700;color:var(--ink);background:#fff}
+.tdn{margin-left:auto;font-size:14px;color:var(--mute)}.tdn b{color:var(--ink)}
+.dcard.sc{padding:0;overflow:hidden}
+.sc .sh{display:flex;align-items:center;gap:10px;padding:16px 20px;font-size:19px}
+.sc.arr .sh{background:linear-gradient(90deg,#eaf8e6,#f6fcf3);color:#2f6b1f}
+.sc.dep .sh{background:linear-gradient(90deg,#e8edff,#f4f6ff);color:#3a3fb0}
+.sc .sh span{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:rgba(255,255,255,.8)}
+.shh,.sr{display:grid;grid-template-columns:50px 66px 34px 128px 1fr;align-items:center;gap:8px;padding:0 16px}
+.shh{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:700;padding-top:10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.sr{height:42px;border-bottom:1px solid rgba(30,60,140,.06);font-size:14px;opacity:0;animation:rise .5s forwards;animation-delay:calc(var(--i)*35ms)}
+.sr:nth-child(even){background:rgba(240,244,252,.5)}
+.sr .tm{font-weight:800;font-variant-numeric:tabular-nums}
+.sr .al{font-size:11px;font-weight:700;color:var(--mute);background:#f1f4fb;border-radius:6px;text-align:center;padding:2px 0}
+.sr .ty{font-size:11px;font-weight:700;border-radius:6px;padding:3px 7px;justify-self:start;white-space:nowrap;max-width:128px;overflow:hidden;text-overflow:ellipsis}
+.sc.arr .ty{background:#e2f6d6;color:#2f6b1f}.sc.dep .ty{background:#e3e8ff;color:#3a3fb0}
+.sr .dy{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.sr .dy i{font-style:normal;font-size:9.5px;font-weight:700;text-align:center;border-radius:4px;padding:3px 0;background:#f3f4f8;color:#c3c8d6}
+.sc.arr .dy i.on{background:#d8f2c8;color:#2f6b1f}.sc.dep .dy i.on{background:#dde4ff;color:#3a3fb0}
+.sr .dy i.td{outline:2px solid var(--ink);outline-offset:-1px}
+.sr .tdy{font-size:11px;font-weight:700;color:var(--dim);text-align:right}
+.sr .tdy.y{color:var(--green)}
+.more2{font-size:13px;color:var(--mute);padding:12px 16px}
+.dbody table{font-size:15px}
+.dbody th{position:sticky;top:0;background:#f6f8fd;z-index:1;padding:12px 14px}
+.dbody td{padding:11px 14px;border-bottom:1px solid rgba(30,60,140,.07);max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.dbody tr:hover td{background:#f7f9ff}
+.pl{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600}
+.pl.y{background:rgba(18,166,99,.1);color:var(--green)}
+.pl.n{background:rgba(224,68,90,.08);color:var(--red)}
+.br.clk{cursor:pointer;border-radius:10px;margin:6px -10px;padding:6px 10px;transition:background .25s}
+.br.clk:hover{background:rgba(47,107,255,.07)}
+.ak5{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.dcard.ak{padding:18px 20px}.ak .n{font-size:38px;font-weight:800;letter-spacing:-.02em}.ak b{display:block;font-size:15px;margin-top:2px}
+.ak small{display:block;font-size:12px;color:var(--mute);margin:4px 0 12px;min-height:16px}
+.ak .tr,.abr .at{height:8px;border-radius:4px;background:rgba(15,26,51,.07);overflow:hidden}
+.ak .tr i{display:block;height:100%;width:0;border-radius:4px;transition:width 1.4s cubic-bezier(.16,.8,.2,1)}
+.dgrid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+.lgd2{font-size:12px;font-weight:500;color:var(--mute);margin-left:6px}
+.abr{display:grid;grid-template-columns:44px 1fr 112px;gap:10px;align-items:center;font-size:13px;margin:9px 0}
+.abr b{text-align:right;font-size:12.5px}.abr .at{height:13px;background:none;overflow:visible}
+.abr .at span{display:block;height:100%;border-radius:4px;background:rgba(15,26,51,.08);overflow:hidden}
+.abr .at i{display:block;height:100%;width:0;transition:width 1.4s cubic-bezier(.16,.8,.2,1)}
+.abr em{font-style:normal;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+.live-pill{position:fixed;right:18px;bottom:14px;z-index:60;font:600 12px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.9);border:1px solid var(--line);color:var(--mute);box-shadow:0 4px 14px rgba(15,26,51,.06)}
+.live-pill.live{color:var(--green);border-color:rgba(18,166,99,.35)}
+.tabs span[data-tab]{cursor:pointer}
+.dempty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;text-align:center;padding:40px;color:var(--mute);font-size:18px;line-height:1.6}
+.dempty b{display:block;font-size:26px;color:var(--ink);margin-bottom:8px}
+.dempty .drop{margin-top:22px;border:2px dashed rgba(47,107,255,.35);border-radius:18px;padding:26px 40px;color:var(--blue);font-weight:600}
+.drawer.drag .dbody{outline:3px dashed var(--blue);outline-offset:-6px}
+kbd{font-family:inherit;border:1px solid var(--line);border-radius:6px;padding:2px 7px;margin:0 2px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div id="aurora"></div><div id="grid"></div>
+<div id="viewport"><div id="stage">
+
+  <div class="top">
+    <div class="brand"><i></i>HAS-STATION <span>· STATION BRIEFING</span></div>
+    <div class="clocks">
+      <div class="live" id="live-head">SNAPSHOT</div>
+      <div>LAX<b id="clk-pt">--:--:--</b></div>
+      <div>UTC<b id="clk-utc">--:--</b></div>
+      <div id="clk-date"></div>
+    </div>
+  </div>
+
+  <!-- 1 COVER -->
+  <section class="scene" data-title="Cover">
+    <canvas id="cover-map" width="1920" height="1080"></canvas>
+    <div class="cover-text">
+      <div class="eyebrow a" style="--d:0">Hallmark Aviation Services · Employee Portal</div>
+      <h1 class="a grad" style="--d:1">HAS-Station</h1>
+      <p class="lead a" style="--d:2">Where every station stands today, and where the platform goes next.</p>
+      <div class="cover-meta a" style="--d:3">
+        <div>Stations<b>SFO · LAX · JFK · DFW</b></div>
+        <div>Accounts<b data-k="totalUsers">—</b></div>
+        <div>Briefing date<b id="cover-date">—</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 SECURITY -->
+  <section class="scene" data-title="Security & compliance">
+    <div class="eyebrow a">01 · Sign-in &amp; compliance</div>
+    <h2 class="a" style="--d:1">Built to the <span class="grad">Law standard</span></h2>
+    <div class="sec-wrap">
+      <div class="card gauge a" style="--d:2">
+        <svg viewBox="0 0 200 200">
+          <defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#33dfc4"/></linearGradient></defs>
+          <circle cx="100" cy="100" r="82" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="12" stroke-dasharray="386 515" transform="rotate(135 100 100)" stroke-linecap="round"/>
+          <circle id="gauge-arc" cx="100" cy="100" r="82" fill="none" stroke="url(#gg)" stroke-width="12" stroke-dasharray="0 515" transform="rotate(135 100 100)" stroke-linecap="round" style="transition:stroke-dasharray 2s cubic-bezier(.16,.8,.2,1) .5s;filter:drop-shadow(0 0 10px rgba(51,223,196,.6))"/>
+        </svg>
+        <div class="lvl">HIGH</div>
+        <div class="lvl-s">CURRENT SECURITY LEVEL</div>
+      </div>
+      <div>
+        <div class="laws">
+          <div class="card law a" style="--d:3">
+            <div class="code mono">CAL. CIV. CODE § 1798.81.5</div>
+            <h3>Reasonable security</h3>
+            <p>Businesses that keep personal information about California residents must use “reasonable security measures.” Login credentials such as email plus password are protected information.</p>
+          </div>
+          <div class="card law a" style="--d:4">
+            <div class="code mono">CAL. CIV. CODE § 1798.82</div>
+            <h3>Breach notification</h3>
+            <p>If a data breach happens, every affected person must be notified.</p>
+          </div>
+        </div>
+        <div class="ctrls">
+          <div class="card ctrl a" style="--d:5"><span class="ck">✓</span><div>Privacy Notice published<small>Linked from the sign-in page</small></div></div>
+          <div class="card ctrl a" style="--d:6"><span class="ck">✓</span><div>Two-step verification<small>Required for every employee sign-in</small></div></div>
+          <div class="card ctrl a" style="--d:7"><span class="ck">✓</span><div>Verified account requests<small>Employee details are checked before an account is created</small></div></div>
+          <div class="card ctrl a" style="--d:8"><span class="ck">✓</span><div>Passkey / Face ID sign-in<small>Phishing-resistant option on the sign-in page</small></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 ISSUES -->
+  <section class="scene" data-title="Common sign-in questions">
+    <div class="eyebrow a">02 · Field support</div>
+    <h2 class="a" style="--d:1">Common questions, <span class="grad">answered</span></h2>
+    <div class="iss">
+      <div class="card a" style="--d:2">
+        <span class="tag" style="color:var(--blue)">HAS email sign-in</span>
+        <h3>Two different welcome emails, then a sign-in code</h3>
+        <div class="sub">Which welcome email arrives depends on the login email. Every sign-in with a password then sends a 6-digit code.</div>
+        <div class="steps3">
+          <div class="mk em" data-mk><span class="stp">1</span>
+            <div class="bar0"><i></i><i></i><i></i>&nbsp;HAS company email</div>
+            <div class="bd">
+              <div class="eh"><b>HAS<i>•</i>STATION</b><small>OPERATIONS PLATFORM</small></div>
+              <div class="ey">HAS-STATION / WELCOME</div>
+              <div class="sj">Your account is ready</div>
+              <p>Login email: <u>name@hallmark-aviation.com</u><br>Station: LAX / FJ</p>
+              <p>1. Type <em>has-station.com/setup</em> in your browser<br>2. Enter the setup code, choose a password<br>3. Type <em>has-station.com</em> to log in</p>
+              <div class="scode"><small>SETUP CODE</small><b>XXXX-XXXX</b></div>
+              <p class="fine">Type the address rather than tapping it: company email security can block links on phones.</p>
+            </div></div>
+          <div class="mk em" data-mk><span class="stp">2</span>
+            <div class="bar0"><i></i><i></i><i></i>&nbsp;Personal email</div>
+            <div class="bd">
+              <div class="eh"><b>HAS<i>•</i>STATION</b><small>OPERATIONS PLATFORM</small></div>
+              <div class="ey">HAS-STATION / WELCOME</div>
+              <div class="sj">Your account is ready</div>
+              <p>Login email: <u>name@gmail.com</u><br>Station: LAX / FJ</p>
+              <p>1. Click Verify email &amp; set password<br>2. Set your own password<br>3. Sign in with email and new password<br>4. Create a passkey (Face ID, fingerprint, PIN)</p>
+              <span class="vbtn">Verify email &amp; set password →</span>
+              <p class="cl2">Can't Login ?</p>
+            </div></div>
+          <div class="mk em" data-mk><span class="stp">3</span>
+            <div class="bar0"><i></i><i></i><i></i>&nbsp;Sign-in code email</div>
+            <div class="bd">
+              <div class="eh"><b>HAS<i>•</i>STATION</b><small>OPERATIONS PLATFORM</small></div>
+              <div class="ey">HAS-STATION / SIGN-IN CODE</div>
+              <div class="sj">Your HAS-Station sign-in code</div>
+              <div class="scode c6"><small>SIGN-IN CODE</small><b>4 8 2 9 1 5</b><small>Expires in 10 minutes · single use</small></div>
+              <div class="enter"><small>has-station.com · enter code</small>
+                <div class="codebox" id="otp"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+                <div class="ok" id="otp-ok">✓ Signed in</div></div>
+            </div></div>
+        </div>
+        <div class="stepline"><span>HAS email → setup code</span><span>Personal email → verify link</span><span>Every sign-in → 6-digit code</span></div>
+      </div>
+      <div class="card a" style="--d:3">
+        <span class="tag" style="color:var(--amber)">PBB checklist</span>
+        <h3>Can't choose “Driver”?</h3>
+        <div class="sub">A PBB ID and its expiry date must be in the profile first.</div>
+        <div class="gate">
+          <div class="gh"><i>✈</i><div><b>Confirm Gate</b><small>LAX / MU · Arrival</small></div></div>
+          <div class="lbl">My role</div>
+          <div class="roles"><div class="role">♟ Spotter</div><div class="role dis" id="role-drv">◉ Driver<span class="lock" id="role-lock">🔒</span></div></div>
+          <div class="who"><div class="av">HA</div><div><b>Station Agent</b>
+            <div class="lic" id="lic">PBB ID · <span class="miss">not entered</span> · Expiry · <span class="miss">not entered</span></div></div></div>
+        </div>
+        <div class="gnote" id="gnote">Without a PBB ID and expiry date, <b>Driver cannot be used</b>.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 STATIONS -->
+  <section class="scene" data-title="QA-PBB · stations">
+    <div class="eyebrow a">03 · QA-PBB</div>
+    <h2 class="a" style="--d:1">Station by <span class="grad">station</span></h2>
+    <div class="st-grid" id="st-grid"></div>
+    <span id="st-snap" hidden></span>
+  </section>
+
+  <!-- 5 ADOPTION -->
+  <section class="scene" data-title="Registration & usage">
+    <div class="eyebrow a">04 · Adoption</div>
+    <h2 class="a" style="--d:1">On-Board Dashboard</h2>
+    <div class="kpis" id="kpis"></div>
+    <div class="bars" id="bars"></div>
+    <span id="ad-snap" hidden></span>
+  </section>
+
+  <!-- 6 VISION -->
+  <section class="scene" data-title="Future · one real app">
+    <div class="vision">
+      <div>
+        <div class="eyebrow a">05 · What's next</div>
+        <h1 class="a" style="--d:1">From a website<br>to <span class="grad">one real app.</span></h1>
+        <p class="lead a" style="--d:2">Everything a station needs, combined in one app: sign-in, PBB checklists, staff, and flight activity.</p>
+        <div class="feat">
+          <div class="card a" style="--d:3"><span class="ic">🔐</span>One secure sign-in<small>Passkey and two-step verification built in</small></div>
+          <div class="card a" style="--d:4"><span class="ic">🛫</span>PBB checklist on the ramp<small>Driver or spotter, from your phone</small></div>
+          <div class="card a" style="--d:5"><span class="ic">📊</span>Live station dashboards<small>The same data the office sees</small></div>
+          <div class="card a" style="--d:6"><span class="ic">✉️</span>Reports that send themselves<small>Built from the flight data automatically</small></div>
+        </div>
+      </div>
+      <div class="a" style="--d:2">
+        <div class="phone"><div class="screen"><div class="notch"></div>
+          <div class="app lg" data-app><iframe class="real" data-real="/has-login.html" data-expect="/has-login" tabindex="-1" aria-hidden="true" sandbox="allow-scripts allow-same-origin allow-forms" title="Live page"></iframe><i class="sbar"></i>
+            <div class="logo"><img src="/assets/home-hallmark-transparent-v1.png" alt="" width="96" class="rlogo"><svg class="dlogo" viewBox="0 0 120 50" width="96"><path d="M60 2 L44 40 H76 Z" fill="#1c2a6b"/><path d="M60 14 L54 40 H66 Z" fill="#f2b21b"/><rect x="8" y="22" width="104" height="3" rx="1.5" fill="#f2b21b"/></svg>
+              <b>HALLMARK</b><small>AVIATION SERVICES</small><em>Providing Peace of Mind.</em></div>
+            <div class="ep">EMPLOYEE PORTAL</div>
+            <h5>Sign in</h5><div class="wl">Welcome to Hallmark</div>
+            <div class="pk" id="pk"><span class="fi">◎</span><div><b>Face ID / fingerprint / device PIN</b><small>Use your passkey with Face ID, fingerprint, or device PIN.</small></div></div>
+            <div class="or"><span>OR</span></div>
+            <label>Email address</label><div class="in">👤&nbsp; Enter your email address</div>
+            <label>Password</label><div class="in">🔒&nbsp; Enter your password<span>Show</span></div>
+            <div class="sb">Sign in</div>
+            <div class="cl">🎧 Can't Login?</div>
+            <div class="pn">🔒 Company employee access · <u>Privacy Notice</u></div>
+            <div class="faceid" id="faceid"><div class="fx" id="fx"><i></i></div><b id="fxt">Face ID</b></div>
+          </div>
+          <div class="app hm" data-app><img class="shot" src="/presentation-assets/home-mobile.jpg" alt="">
+            <div class="hd"><b>HALLMARK</b><span class="st">LAX / MU ▾</span><span class="av">LX</span></div>
+            <div class="dt" data-today></div>
+            <h5>Welcome back</h5>
+            <div class="qk"><div><i>✈</i>PBB Checklist</div><div><i>🗓</i>Flight Schedule</div><div><i>📊</i>Report</div><div><i>👥</i>Employee</div></div>
+            <div class="tc"><small>TODAY · LAX / MU</small>
+              <div class="fr"><b>MU583</b><span>Arrival · STA 09:05</span><em>B777-300ER</em></div>
+              <div class="fr"><b>MU586</b><span>Departure · STD 11:30</span><em>B777-300ER</em></div></div>
+            <div class="nb"><span class="on">Home</span><span>Report</span><span>Admin</span><span>Employee</span><span>QA</span></div>
+          </div>
+          <div class="app cg" data-app><img class="shot" src="/presentation-assets/confirm-gate-mobile.jpg" alt="">
+            <div class="cgh"><i>✈</i><div><b>Confirm Gate</b><small>LAX / MU · Arrival</small></div><span>TOW</span></div>
+            <div class="cgb"><small>✈ Flight number</small><div class="sel">MU583 ▾</div><small style="margin-top:12px">Gate</small><div class="gt">— — —</div></div>
+            <div class="lbl2">My role</div>
+            <div class="rl"><span>♟ Spotter</span><span class="on">◉ Driver</span></div>
+            <div class="who2"><span class="av">SA</span><div><b>STATION AGENT</b><small>TBIT · PBB ID 1071 · Valid to 2028-09-28</small></div></div>
+            <div class="sb" style="margin-top:16px">Confirm Gate ›</div>
+          </div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 PIPELINE -->
+  <section class="scene" data-title="Plan 1 · data sources">
+    <div class="eyebrow a">06 · Plan 1</div>
+    <h2 class="a" style="--d:1">Daily Flight Activity Report</h2>
+    <div class="pipe a" style="--d:2">
+      <svg class="wires" viewBox="0 0 1640 610" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="w1" x1="0" x2="1"><stop offset="0" stop-color="#2f6bff"/><stop offset="1" stop-color="#7356f0"/></linearGradient>
+          <linearGradient id="w2" gradientUnits="userSpaceOnUse" x1="430" y1="0" x2="650" y2="0"><stop offset="0" stop-color="#0aa88f"/><stop offset="1" stop-color="#7356f0"/></linearGradient>
+          <linearGradient id="w3" x1="0" x2="1"><stop offset="0" stop-color="#e08a00"/><stop offset="1" stop-color="#7356f0"/></linearGradient>
+        </defs>
+        <path class="wire" stroke="url(#w1)" d="M430 90 C 560 90, 560 305, 650 305"/>
+        <path class="wire" stroke="url(#w2)" d="M430 305 C 540 305, 560 305, 650 305"/>
+        <path class="wire" stroke="url(#w3)" d="M430 520 C 560 520, 560 305, 650 305"/>
+      </svg>
+      <div class="card node clk" style="left:0;top:0" data-sched title="View the flight schedule">
+        <div class="k" style="color:var(--blue)">Source A · Flight schedule</div>
+        <h4>QA · Flight Schedule</h4>
+        <div class="u mono">has-station.com/QA#flight-schedule</div>
+        <div class="chips"><span class="chip">FLT #</span><span class="chip">A/C type</span><span class="chip">STA</span><span class="chip">STD</span><span class="chip go">View schedule →</span></div>
+      </div>
+      <div class="card node" style="left:0;top:215px">
+        <div class="k" style="color:var(--cyan)">Source B · MVT email</div>
+        <h4>Aircraft movement messages</h4>
+        <div class="u">Read automatically from the MVT inbox</div>
+        <div class="chips"><span class="chip">ATA</span><span class="chip">ATD</span><span class="chip">Airborne</span><span class="chip">Delay code</span><span class="chip">PAX</span></div>
+      </div>
+      <div class="card node" style="left:0;top:430px">
+        <div class="k" style="color:var(--amber)">Source C · ETAB email</div>
+        <h4>ETAB advisories</h4>
+        <div class="u">Gate assignment &amp; ETA, read from the ETAB inbox</div>
+        <div class="chips"><span class="chip">Reg</span><span class="chip">ETA</span><span class="chip">Gate</span><span class="chip">PAX</span><span class="chip">Crew</span></div>
+      </div>
+      <div class="engine">Report<br>engine</div>
+      <div class="card mvt">
+        <div class="k" style="color:var(--cyan);font-size:13px;letter-spacing:.18em;font-weight:700">LIVE DECODE · MVT</div>
+        <pre class="mono" id="mvt-pre"></pre>
+        <div class="decode" id="decode">
+          <div><small>Flight · date · reg</small><b>MU586 · 06 · B-2001</b></div>
+          <div><small>Off-block (ATD)</small><b>19:29Z → 11:29 PT</b></div>
+          <div><small>Airborne</small><b>19:45Z → 11:45 PT</b></div>
+          <div><small>Est. arrival PVG</small><b>07 · 09:24Z</b></div>
+          <div><small>Passengers</small><b>299</b></div>
+          <div><small>Station</small><b>LAX → PVG</b></div>
+        </div>
+        <div class="cor" id="cor">⟳ COR message received: the corrected values replace the originals automatically</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 REPORT -->
+  <section class="scene" data-title="Plan 1 · the report">
+    <div class="eyebrow a">06 · Plan 1</div>
+    <h2 class="a" style="--d:1">LAX / MU · <span class="grad">DEC-26</span></h2>
+    <div class="rep">
+      <div class="card tbl a" style="--d:2">
+        <table>
+          <thead><tr>
+            <th>Date</th><th>Day</th>
+            <th>FLT #<i class="src" style="background:var(--blue)"></i></th>
+            <th>A/C type<i class="src" style="background:var(--blue)"></i></th>
+            <th>STA<i class="src" style="background:var(--blue)"></i></th>
+            <th>ATA<i class="src" style="background:var(--cyan)"></i></th>
+            <th>STD<i class="src" style="background:var(--blue)"></i></th>
+            <th>ATD<i class="src" style="background:var(--cyan)"></i></th>
+            <th>Airborne<i class="src" style="background:var(--cyan)"></i></th>
+            <th>Delay · code · reason<i class="src" style="background:var(--cyan)"></i></th>
+            <th>PAX<i class="src" style="background:var(--cyan)"></i></th>
+            <th># flights<i class="src" style="background:var(--blue)"></i></th>
+            <th>HAS delay<i class="src" style="background:var(--amber)"></i></th>
+          </tr></thead>
+          <tbody id="rep-body"></tbody>
+        </table>
+        <div class="legend"><span><i style="background:var(--blue)"></i>Flight schedule</span><span><i style="background:var(--cyan)"></i>MVT email</span><span><i style="background:var(--amber)"></i>Not live yet</span><span style="margin-left:auto">FLT CT / WK <b style="color:var(--ink)">6</b></span></div>
+      </div>
+      <div class="side">
+        <div class="card a" style="--d:3">
+          <span class="tag" style="color:var(--amber)">Open question</span>
+          <h4>Which delay codes count as HAS delay?</h4>
+          <p>HAS delay is not live yet. We still need to agree which delay codes belong to us. One proposal, based on the standard IATA delay-code groups, is shown below for discussion.</p>
+          <div class="codes">
+            <span class="h">11–19 Passenger &amp; baggage</span>
+            <span class="h">31–39 Ramp handling</span>
+            <span class="h">52 Ground equipment damage</span>
+            <span class="x">81 ATC</span>
+            <span class="x">93 Late arrival</span>
+          </div>
+        </div>
+        <div class="card a" style="--d:4">
+          <span class="tag" style="color:var(--cyan)">Today</span>
+          <h4>What fills in automatically</h4>
+          <p>FLT #, A/C type, STA and STD come from the flight schedule. ATA, ATD, airborne time, delay codes and passenger count come from the MVT emails.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9 AUTOMATION -->
+  <section class="scene" data-title="Plan 1 · automation">
+    <div class="eyebrow a">06 · Plan 1 · Next step</div>
+    <h2 class="a" style="--d:1">When a period closes, <span class="grad">the report sends itself</span></h2>
+    <div class="auto a" style="--d:2">
+      <div class="week" id="week">
+        <div class="day"><div class="fill"></div><b>Fri</b><small>auto-filled</small></div>
+        <div class="day"><div class="fill"></div><b>Sat</b><small>auto-filled</small></div>
+        <div class="day"><div class="fill"></div><b>Sun</b><small>auto-filled</small></div>
+        <div class="day"><div class="fill"></div><b>Mon</b><small>auto-filled</small></div>
+        <div class="day"><div class="fill"></div><b>Tue</b><small>auto-filled</small></div>
+        <div class="day"><div class="fill"></div><b>Wed</b><small>auto-filled</small></div>
+        <div class="day"><div class="fill"></div><b>Thu</b><small>auto-filled</small></div>
+        <div class="gen" id="gen"><b>Period complete</b><small>Report compiled and checked</small></div>
+        <div class="send" id="send"><span class="env">✉️</span><b>Emailed to sassma</b><small>Automatically, on schedule</small></div>
+      </div>
+    </div>
+    <div class="steps">
+      <div class="card a" style="--d:3"><div class="n">STEP 1 · LIVE</div><h4>Automatic data entry</h4><p>Schedule, MVT and ETAB data flow straight into the report. No retyping.</p></div>
+      <div class="card a" style="--d:4"><div class="n" style="color:var(--amber)">STEP 2 · TO CONFIRM</div><h4>HAS delay</h4><p>Agree which delay codes count as HAS delay, then mark them automatically.</p></div>
+      <div class="card a" style="--d:5"><div class="n" style="color:var(--violet)">STEP 3 · PLANNED</div><h4>Auto-send per period</h4><p>As soon as each period is complete, the report is emailed to sassma.</p></div>
+    </div>
+  </section>
+
+  <!-- 10 END -->
+  <section class="scene" data-title="Thank you">
+    <canvas id="end-map" width="1920" height="1080" style="position:absolute;inset:0;opacity:.6"></canvas>
+    <div class="end">
+      <div class="eyebrow a">HAS-Station</div>
+      <h1 class="a grad" style="--d:1">Thank you.</h1>
+      <p class="lead a" style="--d:2">Questions &amp; discussion</p>
+    </div>
+  </section>
+
+  <!-- account drawer -->
+    <div class="drawer-bg" id="dbg"></div>
+  <aside class="drawer" id="drawer" aria-label="Station accounts">
+    <div class="dh"><div><div class="code" id="d-code">SFO</div><div class="name" id="d-name"></div></div><button class="dx" id="d-x" title="Close (Esc)">×</button></div>
+    <div class="dtool" id="d-tool">
+      <input type="search" id="d-q" placeholder="Search airline or name…">
+      <div class="seg" id="d-filter"><button data-f="all">All</button><button data-f="with">With coverage</button><button data-f="none">No coverage</button></div>
+      <a class="dbtn pri" id="d-live" data-link="qaPbb" target="_blank" rel="noopener">Open live QA-PBB ↗</a>
+    </div>
+    <div class="dbody" id="d-body"></div>
+  </aside>
+
+  <div class="help"><kbd>←</kbd><kbd>→</kbd> navigate · <kbd>F</kbd> full screen</div>
+  <div class="bottom"><div class="prog" id="prog"></div><div class="idx" id="idx"></div></div>
+</div></div>
+
+<script>
+/* ============ EDIT DATA & LINKS HERE ============ */
+const DATA = {
+  snapshot: "Dec 7, 2026",
+  links: {
+    qaPbb: "/qa",
+    admin: "/admin",
+    flightSchedule: "/qa#flight-schedule"
+  },
+  totals: { totalUsers:670, registered:364, activeUsers:364, pbbDone:179, drivers:255 },
+  stations: [ // code, name, total, registered, active, pbb checklist (>=1)
+    { code:"SFO", name:"San Francisco", total:300, registered:121, active:121, pbb:22 },
+    { code:"LAX", name:"Los Angeles",   total:287, registered:201, active:201, pbb:139 },
+    { code:"JFK", name:"New York JFK",  total:76,  registered:41,  active:41,  pbb:17 },
+    { code:"DFW", name:"Dallas / Fort Worth", total:5, registered:1, active:1, pbb:1 }
+  ],
+  flights: [ // date, day, [flt, type, sta, ata, std, atd, airborne, delay, pax]
+    [1,"TUE",[["MU583","B777-300ER","09:05","08:21","","","","",288],["MU586","B777-300ER","","","11:30","11:29","11:55","",288]]],
+    [2,"WED",[["MU583","B777-300ER","09:05","08:13","","","","",288],["MU586","B777-300ER","","","11:30","11:30","11:43","",298]]],
+    [3,"THU",[["MU583","B777-300ER","09:05","08:09","","","","",272],["MU586","B777-300ER","","","11:30","11:32","12:00","DELAY 02 ON 81 ATC",299]]],
+    [4,"FRI",[["MU583","B777-300ER","09:05","10:48","","","","",277],["MU586","B777-300ER","","","11:30","12:44","13:09","DELAY 69 ON 93 LATE ARRIVAL, 05 MINS ON 81 ATC",300]]]
+  ]
+};
+/* ================================================ */
+
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const T=DATA.totals, pct=(a,b)=>Math.round(a/b*100);
+
+/* fit stage */
+function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);$('#stage').style.transform=`translate(-50%,-50%) scale(${s})`}
+addEventListener('resize',fit);fit();
+
+/* live clocks */
+function tick(){
+  const d=new Date();
+  $('#clk-pt').textContent=d.toLocaleTimeString('en-US',{timeZone:'America/Los_Angeles',hour12:false});
+  $('#clk-utc').textContent=d.toLocaleTimeString('en-GB',{timeZone:'UTC',hour:'2-digit',minute:'2-digit'});
+  const ds=d.toLocaleDateString('en-US',{timeZone:'America/Los_Angeles',weekday:'short',month:'short',day:'numeric',year:'numeric'});
+  $('#clk-date').textContent=ds;$('#cover-date').textContent=ds;
+}
+setInterval(tick,1000);tick();
+
+/* bind data */
+$$('[data-k]').forEach(el=>{const k=el.dataset.k;el.textContent=k==='snapshot'?DATA.snapshot:(T[k]??'').toLocaleString()});
+$$('[data-link]').forEach(el=>el.href=DATA.links[el.dataset.link]);
+
+/* stations */
+const ringC=2*Math.PI*44;
+const SNAP_COV={LAX:32,SFO:4,JFK:13,DFW:0};
+const SNAP_STA={LAX:'c',SFO:'c',JFK:'c',DFW:'s'};
+const liveQa=c=>{try{const q=QA[c];return q&&q.live?q:null}catch(e){return null}};
+const covOf=c=>{const q=liveQa(c);return q&&q.coverage?(q.coverage.expected?Math.round(q.coverage.covered/q.coverage.expected*100):0):(SNAP_COV[c]??0)};
+const staOf=c=>{const q=liveQa(c);if(!q)return SNAP_STA[c]||'n';const a=q.accounts||[];return a.some(x=>x[2]==='c')?'c':a.some(x=>x[2]==='s')?'s':'n'};
+const ringCol=c=>staOf(c)==='s'?'var(--amber)':'var(--blue)';
+const ringP=c=>staOf(c)==='s'?Math.max(12,covOf(c)):covOf(c);
+function renderPeople(){
+$('#st-grid').innerHTML=DATA.stations.map((s,i)=>`
+ <div class="card st a sta-${staOf(s.code)}" style="--d:${i+2}" data-st="${s.code}">
+  <span class="stag">${staOf(s.code)==='s'?'SPOTTER ONLY':staOf(s.code)==='c'?'COMPLETED':'NO COVERAGE'}</span><div class="code">${s.code}</div><div class="name">${s.name}</div>
+  <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="8"/>
+   <circle class="rg" data-p="${ringP(s.code)}" cx="50" cy="50" r="44" fill="none" stroke="${ringCol(s.code)}" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 ${ringC}" style="transition:stroke-dasharray 1.8s cubic-bezier(.16,.8,.2,1) ${.4+i*.15}s;filter:drop-shadow(0 0 6px ${staOf(s.code)==='s'?'rgba(255,181,71,.6)':'rgba(47,107,255,.35)'})"/></svg>
+   <div class="v"><div><span data-count="${covOf(s.code)}" data-suf="%">0</span><small>flights covered</small></div></div></div>
+  <div class="rows">
+   <div>Staff<b>${s.total}</b></div>
+   <div>Registered<b>${s.registered} · ${pct(s.registered,s.total)}%</b></div>
+   <div>Completed checklist ≥1<b>${s.pbb}</b></div>
+  </div><div class="more">View accounts →${s.code==='LAX'?'<a class="xchk" href="https://www.laxtec.com/badge-verification" target="_blank" rel="noopener">PBB expiry · LAXTEC ↗</a>':''}</div></div>`).join('');
+
+/* KPIs */
+const kp=[["totalUsers","Total users","All login accounts",100,"var(--blue)"],
+ ["registered","Register finished",`${pct(T.registered,T.totalUsers)}% · not yet ${T.totalUsers-T.registered}`,pct(T.registered,T.totalUsers),"var(--blue)"],
+ ["activeUsers","Active users",`${pct(T.activeUsers,T.totalUsers)}% · signed in within 30 days`,pct(T.activeUsers,T.totalUsers),"var(--cyan)"],
+ ["pbbDone","Completed PBB checklist",`${pct(T.pbbDone,T.totalUsers)}% · driver or spotter`,pct(T.pbbDone,T.totalUsers),"var(--amber)"],
+ ["drivers","Valid PBB drivers",`${pct(T.drivers,T.totalUsers)}% · license not expired`,pct(T.drivers,T.totalUsers),"var(--violet)"]];
+$('#kpis').innerHTML=kp.map((k,i)=>`<div class="card kpi a" style="--d:${i+2}"><div class="n" style="color:${i==4?'var(--violet)':'var(--ink)'}" data-count="${T[k[0]]}">0</div><div class="l">${k[1]}</div><div class="s">${k[2]}</div><div class="track"><i data-w="${k[3]}" style="background:${k[4]}"></i></div></div>`).join('');
+const bg=[["Register finished","registered","var(--blue)"],["Active users","active","var(--cyan)"],["PBB checklist ≥1","pbb","var(--amber)"]];
+$('#bars').innerHTML=bg.map((b,i)=>`<div class="card a" style="--d:${i+7}"><h4>${b[0]}<span>by station</span></h4>${DATA.stations.map(s=>`<div class="br clk" data-ad="${s.code}" title="See ${s.code} by account"><b>${s.code}</b><div class="t"><i data-w="${pct(s[b[1]],s.total)}" style="background:${b[2]}"></i></div><em>${s[b[1]]} / ${s.total} · ${pct(s[b[1]],s.total)}%</em></div>`).join('')}</div>`).join('');
+$$('#st-grid [data-st]').forEach(el=>el.addEventListener('click',e=>{if(e.target.closest('a'))return;openAcc(el.dataset.st)}));
+$$('#bars [data-ad]').forEach(el=>el.addEventListener('click',()=>openAdopt(el.dataset.ad)));
+}
+renderPeople();
+
+/* report table */
+$('#rep-body').innerHTML=DATA.flights.map(([d,day,rows])=>rows.map((r,j)=>`<tr class="${j==0?'dayrow':''}"><td>${j==0?d:''}</td><td>${j==0?day:''}</td>${
+  r.map((v,k)=>{const cls=[ 's1','s1','s1','s2','s1','s2','s2','dl','s2'][k];return `<td class="${cls}"><span class="c">${v}</span></td>`}).join('')
+ }<td class="s1 nf">${j==1?'<span class="c">1</span>':''}</td><td class="hd"></td></tr>`).join('')).join('');
+
+/* helpers */
+let timers=[];const later=(f,ms)=>timers.push(setTimeout(f,ms));
+function clearTimers(){timers.forEach(clearTimeout);timers=[];loops.forEach(clearInterval);loops=[]}
+let loops=[];
+function countUp(el,dur=1600){const to=+el.dataset.count,suf=el.dataset.suf||'',t0=performance.now();
+  (function f(t){const p=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-p,4);el.textContent=Math.round(to*e).toLocaleString()+suf;if(p<1)requestAnimationFrame(f)})(t0)}
+
+/* scene enter hooks */
+const enter={
+  1(sc){$('#gauge-arc').style.strokeDasharray='0 515';later(()=>$('#gauge-arc').style.strokeDasharray='350 515',50)},
+  2(sc){ // emails -> code ; PBB driver unlock
+    const run=()=>{
+      const mk=$$('[data-mk]'),sp=$$('#otp span'),ok=$('#otp-ok'),code='482915';
+      mk.forEach(m=>m.classList.remove('on'));sp.forEach(s=>{s.textContent='';s.classList.remove('f')});ok.classList.remove('on');
+      later(()=>mk[0].classList.add('on'),600);
+      later(()=>{mk[0].classList.remove('on');mk[1].classList.add('on')},2400);
+      later(()=>{mk[1].classList.remove('on');mk[2].classList.add('on')},4200);
+      code.split('').forEach((c,i)=>later(()=>{sp[i].textContent=c;sp[i].classList.add('f');later(()=>sp[i].classList.remove('f'),260)},4700+i*280));
+      later(()=>ok.classList.add('on'),4700+6*280+300);
+      // PBB side
+      const drv=$('#role-drv'),lock=$('#role-lock'),lic=$('#lic'),gn=$('#gnote');
+      drv.className='role dis';lock.style.display='';
+      lic.innerHTML='PBB ID · <span class="miss">not entered</span> · Expiry · <span class="miss">not entered</span>';
+      gn.innerHTML='Without a PBB ID and expiry date, <b>Driver cannot be used</b>.';
+      later(()=>{lic.innerHTML='PBB ID · <span class="have">1071</span> · Expiry · <span class="miss">not entered</span>'},3200);
+      later(()=>{lic.innerHTML='PBB ID · <span class="have">1071</span> · Valid to <span class="have">2028-09-28</span>'},4400);
+      later(()=>{drv.className='role';lock.style.display='none'},5200);
+      later(()=>{drv.className='role sel';gn.innerHTML='PBB ID + expiry entered → <b style="color:var(--green)">Driver unlocked ✓</b>'},5800);
+    };
+    run();loops.push(setInterval(run,9000))},
+  3(sc){$$('.rg').forEach(c=>{c.style.strokeDasharray=`0 ${ringC}`;later(()=>c.style.strokeDasharray=`${ringC*c.dataset.p/100} ${ringC}`,60)});
+    later(()=>sc.querySelectorAll('[data-count]').forEach(e=>countUp(e)),500)},
+  4(sc){sc.querySelectorAll('[data-w]').forEach(e=>{e.style.width=0;later(()=>e.style.width=e.dataset.w+'%',80)});
+    later(()=>sc.querySelectorAll('[data-count]').forEach(e=>countUp(e)),400)},
+  5(sc){ // login -> Face ID -> home -> confirm gate
+    const apps=$$('[data-app]'),show=n=>apps.forEach((a,k)=>a.classList.toggle('on',k===n));
+    $$('[data-today]').forEach(e=>e.textContent=new Date().toLocaleDateString('en-US',{timeZone:'America/Los_Angeles',weekday:'long',month:'short',day:'numeric'}));
+    const run=()=>{show(0);const pk=$('#pk'),fid=$('#faceid'),fx=$('#fx'),t=$('#fxt');pk.classList.remove('tap');fid.classList.remove('on');fx.classList.remove('ok');t.textContent='Face ID';
+      later(()=>pk.classList.add('tap'),1600);
+      later(()=>{pk.classList.remove('tap');fid.classList.add('on')},2100);
+      later(()=>{fx.classList.add('ok');t.textContent='Signed in'},3300);
+      later(()=>{fid.classList.remove('on');show(1)},4100);
+      later(()=>show(2),7600)};
+    run();loops.push(setInterval(run,11500))},
+  6(sc){ // MVT decoder
+    const pre=$('#mvt-pre'),dec=$$('#decode div'),cor=$('#cor');cor.style.opacity=0;dec.forEach(d=>d.classList.remove('on'));
+    const lines=['MVT','MU586/06.B2001.LAX','AD061929/051945 EA060924 PVG','PX299'];
+    const full=lines.join('\n');let n=0;pre.textContent='';
+    const ty=setInterval(()=>{n++;pre.textContent=full.slice(0,n)+(n<full.length?'▍':'');if(n>=full.length){clearInterval(ty);hi()}},38);loops.push(ty);
+    function hi(){
+      pre.innerHTML=`MVT\n<span class="tk" id="t0">MU586/06.B2001.LAX</span>\n<span class="tk" id="t1">AD061929</span>/<span class="tk" id="t2">051945</span> <span class="tk" id="t3">EA060924 PVG</span>\n<span class="tk" id="t4">PX299</span>`;
+      const map=[[0,0],[1,1],[2,2],[3,3],[4,4],[0,5]];
+      map.forEach(([t,d],i)=>later(()=>{const el=$('#t'+t);el.style.background='rgba(10,168,143,.16)';el.style.color='var(--ink)';dec[d].classList.add('on')},300+i*450));
+      later(()=>{ // COR correction
+        cor.style.transition='opacity .5s';cor.style.opacity=1;
+        const t2=$('#t2'),t3=$('#t3');t2.style.background='rgba(255,181,71,.25)';t2.textContent='061945';
+        t3.style.background='rgba(255,181,71,.25)';t3.textContent='EA070924 PVG';
+      },300+6*450+600);
+    }},
+  7(sc){const cells=$$('#rep-body .c');cells.forEach(c=>c.classList.remove('on'));
+    cells.forEach((c,i)=>later(()=>c.classList.add('on'),500+i*28))},
+  8(sc){const run=()=>{const days=$$('#week .day');days.forEach(d=>d.classList.remove('done'));$('#gen').classList.remove('on');$('#send').classList.remove('on');
+      days.forEach((d,i)=>later(()=>d.classList.add('done'),600+i*380));
+      later(()=>$('#gen').classList.add('on'),600+7*380+200);
+      later(()=>$('#send').classList.add('on'),600+7*380+1100)};
+    run();loops.push(setInterval(run,7500))}
+};
+
+/* navigation */
+const scenes=$$('.scene');let cur=-1;
+$('#prog').innerHTML=scenes.map((_,i)=>`<i data-i="${i}"></i>`).join('');
+$$('#prog i').forEach(b=>b.onclick=()=>go(+b.dataset.i));
+function go(i){
+  i=Math.max(0,Math.min(scenes.length-1,i));if(i===cur)return;
+  clearTimers();
+  if(cur>=0){const old=scenes[cur];old.classList.remove('active');
+    old.querySelectorAll('.a').forEach(a=>{a.style.animation='none';a.offsetHeight;a.style.animation=''})}
+  cur=i;const sc=scenes[i];sc.classList.add('active');
+  $$('#prog i').forEach((b,k)=>b.classList.toggle('on',k<=i));
+  $('#idx').textContent=String(i+1).padStart(2,'0')+' / '+String(scenes.length).padStart(2,'0');
+  enter[i]&&enter[i](sc);
+  history.replaceState(null,'','#'+(i+1));
+}
+addEventListener('keydown',e=>{
+  if(drawerOpen()){if(e.key==='Escape')closeAcc();return}
+  if(e.target.matches('input,textarea'))return;
+  if(['ArrowRight','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();go(cur+1)}
+  else if(['ArrowLeft','PageUp','Backspace'].includes(e.key)){e.preventDefault();go(cur-1)}
+  else if(e.key==='Home')go(0);else if(e.key==='End')go(scenes.length-1);
+  else if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()?.catch(()=>{})}
+});
+$('#viewport').addEventListener('click',e=>{if(drawerOpen()||e.target.closest('a,.st,.prog,button,input,.drawer,.drawer-bg,[data-st],[data-ad],[data-sched],[data-tab]'))return;go(cur+(e.clientX>innerWidth*0.25?1:-1))});
+go((parseInt(location.hash.slice(1))||1)-1);
+
+/* ===== station drill-down (mirrors the QA-PBB station view) =====
+   Per-station data lives in QA below. Add SFO / JFK / DFW the same way as LAX. */
+const QA={
+  LAX:{
+    asOf:"QA-PBB snapshot · Dec 7, 2026",
+    coverage:{expected:377,covered:119},
+    // account, coverage %, state: c = has coverage, s = spotter only, n = none
+    accounts:[["3U",0,"n"],["BF",0,"n"],["BR",0,"s"],["CI",43,"c"],["CZ",80,"c"],["EK",71,"c"],["FJ",25,"c"],["JX",0,"s"],["LH",0,"n"],["LY",0,"n"],
+      ["MF",83,"c"],["MS",17,"c"],["MU",71,"c"],["NH",67,"c"],["QF",0,"s"],["QR",0,"n"],["SQ",0,"n"],["TK",71,"c"],["VS",69,"c"],["YP",50,"c"]],
+    arrival:{flights:188,done:59,spotter:78,driver:59},
+    departure:{flights:189,done:60,spotter:75,driver:60},
+    spotters:[["Andie L.",12,6,6,"BR",5],["Francisco D.",10,4,6,"VS",4],["Inthanon S.",10,6,4,"BR",4],["George",8,8,0,"CZ, MU",3],["Mohammed A.",7,2,5,"VS",3],
+      ["Thuy C.",7,0,7,"CZ",3],["Mingfeng G.",6,2,4,"TK",3],["Tolgahan B.",6,2,4,"TK",3],["Bipulankar S.",5,5,0,"EK",2]],
+    drivers:[["Brenda P.",13,8,5,"TK",8],["Adel J.",8,4,4,"VS",5],["Mio O.",8,4,4,"NH",5],["Tuong L.",8,7,1,"CZ",5],["Michiyo T.",7,4,3,"NH",4],
+      ["Jialu F.",5,5,0,"MU",3],["Huy T.",5,3,2,"NH",3],["Julio G.",5,3,2,"VS",3],["Keiko T.",5,3,2,"NH",3]]
+  }
+};
+let accStation=null,accFilter='all';
+const drawerOpen=()=>$('#drawer').classList.contains('on');
+function openAcc(code){panelMode='station';accStation=code;accFilter='all';$('#d-q').value='';renderAcc();$('#drawer').classList.add('on');$('#dbg').classList.add('on');$('#d-body').scrollTop=0}
+function closeAcc(){$('#drawer').classList.remove('on');$('#dbg').classList.remove('on')}
+$('#d-x').onclick=closeAcc;$('#dbg').onclick=closeAcc;
+$('#d-q').oninput=()=>renderAcc(true);
+$$('#d-filter button').forEach(b=>b.onclick=()=>{accFilter=b.dataset.f;renderAcc(true)});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function miniRing(p,col,size){const C=2*Math.PI*15;return `<svg viewBox="0 0 36 36" width="${size}" height="${size}" style="transform:rotate(-90deg)"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(15,26,51,.08)" stroke-width="3.2"/><circle class="mr" data-d="${C*p/100} ${C}" cx="18" cy="18" r="15" fill="none" stroke="${col}" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="0 ${C}" style="transition:stroke-dasharray 1.2s cubic-bezier(.16,.8,.2,1)"/></svg>`}
+function renderAcc(quick){
+  if(panelMode==='adopt')return renderAdopt(quick);
+  if(panelMode==='sched')return renderSched(quick);
+  $('#d-filter').style.display='';$('#d-q').placeholder='Search airline or name…';const lv=$('#d-live');lv.href=DATA.links.qaPbb;lv.textContent='Open live QA-PBB ↗';
+  const s=DATA.stations.find(x=>x.code===accStation)||DATA.stations[0],d=QA[s.code];
+  $('#d-code').textContent=s.code;$('#d-name').textContent=s.name+(d?' · '+d.asOf:'');
+  $$('#d-filter button').forEach(b=>b.classList.toggle('on',b.dataset.f===accFilter));
+  const body=$('#d-body');
+  if(!d){$('#d-tool').style.display='none';
+    const msg=LIVE.state==='loading'?[`Loading live ${s.code} data…`,'Reading QA-PBB from has-station.com.']:LIVE.state==='signed-out'?['Sign in to load live data',`Sign in to has-station.com in this browser, then come back: ${s.code} loads account by account.`]:LIVE.state==='error'?[`${s.code} could not load`,esc(LIVE.err||'The QA-PBB API did not answer.')]:LIVE.state==='live'?[`No QA-PBB data for ${s.code}`,'This station has no scheduled flights or your account cannot view it.']:['Live data needs has-station.com','Open this deck at has-station.com/presentation.html to load every station.'];
+    body.innerHTML=`<div class="dempty"><b>${msg[0]}</b>${msg[1]}${LIVE.state==='signed-out'?'<a class="cta" style="margin-top:22px" href="/has-login.html" target="_blank" rel="noopener"><span class="dot"></span>Sign in ↗</a>':''}<a class="cta" style="margin-top:22px" href="${DATA.links.qaPbb}" target="_blank" rel="noopener"><span class="dot"></span>Open live QA-PBB ↗</a></div>`;return}
+  $('#d-tool').style.display='';
+  const q=$('#d-q').value.trim().toLowerCase();
+  const cov=d.coverage.expected?Math.round(d.coverage.covered/d.coverage.expected*100):0;
+  let acc=d.accounts.filter(a=>accFilter==='all'||(accFilter==='with'?a[1]>0:a[1]===0));
+  if(q)acc=acc.filter(a=>a[0].toLowerCase().includes(q));
+  const ppl=list=>list.filter(p=>!q||(p[0]+' '+p[4]).toLowerCase().includes(q));
+  const side=(t,o,ico)=>{const pc=o.flights?(o.done/o.flights*100).toFixed(1):'0.0';return `
+    <div class="dcard"><div class="dch"><span class="ico">${ico}</span><div><b>${t}</b><small>FLIGHT CHECKLISTS</small></div><span class="fl">${o.flights} FLIGHTS</span></div>
+     <div class="drow"><div class="big">${pc}%<small>Completion</small></div><div class="frac"><b>${o.done} / ${o.flights}</b><small>${o.flights-o.done} outstanding</small></div></div>
+     ${[['Spotter',o.spotter,'var(--amber)'],['Driver',o.driver,'var(--violet)']].map(([l,v,c])=>`<div class="sl"><span>${l}</span><div class="tr"><i data-w="${o.flights?v/o.flights*100:0}" style="background:${c}"></i></div><em>${v}/${o.flights}</em></div>`).join('')}
+    </div>`};
+  const board=(t,list,col)=>`<div class="dcard"><b class="bt">${t}</b>${ppl(list).map((p,i)=>`
+     <div class="lb"><span class="rk" style="color:${col}">${i+1}</span><div class="nm"><b>${esc(p[0])}</b><small>${p[1]} checklists · Arr ${p[2]} · Dep ${p[3]} · ${esc(p[4])}</small></div>
+     <div class="tr"><i data-w="${p[5]/(list[0][5]||1)*100}" style="background:${col}"></i></div><em>${p[5]}%</em></div>`).join('')||'<div class="none">No match</div>'}</div>`;
+  body.innerHTML=`
+   <div class="dgrid1">
+    <div class="dcard covc"><b class="bt">PBB coverage</b>
+      <div class="cring">${miniRing(cov,'var(--blue)',170)}<div class="cv"><b>${cov}%</b><small>flights covered</small></div></div>
+      <div class="cn"><span><b>${d.coverage.expected}</b> expected</span><span><b>${d.coverage.covered}</b> covered</span></div></div>
+    <div class="dcard"><b class="bt">${s.code} accounts <span class="lgd"><i style="background:var(--blue)"></i>Completed <i style="background:var(--amber)"></i>Spotter only</span></b>
+      <div class="accs">${acc.map(a=>`<div class="ac ${a[2]}"><b>${a[0]}</b><div class="ar">${miniRing(a[2]==='s'?12:a[1],a[2]==='s'?'var(--amber)':'var(--blue)',54)}<span>${a[1]}%</span></div></div>`).join('')||'<div class="none">No match</div>'}</div></div>
+   </div>
+   <div class="dgrid2">${side('Arrival',d.arrival,'🛬')}${side('Departure',d.departure,'🛫')}</div>
+   <div class="dgrid2">${board('Spotter',d.spotters,'var(--amber)')}${board('Driver',d.drivers,'var(--violet)')}</div>`;
+  const anim=()=>{body.querySelectorAll('.mr').forEach(c=>c.style.strokeDasharray=c.dataset.d);body.querySelectorAll('[data-w]').forEach(e=>e.style.width=e.dataset.w+'%')};
+  quick?requestAnimationFrame(anim):setTimeout(anim,350);
+}
+
+/* ===== Flight Schedule panel (mirrors has-station.com/QA#flight-schedule) =====
+   days: 7 letters Mon..Sun, 1 = operates, 0 = not. Rows are those visible in the Dec 7 screenshot. */
+const SNAP_SCHED={
+  station:"LAX", note:"Synced with Flight Configuration", notConfigured:["CBS","KE","OPS","OZ"],
+  arrTotal:37, depTotal:38,
+  arr:[["06:00","LY005","LY","B787-9","1111100"],["06:00","QF11","QF","A380-800","1101111"],["07:00","BR6","BR","B777-300ER","1111111"],["07:20","YP101","YP","B787-9","1111111"],
+    ["08:05","QF15","QF","B787-9","1110101"],["09:05","MU583","MU","B777-300ER","1111111"],["09:45","AM646","AM","B787-8 / B787-9","1111111"],["09:50","NH006","NH","B787-9","1111111"],
+    ["10:50","TK179","TK","B787-9","1111111"],["11:15","SQ12","SQ","B777-300ER","1111111"],["12:00","AM644","AM","B737 MAX 9","1111111"],["12:00","FJ810","FJ","A350-900","1111111"],
+    ["12:20","MS983","MS","A350-900","1001010"],["13:25","QR739","QR","A350-1000","0101011"],["13:50","EK215","EK","A380-800","1111111"],["14:05","NH126","NH","B787-9","1111111"],
+    ["14:10","VS7","VS","A330-900 / A350-1000","1111111"]],
+  dep:[["00:10","NH105","NH","B787-8 / B787-9","1111111"],["09:50","YP102","YP","B787-9","1111111"],["09:55","AM785","AM","B737 MAX 9","1111111"],["10:40","BR5","BR","B777-300ER","1111111"],
+    ["11:30","MU586","MU","B777-300ER","1111111"],["11:30","NH005","NH","B787-9","1111111"],["11:45","AM647","AM","B787-8 / B787-9","1111111"],["12:45","SQ11","SQ","B777-300ER","1111111"],
+    ["12:45","TK180","TK","B787-9","1111111"],["13:48","AM645","AM","B737 MAX 9","1111111"],["14:00","LY006","LY","B787-9","1111001"],["15:35","QR740","QR","A350-1000","0101011"],
+    ["15:45","NH125","NH","B787-9","1111111"],["15:50","EK216","EK","A380-800","1111111"],["16:25","MS984","MS","A350-900","1001010"],["17:10","VS8","VS","A330-900 / A350-1000","1111111"],
+    ["17:30","LH453","LH","A330-900","1111111"]]
+};
+let panelMode='station';
+function openSched(){panelMode='sched';$('#d-q').value='';renderAcc();$('#drawer').classList.add('on');$('#dbg').classList.add('on');$('#d-body').scrollTop=0}
+function renderSched(quick){
+  const SCHED=liveSched()||SNAP_SCHED;
+  $('#d-code').textContent='Flight Schedule';
+  $('#d-name').textContent='Quality Assurance · '+SCHED.station+' · '+SCHED.note;
+  $('#d-filter').style.display='none';$('#d-q').placeholder='Search flight, airline or aircraft…';
+  const lv=$('#d-live');lv.href=DATA.links.flightSchedule;lv.textContent='Open live Flight Schedule ↗';
+  const DL=['M','T','W','TH','F','SA','SU'];
+  const today=(new Date(new Date().toLocaleString('en-US',{timeZone:'America/Los_Angeles'})).getDay()+6)%7; // Mon=0
+  const q=$('#d-q').value.trim().toLowerCase();
+  const list=(rows,kind)=>rows.filter(r=>!q||r.join(' ').toLowerCase().includes(q)).map((r,i)=>{
+    const ops=r[4][today]==='1';
+    return `<div class="sr ${kind}" style="--i:${i}"><span class="tm">${r[0]}</span><b>${r[1]}</b><span class="al">${r[2]}</span><span class="ty">${esc(r[3])}</span>
+      <span class="dy">${DL.map((d,k)=>`<i class="${r[4][k]==='1'?'on':''}${k===today?' td':''}">${d}</i>`).join('')}</span></div>`}).join('')||'<div class="none">No match</div>';
+  const nA=SCHED.arr.filter(r=>r[4][today]==='1').length,nD=SCHED.dep.filter(r=>r[4][today]==='1').length;
+  $('#d-body').innerHTML=`
+    <div class="sch-top"><div class="tabs">${(SCHED.stations||["LAX","SFO","JFK","DFW"]).map(x=>`<span data-tab="${x}" class="${x===SCHED.station?"on":""}">${x}</span>`).join("")}</div>
+      <div class="nc">Not configured ${SCHED.notConfigured.map(x=>`<span>${x}</span>`).join('')}</div>
+      <div class="tdn">Today (${DL[today]}): <b>${nA}</b> arrivals · <b>${nD}</b> departures in this list</div></div>
+    <div class="dgrid2" style="margin-top:12px">
+      <div class="dcard sc arr"><div class="sh"><b>Arrivals (STA)</b><span>${SCHED.arrTotal}</span></div><div class="shh"><span>Time</span><span>Flight</span><span>Airline</span><span>Aircraft type</span><span>Days</span></div>${list(SCHED.arr,'arr')}<div class="more2">${SCHED.live?SCHED.live:`Showing ${SCHED.arr.length} of ${SCHED.arrTotal} · full list on the live page`}</div></div>
+      <div class="dcard sc dep"><div class="sh"><b>Departures (STD)</b><span>${SCHED.depTotal}</span></div><div class="shh"><span>Time</span><span>Flight</span><span>Airline</span><span>Aircraft type</span><span>Days</span></div>${list(SCHED.dep,'dep')}<div class="more2">${SCHED.live?SCHED.live:`Showing ${SCHED.dep.length} of ${SCHED.depTotal} · full list on the live page`}</div></div>
+    </div>`;
+}
+
+$('#d-body').addEventListener('click',e=>{const t=e.target.closest('[data-tab]');if(!t||panelMode!=='sched')return;LIVE.schedStation=t.dataset.tab;renderSched(true)});
+
+/* ===== LIVE DATA =====
+   On has-station.com the deck reuses the viewer's sign-in and reads the same APIs as the QA page:
+   /has-pbb-api/dashboard?qa=1&station=X&account=ALL (server default range: last 7 days) and
+   /has-pbb-api/dashboard/qa-flight-schedule. Refreshes every 60 s. Signed out or opened elsewhere:
+   the LAX snapshot above stays, the other stations say how to load them. Names show as first name + initial. */
+const LIVE={state:'off',err:'',sched:null,schedStation:'LAX',at:''};
+const shortName=n=>{n=String(n||'').trim();if(n.includes(','))return n;const p=n.split(/\s+/);return p.length>1?p[0]+' '+p[p.length-1][0].toUpperCase()+'.':(n||'—')};
+function qaFromApi(d){
+  const n=v=>Number(v)||0,daily=d.daily||[],sum=fn=>daily.reduce((a,r)=>a+fn(r),0);
+  const leg=L=>{const e=sum(r=>n(r['expected'+L])),cap=v=>Math.min(e,v);return{flights:e,done:cap(sum(r=>Math.min(n(r['expected'+L]),n(r['covered'+L])))),spotter:cap(sum(r=>n(r['spotter'+L]))),driver:cap(sum(r=>n(r['driver'+L])))}};
+  const g=new Map();for(const r of d.byScope||[]){const x=g.get(r.account)||{e:0,c:0,s:0,dr:0};x.e+=n(r.expectedFlights);x.c+=n(r.coveredFlights);x.s+=n(r.spotterPartialFlights);x.dr+=n(r.driverPartialFlights);g.set(r.account,x)}
+  const accounts=[...g].sort(([a],[b])=>a.localeCompare(b)).map(([k,x])=>[k,x.e?Math.min(100,Math.round(x.c/x.e*100)):0,x.c?'c':(x.s||x.dr)?'s':'n']);
+  const people=info=>{const t=n(info&&info.checklists);return((info&&info.top)||[]).slice(0,9).map(p=>[shortName(p.name),n(p.count),n(p.arrivals),n(p.departures),(p.accounts||[]).join(', '),t?Math.round(n(p.count)/t*100):0])};
+  const lead=(d.drivers&&d.drivers.leaders)||{};
+  return{live:true,asOf:'Live · '+d.start+' – '+d.end+' · updated '+LIVE.at,coverage:{expected:sum(r=>n(r.expectedFlights)),covered:sum(r=>n(r.coveredFlights))},
+    accounts,arrival:leg('Arrivals'),departure:leg('Departures'),spotters:people(lead.spotter),drivers:people(lead.driver)};
+}
+function liveSched(){
+  const s=LIVE.sched;if(!s||!Array.isArray(s.flights))return null;
+  const st=LIVE.schedStation,hm=t=>{t=String(t||'');const m=t.match(/(\d{1,2}):(\d{2})/);return m?m[1].padStart(2,'0')+':'+m[2]:t};
+  const rows=type=>s.flights.filter(x=>x.station===st&&x.type===type).map(x=>{const dd=[].concat(x.days||[]).map(Number);return[hm(x.time),x.flightNo,x.account,x.aircraftType||'',[1,2,3,4,5,6,7].map(i=>dd.includes(i)?'1':'0').join('')]}).sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1]));
+  const arr=rows('arrival'),dep=rows('departure');
+  return{station:st,stations:(s.stations&&s.stations.length?s.stations:['LAX','SFO','JFK','DFW']),note:'Live · updated '+LIVE.at,notConfigured:(s.unconfigured||[]).filter(x=>x.station===st).map(x=>x.account),
+    arr,dep,arrTotal:arr.length,depTotal:dep.length,live:'Live from has-station.com · updated '+LIVE.at};
+}
+async function liveGet(path){
+  const u=firebase.auth().currentUser;if(!u)throw new Error('Signed out');
+  const r=await fetch(path,{cache:'no-store',headers:{Authorization:'Bearer '+await u.getIdToken()}});
+  if(!r.ok){let m='HTTP '+r.status;try{const b=await r.json();if(b&&b.error)m+=': '+b.error}catch(e){}throw new Error(m)}
+  return r.json();
+}
+function liveBadge(){const hd=$('#live-head');if(hd){hd.textContent=LIVE.state==='live'?'LIVE · '+LIVE.at:LIVE.state==='loading'?'LOADING':'SNAPSHOT';hd.classList.toggle('off',LIVE.state!=='live');hd.title=LIVE.state==='signed-out'?'Sign in to has-station.com for live data':LIVE.err||''}const b=$('#live-pill');if(!b)return;b.className='live-pill '+LIVE.state;
+  b.textContent=LIVE.state==='live'?'● LIVE · '+LIVE.at:LIVE.state==='loading'?'○ Loading live data…':LIVE.state==='signed-out'?'○ Snapshot · sign in for live':LIVE.state==='error'?'○ Snapshot · live failed':'○ Snapshot'}
+async function liveLoad(){
+  if(LIVE.state!=='live'){LIVE.state='loading';liveBadge()}
+  LIVE.at=new Date().toLocaleTimeString('en-US',{timeZone:'America/Los_Angeles',hour:'numeric',minute:'2-digit'})+' PT';
+  const jobs=DATA.stations.map(s=>liveGet('/has-pbb-api/dashboard?'+new URLSearchParams({qa:'1',station:s.code,account:'ALL'})).then(d=>{QA[s.code]=qaFromApi(d)}));
+  jobs.push(liveGet('/has-pbb-api/dashboard/qa-flight-schedule').then(d=>{LIVE.sched=d}));
+  jobs.push(liveGet('/admin-accounts-api?summary=1').then(d=>{
+    if(d.showAudit!==true||!Array.isArray(d.accounts))throw new Error('Admin statistics are available only to the system owner.');
+    const before=JSON.stringify([T,DATA.stations]);adoptFromRows(d.accounts);LIVE.admErr='';
+    $('#ad-snap').textContent='Live · updated '+LIVE.at+'.';const ss=$('#st-snap');if(ss)ss.textContent='Live · updated '+LIVE.at+'.';
+    if(JSON.stringify([T,DATA.stations])!==before){renderPeople();if(cur===3||cur===4)enter[cur](scenes[cur])}
+  }).catch(e=>{LIVE.admErr=e.message;throw e}));
+  const res=await Promise.allSettled(jobs),bad=res.filter(r=>r.status==='rejected');
+  LIVE.state=bad.length<res.length?'live':'error';LIVE.err=bad.length?bad[0].reason.message:'';
+  if(bad.length)console.warn('Live data:',bad.map(r=>r.reason.message));
+  liveBadge();if(drawerOpen())renderAcc(true);
+  {const k=DATA.stations.map(s=>covOf(s.code)+staOf(s.code)).join();if(k!==LIVE.covKey){LIVE.covKey=k;renderPeople();if(cur===3||cur===4)enter[cur](scenes[cur])}}
+}
+addEventListener('load',()=>{
+  if(!(window.firebase&&firebase.apps&&firebase.apps.length)){LIVE.state='off';liveBadge();return}
+  LIVE.state='loading';liveBadge();
+  firebase.auth().onAuthStateChanged(u=>{clearInterval(LIVE.timer);
+    if(!u){LIVE.state='signed-out';liveBadge();if(drawerOpen())renderAcc(true);return}
+    liveLoad();LIVE.timer=setInterval(liveLoad,60000)});
+});
+
+/* ===== real pages in the phone (has-station.com only) ===== */
+addEventListener('load',()=>{
+  const rl=$('.logo .rlogo');if(rl){const ok=()=>rl.closest('.logo').classList.add('has-img');rl.complete&&rl.naturalWidth?ok():rl.addEventListener('load',ok)}
+  if(!/^https?:$/.test(location.protocol))return;
+  setTimeout(()=>$$('iframe.real').forEach(fr=>{
+    const check=()=>{try{const p=fr.contentWindow.location.pathname;fr.classList.toggle('ok',p.startsWith(fr.dataset.expect))}catch(e){fr.classList.remove('ok')}};
+    fr.addEventListener('load',()=>{check();setTimeout(check,2500)});
+    setInterval(check,5000);
+    fr.src=fr.dataset.real;
+  }),1200);
+});
+
+/* ===== Adoption by account (mirrors Admin → Statistics → station) =====
+   Snapshot below is LAX from the Admin page on Dec 7. Live (signed-in system owner): every station. */
+const ADOPT={
+  LAX:{asOf:'Admin snapshot · Dec 7, 2026',cards:{total:287,verified:201,active:201,pbb:139,drivers:107},
+    // account, total, register finished, active, PBB checklist >=1
+    accounts:[["NH",43,41,41,31],["OPS",30,16,16,7],["VS",28,25,25,19],["EK",27,21,21,18],["TK",26,20,20,17],["MU",21,19,19,17],["YP",19,15,15,11],["FJ",18,8,8,6],["LH",17,9,9,3],
+      ["CI",14,13,13,7],["QF",14,4,4,1],["QR",13,5,5,1],["MF",10,8,8,4],["SQ",10,3,3,1],["BR",6,5,5,4],["CZ",5,5,5,5],["JX",5,3,3,3],["MS",5,3,3,3]]}
+};
+function openAdopt(code){panelMode='adopt';accStation=code;$('#d-q').value='';renderAcc();$('#drawer').classList.add('on');$('#dbg').classList.add('on');$('#d-body').scrollTop=0}
+function renderAdopt(quick){
+  const s=DATA.stations.find(x=>x.code===accStation)||DATA.stations[0],a=ADOPT[s.code];
+  $('#d-code').textContent=s.code;$('#d-name').textContent=s.name+' · By account'+(a?' · '+a.asOf:'');
+  $('#d-tool').style.display='';$('#d-filter').style.display='none';$('#d-q').placeholder='Search account…';
+  const lv=$('#d-live');lv.href=DATA.links.admin;lv.textContent='Open live Admin dashboard ↗';
+  const body=$('#d-body');
+  if(!a){const st=LIVE.state;
+    body.innerHTML='<div class="dempty"><b>'+(st==='loading'?'Loading live '+s.code+' data…':st==='signed-out'?'Sign in to load live data':st==='live'?s.code+' needs Admin access':'Live data needs has-station.com')+'</b>'+(st==='signed-out'?'Sign in to has-station.com in this browser, then come back.':st==='live'?esc(LIVE.admErr||'The Admin statistics are available only to the system owner.'):st==='loading'?'Reading the Admin statistics.':'Open this deck at has-station.com/presentation.html.')+'</div>';return}
+  const q=$('#d-q').value.trim().toLowerCase(),c=a.cards,P=(n,d)=>d?Math.round(n/d*100):0;
+  const cards=[['Total users',c.total,'All '+s.code+' login accounts',100,'var(--blue)'],['Register finished',c.verified,P(c.verified,c.total)+'% · not yet '+(c.total-c.verified),P(c.verified,c.total),'var(--blue)'],
+    ['Active users',c.active,P(c.active,c.total)+'% · signed in within 30 days',P(c.active,c.total),'var(--cyan)'],['Completed PBB checklist',c.pbb,P(c.pbb,c.total)+'% · driver or spotter',P(c.pbb,c.total),'var(--amber)'],
+    ['Valid PBB drivers',c.drivers==null?'—':c.drivers,c.drivers==null?'license not expired':P(c.drivers,c.total)+'% · license not expired',c.drivers==null?0:P(c.drivers,c.total),'var(--violet)']];
+  const acc=a.accounts.filter(r=>!q||r[0].toLowerCase().includes(q)),max=Math.max(1,...a.accounts.map(r=>r[1]));
+  const chart=(t,k,col)=>'<div class="dcard"><b class="bt">'+t+' <span class="lgd2">by account</span></b>'+(acc.map(r=>'<div class="abr"><b>'+esc(r[0])+'</b><div class="at"><span style="width:'+(r[1]/max*100)+'%"><i data-w="'+P(r[k],r[1])+'" style="background:'+col+'"></i></span></div><em>'+r[k]+' / '+r[1]+' · '+P(r[k],r[1])+'%</em></div>').join('')||'<div class="none">No match</div>')+'</div>';
+  body.innerHTML='<div class="ak5">'+cards.map(k=>'<div class="dcard ak"><div class="n" style="color:'+(k[0]==='Valid PBB drivers'?'var(--violet)':'var(--ink)')+'">'+k[1]+'</div><b>'+k[0]+'</b><small>'+k[2]+'</small><div class="tr"><i data-w="'+k[3]+'" style="background:'+k[4]+'"></i></div></div>').join('')+'</div>'+
+    '<div class="dgrid3">'+chart('Register finished',2,'var(--blue)')+chart('Active users',3,'var(--cyan)')+chart('PBB checklist ≥1',4,'var(--amber)')+'</div>';
+  const anim=()=>body.querySelectorAll('[data-w]').forEach(e=>e.style.width=e.dataset.w+'%');
+  quick?requestAnimationFrame(anim):setTimeout(anim,350);
+}
+/* live Admin statistics: same rules as admin-audit.js (Active = verified HAS sign-in + verified email, signed in within 30 days) */
+function adoptFromRows(rows){
+  const scopes=r=>[r,...(r.additionalAccounts||[])],today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const seen=r=>Math.max(Date.parse(r.lastHasLogin)||0,Date.parse(r.lastFirebaseSignIn)||0);
+  const st={total:r=>!r.missingAccount,verified:r=>!r.missingAccount&&!!r.lastHasLogin&&r.emailVerified,pbb:r=>!r.missingAccount&&r.pbbChecklistCount>0,
+    driver:r=>!r.missingAccount&&(r.pbbLicenses||[]).some(l=>l.id&&l.expiry&&l.expiry>=today)};
+  st.active=r=>st.verified(r)&&!r.disabled&&seen(r)>=Date.now()-30*864e5;
+  const n=(list,k)=>list.filter(st[k]).length;
+  T.totalUsers=n(rows,'total');T.registered=n(rows,'verified');T.activeUsers=n(rows,'active');T.pbbDone=n(rows,'pbb');T.drivers=n(rows,'driver');
+  for(const s of DATA.stations){
+    const m=rows.filter(r=>scopes(r).some(x=>x.station===s.code));
+    s.total=n(m,'total');s.registered=n(m,'verified');s.active=n(m,'active');s.pbb=n(m,'pbb');
+    const names=[...new Set(m.flatMap(r=>scopes(r).filter(x=>x.station===s.code&&x.account).map(x=>x.account)))];
+    const accounts=names.map(a=>{const mm=m.filter(r=>scopes(r).some(x=>x.station===s.code&&x.account===a));return[a,n(mm,'total'),n(mm,'verified'),n(mm,'active'),n(mm,'pbb')]}).filter(r=>r[1]).sort((x,y)=>y[1]-x[1]||x[0].localeCompare(y[0]));
+    ADOPT[s.code]={live:true,asOf:'Live · updated '+LIVE.at,cards:{total:s.total,verified:s.registered,active:s.active,pbb:s.pbb,drivers:n(m,'driver')},accounts};
+  }
+}
+
+/* click wiring (no inline handlers: the site CSP blocks them) */
+$$('[data-sched]').forEach(el=>el.addEventListener('click',openSched));
+
+/* network map canvas (cover + end) */
+function netMap(cv){
+  const ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
+  const ox=900,oy=330; // map origin
+  const P={SFO:[ox+40,oy+230],LAX:[ox+110,oy+360],DFW:[ox+480,oy+430],JFK:[ox+880,oy+190]};
+  const dots=[];for(let x=0;x<980;x+=22)for(let y=0;y<560;y+=22){
+    const nx=x/980,ny=y/560; // rough continental blob
+    const inside=((nx-.5)**2/.27+(ny-.48)**2/.2)<1 && !(nx>.55&&ny>.82) && !(nx<.12&&ny<.15);
+    if(inside)dots.push([ox+x-20,oy+y+60,Math.random()])}
+  const routes=[['LAX','SFO'],['LAX','DFW'],['LAX','JFK'],['SFO','JFK'],['DFW','JFK']];
+  const planes=routes.map((r,i)=>({r,t:Math.random(),v:.0018+i*.0004}));
+  function arc(a,b,t){const [x1,y1]=P[a],[x2,y2]=P[b],mx=(x1+x2)/2,my=Math.min(y1,y2)-Math.hypot(x2-x1,y2-y1)*.28;
+    const u=1-t;return [u*u*x1+2*u*t*mx+t*t*x2,u*u*y1+2*u*t*my+t*t*y2]}
+  let fr=0;
+  (function draw(){
+    if(!cv.closest('.scene').classList.contains('active')){requestAnimationFrame(draw);return}
+    fr++;ctx.clearRect(0,0,W,H);
+    dots.forEach(([x,y,r])=>{ctx.fillStyle=`rgba(120,150,230,${.12+.12*Math.sin(fr/40+r*6)})`;ctx.beginPath();ctx.arc(x,y,1.8,0,7);ctx.fill()});
+    routes.forEach(([a,b])=>{ctx.beginPath();for(let t=0;t<=1.001;t+=.02){const [x,y]=arc(a,b,t);t?ctx.lineTo(x,y):ctx.moveTo(x,y)}
+      ctx.strokeStyle='rgba(79,140,255,.28)';ctx.lineWidth=1.4;ctx.stroke()});
+    planes.forEach(p=>{p.t+=p.v;if(p.t>1)p.t=0;
+      for(let k=0;k<26;k++){const tt=p.t-k*.008;if(tt<0)break;const [x,y]=arc(p.r[0],p.r[1],tt);
+        ctx.fillStyle=`rgba(51,223,196,${(1-k/26)*.9})`;ctx.beginPath();ctx.arc(x,y,2.6*(1-k/30),0,7);ctx.fill()}});
+    Object.entries(P).forEach(([k,[x,y]])=>{const pulse=(fr%120)/120;
+      ctx.strokeStyle=`rgba(79,140,255,${1-pulse})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,6+pulse*26,0,7);ctx.stroke();
+      ctx.fillStyle=k==='LAX'?'#0aa88f':'#2f6bff';ctx.beginPath();ctx.arc(x,y,k==='LAX'?7:5,0,7);ctx.fill();
+      ctx.font='700 20px Inter,Segoe UI,sans-serif';ctx.fillStyle='#0f1a33';ctx.fillText(k,x+14,y-12)});
+    requestAnimationFrame(draw)})();
+}
+netMap($('#cover-map'));netMap($('#end-map'));
+</script>
+</body>
+</html>
