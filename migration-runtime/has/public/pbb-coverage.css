@@ -102,13 +102,13 @@
 .has-coverage-main .has-totals .coverage-kpi { background: linear-gradient(130deg,#eff7ff,#d7eaff8a); }
 .has-coverage-main .has-table-wrap th { background: #dceaff99; }
 .has-coverage-main .has-table-wrap tbody tr:nth-child(even) { background: #f5f9ff63; }
-/* Five KPI cards: expected arrivals, expected departures, checklists, coverage, valid PBB drivers. */
-.has-coverage-main .has-totals { grid-template-columns: repeat(5,minmax(0,1fr)); }
+/* KPI cards: expected arrivals, expected departures, coverage, valid PBB drivers; columns follow the card count. */
+.has-coverage-main .has-totals { grid-template-columns: repeat(3,minmax(0,1fr)); }
+@media(max-width: 900px) { .has-coverage-main .has-totals { grid-template-columns: minmax(0,1fr); } }
 /* New cards reuse the existing card look; small lines match the PBB coverage card. */
 .has-coverage-main .has-totals small { display: block; color: #405b75; }
 .coverage-meter { display: block; height: 6px; margin-top: 8px; border-radius: 99px; background: #dbe8f5; overflow: hidden; }
 .coverage-meter b { display: block; height: 100%; border-radius: inherit; background: #258be8; }
-@media(max-width: 1200px) { .has-coverage-main .has-totals { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 @media(max-width: 700px) { .has-coverage-main .has-totals { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 .has-coverage-main #dashboard-results > .coverage-audit { margin: 0 0 14px; }
 /* PBB coverage gauge: title stays on top, ring + numbers centered in the remaining height. */
@@ -343,3 +343,179 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 
 /* Opaque sticky driver headers prevent scrolled rows showing through. */
 .has-coverage-main #dashboard-results .coverage-driver-list .has-table-wrap thead th { background: #e6f0ff; position: sticky; top: 0; z-index: 2; }
+/* Status marks shared by the leg calendars and the Account × Date matrix: blue square = completed, orange square = Spotter only, dash = not covered. */
+.pbb-cal-legend i { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; }
+.pbb-cal-legend .is-done { background: #258be8; }
+.pbb-cal-legend .is-spotter { background: #f47230; }
+.pbb-cal-legend .is-missing { height: 3px; width: 14px; border-radius: 2px; background: #b7c2cf; vertical-align: 3px; }
+.pbb-cal-day i { display: block; width: 22px; height: 22px; border-radius: 5px; }
+.pbb-cal-day.is-done i { background: #258be8; box-shadow: 0 2px 6px #258be833; }
+.pbb-cal-day.is-spotter i { background: #f47230; box-shadow: 0 2px 6px #f4723033; }
+.pbb-cal-day.is-missing i { width: 22px; height: 4px; border-radius: 2px; background: #b7c2cf; }
+.pbb-cal-day.is-none i { visibility: hidden; }
+/* Arrival / Departure monthly calendars */
+.has-coverage-main #dashboard-results .pbb-cal-card { text-align: left; }
+.pbb-cal-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+.pbb-cal-title { min-width: 0; padding-right: 18px; border-right: 1px solid #dde5ee; }
+.has-coverage-main #dashboard-results .pbb-cal-title h2 { margin: 0; font-size: 26px; font-weight: 700; color: #0f1b2b; letter-spacing: -.3px; }
+.has-coverage-main #dashboard-results .pbb-cal-title p { margin: 4px 0 0; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: #4b5a6b; }
+.pbb-cal-rate { display: flex; flex-direction: column; gap: 4px; }
+.pbb-cal-rate strong { font-size: 34px; line-height: 1; font-weight: 700; color: #258be8; letter-spacing: -.5px; }
+.pbb-cal-rate span { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #4b5a6b; }
+.pbb-cal-incomplete { margin-left: auto; display: flex; flex-direction: column; gap: 6px; padding: 10px 16px; border-radius: 12px; background: #eef2f7; }
+.pbb-cal-incomplete span { font-size: 10px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: #4b5a6b; }
+.pbb-cal-incomplete strong { font-size: 20px; color: #0f1b2b; }
+.pbb-cal { border-radius: 14px; background: #fff; box-shadow: 0 1px 0 #e3e8ef, 0 4px 14px #1a3d660d; overflow: hidden; }
+.pbb-cal-week, .pbb-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.pbb-cal-week { background: #f1f5fa; }
+.pbb-cal-week span { padding: 12px 0; text-align: center; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #3d4d60; }
+.pbb-cal-day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 12px 4px; border-right: 1px solid #edf1f6; border-bottom: 1px solid #edf1f6; }
+.pbb-cal-day:nth-child(7n) { border-right: 0; }
+.pbb-cal-day b { text-align: center; font-size: 17px; font-weight: 500; color: #23364c; }
+.pbb-cal-day.is-none b { color: #a4b0bd; }
+.pbb-cal-day.is-blank { background: #fafcfe; }
+.pbb-cal-legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; font-size: 12px; color: #4b5a6b; }
+@container (max-width: 470px) {
+ .pbb-cal-title { border-right: 0; padding-right: 0; }
+ .pbb-cal-incomplete { margin-left: 0; }
+ .pbb-cal-day { gap: 6px; padding: 8px 2px; }
+ .pbb-cal-day b { text-align: center; font-size: 14px; }
+ .pbb-cal-day i { width: 16px; height: 16px; }
+ .pbb-cal-day.is-missing i { width: 16px; height: 3px; }
+ .pbb-cal-week span { font-size: 10px; letter-spacing: .04em; }
+}
+/* Arrival / Departure PBB coverage inside the Expected arrivals / departures cards. */
+.has-coverage-main #dashboard-results .has-totals .coverage-leg-kpi { display: flex; align-items: baseline; justify-content: flex-end; flex-wrap: wrap; gap: 4px 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #d6e4f3; font-size: 13px; color: #405b75; }
+.has-coverage-main #dashboard-results .has-totals .coverage-leg-kpi b { font-size: 22px; font-weight: 700; color: #258be8; }
+.has-coverage-main #dashboard-results .has-totals .coverage-leg-kpi small { flex-basis: 100%; margin: 0; font-size: 12px; color: #6b7a8c; }
+/* Ring on the left of the Expected arrivals / departures cards, same look as the station rings. */
+.has-coverage-main #dashboard-results .has-totals > .coverage-leg-card { position: relative; padding-left: 122px; min-height: 120px; }
+.has-coverage-main #dashboard-results .has-totals .coverage-leg-ring { position: absolute; left: 18px; top: 50%; width: 92px; height: 92px; margin: 0; transform: translateY(-50%); }
+@media(max-width: 700px) {
+ .has-coverage-main #dashboard-results .has-totals > .coverage-leg-card { padding-left: 14px; padding-top: 104px; }
+ .has-coverage-main #dashboard-results .has-totals .coverage-leg-ring { top: 12px; left: 12px; width: 84px; height: 84px; transform: none; }
+}
+/* Keep the dash level with the squares in the stacked day cells. */
+.pbb-cal-day.is-missing i { margin: 9px 0; }
+@container (max-width: 470px) { .pbb-cal-day.is-missing i { margin: 6.5px 0; } }
+/* Station view: Arrival / Departure Account × Date matrices (full width). */
+.pbb-matrix-wrap { overflow-x: auto; border-radius: 12px; background: #fff; box-shadow: 0 1px 0 #e3e8ef; }
+.has-coverage-main #dashboard-results .pbb-matrix { width: 100%; min-width: 0; border-collapse: collapse; font-size: 12px; }
+.has-coverage-main #dashboard-results .pbb-matrix th, .has-coverage-main #dashboard-results .pbb-matrix td { padding: 6px 3px; border: 0; border-bottom: 1px solid #edf1f6; text-align: center; white-space: nowrap; background: none; }
+.has-coverage-main #dashboard-results .pbb-matrix thead th { position: sticky; top: 0; background: #f1f5fa; font-weight: 600; color: #3d4d60; line-height: 1.15; }
+.pbb-matrix thead th small { display: block; font-size: 9px; font-weight: 500; color: #7c8a9b; }
+.pbb-matrix thead th.is-weekend { color: #1f6fc0; }
+.has-coverage-main #dashboard-results .pbb-matrix th[scope="row"], .has-coverage-main #dashboard-results .pbb-matrix thead th:first-child { position: sticky; left: 0; z-index: 1; text-align: left; padding-left: 12px; background: #fff; min-width: 90px; }
+.has-coverage-main #dashboard-results .pbb-matrix thead th:first-child { background: #f1f5fa; z-index: 2; }
+.pbb-matrix td i { display: block; width: 14px; height: 14px; margin: auto; border-radius: 3px; }
+.pbb-matrix td.is-missing i { width: 12px; height: 3px; }
+.pbb-matrix button { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: #1a5fa6; cursor: pointer; }
+.pbb-matrix button:hover { text-decoration: underline; }
+.has-coverage-main #dashboard-results .pbb-matrix-station th { text-align: left; padding: 8px 12px 4px; background: #f8fafd; font-size: 11px; letter-spacing: .12em; }
+.pbb-matrix-station th { position: sticky; left: 0; }
+.has-coverage-main #dashboard-results .pbb-matrix .pbb-matrix-rate { padding: 0 12px; font-weight: 700; color: #205f9e; }
+.coverage-detail-grid > .pbb-matrix-card { grid-column: 1 / -1; }
+.pbb-matrix td i { display: block; width: 14px; height: 14px; margin: auto; border-radius: 3px; }
+.pbb-matrix td.is-done i { background: #258be8; box-shadow: 0 2px 6px #258be833; }
+.pbb-matrix td.is-spotter i { background: #f47230; box-shadow: 0 2px 6px #f4723033; }
+.pbb-matrix td.is-missing i { width: 12px; height: 3px; border-radius: 2px; background: #b7c2cf; }
+.pbb-matrix td.is-none i { visibility: hidden; }
+.pbb-matrix thead th.is-dim { color: #a4b0bd; }
+.has-coverage-main #dashboard-results .pbb-matrix thead th.is-week-start { box-shadow: inset 1px 0 #d6e2ef; }
+/* Company view: per-station stacked bars in the Arrival / Departure cards. */
+.leg-bars { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 14px; }
+.leg-bars button { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 12px; width: 100%; padding: 6px 4px; border: 0; border-radius: 10px; background: none; font: inherit; text-align: left; cursor: pointer; }
+.leg-bars button:hover { background: #eef5fd; }
+.leg-bar-name { font-size: 18px; font-weight: 700; color: #0f1b2b; }
+.leg-bar-rate { font-size: 18px; color: #258be8; }
+.leg-bar-track { grid-column: 1 / -1; display: flex; height: 12px; border-radius: 99px; background: #e0e6ee; overflow: hidden; }
+.leg-bar-track b { height: 100%; }
+.leg-bar-track .is-done { background: #258be8; }
+.leg-bar-track .is-spotter { background: #f4923f; }
+.leg-bar-track .is-driver { background: #7b55d6; }
+.has-coverage-main #dashboard-results .leg-bars-legend { margin-top: 16px; }
+/* Checklists submitted card: Arrivals / Departures columns in the ring slot. */
+.has-coverage-main #dashboard-results .has-totals .coverage-cols { position: absolute; left: 22px; top: 16px; bottom: 16px; display: flex; align-items: flex-end; gap: 14px; }
+.has-coverage-main #dashboard-results .has-totals .coverage-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; width: 30px; }
+.has-coverage-main #dashboard-results .has-totals .coverage-col b { display: block; width: 100%; min-height: 3px; border-radius: 7px 7px 4px 4px; background: linear-gradient(#4aa3f2, #258be8); box-shadow: 0 4px 10px #258be833; transform-origin: bottom; }
+/* Grow only on first load or a user change, not on the 30-second auto refresh. */
+.has-coverage-main #dashboard-results .has-totals .coverage-cols.is-animated .coverage-col b { animation: coverage-col-grow .8s ease-out; }
+.has-coverage-main #dashboard-results .has-totals .coverage-col.is-departures b { background: linear-gradient(#8fc6f7, #5aa9ee); }
+.has-coverage-main #dashboard-results .has-totals .coverage-col i { flex: 1; display: flex; align-items: flex-end; width: 100%; min-height: 0; }
+.has-coverage-main #dashboard-results .has-totals .coverage-col small { margin: 0; font-size: 11px; color: #6b7a8c; }
+@keyframes coverage-col-grow { from { transform: scaleY(0); } }
+@media(max-width: 700px) { .has-coverage-main #dashboard-results .has-totals .coverage-cols { top: 12px; left: 14px; bottom: auto; height: 84px; } }
+@media(prefers-reduced-motion: reduce) { .has-coverage-main #dashboard-results .has-totals .coverage-cols.is-animated .coverage-col b { animation: none; } }
+/* Columns a little further right; orange top = Spotter report only, with its share above. */
+.has-coverage-main #dashboard-results .has-totals .coverage-cols { left: 40px; top: 12px; gap: 16px; }
+.has-coverage-main #dashboard-results .has-totals > .coverage-leg-card.coverage-submitted { padding-left: 140px; }
+.has-coverage-main #dashboard-results .has-totals .coverage-col b { display: flex; flex-direction: column; overflow: hidden; }
+.has-coverage-main #dashboard-results .has-totals .coverage-col u { display: block; flex: none; background: linear-gradient(#f99a55, #f47230); }
+.has-coverage-main #dashboard-results .has-totals .coverage-col em { height: 14px; font-style: normal; font-size: 11px; font-weight: 700; line-height: 14px; color: #e0621f; }
+@media(max-width: 700px) { .has-coverage-main #dashboard-results .has-totals > .coverage-leg-card.coverage-submitted { padding-left: 14px; } .has-coverage-main #dashboard-results .has-totals .coverage-cols { left: 14px; } }
+/* Matrix Rate column: red below 50%, amber 50–79%, green 80% and up. */
+.pbb-matrix-rate span { display: inline-block; min-width: 46px; padding: 3px 8px; border-radius: 99px; font-weight: 700; text-align: center; }
+.pbb-matrix-rate .is-low { background: #fde4e4; color: #d12b2b; }
+.pbb-matrix-rate .is-mid { background: #fff1dc; color: #c76a00; }
+.pbb-matrix-rate .is-high { background: #def5e6; color: #1b8a47; }
+/* Today, not yet completed: dashed outline, not counted until done or the day is over. */
+.pbb-cal-day.is-today i, .pbb-matrix td.is-today i { box-sizing: border-box; border: 2px dashed #8fb6e0; background: none; }
+.pbb-cal-day.is-today b { color: #1f6fc0; font-weight: 700; }
+/* Total Completion card: Completed / Spotter only / Not done legend under the ring. */
+.has-coverage-main .total-completion .completion-legend { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; text-align: left; }
+.has-coverage-main .total-completion .completion-legend li { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 6px; font-size: 13px; color: #4b5a6b; }
+.has-coverage-main .total-completion .completion-legend li > i { width: 10px; height: 10px; border-radius: 3px; }
+.has-coverage-main .total-completion .completion-legend .is-done > i { background: #258be8; }
+.has-coverage-main .total-completion .completion-legend .is-spotter > i { background: #f47230; }
+.has-coverage-main .total-completion .completion-legend .is-missing > i { background: #c3ccd7; }
+.has-coverage-main .total-completion .completion-legend li > p { grid-column: 1 / -1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 5px; margin: 3px 0 0; }
+.has-coverage-main .total-completion .completion-legend strong { font-size: 22px; line-height: 1.1; font-weight: 700; }
+.has-coverage-main .total-completion .completion-legend .is-done strong { color: #258be8; }
+.has-coverage-main .total-completion .completion-legend .is-spotter strong { color: #e0621f; }
+.has-coverage-main .total-completion .completion-legend .is-missing strong { color: #5b6b7d; }
+.has-coverage-main .total-completion .completion-legend small { font-size: 12px; font-weight: 600; color: #8593a3; white-space: nowrap; }
+/* Total Completion: ring on the left, Completed / Spotter only / Not done stacked on the right; block centered vertically. */
+.has-coverage-main .total-completion .completion-body { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 16px 20px; margin-top: auto; }
+.has-coverage-main .coverage-overview-grid > .has-chart-card.total-completion .has-progress-ring { flex: none; width: clamp(120px, 34%, 170px); margin: 0; }
+.has-coverage-main .coverage-overview-grid > .has-chart-card.total-completion > p { margin: 14px 0 auto; }
+.has-coverage-main .total-completion .completion-legend { grid-template-columns: minmax(0,1fr); gap: 12px; margin: 0; flex: 1 1 180px; max-width: 260px; }
+.has-coverage-main .total-completion .completion-legend li { grid-template-columns: auto auto 1fr; column-gap: 8px; }
+.has-coverage-main .total-completion .completion-legend li > p { grid-column: auto; justify-content: flex-end; margin: 0; flex-wrap: nowrap; }
+.has-coverage-main .total-completion .completion-legend li + li { padding-top: 12px; border-top: 1px solid #e3ebf4; }
+.has-coverage-main .total-completion .completion-legend small { min-width: 48px; text-align: right; }
+/* Account view: calendars beside Total Completion; Checklist details below, full width. */
+.has-coverage-main .coverage-cal-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: inherit; gap: 20px; min-width: 0; }
+.has-coverage-main .coverage-cal-pair > .has-chart-card { margin: 0; min-width: 0; }
+.has-coverage-main .coverage-detail-grid > .has-qa-overview.is-below { grid-column: 1 / -1; }
+@media(max-width: 1100px) { .has-coverage-main .coverage-cal-pair { grid-template-columns: minmax(0,1fr); } }
+/* Total Completion period note: through yesterday; today joins once completed. */
+.has-coverage-main .total-completion .completion-range b { font-weight: 700; color: #163d68; }
+.has-coverage-main .total-completion .completion-range small { display: block; margin-top: 4px; font-size: 12px; color: #8593a3; }
+
+/* Account view: Flight Schedule rows above the KPI cards. */
+.pbb-account-flights{margin:6px 0 18px}
+.pbb-account-flights .qa-flight-column h2{font-size:16px}
+
+/* Account flight tables: Edit button in each heading, and the flight editor dialog. */
+.pbb-account-flights .qa-flight-column h2{justify-content:space-between}
+.pbb-flight-edit{margin-left:auto;padding:5px 14px;border:1px solid #c9dcf0;border-radius:999px;background:#fff;color:#1f5f99;font:600 12px/1.2 inherit;cursor:pointer;box-shadow:0 2px 6px #1b5e9e12}
+.pbb-flight-edit:hover{background:#eef6ff}
+.pbb-flight-dialog{width:min(860px,94vw);max-height:88vh;padding:0;border:0;border-radius:18px;box-shadow:0 24px 60px #0d2f5233;color:#163a5c}
+.pbb-flight-dialog::backdrop{background:#0d2f5240}
+.pbb-flight-dialog form{display:grid;gap:10px;padding:22px 24px}
+.pbb-flight-dialog h2{margin:0;font-size:19px}
+.pbb-flight-hint{margin:0;color:#5f7590;font-size:13px}
+.pbb-flight-head,.pbb-flight-row{display:grid;grid-template-columns:110px 110px 150px 1fr 70px;gap:8px;align-items:center}
+.pbb-flight-head{padding-top:6px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#7b8fa6}
+.pbb-flight-row input{min-width:0;padding:8px 9px;border:1px solid #d3e0ee;border-radius:9px;font:inherit;font-size:13px;text-transform:uppercase}
+.pbb-flight-days{display:flex;gap:3px}
+.pbb-flight-days button{flex:1;min-width:0;padding:7px 0;border:1px solid #d9e4f0;border-radius:7px;background:#f6f9fc;color:#9aabbd;font:600 11px/1 inherit;cursor:pointer}
+.pbb-flight-days button.is-on{background:#dcecff;border-color:#b7d4f5;color:#1f5f99}
+.pbb-flight-delete{padding:7px 0;border:1px solid #f3c9c0;border-radius:9px;background:#fff6f4;color:#c2462a;font:600 12px/1 inherit;cursor:pointer}
+.pbb-flight-add{justify-self:start;padding:8px 14px;border:1px dashed #9cc0e6;border-radius:10px;background:#f4f9ff;color:#1f5f99;font:600 13px/1 inherit;cursor:pointer}
+.pbb-flight-error{margin:0;min-height:1em;color:#c2462a;font-size:13px}
+.pbb-flight-actions{display:flex;justify-content:flex-end;gap:10px}
+.pbb-flight-actions button{padding:9px 18px;border-radius:10px;font:600 14px/1 inherit;cursor:pointer;border:1px solid #c9dcf0;background:#fff;color:#1f5f99}
+.pbb-flight-actions button[type=submit]{background:#1f6fbf;border-color:#1f6fbf;color:#fff}
+.pbb-flight-actions button:disabled{opacity:.6;cursor:wait}
+@media(max-width:700px){.pbb-flight-head{display:none}.pbb-flight-row{grid-template-columns:1fr 1fr;padding:10px 0;border-bottom:1px solid #e6eef6}.pbb-flight-days{grid-column:1/-1}}

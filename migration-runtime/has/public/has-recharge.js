@@ -14,7 +14,7 @@
  const error=e=>{$('report-status').textContent=e.message;};
  function field(parent,label,value='',type='text'){const wrap=el('label',label+' '),input=el('input');input.type=type;input.value=value;wrap.append(input);parent.append(wrap);return input;}
 
- const isEK=()=>state?.scope?.account==='EK'||state?.scope?.station==='LAX'&&['VS','LX','LH','OS'].includes(state?.scope?.account);
+ const isEK=()=>state?.scope?.account==='EK'||state?.scope?.station==='LAX'&&['VS','LX','LH','LHG','OS'].includes(state?.scope?.account);
  const column=n=>{let s='';while(n){n--;s=String.fromCharCode(65+n%26)+s;n=Math.floor(n/26);}return s;};
  const isSQ=()=>state?.scope?.station==='LAX'&&state?.scope?.account==='SQ';
  const reasonColumn=()=>column(2+roles.length*4);

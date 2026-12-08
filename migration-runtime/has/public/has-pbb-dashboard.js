@@ -4,7 +4,7 @@
  const qaLayout=document.body.classList.contains('qa-workspace'),qa=qaLayout&&document.body.dataset.pbbMode!=='dashboard';
  const scopeNav=document.createElement('div');scopeNav.className='qa-scope-nav';scopeNav.hidden=true;if(qaLayout)$('dashboard-form').append(scopeNav);
  const monthNav=document.createElement('nav');monthNav.className='has-month-navigation';monthNav.setAttribute('aria-label','Checklist month');monthNav.innerHTML='<button type="button" data-month-step="-1" aria-label="Previous month">‹</button><label>Month<input type="month" id="dashboard-month" aria-label="Checklist month"></label><button type="button" data-month-step="1" aria-label="Next month">›</button><span id="dashboard-month-label" aria-live="polite"></span>';$('dashboard-form').before(monthNav);
- function setMonth(value){if(!/^\d{4}-\d{2}$/.test(value))return;const [year,month]=value.split('-').map(Number);if(year<1900||year>9998||month<1||month>12)return;$('dashboard-start').value=value+'-01';$('dashboard-end').value=value+'-'+new Date(Date.UTC(year,month,0)).getUTCDate();load();}
+ function setMonth(value){if(!/^\d{4}-\d{2}$/.test(value))return;const [year,month]=value.split('-').map(Number);if(year<1900||year>9998||month<1||month>12)return;$('dashboard-start').value=value+'-01';$('dashboard-end').value=value+'-'+new Date(Date.UTC(year,month,0)).getUTCDate();replayCharge=true;load();}
  monthNav.querySelectorAll('[data-month-step]').forEach(button=>button.onclick=()=>{const value=$('dashboard-start').value||new Date().toISOString().slice(0,10);const date=new Date(value+'T12:00:00Z');date.setUTCDate(1);date.setUTCMonth(date.getUTCMonth()+Number(button.dataset.monthStep));setMonth(date.toISOString().slice(0,7));});$('dashboard-month').onchange=event=>setMonth(event.target.value);
 
  if(qaLayout){
@@ -40,6 +40,46 @@
    render();dialog.showModal();
   }catch(error){$('has-status').textContent=error.message;}finally{trigger.disabled=false;}
  };
+ // Today counts only once that account's leg is completed; an unfinished today (and any later day) is left out of every rate.
+ const ptToday=d=>d.drivers?.today||new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+ function countable(d){
+  const today=ptToday(d),i=d.daily.findIndex(r=>r.date===today);if(i<0)return d;
+  const day={...d.daily[i]},byScope=d.byScope.map(row=>({...row})),n=v=>Number(v)||0;
+  for(const row of byScope){const t=row.days?.[i]||[];[['Arrivals',0],['Departures',4]].forEach(([leg,o])=>{const [e=0,c=0,sp=0,dr=0]=t.slice(o,o+4);if(!e||c>=e)return;
+   row.expectedFlights=Math.max(0,n(row.expectedFlights)-e);row.coveredFlights=Math.max(0,n(row.coveredFlights)-c);row.spotterPartialFlights=Math.max(0,n(row.spotterPartialFlights)-sp);row.driverPartialFlights=Math.max(0,n(row.driverPartialFlights)-dr);
+   for(const [key,v] of [['expected'+leg,e],['expectedFlights',e],['covered'+leg,c],['coveredFlights',c],['spotter'+leg,c+sp],['driver'+leg,c+dr]])day[key]=Math.max(0,n(day[key])-v);});}
+  return {...d,daily:d.daily.map((r,j)=>j===i?day:r),byScope};
+ }
+ // Account flight editor (PBB dashboard / QA): add, edit and delete one leg (Arrival = inbound, Departure = outbound) of this
+ // station/account's Flight Configuration. Saves through /has-pbb-api/dashboard/config, the same rules as the Config page.
+ async function editFlights(station,account,type){
+  const leg=type==='arrival'?'inbound':'outbound',other=leg==='inbound'?'outbound':'inbound',label=type==='arrival'?'Arrival':'Departure',scope='station='+encodeURIComponent(station)+'&account='+encodeURIComponent(account);
+  let data;try{data=await apiJson('/has-pbb-api/dashboard/config?'+scope);}catch(e){$('has-status').textContent=e.message;return;}
+  const DAYS=['M','T','W','TH','F','SA','SU'],pairs=data.pairs.filter(p=>p.station===station&&p.account===account);
+  const rows=pairs.filter(p=>p[leg]?.flightNo).map(p=>({id:p.id,flightNo:p[leg].flightNo,time:p[leg].time||'',aircraftType:p[leg].aircraftType||'',days:[...(p[leg].days||[])],orig:p[leg]}));
+  const dialog=document.createElement('dialog');dialog.className='pbb-flight-dialog';document.body.append(dialog);
+  const row=(r,i)=>`<div class="pbb-flight-row" data-i="${i}"><input aria-label="Flight number" placeholder="${esc(account)}123" value="${esc(r.flightNo)}" data-k="flightNo"><input type="time" aria-label="Time" value="${esc(r.time)}" data-k="time"><input aria-label="Aircraft type" placeholder="B777-300ER" value="${esc(r.aircraftType)}" data-k="aircraftType" list="pbb-aircraft-types"><span class="pbb-flight-days">${DAYS.map((x,k)=>`<button type="button" data-day="${k+1}" class="${r.days.includes(k+1)?'is-on':''}" aria-pressed="${r.days.includes(k+1)}">${x}</button>`).join('')}</span><button type="button" class="pbb-flight-delete" data-delete="${i}" aria-label="Delete ${esc(r.flightNo||'flight')}">Delete</button></div>`;
+  const draw=()=>{dialog.innerHTML=`<form><h2>${esc(station+' / '+account)} · ${label} flights</h2><p class="pbb-flight-hint">Time is local ${label==='Arrival'?'STA':'STD'}. Changes update Flight Schedule and PBB coverage.</p><div class="pbb-flight-head"><span>Flight</span><span>Time</span><span>Aircraft type</span><span>Days</span><span></span></div>${rows.map(row).join('')||`<p class="pbb-flight-hint">No ${label.toLowerCase()} flights.</p>`}<datalist id="pbb-aircraft-types">${(data.aircraftTypes||[]).flatMap(g=>typeof g==='string'?[g]:g.types||[]).map(t=>`<option value="${esc(t)}">`).join('')}</datalist><button type="button" class="pbb-flight-add">+ Add ${label.toLowerCase()} flight</button><p class="pbb-flight-error" role="alert"></p><div class="pbb-flight-actions"><button type="button" class="pbb-flight-cancel">Cancel</button><button type="submit">Save</button></div></form>`;};
+  const sync=()=>dialog.querySelectorAll('.pbb-flight-row').forEach(el=>{const r=rows[el.dataset.i];el.querySelectorAll('input').forEach(input=>r[input.dataset.k]=input.value.trim());});
+  dialog.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+   if(t.dataset.day){const r=rows[t.closest('.pbb-flight-row').dataset.i],n=Number(t.dataset.day);r.days=r.days.includes(n)?r.days.filter(x=>x!==n):[...r.days,n];t.classList.toggle('is-on',r.days.includes(n));t.setAttribute('aria-pressed',r.days.includes(n));}
+   else if(t.dataset.delete!==undefined){sync();rows.splice(Number(t.dataset.delete),1);draw();}
+   else if(t.classList.contains('pbb-flight-add')){sync();rows.push({id:null,flightNo:'',time:'',aircraftType:'',days:[1,2,3,4,5,6,7]});draw();[...dialog.querySelectorAll('.pbb-flight-row input')].at(-3)?.focus();}
+   else if(t.classList.contains('pbb-flight-cancel'))dialog.close();});
+  dialog.addEventListener('submit',async e=>{e.preventDefault();sync();const error=dialog.querySelector('.pbb-flight-error');
+   for(const r of rows){r.flightNo=r.flightNo.replace(/\s+/g,'').toUpperCase();if(!r.flightNo||!r.time||!r.days.length){error.textContent='Each flight needs a flight number, a time and at least one day.';return;}}
+   // Rebuild this account's pairs: the other leg of every pair is kept as saved; a pair left with no flights is removed.
+   const empty={flightNo:'',days:[]},kept=new Map(rows.filter(r=>r.id).map(r=>[r.id,r])),days=r=>[...r.days].sort((a,b)=>a-b);
+   const legOf=r=>r.orig&&r.orig.time===r.time?{flightNo:r.flightNo,days:days(r),aircraftType:r.aircraftType,standardTime:r.orig.standardTime,daylightTime:r.orig.daylightTime}:{flightNo:r.flightNo,days:days(r),aircraftType:r.aircraftType,time:r.time};
+   const saved=x=>x?.flightNo?{flightNo:x.flightNo,days:x.days,aircraftType:x.aircraftType||'',standardTime:x.standardTime,daylightTime:x.daylightTime}:empty;
+   const next=pairs.map(p=>{const r=kept.get(p.id);return {id:p.id,station,account,[leg]:p[leg]?.flightNo&&r?legOf(r):empty,[other]:saved(p[other])};}).filter(p=>p.inbound.flightNo||p.outbound.flightNo);
+   for(const r of rows.filter(r=>!r.id))next.push({station,account,[leg]:legOf(r),[other]:empty});
+   const save=dialog.querySelector('[type=submit]');save.disabled=true;error.textContent='';
+   try{await apiJson('/has-pbb-api/dashboard/config?'+scope,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:data.revision,pairs:next})});dialog.close();try{localStorage.setItem('has-pbb-schedule-revision',String(Date.now()));}catch{}await load();$('has-status').textContent=label+' flights saved.';}
+   catch(err){error.textContent=err.message;save.disabled=false;}});
+  dialog.addEventListener('close',()=>dialog.remove());
+  draw();dialog.showModal();
+ }
  function qaOverview(d){
   const station=d.station!=='ALL',account=d.account!=='ALL';
   const title=account?d.station+' / '+d.account:station?d.station+' accounts':'Company PBB coverage by station';
@@ -52,14 +92,14 @@
   }
   const cards=[...groups].sort(([a],[b])=>Number(b==='LAX')-Number(a==='LAX')||a.localeCompare(b)).map(([key,row])=>{
    const rate=row.expectedFlights?Math.min(100,Math.round(row.coveredFlights/row.expectedFlights*100)):null;
-   // After the blue completed arc: orange = Spotter part only, purple = Driver part only (scheduled flights, checklist not complete).
+   // After the blue completed arc: orange = Spotter part only (scheduled flights, checklist not complete). Driver-only cannot happen, so it is not shown.
    const share=n=>row.expectedFlights&&n?Math.max(1,Math.round(n/row.expectedFlights*100)):0,base=rate||0;
-   const spotter=Math.min(100-base,share(row.spotterPartialFlights)),driver=Math.min(100-base-spotter,share(row.driverPartialFlights));
+   const spotter=Math.min(100-base,share(row.spotterPartialFlights));
    const flights=n=>n+' flight'+(n===1?'':'s');
-   const label=rate===null?'No scheduled flights':rate+'% covered'+(row.spotterPartialFlights?' · '+flights(row.spotterPartialFlights)+' Spotter only':'')+(row.driverPartialFlights?' · '+flights(row.driverPartialFlights)+' Driver only':'');
+   const label=rate===null?'No scheduled flights':rate+'% covered'+(row.spotterPartialFlights?' · '+flights(row.spotterPartialFlights)+' Spotter only':'');
    const arc=(color,end)=>'<circle cx="80" cy="80" r="58" fill="none" stroke="'+color+'" stroke-width="13" stroke-linecap="round" pathLength="100" data-charge-arc="'+end+'" stroke-dasharray="'+end+' 100" transform="rotate(-90 80 80)"/>';
-   const partialKind=row.coveredFlights?'':row.spotterPartialFlights?'spotter':row.driverPartialFlights?'driver':'';
-   return '<button type="button" class="has-qa-scope" data-qa-scope="'+esc(key)+'" data-covered="'+Boolean(row.coveredFlights)+'" data-partial="'+partialKind+'" title="'+esc(key+' · '+label)+'"><strong>'+esc(key)+'</strong><svg class="has-progress-ring" data-charge-percent="'+(rate===null?'':rate)+'" data-charge-key="'+esc(title+'/'+key)+'" viewBox="0 0 160 160" role="img" aria-label="'+esc(label)+'"><circle cx="80" cy="80" r="58" fill="none" stroke="#dbe8f5" stroke-width="13"/>'+(driver?arc('#6a4ce2',base+spotter+driver):'')+(spotter?arc('#f47230',base+spotter):'')+(rate?'<circle cx="80" cy="80" r="58" fill="none" stroke="#258be8" stroke-width="13" stroke-linecap="round" pathLength="100" stroke-dasharray="'+rate+' 100" transform="rotate(-90 80 80)"/>':'')+'<text x="80" y="89" text-anchor="middle" font-size="30" font-weight="700" fill="#205f9e">'+(rate===null?'—':rate+'%')+'</text></svg></button>';
+   const partialKind=row.coveredFlights?'':row.spotterPartialFlights?'spotter':'';
+   return '<button type="button" class="has-qa-scope" data-qa-scope="'+esc(key)+'" data-covered="'+Boolean(row.coveredFlights)+'" data-partial="'+partialKind+'" title="'+esc(key+' · '+label)+'"><strong>'+esc(key)+'</strong><svg class="has-progress-ring" data-charge-percent="'+(rate===null?'':rate)+'" data-charge-key="'+esc(title+'/'+key)+'" viewBox="0 0 160 160" role="img" aria-label="'+esc(label)+'"><circle cx="80" cy="80" r="58" fill="none" stroke="#dbe8f5" stroke-width="13"/>'+(spotter?arc('#f47230',base+spotter):'')+(rate?'<circle cx="80" cy="80" r="58" fill="none" stroke="#258be8" stroke-width="13" stroke-linecap="round" pathLength="100" stroke-dasharray="'+rate+' 100" transform="rotate(-90 80 80)"/>':'')+'<text x="80" y="89" text-anchor="middle" font-size="30" font-weight="700" fill="#205f9e">'+(rate===null?'—':rate+'%')+'</text></svg></button>';
   }).join('');
   const stationOptions=[...$('dashboard-station').options].map(({value})=>
    `<option value="${esc(value)}" ${d.station===value?'selected':''}>${value==='ALL'?'All stations':esc(value)}</option>`).join('');
@@ -67,7 +107,7 @@
   const canUp=key=>$('dashboard-'+key).options[0]?.value==='ALL';
   scopeNav.innerHTML=(account&&canUp('account')?`<button type="button" data-qa-back>← All accounts in ${esc(d.station)}</button>`:'')+(station&&canUp('station')?`<label class="coverage-station-picker">Station <select data-qa-station>${stationOptions}</select></label>`:'');
   scopeNav.hidden=!scopeNav.innerHTML;
-  const legend=account?'':'<div class="coverage-legend"><span><i class="is-done"></i>Completed</span><span><i class="is-partial"></i>Spotter only</span><span><i class="is-driver"></i>Driver only</span></div>';
+  const legend=account?'':'<div class="coverage-legend"><span><i class="is-done"></i>Completed</span><span><i class="is-partial"></i>Spotter only</span></div>';
   const filters=account?'':'<div class="coverage-filters" aria-label="Coverage filter"><button type="button" data-coverage-filter="all">All</button><button type="button" data-coverage-filter="covered">With coverage</button><button type="button" data-coverage-filter="uncovered">No coverage</button></div>';
   // Account view: this panel holds Checklist details (moved in by load()); the driver list goes to the bottom panel.
   return account?'<section class="has-panel has-qa-overview has-checklist-details"><h2>Checklist details</h2></section>':`<section class="has-panel has-qa-overview"><h2>${esc(title)}</h2><div class="coverage-toolbar">${filters}</div>${legend}<div class="has-chart-grid has-qa-grid">${cards||'<p>No PBB scopes available.</p>'}</div></section>`;
@@ -76,7 +116,9 @@
  // Account view: employees of this account with a PBB license that has not expired (Pacific time), soonest expiry first.
  function driverList(d){
   const info=d.drivers;if(!info||!info.list)return '';
-  const lic=l=>{const left=daysLeft(l.expiry,info.today);return '<span class="coverage-license'+(left<=30?' is-soon':'')+'">'+(l.terminal?'<b>'+esc(l.terminal)+'</b> ':'')+esc(l.expiry)+' <small>('+(left===0?'expires today':left+' day'+(left===1?'':'s')+' left')+')</small></span>';};
+  // Expire Soon: same rule as the PBB config page — expiry within 3 months of today (pbbQualificationStatus 'warning').
+  const soonCutoff=(()=>{const [y,m,dd]=info.today.split('-').map(Number),last=new Date(Date.UTC(y,m+2,0)).getUTCDate();return new Date(Date.UTC(y,m+2,Math.min(dd,last))).toISOString().slice(0,10);})();
+  const lic=l=>{const left=daysLeft(l.expiry,info.today),soon=l.expiry>=info.today&&l.expiry<soonCutoff;return '<span class="coverage-license'+(soon?' is-soon':'')+'">'+(l.terminal?'<b>'+esc(l.terminal)+'</b> ':'')+esc(l.expiry)+' <small>('+(left===0?'expires today':left+' day'+(left===1?'':'s')+' left')+')</small>'+(soon?'<span class="pbb-expire-soon-badge"><span aria-hidden="true">!</span>Expire Soon</span>':'')+'</span>';};
   return '<section class="has-panel coverage-driver-list" aria-label="Valid PBB drivers"><h2>Valid PBB drivers</h2>'+(info.list.length?'<div class="has-table-wrap"><table><thead><tr><th>#</th><th>Employee</th><th>Title</th><th>Account</th><th>Valid PBB license · Expiry</th><th aria-label="Actions"></th></tr></thead><tbody>'+info.list.map((p,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(p.name||'—')+'</td><td>'+esc(p.position||'—')+'</td><td>'+esc(p.station+' / '+p.account)+'</td><td>'+p.licenses.map(lic).join('')+'</td><td><button type="button" data-edit-pbb="'+esc(p.id)+'" aria-label="Edit PBB ID for '+esc(p.name)+'">Edit</button></td></tr>').join('')+'</tbody></table></div>':'<p class="has-empty-checklists">No employees in this account have a valid PBB license.</p>')+'</section>';
  }
  function submittedTime(value){const date=new Date(value);if(Number.isNaN(date.getTime()))return esc(value);const part=options=>Object.fromEntries(new Intl.DateTimeFormat('en-US',options).formatToParts(date).map(item=>[item.type,item.value])),d=part({year:'numeric',month:'2-digit',day:'2-digit'}),t=part({hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'short'});/* Shown in the viewer's local time; the UTC value stays in the tooltip. */return '<time class="has-submitted-time" datetime="'+esc(value)+'" title="'+esc(date.toISOString())+'"><span>'+d.year+'-'+d.month+'-'+d.day+'</span><span>'+t.hour+':'+t.minute+':'+t.second+' '+esc(t.timeZoneName||'')+'</span></time>';}
@@ -92,20 +134,75 @@
   return `<section class="has-panel coverage-leaders is-${role}"><h2>${label}</h2>${rows?`<ol>${rows}</ol>`:`<p class="has-empty-checklists">No ${label} signatures in this date range.</p>`}</section>`;
  }
  const legName={Arrivals:'Arrival',Departures:'Departure'};
- // One card per leg: completion % and done / expected, Spotter / Driver part progress, outstanding count and a completion ring.
- // Bars, ring and numbers use dashboard-charge.js, so they animate in like the other cards.
+ // One card per leg: Account × Date matrix for the whole month of the start date (rows = accounts, grouped by station when all stations are shown).
+ // Cell: blue square = every scheduled flight that day completed, orange square = some flights have only the Spotter part, dash = not covered.
+ // Days outside the selected dates or after today show no mark and are not counted. Headline = completed account-days / scheduled account-days.
  function legChart(d,leg){
-  const num=v=>Number(v)||0,noun=leg.toLowerCase(),key=`${leg}-${esc(d.station)}-${esc(d.account)}`,sum=f=>d.daily.reduce((n,r)=>n+f(r),0);
-  const expected=sum(r=>num(r['expected'+leg])),cap=v=>Math.min(expected,v),done=cap(sum(r=>Math.min(num(r['expected'+leg]),num(r['covered'+leg]))));
-  const share=v=>expected?Math.round(v/expected*1000)/10:0,pct=v=>expected?share(v).toFixed(1)+'%':'—';
-  const charge=(v,k)=>expected?`data-charge-number="${share(v)}" data-charge-digits="1" data-charge-suffix="%" data-charge-key="${k}-${key}"`:'';
-  const part=(role,label)=>{const v=cap(sum(r=>num(r[role+leg])));return `<li class="is-${role}" title="${label}: ${v} of ${expected} (${pct(v)})"><span class="leg-part-name">${label}</span><span class="leg-part-bar"><b style="width:${share(v)}%" data-charge-width="${share(v)}" data-charge-key="leg-${role}-bar-${key}"><u></u></b></span><span class="leg-part-count">${v}/${expected}</span></li>`;};
-  const clip='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4.5" width="14" height="16.5" rx="2.5"/><path d="M9 4.5V3.6c0-.6.4-1.1 1-1.1h4c.6 0 1 .5 1 1.1v.9"/><path d="M9 13l2.2 2.2L15.5 11"/></svg>';
-  return `<section class="has-chart-card leg-card leg-card--${noun}"><header class="leg-card-head"><span class="leg-card-icon" aria-hidden="true"></span><div class="leg-card-title"><h2 class="leg-card-label">${legName[leg]}</h2><p class="leg-card-sub">Flight checklists</p></div><p class="leg-card-count"><em>${expected} flight${expected===1?'':'s'}</em></p></header><div class="leg-summary"><div class="leg-summary-completion"><svg class="leg-ring" viewBox="0 0 40 40" data-charge-percent="${expected?share(done):''}" data-charge-key="leg-ring-${key}" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="none" stroke="#e3e9f1" stroke-width="5"/><circle cx="20" cy="20" r="15" fill="none" stroke="#2f7de1" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="${share(done)} 100" transform="rotate(-90 20 20)"/></svg><p class="leg-summary-rate"><strong ${charge(done,'leg-pct')}>${pct(done)}</strong><span>Completion</span></p></div><p class="leg-summary-done"><strong><b data-charge-number="${done}" data-charge-key="leg-done-${key}">${done}</b> / ${expected}</strong><span>${expected-done} outstanding</span></p></div><ul class="leg-parts">${part('spotter','Spotter')}${part('driver','Driver')}</ul><footer class="leg-card-foot"><div class="leg-out">${clip}<span>Outstanding checklists</span><strong data-charge-number="${expected-done}" data-charge-key="leg-out-${key}">${expected-done}</strong></div></footer></section>`;
+  // Company view: one stacked bar per station. Station view (one station, all accounts): matrix. Account view: the month calendar.
+  if(d.station==='ALL')return legBars(d,leg);
+  if(d.account!=='ALL')return legCalendar(d,leg);
+  const noun=leg.toLowerCase(),key=`${leg}-${esc(d.station)}-${esc(d.account)}`,offset=leg==='Arrivals'?0:4,flights=n=>n+' flight'+(n===1?'':'s');
+  const today=d.drivers?.today||new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10),index=new Map(d.daily.map((r,i)=>[r.date,i]));
+  const [year,month]=d.start.split('-').map(Number),dates=Array.from({length:new Date(Date.UTC(year,month,0)).getUTCDate()},(_,i)=>d.start.slice(0,8)+String(i+1).padStart(2,'0'));
+  const allStations=d.station==='ALL';let scheduled=0,done=0;
+  const rows=[...d.byScope].sort((a,b)=>Number(b.station==='LAX')-Number(a.station==='LAX')||a.station.localeCompare(b.station)||a.account.localeCompare(b.account)).map(row=>{
+   let expected=0,covered=0;
+   const cells=dates.map(date=>{const i=index.get(date);if(i===undefined||date>today)return '<td class="is-none"><i></i></td>';
+    const [e=0,c=0,sp=0]=(row.days?.[i]||[]).slice(offset,offset+3);
+    // Today counts only once completed; until then it shows as in progress and is not counted.
+    const status=!e?'none':c>=e?'done':date===today?'today':sp?'spotter':'missing';if(e&&status!=='today'){scheduled++;if(status==='done')done++;expected+=e;covered+=Math.min(e,c);}
+    const label=!e?'No scheduled flights':(status==='today'?'Today, in progress · ':'')+c+' / '+flights(e)+' completed'+(sp?' · '+flights(sp)+' Spotter only':'');
+    return `<td class="is-${status}" title="${esc(row.station+' / '+row.account+' · '+date+' · '+label)}"><i aria-label="${esc(label)}"></i></td>`;}).join('');
+   return {row,expected,html:`<th scope="row"><button type="button" data-qa-scope="${esc(row.account)}" data-qa-station-scope="${esc(row.station)}" title="${esc(row.station+' / '+row.account)}">${esc(row.account)}</button></th>${cells}<td class="pbb-matrix-rate">${expected?(p=>`<span class="${p<50?'is-low':p<80?'is-mid':'is-high'}">${p}%</span>`)(Math.round(covered/expected*100)):'—'}</td>`};});
+  let last='';
+  const body=rows.filter(r=>r.expected||!allStations).map(r=>{const head=allStations&&r.row.station!==last?`<tr class="pbb-matrix-station"><th scope="rowgroup" colspan="${dates.length+2}">${esc(r.row.station)}</th></tr>`:'';last=r.row.station;return head+`<tr>${r.html}</tr>`;}).join('');
+  const rate=scheduled?Math.round(done/scheduled*1000)/10:null,fmt=v=>v===null?'—':v.toFixed(1)+'%';
+  const charge=(v,k)=>v===null?'':`data-charge-number="${v}" data-charge-digits="1" data-charge-suffix="%" data-charge-key="${k}-${key}"`;
+  const head=dates.map(date=>{const day=new Date(date+'T12:00:00Z'),dim=!index.has(date)||date>today;return `<th scope="col" class="${[5].includes(day.getUTCDay())?'is-week-start ':''}${dim?'is-dim':''}"><small>${'SMTWTFS'[day.getUTCDay()]}</small>${day.getUTCDate()}</th>`;}).join('');
+  return `<section class="has-chart-card leg-card pbb-cal-card pbb-matrix-card leg-card--${noun}"><header class="pbb-cal-head"><span class="leg-card-icon" aria-hidden="true"></span><div class="pbb-cal-title"><h2>${legName[leg]}</h2><p>Monthly PBB coverage</p></div><div class="pbb-cal-rate"><strong ${charge(rate,'cal-rate')}>${fmt(rate)}</strong><span>${done} / ${scheduled} account-days</span></div><div class="pbb-cal-incomplete"><span>Incomplete rate</span><strong ${charge(rate===null?null:Math.round((100-rate)*10)/10,'cal-incomplete')}>${fmt(rate===null?null:100-rate)}</strong></div></header>${body?`<div class="pbb-matrix-wrap"><table class="pbb-matrix"><thead><tr><th scope="col">Account</th>${head}<th scope="col">Rate</th></tr></thead><tbody>${body}</tbody></table></div>`:'<p class="has-empty-checklists">No scheduled flights.</p>'}<div class="pbb-cal-legend"><span><i class="is-done"></i>Completed</span><span><i class="is-spotter"></i>Spotter only</span><span><i class="is-missing"></i>Not covered</span></div></section>`;
  }
- function charts(d,plotWidth=550){
-  const sum=key=>d.daily.reduce((n,r)=>n+r[key],0),expected=sum('expectedFlights'),covered=sum('coveredFlights'),percent=expected?Math.min(100,Math.round(covered/expected*100)):0;
-  return `<div class="has-chart-grid">${legChart(d,'Arrivals',plotWidth)}${legChart(d,'Departures',plotWidth)}<section class="has-chart-card"><h2>PBB coverage</h2><svg class="has-progress-ring" data-charge-percent="${expected?percent:''}" data-charge-key="coverage-${esc(d.station)}-${esc(d.account)}" viewBox="0 0 160 160" role="img" aria-label="${covered} of ${expected} expected flights submitted"><circle cx="80" cy="80" r="58" fill="none" stroke="#dbe8f5" stroke-width="13"/><circle cx="80" cy="80" r="58" fill="none" stroke="#258be8" stroke-width="13" stroke-linecap="round" pathLength="100" stroke-dasharray="${percent} 100" transform="rotate(-90 80 80)"/><text x="80" y="83" text-anchor="middle" font-size="30" font-weight="700" fill="#205f9e">${!expected?'—':percent+'%'}</text><text x="80" y="105" text-anchor="middle" font-size="10" fill="#7c91a5">flights covered</text></svg><p>${covered} / ${expected} expected flights covered</p><div class="has-chart-summary"><span><strong>${expected}</strong> flights expected</span><span><strong>${covered}</strong> flights covered</span></div></section></div>`;
+ // Company view: per station, a stacked bar of the leg's scheduled flights: blue = completed, orange = Spotter part only.
+ function legBars(d,leg){
+  const offset=leg==='Arrivals'?0:4,noun=leg.toLowerCase(),key=`${leg}-${esc(d.station)}-${esc(d.account)}`,stations=new Map();
+  const today=ptToday(d);for(const row of d.byScope){const t=stations.get(row.station)||[0,0,0,0];(row.days||[]).forEach((day,j)=>{const date=d.daily[j]?.date||'',e=day[offset]||0,c=day[offset+1]||0;if(date>today||date===today&&c<e)return;for(let k=0;k<4;k++)t[k]+=day[offset+k]||0;});stations.set(row.station,t);}
+  let all=[0,0];
+  const rows=[...stations].sort(([a],[b])=>Number(b==='LAX')-Number(a==='LAX')||a.localeCompare(b)).map(([station,[e,c,sp,dr]])=>{all[0]+=e;all[1]+=c;
+   const pct=n=>e?Math.min(100,n/e*100):0,done=pct(c),spot=Math.min(100-done,pct(sp)),rate=e?Math.round(done)+'%':'—';
+   const label=`${station} · ${c} / ${e} flights completed · ${sp} Spotter only`;
+   return `<li><button type="button" data-qa-scope="${esc(station)}" title="${esc(label)}"><span class="leg-bar-name">${esc(station)}</span><span class="leg-bar-rate" ${e?`data-charge-number="${Math.round(done)}" data-charge-suffix="%" data-charge-key="bar-${key}-${esc(station)}"`:''}>${rate}</span><span class="leg-bar-track" role="img" aria-label="${esc(label)}"><b class="is-done" style="width:${done}%"></b><b class="is-spotter" style="width:${spot}%"></b></span></button></li>`;}).join('');
+  const rate=all[0]?Math.round(all[1]/all[0]*1000)/10:null;
+  return `<section class="has-chart-card leg-card pbb-cal-card leg-card--${noun}"><header class="pbb-cal-head"><span class="leg-card-icon" aria-hidden="true"></span><div class="pbb-cal-title"><h2>${legName[leg]}</h2><p>PBB coverage by station</p></div><div class="pbb-cal-rate"><strong ${rate===null?'':`data-charge-number="${rate}" data-charge-digits="1" data-charge-suffix="%" data-charge-key="bar-rate-${key}"`}>${rate===null?'—':rate.toFixed(1)+'%'}</strong><span>${all[1]} / ${all[0]} flights</span></div></header>${rows?`<ul class="leg-bars">${rows}</ul>`:'<p class="has-empty-checklists">No scheduled flights.</p>'}<div class="coverage-legend leg-bars-legend"><span><i class="is-done"></i>Completed</span><span><i class="is-partial"></i>Spotter only</span></div></section>`;
+ }
+ function legCalendar(d,leg){
+  const num=v=>Number(v)||0,noun=leg.toLowerCase(),key=`${leg}-${esc(d.station)}-${esc(d.account)}`,flights=n=>n+' flight'+(n===1?'':'s');
+  // Always the whole month of the start date. Days outside the selected range or after today show the date only and are not counted.
+  const today=d.drivers?.today||new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10),byDate=new Map(d.daily.map(r=>[r.date,r]));
+  const [year,month]=d.start.split('-').map(Number),monthDays=new Date(Date.UTC(year,month,0)).getUTCDate();
+  const days=Array.from({length:monthDays},(_,i)=>{const date=d.start.slice(0,8)+String(i+1).padStart(2,'0'),r=byDate.get(date);
+   if(!r||date>today)return {date,status:'none',label:!r?'Outside the selected dates':'Upcoming'};
+   const expected=num(r['expected'+leg]),covered=Math.min(expected,num(r['covered'+leg])),spotterOnly=Math.max(0,Math.min(expected,num(r['spotter'+leg]))-covered);
+   // Today counts only once completed; until then it shows as in progress and is not counted.
+   const status=!expected?'none':covered>=expected?'done':date===today?'today':spotterOnly?'spotter':'missing';
+   const label=!expected?'No scheduled flights':(status==='today'?'Today, in progress · ':'')+covered+' / '+flights(expected)+' completed'+(spotterOnly?' · '+flights(spotterOnly)+' Spotter only':'');
+   return {date:r.date,status,label};});
+  const scheduled=days.filter(day=>day.status!=='none'&&day.status!=='today').length,done=days.filter(day=>day.status==='done').length;
+  const rate=scheduled?Math.round(done/scheduled*1000)/10:null,fmt=v=>v===null?'—':v.toFixed(1)+'%';
+  const charge=(v,k)=>v===null?'':`data-charge-number="${v}" data-charge-digits="1" data-charge-suffix="%" data-charge-key="${k}-${key}"`;
+  const lead=days.length?(new Date(days[0].date+'T12:00:00Z').getUTCDay()+2)%7:0,cells=[...Array(lead).fill('<span class="pbb-cal-day is-blank" aria-hidden="true"></span>')];
+  for(const day of days)cells.push(`<span class="pbb-cal-day is-${day.status}" title="${esc(day.date+' · '+day.label)}"><b>${Number(day.date.slice(8))}</b><i aria-label="${esc(day.label)}"></i></span>`);
+  while(cells.length%7)cells.push('<span class="pbb-cal-day is-blank" aria-hidden="true"></span>');
+  const weekdays=['Fri','Sat','Sun','Mon','Tue','Wed','Thu'].map(w=>`<span>${w}</span>`).join('');
+  return `<section class="has-chart-card leg-card pbb-cal-card leg-card--${noun}"><header class="pbb-cal-head"><span class="leg-card-icon" aria-hidden="true"></span><div class="pbb-cal-title"><h2>${legName[leg]}</h2><p>Monthly PBB coverage</p></div><div class="pbb-cal-rate"><strong ${charge(rate,'cal-rate')}>${fmt(rate)}</strong><span>${done} / ${scheduled} days</span></div><div class="pbb-cal-incomplete"><span>Incomplete rate</span><strong ${charge(rate===null?null:Math.round((100-rate)*10)/10,'cal-incomplete')}>${fmt(rate===null?null:100-rate)}</strong></div></header><div class="pbb-cal" role="grid" aria-label="${legName[leg]} daily PBB coverage"><div class="pbb-cal-week">${weekdays}</div><div class="pbb-cal-grid">${cells.join('')}</div></div><div class="pbb-cal-legend"><span><i class="is-done"></i>Completed</span><span><i class="is-spotter"></i>Spotter only</span><span><i class="is-missing"></i>Not covered</span></div></section>`;
+ }
+ function charts(d,plotWidth=550,k=countable(d)){
+  // Total Completion: scheduled flights (both legs) through today, split Completed / Spotter only / Not done.
+  const today=d.drivers?.today||new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);let e=0,c=0,sp=0;
+  for(const r of k.daily){if(r.date>today)continue;for(const l of ['Arrivals','Departures']){const x=Number(r['expected'+l])||0,done=Math.min(x,Number(r['covered'+l])||0);e+=x;c+=done;sp+=Math.max(0,Math.min(x,Number(r['spotter'+l])||0)-done);}}
+  const miss=Math.max(0,e-c-sp),pct=n=>e?Math.round(n/e*1000)/10:0,percent=Math.round(pct(c)),spArc=pct(sp);
+  // Shown period: up to yesterday (or the range end when that is earlier); today joins only once completed.
+  const yesterday=new Date(Date.parse(today+'T12:00:00Z')-864e5).toISOString().slice(0,10),last=d.end<today?d.end:yesterday,md=v=>new Date(v+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}),period=last<d.start?'no full day yet':d.start===last?md(last):md(d.start)+' – '+md(last);
+  const part=(n,label,cls)=>`<li class="${cls}"><i></i><span>${label}</span><p><strong>${e?pct(n).toFixed(1)+'%':'—'}</strong><small>${n} flt</small></p></li>`;
+  return `<div class="has-chart-grid">${legChart(d,'Arrivals',plotWidth)}${legChart(d,'Departures',plotWidth)}<section class="has-chart-card total-completion"><h2>Total Completion</h2><div class="completion-body"><svg class="has-progress-ring" data-charge-percent="${e?percent:''}" data-charge-key="coverage-${esc(d.station)}-${esc(d.account)}" viewBox="0 0 160 160" role="img" aria-label="${c} completed, ${sp} Spotter only, ${miss} not done of ${e} flights"><circle cx="80" cy="80" r="58" fill="none" stroke="#dbe8f5" stroke-width="13"/><circle cx="80" cy="80" r="58" fill="none" stroke="#f47230" stroke-width="13" pathLength="100" data-charge-arc="${spArc}" stroke-dasharray="${spArc} 100" transform="rotate(${-90+pct(c)*3.6} 80 80)"/><circle cx="80" cy="80" r="58" fill="none" stroke="#258be8" stroke-width="13" stroke-linecap="round" pathLength="100" stroke-dasharray="${percent} 100" transform="rotate(-90 80 80)"/><text x="80" y="83" text-anchor="middle" font-size="30" font-weight="700" fill="#205f9e">${!e?'—':percent+'%'}</text><text x="80" y="105" text-anchor="middle" font-size="10" fill="#7c91a5">completed</text></svg><ul class="completion-legend">${part(c,'Completed','is-done')}${part(sp,'Spotter only','is-spotter')}${part(miss,'Not done','is-missing')}</ul></div><p class="completion-range">${c} / ${e} flights completed · <b>${period}</b>${d.end>=today?'<small>Today is not counted until its flights are completed</small>':''}</p></section></div>`;
  }
  function fitChart(d){
   chartObserver?.disconnect();const plots=[...$('dashboard-results').querySelectorAll('.has-chart-scroll[data-leg]')],widths=new Map();
@@ -119,8 +216,8 @@
   if(qa)$('qa-account-settings').hidden=!d.canManageAccounts;
   if(initial||qaLayout||d.opsTeam){let reset=false;for(const key of ['station','account']){const select=$('dashboard-'+key),previous=initial?d[key]:select.value;select.innerHTML=(qa||d.opsTeam&&key==='account'||qaLayout&&new Set(d.scopes.map(s=>s[key])).size>1?`<option value="ALL">All ${key==='station'?'stations':'accounts'}</option>`:'')+[...new Set(d.scopes.map(s=>s[key]))].sort().map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');if([...select.options].some(option=>option.value===previous))select.value=previous;else if(qaLayout&&select.options[0]?.value==='ALL'){select.value='ALL';reset=true;}}if(initial){$('dashboard-start').value=d.start;$('dashboard-end').value=d.end;}else if(reset){await load();return;}}
   $('dashboard-month').value=d.start.slice(0,7);$('dashboard-month-label').textContent=d.start+' – '+d.end;
-  const total=key=>d.daily.reduce((sum,r)=>sum+r[key],0),title=d.opsTeam?'LAX/OPS employee participation'+(d.account==='ALL'?' - All accounts':' - '+d.account):d.station==='ALL'&&d.account==='ALL'?'Overall statistics':`${d.station==='ALL'?'All stations':d.station} / ${d.account==='ALL'?'All accounts':d.account}`;
-  $('dashboard-results').innerHTML=`<section class="has-panel"><h2>${esc(title)}</h2><div class="has-totals"><div><strong>${total('expectedArrivals')}</strong>Expected arrivals</div><div><strong>${total('expectedDepartures')}</strong>Expected departures</div><div><strong>${total('submittedChecklists')}</strong>Checklists submitted<small>Arrivals ${total('checklistsArrivals')} · Departures ${total('checklistsDepartures')}</small></div></div><small>Expected movements include Arrival and Departure, plus Tow Off and Tow In when a tow checklist is started for that day. Each movement counts once after a bridge checklist has both signatures. Additional bridge checklists count separately. Coverage includes scheduled movements only.</small>${charts(d)}<h3>Daily submissions</h3><div class="has-table-wrap"><table><thead><tr><th>Date</th>${dailyHeadings}</tr></thead><tbody>${d.daily.map(r=>`<tr><td>${r.date}</td>${dailyCells(r)}</tr>`).join('')}</tbody></table></div></section><section class="has-panel"><h2>By station and account</h2><div class="has-table-wrap"><table><thead><tr><th>Station</th><th>Account</th><th>Arrivals / week</th><th>Departures / week</th>${headings}</tr></thead><tbody>${d.byScope.map(r=>`<tr><td>${esc(r.station)}</td><td>${esc(r.account)}</td><td>${r.weeklyArrivals}</td><td>${r.weeklyDepartures}</td>${cells(r)}</tr>`).join('')}</tbody></table></div></section><section class="has-panel"><h2>Checklist details</h2><div class="has-table-wrap"><table><thead><tr><th>Station / Account</th><th>Date</th><th>Flight / Gate</th><th>Operation</th><th>Bridge</th><th>Driver</th><th>Spotter</th><th>Submitted</th><th>PDF</th></tr></thead><tbody>${d.records.map(r=>`<tr><td>${esc(r.station)} / ${esc(r.account)}</td><td>${r.date}</td><td>${esc(r.flightNo)} / ${esc(r.gate)}</td><td>${({'tow-off':'Tow Off','tow-in':'Tow In',arrival:'Arrival',departure:'Departure'})[r.movement||r.type]||'Arrival'}</td><td>${r.bridge}</td><td>${esc(r.operators.driver||'—')}</td><td>${esc(r.operators.spotter||'—')}</td><td>${r.completedAt?submittedTime(r.completedAt):r.spotterSubmittedAt?'Spotter complete':'In progress'}</td><td>${(r.completedAt||r.spotterSubmittedAt)&&r.pdfAvailable!==false?`<button type="button" data-download-pdf="${esc(r.id)}">${r.completedAt?'Download':'Download Spotter'}</button>`:(r.completedAt||r.spotterSubmittedAt)?'Expired · 90 days':'—'}</td></tr>`).join('')}</tbody></table></div></section>`;
+  const k=countable(d),total=key=>k.daily.reduce((sum,r)=>sum+r[key],0),title=d.opsTeam?'LAX/OPS employee participation'+(d.account==='ALL'?' - All accounts':' - '+d.account):d.station==='ALL'&&d.account==='ALL'?'Overall statistics':`${d.station==='ALL'?'All stations':d.station} / ${d.account==='ALL'?'All accounts':d.account}`;
+  $('dashboard-results').innerHTML=`<section class="has-panel"><h2>${esc(title)}</h2><div class="has-totals"><div><strong>${total('expectedArrivals')}</strong>Arrival Flights</div><div><strong>${total('expectedDepartures')}</strong>Departure Flights</div></div><small>Expected movements include Arrival and Departure, plus Tow Off and Tow In when a tow checklist is started for that day. Each movement counts once after a bridge checklist has both signatures. Additional bridge checklists count separately. Coverage includes scheduled movements only.</small>${charts(d)}<h3>Daily submissions</h3><div class="has-table-wrap"><table><thead><tr><th>Date</th>${dailyHeadings}</tr></thead><tbody>${d.daily.map(r=>`<tr><td>${r.date}</td>${dailyCells(r)}</tr>`).join('')}</tbody></table></div></section><section class="has-panel"><h2>By station and account</h2><div class="has-table-wrap"><table><thead><tr><th>Station</th><th>Account</th><th>Arrivals / week</th><th>Departures / week</th>${headings}</tr></thead><tbody>${d.byScope.map(r=>`<tr><td>${esc(r.station)}</td><td>${esc(r.account)}</td><td>${r.weeklyArrivals}</td><td>${r.weeklyDepartures}</td>${cells(r)}</tr>`).join('')}</tbody></table></div></section><section class="has-panel"><h2>Checklist details</h2><div class="has-table-wrap"><table><thead><tr><th>Station / Account</th><th>Date</th><th>Flight / Gate</th><th>Operation</th><th>Bridge</th><th>Driver</th><th>Spotter</th><th>Submitted</th><th>PDF</th></tr></thead><tbody>${d.records.map(r=>`<tr><td>${esc(r.station)} / ${esc(r.account)}</td><td>${r.date}</td><td>${esc(r.flightNo)} / ${esc(r.gate)}</td><td>${({'tow-off':'Tow Off','tow-in':'Tow In',arrival:'Arrival',departure:'Departure'})[r.movement||r.type]||'Arrival'}</td><td>${r.bridge}</td><td>${esc(r.operators.driver||'—')}</td><td>${esc(r.operators.spotter||'—')}</td><td>${r.completedAt?submittedTime(r.completedAt):r.spotterSubmittedAt?'Spotter complete':'In progress'}</td><td>${(r.completedAt||r.spotterSubmittedAt)&&r.pdfAvailable!==false?`<button type="button" data-download-pdf="${esc(r.id)}">${r.completedAt?'Download':'Download Spotter'}</button>`:(r.completedAt||r.spotterSubmittedAt)?'Expired · 90 days':'—'}</td></tr>`).join('')}</tbody></table></div></section>`;
   const results=$('dashboard-results');
   const [overview,scopeTable,recordTable]=results.children;
   recordTable.classList.add('has-checklist-details');if(!d.records.length)recordTable.querySelector('.has-table-wrap').insertAdjacentHTML('beforebegin','<p class="has-empty-checklists">No checklists for this date range.</p>');const labels=['Station / Account','Date','Flight / Gate','Operation','Bridge','Driver','Spotter','Submitted','PDF'];for(const row of recordTable.querySelectorAll('tbody tr'))[...row.cells].forEach((cell,index)=>cell.dataset.label=labels[index]);
@@ -128,8 +225,30 @@
   const [arrivalChart,departureChart,gauge]=chart.children;
   const totals=overview.querySelector('.has-totals');
   const expected=total('expectedFlights'),covered=total('coveredFlights');
-  totals.insertAdjacentHTML('beforeend',`<div class="coverage-kpi"><strong ${expected?`data-charge-number="${Math.round(100*covered/expected)}" data-charge-suffix="%" data-charge-key="coverage-kpi-${esc(d.station)}-${esc(d.account)}"`:""}>${expected?Math.round(100*covered/expected)+'%':'—'}</strong>PBB coverage <small>${covered} / ${expected} scheduled</small></div>`);
-  if(d.drivers)totals.insertAdjacentHTML('beforeend',`<div class="coverage-drivers" title="PBB license not expired"><strong>${d.drivers.valid}</strong>Valid PBB drivers</div>`);
+  // KPI row: Expected arrivals / departures with that leg's PBB coverage, then Checklists submitted.
+  // Rings use the station-ring style: blue = completed, then orange = Spotter part only (scheduled, not complete).
+  const legSum=(legs,f)=>legs.reduce((n,leg)=>n+k.daily.reduce((m,r)=>{const x=Number(r['expected'+leg])||0,done=Math.min(x,Number(r['covered'+leg])||0);return m+f(x,done,r,leg);},0),0);
+  const ringCard=(card,legs,name)=>{
+   const e=legSum(legs,x=>x),c=legSum(legs,(x,done)=>done),sp=legSum(legs,(x,done,r,leg)=>Math.max(0,Math.min(x,Number(r['spotter'+leg])||0)-done)),p=e?Math.round(c/e*1000)/10:null,k=legs.join('-')+'-'+esc(d.station)+'-'+esc(d.account);
+   const rate=e?Math.min(100,Math.round(c/e*100)):0,spotter=Math.min(100-rate,e&&sp?Math.max(1,Math.round(sp/e*100)):0);
+   card.classList.add('coverage-leg-card');
+   card.insertAdjacentHTML('afterbegin',`<svg class="has-progress-ring coverage-leg-ring" data-charge-percent="${e?rate:''}" data-charge-key="kpi-ring-${k}" viewBox="0 0 160 160" role="img" aria-label="${esc(name+' '+(e?rate+'%':'—'))}"><circle cx="80" cy="80" r="58" fill="none" stroke="#dbe8f5" stroke-width="13"/>${spotter?`<circle cx="80" cy="80" r="58" fill="none" stroke="#f47230" stroke-width="13" stroke-linecap="round" pathLength="100" data-charge-arc="${rate+spotter}" stroke-dasharray="${rate+spotter} 100" transform="rotate(-90 80 80)"/>`:''}${rate?`<circle cx="80" cy="80" r="58" fill="none" stroke="#258be8" stroke-width="13" stroke-linecap="round" pathLength="100" stroke-dasharray="${rate} 100" transform="rotate(-90 80 80)"/>`:''}<text x="80" y="89" text-anchor="middle" font-size="30" font-weight="700" fill="#205f9e">${e?rate+'%':'—'}</text></svg>`);
+   card.insertAdjacentHTML('beforeend',`<span class="coverage-leg-kpi"><span>${name}</span><b ${p===null?'':`data-charge-number="${p}" data-charge-digits="1" data-charge-suffix="%" data-charge-key="kpi-${k}"`}>${p===null?'—':p.toFixed(1)+'%'}</b><small>${c} / ${e} flights covered</small></span>`);};
+  // Account view: that account's Arrivals (STA) / Departures (STD) above the KPI cards, same rows as Flight Schedule.
+  if(Array.isArray(d.accountFlights)&&d.account!=='ALL'){const DAYS=['M','T','W','TH','F','SA','SU'],FULL=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+   const card=f=>{const on=i=>(f.days||[]).includes(i+1);return `<article class="qa-flight-card" data-has-time="${Boolean(f.time)}"><time class="qa-flight-time">${esc(f.time||'—')}</time><div class="qa-flight-info"><span class="qa-flight-mini ${f.type}" aria-hidden="true"></span><strong>${esc(f.flightNo)}</strong></div><span class="qa-flight-airline"><span class="qa-flight-account">${esc(f.account)}</span></span><span class="qa-flight-type" title="${esc(f.aircraftType||'Aircraft type not configured')}">${esc(f.aircraftType||'—')}</span><div class="qa-flight-days" aria-label="Operating days">${DAYS.map((x,i)=>`<span class="${on(i)?'is-on':''}" title="${FULL[i]+(on(i)?' · Operates':' · No flight')}">${x}</span>`).join('')}</div></article>`;};
+   const col=(type,name,head)=>{const rows=d.accountFlights.filter(f=>f.type===type).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')||a.flightNo.localeCompare(b.flightNo));return `<section class="qa-flight-column ${type}"><h2>${name}${d.canEditFlights?`<button type="button" class="pbb-flight-edit" data-flight-edit="${type}">Edit</button>`:''}</h2><div class="qa-flight-table-head" aria-hidden="true"><span>${head}</span><span>FLIGHT</span><span>AIRLINE</span><span>AIRCRAFT TYPE</span><span>DAYS</span></div>${rows.map(card).join('')||`<p class="qa-flight-empty">No ${type} flights configured.</p>`}</section>`;};
+   totals.insertAdjacentHTML('beforebegin',`<div class="qa-flight-columns pbb-account-flights">${col('arrival','Arrivals (STA)','TIME (STA)')}${col('departure','Departures (STD)','TIME (STD)')}</div>`);}
+  overview.querySelectorAll('[data-flight-edit]').forEach(button=>button.onclick=()=>editFlights(d.station,d.account,button.dataset.flightEdit));
+  const [arrivalCard,departureCard]=totals.children;
+  ringCard(arrivalCard,['Arrivals'],'Arrival PBB coverage');ringCard(departureCard,['Departures'],'Departure PBB coverage');
+  totals.insertAdjacentHTML('beforeend',`<div class="coverage-submitted"><strong>${total('submittedChecklists')}</strong>Checklists submitted<small>Arrivals ${total('checklistsArrivals')} · Departures ${total('checklistsDepartures')}</small></div>`);
+  // Checklists submitted: two columns, Arrivals and Departures. Blue = submitted checklists, orange on top = Spotter report only
+  // (scheduled flights with the Spotter part signed, not complete); the orange % is the Spotter-only share of the column.
+  {const leg=l=>{const done=total('checklists'+l),sp=legSum([l],(x,c,r)=>Math.max(0,Math.min(x,Number(r['spotter'+l])||0)-c));return {done,sp,all:done+sp};};
+   const arr=leg('Arrivals'),dep=leg('Departures'),max=Math.max(1,arr.all,dep.all),h=n=>Math.round(n/max*1000)/10;
+   const col=(v,label,name,cls)=>{const share=v.all?Math.round(v.sp/v.all*100):0;return `<span class="coverage-col ${cls}" title="${name}: ${v.done} submitted · ${v.sp} Spotter only (${share}%)"><em>${v.sp?share+'%':''}</em><i><b style="height:${h(v.all)}%"><u style="height:${v.all?Math.round(v.sp/v.all*1000)/10:0}%"></u></b></i><small>${label}</small></span>`;};
+   const card=totals.children[2];card.classList.add('coverage-leg-card');card.insertAdjacentHTML('afterbegin',`<span class="coverage-cols${!columnsShown||replayCharge?' is-animated':''}" role="img" aria-label="Arrivals ${arr.done} submitted, ${arr.sp} Spotter only; Departures ${dep.done} submitted, ${dep.sp} Spotter only">${col(arr,'Arr','Arrivals','is-arrivals')}${col(dep,'Dep','Departures','is-departures')}</span>`);}
   const [heading,,method,,,auditTable]=overview.children;
   const audit=document.createElement('section');
   audit.className='has-panel coverage-audit';
@@ -142,15 +261,18 @@
   const coverage=document.createElement('div'),detail=document.createElement('div');
   coverage.className='coverage-overview-grid';detail.className='coverage-detail-grid';
   coverage.append(gauge);
-  if(qaLayout)coverage.insertAdjacentHTML('beforeend',qaOverview(d));
+  if(qaLayout)coverage.insertAdjacentHTML('beforeend',qaOverview(k));
   else coverage.append(scopeTable);
   detail.append(arrivalChart,departureChart);
-  const sections=[heading,totals,coverage,detail];
+  const sections=[heading,...[overview.querySelector('.pbb-account-flights')].filter(Boolean),totals,coverage,detail];
   if(d.drivers?.leaders){const people=document.createElement('div');people.className='coverage-detail-grid coverage-people-grid';people.innerHTML=leaderPanel('spotter',d.drivers.leaders.spotter,d.account==='ALL')+leaderPanel('driver',d.drivers.leaders.driver,d.account==='ALL');sections.push(people);}
   // QA page: the daily audit table is dropped; the Arrival/Departure charts show the same per-day numbers.
   results.replaceChildren(...sections,...(qaLayout?[]:[audit]));
   if(qaLayout&&d.account!=='ALL'){
    const panel=coverage.querySelector('.has-qa-overview');recordTable.querySelector('h2')?.remove();panel.append(...recordTable.childNodes);
+   // Account view: the two calendars sit beside Total Completion, Checklist details moves below them (full width).
+   const pair=document.createElement('div');pair.className='coverage-cal-pair';pair.append(arrivalChart,departureChart);
+   panel.classList.add('is-below');panel.replaceWith(pair);detail.replaceChildren(panel);
    const holder=document.createElement('div');holder.innerHTML=driverList(d);if(holder.firstElementChild)results.append(holder.firstElementChild);
   }else if(!qaLayout)results.append(recordTable);
   applyCoverageFilter();
@@ -162,11 +284,12 @@
   });
   fitChart(d);
   // Replay the charge animation when the user changes what is shown; the 30-second auto refresh keeps values still.
+  columnsShown=true;
   window.chargeDashboard?.(results,{replay:replayCharge});replayCharge=false;
   window.dispatchEvent(new CustomEvent('has-pbb-dashboard-ready'));
   $('has-status').textContent='Updated '+new Date().toLocaleTimeString('en-US')+' · Refreshes every 30 seconds';
  }catch(e){if(version!==requestVersion)return;if(e.status===403){$('dashboard-results').replaceChildren();$('dashboard-panel').hidden=true;dashboardRecords=[];chartObserver?.disconnect();}$('has-status').textContent=e.message;}}
- let coverageFilter='all',replayCharge=false;
+ let coverageFilter='all',replayCharge=false,columnsShown=false;
  function applyCoverageFilter(){
   for(const button of document.querySelectorAll('[data-coverage-filter]'))button.setAttribute('aria-pressed',String(button.dataset.coverageFilter===coverageFilter));
   for(const card of document.querySelectorAll('[data-qa-scope]'))card.hidden=coverageFilter!=='all'&&(card.dataset.covered==='true')!==(coverageFilter==='covered');
@@ -214,7 +337,7 @@
   if(qaLayout&&(scope||back)){
    const station=$('dashboard-station'),account=$('dashboard-account');
    if(back){if(account.value!=='ALL')account.value='ALL';else station.value='ALL';}
-   else if(station.value==='ALL')station.value=scope.dataset.qaScope;else account.value=scope.dataset.qaScope;
+   else if(scope.dataset.qaStationScope){station.value=scope.dataset.qaStationScope;account.value=scope.dataset.qaScope;}else if(station.value==='ALL')station.value=scope.dataset.qaScope;else account.value=scope.dataset.qaScope;
    coverageFilter='all';replayCharge=true;await load();$('dashboard-panel').querySelector('[data-qa-back], [data-qa-scope], [data-qa-station]')?.focus();return;
   }
   const button=event.target.closest('[data-download-pdf]');if(!button)return;const record=dashboardRecords.find(r=>r.id===button.dataset.downloadPdf);if(!record)return;button.disabled=true;

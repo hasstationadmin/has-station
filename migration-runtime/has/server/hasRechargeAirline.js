@@ -5,7 +5,7 @@ const specs={
  VS:{file:'vs',roles:['Manager','Supervisor','TCO Agent','Ticketing Agent','Baggage Agent','FMU Agent','Clubhouse Agent','CSA'],start:21,end:73,total:75,heading:19,footer:80,remark:41,legacy:[7,1,0]},
  LHG:{file:'lhg',roles:['PAX','PA','Service Desk','TRC','LH Lounge','Supervisor','Duty Manager'],start:24,end:64,total:66,heading:22,footer:71,remark:37,legacy:[0,5,6]}
 };
-function config(scope){return scope?.station==='LAX'?(scope.account==='VS'?specs.VS:['LX','LH','OS'].includes(scope.account)?specs.LHG:null):null;}
+function config(scope){return scope?.station==='LAX'?(scope.account==='VS'?specs.VS:['LX','LH','LHG','OS'].includes(scope.account)?specs.LHG:null):null;}
 function normalize(saved,scope){
  const spec=config(scope);if(!spec)return saved;const migrated=saved.airlineFormatVersion===1;
  const mapRole=r=>r==='Agent'?spec.roles[spec.legacy[0]]:r==='Supervisor'?spec.roles[spec.legacy[1]]:r==='Duty Manager'?spec.roles[spec.legacy[2]]:r;

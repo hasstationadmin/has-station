@@ -23,8 +23,43 @@ function registerEmployeePasskeyAdmin(app,{employees,passkeys,directory,authenti
   return groups.memberships(row).some(scope=>{const assigned=groups.memberships(me).some(value=>groups.same(value,scope));return personal.permitted(me,'admin.access',assigned&&['Business Manager','Supervisor'].includes(positions.permissionRole(me.position)),scope)&&personal.permitted(me,'security.resetPassword',assigned&&positions.permissionRole(me.position)==='Business Manager',scope);});
  }
  const identity=async req=>req.loginUser||await authenticate(req);
+ // Single Login password: set by the server owner, kept encrypted (AES-256-GCM, key outside the web root) so the owner can see it again.
+ // A password the employee chose themself is never readable; once they change it, the saved copy is reported as replaced.
+ employees.db.exec("CREATE TABLE IF NOT EXISTS single_login_passwords(uid TEXT PRIMARY KEY,employee_id TEXT NOT NULL,secret TEXT NOT NULL,password_updated_at INTEGER NOT NULL,set_by TEXT NOT NULL,set_at INTEGER NOT NULL)");
+ const passwordKey=()=>{try{const raw=require('node:fs').readFileSync(process.env.SINGLE_LOGIN_PASSWORD_KEY_FILE||'/etc/has-station/single-login-password.key','utf8').trim(),key=Buffer.from(raw,/^[0-9a-f]{64}$/i.test(raw)?'hex':'base64');return key.length===32?key:null;}catch{return null;}};
+ const sealPassword=(uid,text)=>{const key=passwordKey();if(!key)fail('Password storage is not configured on the server.',503);const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv('aes-256-gcm',key,iv);cipher.setAAD(Buffer.from(uid));const body=Buffer.concat([cipher.update(text,'utf8'),cipher.final()]);return [iv,cipher.getAuthTag(),body].map(part=>part.toString('base64')).join('.');};
+ const openPassword=(uid,secret)=>{const key=passwordKey();if(!key)return null;try{const [iv,tag,body]=secret.split('.').map(part=>Buffer.from(part,'base64')),decipher=crypto.createDecipheriv('aes-256-gcm',key,iv);decipher.setAAD(Buffer.from(uid));decipher.setAuthTag(tag);return Buffer.concat([decipher.update(body),decipher.final()]).toString('utf8');}catch{return null;}};
+ async function singleLoginPassword(remote){
+  const saved=employees.db.prepare('SELECT * FROM single_login_passwords WHERE uid=?').get(remote.uid);if(!saved)return {status:'none'};
+  let current=null;try{current=await directory.passwordUpdatedAt?.(remote.uid);}catch{}
+  if(current&&saved.password_updated_at&&current!==saved.password_updated_at)return {status:'replaced',setAt:saved.set_at};
+  const value=openPassword(remote.uid,saved.secret);return value==null?{status:'unavailable',setAt:saved.set_at}:{status:'set',value,setAt:saved.set_at,setBy:saved.set_by};
+ }
  employees.db.exec("CREATE TABLE IF NOT EXISTS employee_password_reset_audit(id INTEGER PRIMARY KEY,employee_id TEXT NOT NULL,actor_uid TEXT NOT NULL,at INTEGER NOT NULL,status TEXT NOT NULL)");
- app.get('/employee-security-api/capabilities/:id',handle(async req=>{const user=await identity(req),row=people().find(row=>row.id===req.params.id&&!row.mergedInto);const me=profiles?.linked(user);return {resetPassword:passwordAllowed(user,row),resetPasskey:!user.previewEmployeeId&&isOwner(user)&&!protectedRow(row)&&row.id!==me?.id};}));
+ app.get('/employee-security-api/capabilities/:id',handle(async req=>{const user=await identity(req),row=people().find(row=>row.id===req.params.id&&!row.mergedInto);const me=profiles?.linked(user);const caps={resetPassword:passwordAllowed(user,row),resetPasskey:!user.previewEmployeeId&&isOwner(user)&&!protectedRow(row)&&row.id!==me?.id};if(caps.resetPasskey){try{const person=await target(row.id,user),saved=singleLoginSetting(person);if(await verifySingleLogin(person.remote,user.email||user.uid))person.remote.emailVerified=true;caps.singleLogin={enabled:saved?.password_only===1,emailVerified:person.remote.emailVerified!==false,password:await singleLoginPassword(person.remote).catch(()=>({status:'unavailable'}))};}catch{}}return caps;}));
+ // Single Login (server owner only): this employee signs in with email and password only, no passkey step.
+ // Single Login accounts count as email-verified; covers accounts turned on before this rule existed.
+ const verifySingleLogin=async(remote,actorName)=>{if(!remote||remote.emailVerified!==false||remote.disabled||!directory.setEmailVerified)return false;const saved=require('./restrictedQaAccess').exceptions()?.setting({uid:remote.uid,email:remote.email});if(saved?.password_only!==1)return false;await directory.setEmailVerified(remote.uid);passkeys.recordSecurityEvent?.(remote.uid,'email_verified_by_single_login',actorName);return true;};
+ setTimeout(async()=>{try{for(const {uid} of employees.db.prepare('SELECT uid FROM account_login_exceptions WHERE password_only=1').all()){try{await verifySingleLogin(await directory.get(uid),'system');}catch{}}}catch{}},5000).unref?.();
+ const singleLoginSetting=person=>require('./restrictedQaAccess').exceptions()?.setting({uid:person.remote.uid,email:person.remote.email})||null;
+ app.post('/employee-security-api/single-login/:id',handle(async req=>{
+  const user=await actor(req);passkeys.recentPasskey(user,readToken(req));const enabled=req.body?.enabled===true,person=await target(req.params.id,user),service=require('./restrictedQaAccess').exceptions();if(!service)fail('Single Login is unavailable.',503);
+  const existing=service.setting({uid:person.remote.uid,email:person.remote.email});
+  try{service.save({uid:person.remote.uid,employeeId:person.row.id,email:person.remote.email,passwordOnly:enabled,qaOnly:existing?.qa_only===1},user.email||user.uid);}catch{fail('The login account must be linked to this employee with the same login email first.',409);}
+  passkeys.recordSecurityEvent?.(person.remote.uid,enabled?'single_login_enabled':'single_login_disabled',user.email||user.uid);
+  // Single Login counts the login email as verified, so email + password signs in with no verification email.
+  let emailVerified=person.remote.emailVerified!==false;if(enabled&&!emailVerified&&directory.setEmailVerified){await directory.setEmailVerified(person.remote.uid);emailVerified=true;passkeys.recordSecurityEvent?.(person.remote.uid,'email_verified_by_single_login',user.email||user.uid);}
+  return {enabled,emailVerified,email:person.remote.email};
+ }));
+ app.post('/employee-security-api/single-login-password/:id',handle(async req=>{
+  const user=await actor(req);passkeys.recentPasskey(user,readToken(req));const password=typeof req.body?.password==='string'?req.body.password:'';
+  if(password.length<8||password.length>128)fail('Use a password of 8 to 128 characters.');if(/[\x00-\x1f\x7f]/.test(password)||password.trim()!==password)fail('The password cannot start or end with a space or contain control characters.');
+  if(!directory.setPassword)fail('Setting a password is unavailable.',503);const person=await target(req.params.id,user),secret=sealPassword(person.remote.uid,password),operator=user.email||user.uid;
+  await directory.setPassword(person.remote.uid,password);let updated=0;try{updated=await directory.passwordUpdatedAt?.(person.remote.uid)||0;}catch{}
+  employees.db.prepare('INSERT INTO single_login_passwords(uid,employee_id,secret,password_updated_at,set_by,set_at) VALUES(?,?,?,?,?,?) ON CONFLICT(uid) DO UPDATE SET employee_id=excluded.employee_id,secret=excluded.secret,password_updated_at=excluded.password_updated_at,set_by=excluded.set_by,set_at=excluded.set_at').run(person.remote.uid,person.row.id,secret,updated,operator,now());
+  passkeys.recordSecurityEvent?.(person.remote.uid,'single_login_password_set',operator);
+  return {email:person.remote.email,password:await singleLoginPassword(person.remote)};
+ }));
  app.post('/employee-security-api/password-reset/:id',handle(async req=>{
   const user=await identity(req),row=people().find(row=>row.id===req.params.id&&!row.mergedInto);if(!passwordAllowed(user,row))fail('Reset password permission is required for a lower-ranked employee in this account.',403);passkeys.recentPasskey(user,readToken(req));
   const person=await target(row.id,user);if(!passwordAllowed(user,people().find(row=>row.id===person.row.id)))fail('Employee access changed. Reopen the profile.',409);

@@ -67,7 +67,7 @@ async function verifyIdentity(req) {
     const token = await firebase.verifyIdToken(match[1], true);
     const passwordless = token.firebase?.sign_in_provider === 'custom' && token.hasPasskeyLogin === true && /^[a-f0-9]{64}$/.test(token.hasPasskeySession || '');
     if (token.firebase?.sign_in_provider !== 'password' && !passwordless) throw new Error('Sign in required');
-    cached = { until: Math.min(Date.now() + 15000, token.exp * 1000), sessionHash: passwordless ? token.hasPasskeySession : null, user: { uid: token.uid, email: token.email || '', emailVerified: token.email_verified === true, provider: passwordless ? 'passkey' : 'password', authTime: token.auth_time } };
+    cached = { until: Math.min(Date.now() + 120000, token.exp * 1000), sessionHash: passwordless ? token.hasPasskeySession : null, user: { uid: token.uid, email: token.email || '', emailVerified: token.email_verified === true, provider: passwordless ? 'passkey' : 'password', authTime: token.auth_time } };
     if (identityCache.size > 500) identityCache.clear();
     identityCache.set(cacheKey, cached);return cached;
     });

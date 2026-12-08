@@ -33,4 +33,4 @@ function readAllowed(req){
  if(/^\/has-pbb-api\/dashboard\/(?:qa|home)-flight-schedule(?:\/events)?$/.test(path))return true;
  return (path==='/has-pbb-api/dashboard'||/^\/has-pbb-api\/dashboard\/records\/[^/]+\/pdf$/.test(path))&&req.query.qa==='1';
 }
-module.exports={createRestrictedQaAccess,readAllowed,qaEmployee:row=>active?.qaEmployee(row)||false};
+module.exports={createRestrictedQaAccess,readAllowed,exceptions:()=>active,qaEmployee:row=>active?.qaEmployee(row)||false};

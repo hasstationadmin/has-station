@@ -19,7 +19,7 @@ function createFirebaseDirectory(){
     if(!ids){url.searchParams.set('maxResults','1000');if(pageToken)url.searchParams.set('nextPageToken',pageToken);}
     const response=await fetch(url,{method:ids?'POST':'GET',headers:{Authorization:'Bearer '+token.access_token,...(ids?{'Content-Type':'application/json'}:{})},...(ids?{body:JSON.stringify({localId:ids})}:{}),signal:AbortSignal.timeout(15000)});
     if(!response.ok)throw Error('Password setup status is temporarily unavailable.');
-    const result=await response.json();for(const user of result.users||[])states.set(user.localId,{passwordSet:passwordWasSet(user),passwordSetupComplete:passwordSetupComplete(user)});pageToken=result.nextPageToken;
+    const result=await response.json();for(const user of result.users||[])states.set(user.localId,{passwordSet:passwordWasSet(user),passwordSetupComplete:passwordSetupComplete(user),passwordUpdatedAt:Number(user.passwordUpdatedAt)||0});pageToken=result.nextPageToken;
    }while(!ids&&pageToken);
    return states;
   },
@@ -31,7 +31,10 @@ function createFirebaseDirectory(){
   async getByEmail(email){try{return view(await auth().getUserByEmail(email));}catch(e){if(e.code==='auth/user-not-found')return null;throw e;}},
   async passwordResetLink(email,settings){return require('./passwordSetupLink').passwordSetupLink(await auth().generatePasswordResetLink(email,settings),settings?.url?new URL(settings.url).origin:undefined);},
   async verificationLink(email,settings){return auth().generateEmailVerificationLink(email,settings);},
-  async setEmail(uid,email){return changed(await auth().updateUser(uid,{email}));},
+  // Single Login: the server owner sets the employee password directly.
+  async setPassword(uid,password){return changed(await auth().updateUser(uid,{password}));},
+  async passwordUpdatedAt(uid){return (await this.passwordStateDetails([uid])).get(uid)?.passwordUpdatedAt||0;},
+  async setEmailVerified(uid){return changed(await auth().updateUser(uid,{emailVerified:true}));},async setEmail(uid,email){return changed(await auth().updateUser(uid,{email}));},
   async setDisabled(uid,disabled){try{const updated=await auth().updateUser(uid,{disabled});changed(updated);await auth().revokeRefreshTokens(uid);}catch(error){if(error.code!=='auth/user-not-found')throw error;publish(uid,null);}}
  };
 }

@@ -1,0 +1,22 @@
+/* Jet Bridge in the shared workspace frame (QA / PBB Dashboard look). Loaded after the Jet Bridge styles. */
+body.jet-bridge-workspace{background:#dce9fc;color:#182c46;min-height:100vh}
+.jet-bridge-workspace .app-frame{min-height:calc(100vh - 32px)}
+.jet-bridge-workspace main.has-shell{max-width:none;width:auto;margin:0;padding:24px 32px 40px!important;box-sizing:border-box;min-width:0}
+.jet-bridge-workspace main.has-shell>*{max-width:1060px;margin-left:auto;margin-right:auto}
+.jet-bridge-workspace .has-page-intro{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 16px;margin-bottom:8px}
+.jet-bridge-workspace .has-page-intro .eyebrow{flex-basis:100%;font-size:11px;font-weight:800;letter-spacing:.16em;color:#6f8db3}
+.jet-bridge-workspace .has-page-intro h1{margin:0}
+.jet-bridge-workspace .has-page-intro .has-intro-account{margin-left:auto}
+.jet-bridge-workspace .home-topbar .has-top-actions{display:flex;align-items:center;gap:10px;margin-left:auto}
+.jet-bridge-workspace .home-sidebar .jet-bridge-nav-dashboard[hidden]{display:none!important}
+@media(max-width:760px){
+ .jet-bridge-workspace .app-frame{min-height:0}
+ .jet-bridge-workspace .home-topbar{display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:8px!important;padding:10px 12px!important;min-height:0!important;height:auto!important}
+ .jet-bridge-workspace .home-topbar .top-nav{display:none!important}
+ .jet-bridge-workspace .home-topbar .menu-toggle{order:0;flex:none;width:40px;height:40px;margin:0!important}
+ .jet-bridge-workspace .home-topbar .home-brand{order:1;flex:none;margin:0!important}
+ .jet-bridge-workspace .home-topbar .home-brand img{width:64px!important;height:auto!important}
+ .jet-bridge-workspace .home-topbar .has-top-actions{order:2;gap:6px;min-width:0}
+ .jet-bridge-workspace main.has-shell{padding:16px 12px 120px!important}
+ .jet-bridge-workspace .has-page-intro .eyebrow{display:none}
+}
