@@ -521,17 +521,36 @@ export function startApron(canvas, opts = {}) {
 
   // terminal
   const term = new THREE.Group(); scene.add(term);
+  // Tom Bradley International Terminal (west gates): ramp-level service base, outward-leaning glass gate lounges,
+  // and the signature roof: a row of wave-like metal vaults, each arching across and lifting to a crest over the airside edge.
   const glass = std({ color: 0x9fb2c6, map: facadeTex(), roughness: .08, metalness: .85, emissive: 0xffc890, emissiveMap: interiorTex(), emissiveIntensity: .22 });
-  term.add(box(800, 12, 1, glass, 0, 6, -.5));
-  term.add(box(800, 18, 40, std({ color: 0xd9d4cc, roughness: .8 }), 0, 9, -21));
-  // Tom Bradley International Terminal: undulating wave roof
-  const roofG = new THREE.PlaneGeometry(800, 46, 640, 1); roofG.rotateX(-Math.PI / 2);
-  { const rp = roofG.attributes.position; for (let i = 0; i < rp.count; i++) { const x = rp.getX(i), z = rp.getZ(i); rp.setY(i, 2.6 * Math.sin(x * TAU / 44) - (z + 23) * .03); } roofG.computeVertexNormals(); }
-  const roof = new THREE.Mesh(roofG, std({ color: 0xeef0f2, roughness: .35, metalness: .45, side: THREE.DoubleSide })); roof.position.set(0, 17.2, -19.5); term.add(roof);
-  term.add(box(800, 2.4, .6, std({ color: 0xe5e1da, roughness: .6 }), 0, 13.6, -.2));
-  for (let x = -396; x <= 396; x += 18) term.add(box(.6, 15, .6, M.steel, x, 7.5, .6));
+  const panel = std({ color: 0xc9ccd1, roughness: .55, metalness: .35 }), doorM = std({ color: 0x6c737d, roughness: .6, metalness: .4 });
+  term.add(box(800, 20, 46, std({ color: 0xd9d4cc, roughness: .8 }), 0, 10, -24));           // concourse body
+  term.add(box(800, 4.6, 1.2, panel, 0, 2.3, -.4));                                            // ramp (apron) level
+  for (let x = -385; x < 400; x += 22) term.add(box(4.2, 3.4, .2, doorM, x, 1.7, .3));          // service roll-up doors
+  term.add(box(800, .7, 1.8, panel, 0, 4.75, .1));                                             // departure-level slab edge
+  const lean = new THREE.Group(); lean.position.set(0, 5.1, -.4); lean.rotation.x = .1; term.add(lean); // glazing leans out toward the apron
+  lean.add(box(800, 11.5, .5, glass, 0, 5.75, 0));
+  for (let x = -396; x <= 396; x += 9) lean.add(box(.35, 11.5, .7, M.steel, x, 5.75, .2));     // mullions
+  lean.add(box(800, .3, .7, M.steel, 0, 5.2, .2));                                             // transom
+  const roofM = std({ color: 0xeef0f2, roughness: .35, metalness: .45, side: THREE.DoubleSide });
+  const undersideM = std({ color: 0xdfe3e8, roughness: .7, metalness: .1, side: THREE.BackSide });
+  for (let x0 = -374; x0 <= 374; x0 += 44) {
+    const g = new THREE.PlaneGeometry(44, 60, 36, 30); g.rotateX(-Math.PI / 2);
+    const rp = g.attributes.position;
+    for (let i = 0; i < rp.count; i++) {
+      const u = rp.getX(i) / 22, v = (rp.getZ(i) + 30) / 60, arch = 1 - u * u;              // u across the vault, v landside -> airside
+      rp.setY(i, 2.6 * arch + 3.0 * Math.pow(v, 2.2) - .4 * Math.pow(1 - v, 2));
+      rp.setZ(i, -40 + v * (47 + 3.5 * arch));                                                  // overhang swells at each vault's centre
+    }
+    g.computeVertexNormals();
+    const vault = new THREE.Mesh(g, roofM); vault.position.set(x0, 16.8, 0); term.add(vault);
+    const under = new THREE.Mesh(g, undersideM); under.position.set(x0, 16.75, 0); term.add(under);
+    // slender raking columns carry the overhang between the gates
+    for (const dx of [-8, 8]) { const c = cyl(.28, .38, 13.6, M.steel, 8); c.position.set(x0 + dx, 11.2, 4.2); c.rotation.x = .2; term.add(c); }
+  }
   const signT = canvasTex(512, 128, (g, w, h) => { g.fillStyle = '#10204a'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = '700 70px Inter,Segoe UI,sans-serif'; g.textBaseline = 'middle'; g.fillText('GATE 152', 22, h / 2); g.fillStyle = '#18c2a4'; g.fillRect(w - 60, 26, 24, 76); });
-  for (const [x, n] of [[-6, 0]]) { const s = box(8, 2, .2, std({ map: signT, roughness: .5, emissive: 0x223366, emissiveIntensity: .3 }), x, 13.8, .2); term.add(s); void n; }
+  term.add(box(8, 2, .2, std({ map: signT, roughness: .5, emissive: 0x223366, emissiveIntensity: .3 }), -6, 14.6, 1.9));
   shadowed(term, true, true);
   // LAX landmarks: Theme Building, control tower, the Pacific under the sunset
   const white = std({ color: 0xf4f3ef, roughness: .45, metalness: .1 });
