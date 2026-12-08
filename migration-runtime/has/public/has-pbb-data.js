@@ -13,7 +13,7 @@
   q('leveler','driver','after','I activated the auto-leveler.','auto-key-lax-v2.webp'),
   q('canopy','driver','after','I deployed and adjusted the canopy.','canopy-deployed-lax-v2.webp'),
   q('crew','driver','after','I received crew acknowledgment prior to opening the aircraft door.','has-crew-acknowledgment-v1-has-v1.webp'),
-  q('shoe','driver','after','I placed the safety shoe beneath the aircraft door.','safety-shoe.jpg')
+  {...q('shoe','driver','after','I placed the safety shoe beneath the aircraft door.','safety-shoe.jpg'),na:true} // N/A for bridges without a safety shoe; blank on the PDF
  ];
  for(const item of data)item.type='arrival';
  const departure=[
