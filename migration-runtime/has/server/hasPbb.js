@@ -339,7 +339,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   if(r.owners[role==='driver'?'spotter':'driver']===e.id)fail('Driver and Spotter must be different employees.',403);
   if(r.signatures[role]&&b.action!=='ready')fail('Your signed section is locked.',409);
   if(b.action==='answer'){
-   const item=items.find(x=>items.applies(x,r)&&x.id===b.itemId&&x.role===role&&(x.type||'arrival')===r.type);if(!item||typeof b.value!=='boolean')fail('Invalid checklist answer');
+   const item=items.find(x=>items.applies(x,r)&&x.id===b.itemId&&x.role===role&&(x.type||'arrival')===r.type);if(!item||typeof b.value!=='boolean'&&!(b.value==='na'&&item.na))fail('Invalid checklist answer');
    if(item.phase==='after'&&!r.dockedAt||item.phase==='pre'&&r.movingAt||item.phase==='movement'&&(!r.movingAt||r.dockedAt))fail('This checklist phase is locked.',409);
    if(!b.value){if(!b.evidence||typeof b.evidence.reason!=='string'||!b.evidence.reason.trim()||b.evidence.reason.length>2000||!b.evidence.photo)fail('Photo and reason are required for a NO answer.');r.evidence||={};r.evidence[role]||={};if(b.evidence.reportId!==undefined&&!/^[a-zA-Z0-9-]{1,80}$/.test(b.evidence.reportId))fail('Invalid problem report.');r.evidence[role][item.id]={reportId:b.evidence.reportId||crypto.randomUUID(),reason:b.evidence.reason.trim(),photo:b.evidence.photo,employeeId:e.id,name:e.name,at:stamp()};}
    else if(r.evidence?.[role]?.[item.id])r.evidence[role][item.id].resolvedAt=stamp();

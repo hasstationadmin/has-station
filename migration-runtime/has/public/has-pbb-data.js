@@ -18,7 +18,7 @@
  for(const item of data)item.type='arrival';
  const departure=[
  q('d1','driver','pre','Confirm aircraft door is closed per airline procedure.','airline-door-closure-lax-v2-has-v1.webp'),
- q('d2','driver','pre','Remove safety shoe, if fitted; store it in its holder.','safety-shoe-storage-lax-v2-neutral-v2.webp'),
+ {...q('d2','driver','pre','Remove safety shoe, if fitted; store it in its holder.','safety-shoe-storage-lax-v2-neutral-v2.webp'),na:true}, // older bridges have no safety shoe: N/A allowed, left blank on the checklist PDF
  q('d3','driver','pre','Pull the safety chain across the bridge opening and secure it.','safety-chain-lax-v2-neutral-v2.webp'),
  q('d4','driver','pre','Turn the key to OPERATE and retract the canopy.','operate-key-lax-v2.webp'),
  q('d6','spotter','pre','Double-check the area is safe.','safe-area-check-lax-v2-has-v1.webp'),
