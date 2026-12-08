@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261208T040100404078Z",
+  "capturedAtUTC": "20261208T040456611800Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -216,7 +216,7 @@
     "migration-runtime/has/public/assets/pbb/staff/wait-woman-v1.webp": "0eed922a8038047f7d7225d8d763a5abfe8c67566d05de506e20e5e656e007f9",
     "migration-runtime/has/public/assets/pbb/stop.webp": "a06b1a921c8ca32e6a4ec1c8d48f25c4c02657c3068558ad3a3c9b80ccd37ded",
     "migration-runtime/has/public/assets/pbb/wheel-check.webp": "2edfc8227eddca46f503a0a6b3a28a5f0347816352ba4f2a3b459e76b559ea95",
-    "migration-runtime/has/public/assets/presentation-apron.js": "6c1406e33955b79215651d06046969f23dd71983536a7711f04fc604023b2006",
+    "migration-runtime/has/public/assets/presentation-apron.js": "055bfa24122bd6f280a6fc56baada615e3dec0a076b740dedffd710547aedd84",
     "migration-runtime/has/public/assets/profile-airport-night-v1.webp": "2d6dd3dad52fbe82ae2c95837ffbbb88cc4d62cec9594ccecc587b1e8f33d1ab",
     "migration-runtime/has/public/assets/profile-ce777-night-v10.webp": "ffbc5cec2934d460673b69014ebb41eb3464eef2dc72a52eff78603575c9264e",
     "migration-runtime/has/public/assets/profile-checkin-team-v1.webp": "2258c0bb68febccf94d5ee8a9225f9b9fc2e763b6ab98b4ec0f48a2d96aa46c9",
@@ -451,7 +451,7 @@
     "migration-runtime/has/public/portal-light.css": "f8ad1a9884217291deccd482ca49c5aeccc33b0271af7cc05acc47df5f35bfac",
     "migration-runtime/has/public/presentation-assets/confirm-gate-mobile.jpg": "cabc6a52d4de50cd43ba19edef467d9bb2e80edba878a79267ad528685379522",
     "migration-runtime/has/public/presentation-assets/home-mobile.jpg": "1f5cd04690f1bc18e33cd624689af872e081f7a30d47230bd5f88ff482f6d6fc",
-    "migration-runtime/has/public/presentation.html": "be2ddd9227125fb9fe306ddd3f4c737fec0e9f8d3b1d2ea5fa3c070f4bbad40e",
+    "migration-runtime/has/public/presentation.html": "bb8d28fd430228a37b207af4c572f29fd7bcfc55c713f356026a27ed0738175e",
     "migration-runtime/has/public/presentation.html.bak-20261207": "aaeec068ae9865e8cac9bdd160fc67229d7e492a6024bde3d7d8817f24e6080e",
     "migration-runtime/has/public/presentation.html.bak-20261207-globe": "8cbfb1e62e3fe04ab8d015b5573da24aaf8836d41e6c0f2cbcae1ea2321fc8a5",
     "migration-runtime/has/public/privacy.css": "9c4655112f85eaa3b63905e89065f51edec3da6f6c083d31b3caef55dbe8335e",

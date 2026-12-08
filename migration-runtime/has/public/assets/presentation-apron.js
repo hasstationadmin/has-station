@@ -515,9 +515,7 @@ export function startApron(canvas, opts = {}) {
     // PBB wheel box
     paintStrip(marks, V(gx - 18, 13), V(gx - 4, 28), .25, wht);
   }
-  paintStrip(marks, V(-400, 1.2), V(400, 1.2), .2, wht); paintStrip(marks, V(-400, 8.6), V(400, 8.6), .2, wht);
-  paintCurve(marks, [V(-400, 4.9), V(400, 4.9)], .15, wht, 3);
-  for (let x = -40; x < -30; x += 1.2) paintStrip(marks, V(x, 1.4), V(x, 8.4), .6, wht); // crosswalk
+  // LAX gates have no service road along the terminal face: no lane lines or crosswalk there
   for (let x = -1500; x < 1500; x += 60) paintStrip(marks, V(x, 520), V(x + 30, 520), .9, wht, .02);
   paintStrip(marks, V(-1500, 150), V(1500, 150), .3, yel);
 
@@ -607,14 +605,14 @@ export function startApron(canvas, opts = {}) {
   const BH = makePerson({ vest: M.vestY, skin: M.skin2 }); BH.g.position.set(12.4, 0, 68.4); BH.g.rotation.y = -Math.PI / 2; scene.add(BH.g);
 
   // tug train loop
-  const trainCurve = new THREE.CatmullRomCurve3([V(-160, 3.1), V(10, 3.1), V(24, 8), V(25, 30), V(22, 52), V(20, 72), V(28, 80), V(40, 70), V(38, 22), V(30, 7.2), V(10, 6.6), V(-160, 6.6), V(-175, 4.8)], true);
+  const trainCurve = new THREE.CatmullRomCurve3([V(-160, 98), V(8, 98), V(22, 90), V(25, 72), V(23, 56), V(30, 46), V(40, 56), V(39, 80), V(30, 94), V(8, 102), V(-160, 102), V(-175, 100)], true); // tail-side apron road, not along the terminal
   const trainLen = trainCurve.getLength();
   const train = [makeTug(), makeCart(0), makeCart(1), makeCart(2), makeCart(3)]; train.forEach(o => scene.add(o));
   const train2 = [makeTug(), makeCart(2), makeCart(1)]; train2.forEach(o => scene.add(o));
   // service road traffic
   const traffic = [];
   const mk = [() => makeVan(0xf0f2f5), () => makeVan(0xf2c014), makeBus, () => makeVan(0x2f4f8f), makeTug, () => makeVan(0xeeeeee)];
-  for (let i = 0; i < 9; i++) { const o = mk[i % mk.length](); scene.add(o); traffic.push({ o, lane: i % 2, x: -260 + i * 58, v: 7 + (i % 3) * 2.5 }); }
+  // (no through-traffic lane at the terminal face at LAX)
   // taxiing + departing aircraft
   const taxi = makeAircraft({ beacon: true, shadows: false }); taxi.rotation.y = Math.PI / 2; scene.add(taxi);
   const dep = makeAircraft({ beacon: true, shadows: false }); scene.add(dep);
@@ -652,8 +650,9 @@ export function startApron(canvas, opts = {}) {
     else if (t < 10) { p = mix(STOW, PRE, ease((t - 3) / 7)); moving = true; phase = 'DRIVING TO AIRCRAFT'; }
     else if (t < 13) { p = mix(PRE, DOCK, sstep(10, 13, t)); moving = true; phase = 'FINAL APPROACH · SLOW'; }
     else if (t < 14.5) { p = DOCK; canopy = .45 * sstep(13, 14.5, t); phase = 'CANOPY EXTEND · AUTO-LEVEL'; }
-    else if (t < 27) { p = DOCK; canopy = .45; doorK = sstep(14.5, 16.5, t); phase = t < 16.5 ? 'DOCKED · DOOR OPENING' : 'DOCKED · BOARDING'; }
-    else if (t < 28.5) { p = DOCK; canopy = .45; doorK = 1 - sstep(27, 28.5, t); phase = 'DOOR CLOSED'; }
+    else if (t < 15) { p = DOCK; canopy = .45; phase = 'DOCKED · CANOPY SET'; }
+    else if (t < 26.5) { p = DOCK; canopy = .45; doorK = sstep(15, 17.5, t); phase = t < 17.5 ? 'DOOR OPENING' : 'DOCKED · BOARDING'; }
+    else if (t < 28.5) { p = DOCK; canopy = .45; doorK = 1 - sstep(26.5, 28.5, t); phase = t < 28.2 ? 'DOOR CLOSING' : 'DOOR CLOSED'; }
     else if (t < 30) { p = DOCK; canopy = .45 * (1 - sstep(28.5, 30, t)); phase = 'CANOPY RETRACT'; }
     else if (t < 37) { p = mix(DOCK, STOW, ease((t - 30) / 7)); moving = true; phase = 'RETRACTING TO STOW'; }
     else { p = STOW; phase = 'STOWED · CLEAR TO PUSH'; }
@@ -685,7 +684,8 @@ export function startApron(canvas, opts = {}) {
 
     // bridge
     const B = bridgeAt(t); PB.set(B.cx, B.cz, B.y, B.yaw, B.canopy, B.moving, dt);
-    door.position.set(-3.14 - .32 * sstep(0, .35, B.doorK), 6.0, 25 - 1.2 * sstep(.35, 1, B.doorK));
+    // closed: flush over the opening; opening: swing out, then slide aft along the fuselage
+    door.position.set(-3.14 - .32 * sstep(0, .35, B.doorK), 6.0, 23.8 + 1.2 * sstep(.35, 1, B.doorK)); opening.visible = B.doorK > .001;
 
     // spotter: watches the bogie while the bridge moves, wands raised
     const w = PB.wheelWorld; const dx = w.x - SP.g.position.x, dz = w.z - SP.g.position.z;

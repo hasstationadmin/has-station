@@ -1241,7 +1241,7 @@ async function liveGet(path){
   if(!r.ok){let m='HTTP '+r.status;try{const b=await r.json();if(b&&b.error)m+=': '+b.error}catch(e){}throw new Error(m)}
   return r.json();
 }
-function liveBadge(){const hd=$('#live-head');if(hd){hd.textContent=LIVE.state==='live'?'LIVE · '+LIVE.at:LIVE.state==='loading'?'LOADING':'SNAPSHOT';hd.classList.toggle('off',LIVE.state!=='live');hd.title=LIVE.state==='signed-out'?'Sign in to has-station.com for live data':LIVE.err||''}const b=$('#live-pill');if(!b)return;b.className='live-pill '+LIVE.state;
+function liveBadge(){const hd=$('#live-head');if(hd){hd.textContent=LIVE.state==='live'?'LIVE · '+LIVE.at:LIVE.state==='loading'?'LOADING':LIVE.state==='signed-out'?'SNAPSHOT · SIGN IN FOR LIVE':LIVE.state==='error'?'SNAPSHOT · LIVE FAILED':'SNAPSHOT';hd.style.cursor=LIVE.state==='signed-out'?'pointer':'';hd.onclick=LIVE.state==='signed-out'?()=>open('/has-login.html?next='+encodeURIComponent('/presentation.html'),'_blank'):null;hd.classList.toggle('off',LIVE.state!=='live');hd.title=LIVE.state==='signed-out'?'Sign in to has-station.com for live data':LIVE.err||''}const b=$('#live-pill');if(!b)return;b.className='live-pill '+LIVE.state;
   b.textContent=LIVE.state==='live'?'● LIVE · '+LIVE.at:LIVE.state==='loading'?'○ Loading live data…':LIVE.state==='signed-out'?'○ Snapshot · sign in for live':LIVE.state==='error'?'○ Snapshot · live failed':'○ Snapshot'}
 async function liveLoad(){
   if(LIVE.state!=='live'){LIVE.state='loading';liveBadge()}
@@ -1421,7 +1421,7 @@ function netMap(cv,opt){
       gl.uniform1f(U('intro'),intro);gl.uniform1f(U('dpr'),DPR);gl.uniform1f(U('ready'),ready?Math.min(1,(performance.now()-readyAt)/600):0);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4)},el:gc};
   })();
-  if(earth&&cv.style.opacity){earth.el.style.opacity=cv.style.opacity}
+  // the Earth itself stays fully opaque; only the 2D arcs/labels use the canvas opacity
   let start=null,wasOn=false;
   (function draw(now){
     requestAnimationFrame(draw);
@@ -1501,7 +1501,7 @@ function netMap(cv,opt){
 netMap($('#end-map'),{cx:1420,cy:560,r:380,label:false});
 /* cover: 3D apron scene (falls back to the globe if WebGL or the module is unavailable) */
 (function(){const cv=$('#cover-scene'),fb=()=>{cv.style.display='none';['#apron-hud','#lbl-spotter','#lbl-pbb'].forEach(s=>$(s).style.display='none');$('#cover-map').style.display='';netMap($('#cover-map'))};
-  import('/assets/presentation-apron.js?v=3').then(m=>{m.startApron(cv,{hud:$('#apron-hud'),spotter:$('#lbl-spotter'),pbb:$('#lbl-pbb')});requestAnimationFrame(()=>cv.classList.add('ready'))}).catch(e=>{console.warn('apron scene',e);fb()});})();
+  import('/assets/presentation-apron.js?v=5').then(m=>{m.startApron(cv,{hud:$('#apron-hud'),spotter:$('#lbl-spotter'),pbb:$('#lbl-pbb')});requestAnimationFrame(()=>cv.classList.add('ready'))}).catch(e=>{console.warn('apron scene',e);fb()});})();
 </script>
 </body>
 </html>
