@@ -1,6 +1,8 @@
 const exists=(db,table)=>!!db.prepare('SELECT 1 FROM sqlite_master WHERE name=?').get(table);
 const normal=value=>String(value||'').trim().toLowerCase();
-function people(db){return exists(db,'pbb_employees')?JSON.parse(db.prepare('SELECT data FROM pbb_employees WHERE singleton=1').get().data).employees:[];}
+// Parsed once per database change (any write on this connection or a commit from another one).
+const peopleCache=new WeakMap();
+function people(db){if(!exists(db,'pbb_employees'))return [];const read=()=>JSON.parse(db.prepare('SELECT data FROM pbb_employees WHERE singleton=1').get().data).employees;if(db.inTransaction)return read();const key=db.pragma('data_version',{simple:true})+':'+db.prepare('SELECT total_changes() n').get().n,hit=peopleCache.get(db);if(hit?.key===key)return hit.rows;const rows=read();peopleCache.set(db,{key,rows});return rows;}
 function targetId(db,id){if(!exists(db,'employee_profile_merges'))return id;const seen=new Set();let next;while(!seen.has(id)&&(next=db.prepare('SELECT target_employee_id FROM employee_profile_merges WHERE source_employee_id=?').get(id))){seen.add(id);id=next.target_employee_id;}return id;}
 function blocked(db,user){
  if(exists(db,'employee_deleted_account_users')&&db.prepare('SELECT 1 FROM employee_deleted_account_users WHERE uid=?').get(user.uid))return true;

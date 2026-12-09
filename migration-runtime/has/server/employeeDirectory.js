@@ -40,6 +40,13 @@ function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange
  const visible=(me,row,user)=>require('./stationPbbAccess').enabled(me)?require('./stationPbbAccess').visible(me,row):!user?.previewEmployeeId&&owners.isOwner(user)||row.id===me.id||lower(me,row)||opsPbb.canEditPbb(me,row);
 
 
+ // A Safety Advocate assigns account slots only for employees whose Main account is in their own station.
+ const stationAssign=(user,me,row)=>{const safety=require('./stationPbbAccess');return safety.enabled(me)&&!!row&&row.id!==me.id&&!row.stationOnly&&positions.normalize(row.position)!=='Safety Advocate'&&safety.sameStation(me,row)&&safety.editable(me,row,user);};
+
+
+ const assignedStations=row=>{const saved=db.prepare("SELECT 1 FROM sqlite_master WHERE name='employee_workspace_access'").get()?db.prepare('SELECT data FROM employee_workspace_access WHERE employee_id=?').get(row.id):null;return [...new Set([...(saved?JSON.parse(saved.data).stations||[]:[]),row.station,...(row.additionalAccounts||[]).map(scope=>scope.station)])];};
+
+
  const editable=(user,me,row)=>!require('./stationPbbAccess').enabled(me)&&!user.previewEmployeeId&&(!opsPbb.manager(me)||groups.same(row,{station:'LAX',account:'OPS'}))&&row.id!==me.id&&lower(me,row)&&!owners.isOwner(row.loginId)&&!require('./employees').ADMIN_EMAILS.has(String(row.loginId||'').toLowerCase());
 
 
@@ -57,7 +64,7 @@ function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange
 
 
  function assignmentInfo(row,user,me){
-  if(require('./stationPbbAccess').enabled(me))return {stations:[groups.normalize(me.station)],available:[],canChangeMain:false,canChangeStations:false};
+  if(require('./stationPbbAccess').enabled(me)){const allowed=stationAssign(user,me,row);return {stations:[groups.normalize(me.station)],available:allowed?employees.get().accounts.filter(scope=>require('./stationPbbAccess').sameStation(me,scope)&&!groups.isHeadquarter(scope)&&!(scope.station==='LAX'&&['OPS','CBS'].includes(scope.account))):[],canChangeMain:allowed,canChangeStations:false};}
   // Describe the employee’s normal assignment controls during a read-only preview.
   if(user.previewEmployeeId)user={...user,previewEmployeeId:undefined};
 
@@ -151,7 +158,10 @@ function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange
    const current=employees.get(),me=actor(user),row=current.employees.find(person=>person.id===req.params.id&&!person.mergedInto);
 
 
-   if(!enabled(user,me)||!row||!(req.body.section==='pbb'?editablePbb(user,me,row):editable(user,me,row)))fail('Employee account assignment access is required.',403);
+   const local=require('./stationPbbAccess').enabled(me);
+
+
+   if(!enabled(user,me)||!row||!(local?stationAssign(user,me,row):req.body.section==='pbb'?editablePbb(user,me,row):editable(user,me,row)))fail('Employee account assignment access is required.',403);
 
 
    const settings=assignmentInfo(row,user,me);
@@ -169,7 +179,17 @@ function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange
    if(!Array.isArray(accounts)||accounts.length<1||accounts.length>3||accounts.some(scope=>!scope||typeof scope.station!=='string'||typeof scope.account!=='string'||!scope.station.trim()||!scope.account.trim()))fail('Choose a Main account and up to two additional accounts.');
 
 
-   const old=[groups.scope(row),...(row.additionalAccounts||[])],nextAccounts=accounts.map(groups.scope);
+   // A Safety Advocate sees only accounts in their station; accounts in other stations stay as they are.
+   const foreign=local?(row.additionalAccounts||[]).filter(scope=>!require('./stationPbbAccess').sameStation(me,scope)).map(groups.scope):[];
+
+
+   const old=[groups.scope(row),...(row.additionalAccounts||[])],nextAccounts=[...accounts.map(groups.scope),...foreign];
+
+
+   if(nextAccounts.length>3)fail('This employee already has '+foreign.length+' account'+(foreign.length===1?'':'s')+' in another station. Choose at most '+(3-foreign.length)+' in your station.');
+
+
+   if(local&&nextAccounts.slice(0,accounts.length).some(scope=>!settings.available.some(option=>groups.same(option,scope))))fail('Choose accounts in your station.',403);
 
 
    if(new Set(nextAccounts.map(groups.key)).size!==nextAccounts.length)fail('Choose a different account for each slot.');
@@ -190,22 +210,22 @@ function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange
    const changed=[...added,...removed];if(mainChanged)changed.push(nextAccounts[0]);
 
 
-   if(!settings.canChangeMain&&changed.some(scope=>!settings.available.some(option=>groups.same(option,scope))))fail('An account is outside your assignment access.',403);
+   if((local||!settings.canChangeMain)&&changed.some(scope=>!settings.available.some(option=>groups.same(option,scope))))fail('An account is outside your assignment access.',403);
 
 
    if(added.some(scope=>!settings.available.some(option=>groups.same(option,scope))))fail('Choose an available account.',403);
 
 
-   if(!Array.isArray(stations)||stations.length>200||stations.some(station=>typeof station!=='string'))fail('Choose existing stations.');
+   if(!local&&(!Array.isArray(stations)||stations.length>200||stations.some(station=>typeof station!=='string')))fail('Choose existing stations.');
 
 
-   const requestedStations=[...new Set(stations.map(groups.normalize))];
+   const baseStations=local?assignedStations(row):settings.stations,requestedStations=local?baseStations:[...new Set(stations.map(groups.normalize))];
 
 
    if(requestedStations.some(station=>!current.accounts.some(scope=>scope.station===station)))fail('Choose existing stations.');
 
 
-   const stationsChanged=requestedStations.length!==settings.stations.length||requestedStations.some(station=>!settings.stations.includes(station));
+   const stationsChanged=requestedStations.length!==baseStations.length||requestedStations.some(station=>!baseStations.includes(station));
 
 
    if(stationsChanged&&!settings.canChangeStations)fail('Only an administrator can assign stations.',403);

@@ -46,8 +46,15 @@ function createEmployeeStore(db,{seed,importCatalog=seed===undefined}={}){
  const mergeMap=()=>new Map(db.prepare('SELECT source_employee_id,target_employee_id FROM employee_profile_merges').all().map(row=>[row.source_employee_id,row.target_employee_id]));
  const resolve=(id,map)=>{const seen=new Set();while(map.has(id)){if(seen.has(id))throw Error('Invalid employee merge chain.');seen.add(id);id=map.get(id);}return id;};
  const resolveId=id=>resolve(id,mergeMap());
- const getAll=()=>{const data=JSON.parse(db.prepare('SELECT data FROM pbb_employees WHERE singleton=1').get().data);data.employees=data.employees.map(({driver,...row})=>({...row,...permissions({...row,driver})}));data.accounts=accounts();const overrides=new Map(db.prepare('SELECT employee_id,data FROM employee_permission_overrides').all().map(row=>[row.employee_id,JSON.parse(row.data)]));data.employees=data.employees.map(row=>({...row,permissionOverrides:overrides.get(row.id)||{}}));const aliases=mergeMap();data.employees=data.employees.map(row=>aliases.has(row.id)?{...row,mergedInto:resolve(row.id,aliases)}:row);return data;};
- const get=()=>{const data=getAll(),disabled=new Set(data.employees.filter(row=>row.accountDisabled).map(row=>row.id));return {...data,employees:data.employees.filter(row=>!disabled.has(row.id)&&!disabled.has(row.mergedInto))};};
+ const buildAll=()=>{const data=JSON.parse(db.prepare('SELECT data FROM pbb_employees WHERE singleton=1').get().data);data.employees=data.employees.map(({driver,...row})=>({...row,...permissions({...row,driver})}));data.accounts=accounts();const overrides=new Map(db.prepare('SELECT employee_id,data FROM employee_permission_overrides').all().map(row=>[row.employee_id,JSON.parse(row.data)]));data.employees=data.employees.map(row=>({...row,permissionOverrides:overrides.get(row.id)||{}}));const aliases=mergeMap();data.employees=data.employees.map(row=>aliases.has(row.id)?{...row,mergedInto:resolve(row.id,aliases)}:row);return data;};
+ // The list is rebuilt only after a database change (a write on this connection or a commit from another one);
+ // every caller still receives its own copy, so changing a result never affects another caller.
+ const copy=value=>{if(Array.isArray(value))return value.map(copy);if(value&&typeof value==='object'){const out={};for(const key in value)out[key]=copy(value[key]);return out;}return value;};
+ const active=data=>{const disabled=new Set(data.employees.filter(row=>row.accountDisabled).map(row=>row.id));return {...data,employees:data.employees.filter(row=>!disabled.has(row.id)&&!disabled.has(row.mergedInto))};};
+ const totalChanges=db.prepare('SELECT total_changes() n');let cached=null;
+ const current=()=>{if(db.inTransaction)return null;const key=db.pragma('data_version',{simple:true})+':'+totalChanges.get().n;if(cached?.key!==key){const all=buildAll();cached={key,all,active:active(all)};}return cached;};
+ const getAll=()=>{const entry=current();return entry?copy(entry.all):buildAll();};
+ const get=()=>{const entry=current();return entry?copy(entry.active):active(buildAll());};
  const save=db.transaction((body,user,options={})=>{
   const current=getAll();if(body.revision!==current.revision){const e=new Error('Employee list changed. Reload before saving.');e.status=409;throw e;}
   if(!Array.isArray(body.employees)||body.employees.length>MAX_EMPLOYEES)throw new Error('Invalid employee list');
