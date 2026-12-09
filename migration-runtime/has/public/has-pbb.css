@@ -509,3 +509,4 @@ dialog.has-schedule-dialog{width:min(1100px,calc(100vw - 32px));max-height:90svh
 
 /* N/A option (questions with na:true, e.g. bridges without a safety shoe) */
 .has-answer-buttons.has-answer-three{grid-template-columns:1fr 1fr 1fr;gap:10px}.has-answer-buttons .has-answer.na{background:#eef2f7;color:#4a5b72}.has-answer-buttons .has-answer.na.selected{background:#5b6b82;border-color:#5b6b82;color:#fff}
+#pbb-certificate-fields .pbb-training-check{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid #c9d9ea;border-radius:10px;background:#fff;color:#244969;font-weight:600;cursor:pointer}#pbb-certificate-fields .pbb-training-check[hidden],#pbb-standard-fields[hidden]{display:none}#pbb-certificate-fields .pbb-training-check input{width:20px;height:20px;min-height:0;margin:0;padding:0;flex:none;accent-color:#1b6fd1}
