@@ -9,7 +9,9 @@ const sender='admin@has-station.com';
 // Quota units: https://developers.google.com/gmail/api/reference/quota
 const COSTS={'users.messages.send':100,'users.drafts.send':100,'users.messages.import':25,'users.messages.insert':25,'users.messages.batchModify':50,'users.messages.batchDelete':50,'users.threads.get':10,'users.threads.list':10,'users.threads.modify':10,'users.history.list':2,'users.getProfile':1,'users.labels.list':1,'users.labels.get':1};
 const costOf=method=>COSTS[method]??5;
-function createLimiter({unitsPerMinute=Number(process.env.HAS_GMAIL_UNITS_PER_MINUTE)||9000,burstSeconds=10,now=Date.now,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)).then(()=>{}),log=console.log,retries=4}={}){
+// Gmail also limits a mailbox to 250 units per second, so the default rate (100 units/s) plus the burst
+// allowance (100 units) keeps any one second under that even when requests arrive together.
+function createLimiter({unitsPerMinute=Number(process.env.HAS_GMAIL_UNITS_PER_MINUTE)||6000,burstSeconds=1,now=Date.now,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)).then(()=>{}),log=console.log,retries=4}={}){
  const rate=unitsPerMinute/60000,capacity=Math.max(100,Math.round(unitsPerMinute/60*burstSeconds));
  let tokens=capacity,last=now(),queue=Promise.resolve();
  let window=Math.floor(now()/60000),usage=new Map(),waitedMs=0,rejected=0;
