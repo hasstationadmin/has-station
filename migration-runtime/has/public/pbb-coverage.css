@@ -531,3 +531,10 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 .pbb-flight-actions button[type=submit]{background:#1f6fbf;border-color:#1f6fbf;color:#fff}
 .pbb-flight-actions button:disabled{opacity:.6;cursor:wait}
 @media(max-width:700px){.pbb-flight-head{display:none}.pbb-flight-row{grid-template-columns:1fr 1fr;padding:10px 0;border-bottom:1px solid #e6eef6}.pbb-flight-days{grid-column:1/-1}}
+/* Total Completion: Spotter only is part of Not done, shown indented beneath it. */
+.has-coverage-main .total-completion .completion-legend li.is-sub { padding-left: 16px; font-size: 12px; }
+.has-coverage-main .total-completion .completion-legend li.is-sub strong { font-size: 17px; }
+/* Calendar legend: what each ring colour means. */
+.pbb-cal-legend--bars { gap: 8px 18px; }
+.pbb-cal-legend--bars b { font-weight: 600; color: #1f2d3d; margin-right: 3px; }
+.pbb-cal-legend--bars .is-today { box-sizing: border-box; background: none; border: 2px dashed #b3bccb; }
