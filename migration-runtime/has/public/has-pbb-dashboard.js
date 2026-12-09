@@ -186,15 +186,18 @@
    // Today counts only once completed; until then it shows as in progress and is not counted.
    const status=!expected?'none':covered>=expected?'done':date===today?'today':spotterOnly?'spotter':'missing';
    const label=!expected?'No scheduled flights':(status==='today'?'Today, in progress · ':'')+covered+' / '+flights(expected)+' completed'+(spotterOnly?' · '+flights(spotterOnly)+' Spotter only':'');
-   return {date:r.date,status,label};});
+   return {date:r.date,status,label,expected,covered,spotterOnly};});
   const scheduled=days.filter(day=>day.status!=='none'&&day.status!=='today').length,done=days.filter(day=>day.status==='done').length;
   const rate=scheduled?Math.round(done/scheduled*1000)/10:null,fmt=v=>v===null?'—':v.toFixed(1)+'%';
   const charge=(v,k)=>v===null?'':`data-charge-number="${v}" data-charge-digits="1" data-charge-suffix="%" data-charge-key="${k}-${key}"`;
   const lead=days.length?(new Date(days[0].date+'T12:00:00Z').getUTCDay()+2)%7:0,cells=[...Array(lead).fill('<span class="pbb-cal-day is-blank" aria-hidden="true"></span>')];
-  for(const day of days)cells.push(`<span class="pbb-cal-day is-${day.status}" title="${esc(day.date+' · '+day.label)}"><b>${Number(day.date.slice(8))}</b><i aria-label="${esc(day.label)}"></i></span>`);
+  // Each scheduled day shows its completion % and a bar split by flight: completed / Spotter only / not done, so partly covered days stay visible.
+  const seg=(cls,v)=>v>0?`<u class="${cls}" style="flex-grow:${v}"></u>`:'';
+  for(const day of days){const top=`<span class="pbb-cal-top"><b>${Number(day.date.slice(8))}</b>${day.expected?`<em>${Math.round(day.covered/day.expected*100)}%</em>`:''}</span>`;
+   cells.push(`<span class="pbb-cal-day is-${day.status}" title="${esc(day.date+' · '+day.label)}">${top}${day.expected?`<i class="pbb-cal-bar" role="img" aria-label="${esc(day.label)}">${seg('is-done',day.covered)}${seg('is-spotter',day.spotterOnly)}${seg('is-missing',day.expected-day.covered-day.spotterOnly)}</i><small>${day.covered} / ${day.expected}</small>`:''}</span>`);}
   while(cells.length%7)cells.push('<span class="pbb-cal-day is-blank" aria-hidden="true"></span>');
   const weekdays=['Fri','Sat','Sun','Mon','Tue','Wed','Thu'].map(w=>`<span>${w}</span>`).join('');
-  return `<section class="has-chart-card leg-card pbb-cal-card leg-card--${noun}"><header class="pbb-cal-head"><span class="leg-card-icon" aria-hidden="true"></span><div class="pbb-cal-title"><h2>${legName[leg]}</h2><p>Monthly PBB coverage</p></div><div class="pbb-cal-rate"><strong ${charge(rate,'cal-rate')}>${fmt(rate)}</strong><span>${done} / ${scheduled} days</span></div><div class="pbb-cal-incomplete"><span>Incomplete rate</span><strong ${charge(rate===null?null:Math.round((100-rate)*10)/10,'cal-incomplete')}>${fmt(rate===null?null:100-rate)}</strong></div></header><div class="pbb-cal" role="grid" aria-label="${legName[leg]} daily PBB coverage"><div class="pbb-cal-week">${weekdays}</div><div class="pbb-cal-grid">${cells.join('')}</div></div><div class="pbb-cal-legend"><span><i class="is-done"></i>Completed</span><span><i class="is-spotter"></i>Spotter only</span><span><i class="is-missing"></i>Not covered</span></div></section>`;
+  return `<section class="has-chart-card leg-card pbb-cal-card leg-card--${noun}"><header class="pbb-cal-head"><span class="leg-card-icon" aria-hidden="true"></span><div class="pbb-cal-title"><h2>${legName[leg]}</h2><p>Monthly PBB coverage</p></div><div class="pbb-cal-rate"><strong ${charge(rate,'cal-rate')}>${fmt(rate)}</strong><span>${done} / ${scheduled} days</span></div><div class="pbb-cal-incomplete"><span>Incomplete rate</span><strong ${charge(rate===null?null:Math.round((100-rate)*10)/10,'cal-incomplete')}>${fmt(rate===null?null:100-rate)}</strong></div></header><div class="pbb-cal" role="grid" aria-label="${legName[leg]} daily PBB coverage"><div class="pbb-cal-week">${weekdays}</div><div class="pbb-cal-grid">${cells.join('')}</div></div><div class="pbb-cal-legend"><span><i class="is-done"></i>Completed</span><span><i class="is-spotter"></i>Spotter only</span><span><i class="is-notdone"></i>Not done</span></div></section>`;
  }
  function charts(d,plotWidth=550,k=countable(d)){
   // Total Completion: scheduled flights (both legs) through today, split Completed / Spotter only / Not done.
