@@ -32,31 +32,38 @@
   function applyDefaultReporting(rows){
     let next=rows.map(row=>({...row}));
     // Resolve managers before their reports. Explicitly unassigned positions remain editable.
-    for(const title of ['Business Manager','Duty Manager','Senior Supervisor','Supervisor','Lead','Agent'])next=next.map(row=>{
+    for(const title of ['Business Manager','Duty Manager','Senior Supervisor','Supervisor','Lead','Agent']){
+    // `next` does not change while one pass runs, so its reporting tree is built once per pass.
+    let index=null;const tree=()=>index||(index=childIndex(next));
+    next=next.map(row=>{
       if(normalize(row.position)!==title||row.unassigned||row.accountDisabled)return row;
-      if(row.reportsTo){try{validateLine(row,row.reportsTo,next);return row;}catch{}}
+      if(row.reportsTo){try{validateLine(row,row.reportsTo,next,tree());return row;}catch{}}
       const allowed=managerTitles(row,next);
       if(allowed){
         for(const managerTitle of allowed){
           const candidates=next.filter(manager=>manager.id!==row.id&&!manager.accountDisabled&&sameScope(manager,row)&&normalize(manager.position)===managerTitle);
           const id=teamTitles.includes(managerTitle)&&candidates.length&&(candidates.length>1||managerTitle!=='Senior Supervisor')?teamKey(row,managerTitle):candidates.length===1?candidates[0].id:'';
-          if(id){try{validateLine(row,id,next);return {...row,reportsTo:id};}catch{}}
+          if(id){try{validateLine(row,id,next,tree());return {...row,reportsTo:id};}catch{}}
         }
         return {...row,reportsTo:''};
       }
-      const eligible=next.filter(manager=>manager.id!==row.id&&!manager.unassigned&&!manager.accountDisabled&&normalize(manager.position)==='General Manager'&&(manager.station===row.station||['HQ','HEADQUARTER','HEADQUARTERS'].includes(manager.station))&&!descendants(row.id,next).has(manager.id));
+      const eligible=next.filter(manager=>manager.id!==row.id&&!manager.unassigned&&!manager.accountDisabled&&normalize(manager.position)==='General Manager'&&(manager.station===row.station||['HQ','HEADQUARTER','HEADQUARTERS'].includes(manager.station))&&!descendantsIn(tree(),row.id).has(manager.id));
       const local=eligible.filter(manager=>manager.station===row.station),managers=local.length?local:eligible;return managers.length===1?{...row,reportsTo:managers[0].id}:{...row,reportsTo:''};
     });
+    }
     return next;
   }
 
   function reportingManagers(row,rows){return isGroup(row.reportsTo)?rows.filter(manager=>!manager.accountDisabled&&memberTeam(manager)===row.reportsTo):rows.filter(manager=>manager.id===row.reportsTo);}
-  function descendants(id,rows){
+  // Manager id -> direct report ids. Reporting to a team counts as reporting to each active team member.
+  function childIndex(rows){
     const children=new Map(),teams=new Map();
     for(const row of rows)if(!row.accountDisabled&&memberTeam(row)){const key=memberTeam(row);if(!teams.has(key))teams.set(key,[]);teams.get(key).push(row.id);}
     for(const row of rows){const managers=isGroup(row.reportsTo)?teams.get(row.reportsTo)||[]:[row.reportsTo];for(const manager of managers){if(!manager)continue;if(!children.has(manager))children.set(manager,[]);children.get(manager).push(row.id);}}
-    const found=new Set(),queue=[id];for(let i=0;i<queue.length;i++)for(const child of children.get(queue[i])||[])if(child!==id&&!found.has(child)){found.add(child);queue.push(child);}return found;
+    return children;
   }
+  function descendantsIn(children,id){const found=new Set(),queue=[id];for(let i=0;i<queue.length;i++)for(const child of children.get(queue[i])||[])if(child!==id&&!found.has(child)){found.add(child);queue.push(child);}return found;}
+  function descendants(id,rows){return descendantsIn(childIndex(rows),id);}
   function canEdit(row,access,rows){
     if(!row||!access||access.readOnly||access.operationScopes&&!access.operationScopes.some(scope=>scope.station===row.station&&scope.account===row.account)||row.id===access.employeeId&&!access.isServerOwner||access.mode!=='admin'&&row.isAdministrator)return false;
     if(access.mode==='admin')return true;
@@ -77,15 +84,17 @@
     const managers=reportingManagers(row,rows),children=rows.filter(r=>reportingManagers(r,rows).some(manager=>manager.id===row.id));
     return candidates.filter(title=>managers.every(manager=>rank(manager.position)<0||rank(title)<0||rank(manager.position)<rank(title))&&children.every(child=>rank(child.position)<0||rank(title)<0||rank(title)<rank(child.position)));
   }
-  function validateLine(row,managerId,rows){
+  // `index` is an optional childIndex(rows) the caller already built for these same rows.
+  function validateLine(row,managerId,rows,index){
     if(!managerId)return '';
+    let below=null;const isBelow=id=>(below||(below=descendantsIn(index||childIndex(rows),row.id))).has(id);
     if(isGroup(managerId)){
       const allowed=managerTitles(row,rows),managers=reportingManagers({...row,reportsTo:managerId},rows);
       if(!allowed||!managers.length||managers.some(manager=>!sameScope(manager,row)||!allowed.includes(normalize(manager.position))))throw Error('Choose an available reporting team in this employee’s account.');
-      if(managers.some(manager=>manager.id===row.id||descendants(row.id,rows).has(manager.id)))throw Error('A reporting line cannot create a cycle.');
+      if(managers.some(manager=>manager.id===row.id||isBelow(manager.id)))throw Error('A reporting line cannot create a cycle.');
       return managerId;
     }
-    if(managerId===row.id||descendants(row.id,rows).has(managerId))throw Error('A person cannot report to themselves or someone below them.');
+    if(managerId===row.id||isBelow(managerId))throw Error('A person cannot report to themselves or someone below them.');
     const manager=rows.find(r=>r.id===managerId);if(!manager||manager.accountDisabled)throw Error('Choose an existing manager.');
     const allowed=managerTitles(row,rows);
     if(allowed&&(!sameScope(row,manager)||!allowed.includes(normalize(manager.position))))throw Error('Choose the reporting manager required by this account’s reporting order.');

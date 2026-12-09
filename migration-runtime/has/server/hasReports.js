@@ -221,7 +221,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,pbbDb=
   model.workbook.calcProperties.fullCalcOnLoad=true;
   const bytes=await exportWorkbook(model.workbook,model.sheetName),latest=authorize(req);if(key(latest.scope)!==key(ctx.scope))fail('Account access changed.',403);res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').attachment(filename+'.xlsx').send(bytes);
  }));
- const muEmailImporter=require('./hasMuEmail').createImporter({database,read,key,template:readTemplate,live});
+ const muEmailImporter=require('./hasMuEmail').createImporter({database,read,key,template:readTemplate,live,schedule:()=>{try{const row=pbbDb.prepare('SELECT data FROM has_pbb_schedule WHERE singleton=1').get();return row?JSON.parse(row.data).pairs||[]:[];}catch{return [];}}});
  const wheelchairMailer=require('./hasWheelchairMail').createMailer({database,read,template:readTemplate});
  return {context,financeSource:require('./financeSource').createFinanceSource({database,read,template:readTemplate,scopedTemplate,exportTemplate,apply,linkDA}),onDaChange(listener){daListeners.add(listener);return ()=>daListeners.delete(listener);},resolvePdfTime:require('./hasPbbReportTime').createPdfTimeReader({read,template:readTemplate}),syncFlightTime:require('./hasPbbReportTime').createFlightTimeWriter({database,read,key,template:readTemplate,live,ensureFlights:ensureConfigFlights}),startWheelchairMail:()=>{wheelchairMailer.start();muEmailImporter.start();},close(){muEmailImporter.close();templateCache.close();daListeners.clear();wheelchairMailer.close();live.close();if(ownsDatabase&&db?.open)db.close();db=undefined;ownsDatabase=false;}};
 }

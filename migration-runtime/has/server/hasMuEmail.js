@@ -57,8 +57,23 @@ function parseEmail(subject,text,received){
  }
  return out;
 }
-function createImporter({database,read,key,template,live,getClient=()=>require('./hasPbbGmail').getClient(),now=Date.now,mailbox=process.env.HAS_MU_EMAIL_MAILBOX||require('./hasPbbGmail').sender}){
- let timer,busy=false;
+const DONE_GRACE_MS=3600000,SEEN_DAYS=8;
+const blank=value=>value==null||String(value).trim()==='';
+const localDate=at=>new Intl.DateTimeFormat('en-CA',{timeZone:ZONE,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(at));
+// Today's DA is filled when every configured arrival has its actual arrival (F) and every configured
+// departure, and any other row with an STD, has its actual departure (H). With no configured flight
+// that day, or a flight that never departs, the day stays open and email keeps being imported.
+async function dayFilled({read,template,schedule,scope,date}){
+ const weekday=new Date(date+'T12:00:00Z').getUTCDay()||7,normalize=value=>String(value??'').replace(/\s/g,'').toUpperCase();
+ const legs=(schedule()||[]).filter(p=>p.station===scope.station&&p.account===scope.account).flatMap(p=>[['F',p.inbound],['H',p.outbound]]).filter(([,leg])=>leg?.flightNo&&leg.days?.includes(weekday));
+ if(!legs.length)return false;
+ const month=date.slice(0,7),saved=read(scope,'da',month),model=await template('da',month,scope,saved.extraRows),day=model.days.find(d=>d.day===+date.slice(8));if(!day)return false;
+ const value=address=>saved.values?.[address]??model.cells[address]?.value,rows=[];for(let r=day.start;r<=day.end;r++)rows.push(r);
+ for(const [column,leg] of legs){const matches=rows.filter(r=>normalize(value('C'+r))===normalize(leg.flightNo));if(matches.length!==1||blank(value(column+matches[0])))return false;}
+ return rows.every(r=>!/^MU\d{3,4}$/.test(normalize(value('C'+r)))||blank(value('G'+r))||!blank(value('H'+r)));
+}
+function createImporter({database,read,key,template,live,schedule=()=>[],getClient=()=>require('./hasPbbGmail').getClient(),now=Date.now,mailbox=process.env.HAS_MU_EMAIL_MAILBOX||require('./hasPbbGmail').sender,log=console.log}){
+ let timer,busy=false,filled=null;
  const scope={station:'LAX',account:'MU'};
  async function apply(record,id,received){
   const month=record.date.slice(0,7),snapshot=read(scope,'da',month),model=await template('da',month,scope,snapshot.extraRows);
@@ -85,16 +100,29 @@ function createImporter({database,read,key,template,live,getClient=()=>require('
    db.prepare('INSERT INTO has_mu_email_events VALUES(?)').run(event);return changed.length;
   })();
  }
+ // Gmail is not searched again for the rest of the day once today's DA has been filled for an hour.
+ function resting(){const today=localDate(now());return filled?.date===today&&now()-filled.since>=DONE_GRACE_MS;}
+ async function checkFilled(){
+  const today=localDate(now());
+  let done=false;try{done=await dayFilled({read,template,schedule,scope,date:today});}catch(e){console.error('MU email day check:',e.message);}
+  if(!done){filled=null;return;}
+  if(filled?.date!==today){filled={date:today,since:now()};log('MU email import: '+today+' DA is filled; Gmail search stops after one more hour.');}
+ }
  async function tick(){if(busy)return;busy=true;try{
-  const db=database();db.exec('CREATE TABLE IF NOT EXISTS has_mu_email_events(id TEXT PRIMARY KEY); CREATE TABLE IF NOT EXISTS has_mu_email_sources(id TEXT PRIMARY KEY,received INTEGER,message TEXT,kind TEXT,value TEXT)');
+  // While resting, re-check the DA (no Gmail) so a cleared actual time resumes the import.
+  if(resting()){await checkFilled();if(resting())return;}
+  const db=database();db.exec('CREATE TABLE IF NOT EXISTS has_mu_email_events(id TEXT PRIMARY KEY); CREATE TABLE IF NOT EXISTS has_mu_email_sources(id TEXT PRIMARY KEY,received INTEGER,message TEXT,kind TEXT,value TEXT); CREATE TABLE IF NOT EXISTS has_mu_email_seen(id TEXT PRIMARY KEY,at INTEGER NOT NULL)');
+  db.prepare('DELETE FROM has_mu_email_seen WHERE at<?').run(now()-SEEN_DAYS*86400000);
   const {gmail,userId}=await getClient(),profile=await gmail.users.getProfile({userId},{timeout:15000});if(profile.data.emailAddress?.toLowerCase()!==mailbox.toLowerCase())throw Error('MU email mailbox does not match configured account');
   const messages=[];let pageToken;
   do{const r=await gmail.users.messages.list({userId,q:'in:anywhere -in:spam -in:trash newer_than:7d {subject:MVT subject:ETAB}',maxResults:100,...(pageToken?{pageToken}:{})},{timeout:15000});messages.push(...(r.data.messages||[]));pageToken=r.data.nextPageToken;}while(pageToken);
-  const full=[];for(const m of messages){const r=await gmail.users.messages.get({userId,id:m.id,format:'full'},{timeout:15000});full.push(r.data);}
+  // A message whose records were all imported is not downloaded again (email content never changes).
+  const seen=db.prepare('SELECT 1 FROM has_mu_email_seen WHERE id=?'),full=[];for(const m of messages){if(seen.get(m.id))continue;const r=await gmail.users.messages.get({userId,id:m.id,format:'full'},{timeout:15000});full.push(r.data);}
   full.sort((a,b)=>Number(a.internalDate)-Number(b.internalDate)||a.id.localeCompare(b.id));
-  for(const m of full){const subject=m.payload?.headers?.find(h=>h.name.toLowerCase()==='subject')?.value||'';for(const record of parseEmail(subject,mailBody(m.payload),m.internalDate)){try{if(await apply(record,m.id,Number(m.internalDate)))live.publish(scope,'da',record.date.slice(0,7));}catch(e){console.error('MU email flight import:',record.flightNo,record.date,e.message);}}}
+  for(const m of full){const subject=m.payload?.headers?.find(h=>h.name.toLowerCase()==='subject')?.value||'';let complete=true;for(const record of parseEmail(subject,mailBody(m.payload),m.internalDate)){try{if(await apply(record,m.id,Number(m.internalDate)))live.publish(scope,'da',record.date.slice(0,7));}catch(e){complete=false;console.error('MU email flight import:',record.flightNo,record.date,e.message);}}if(complete)db.prepare('INSERT OR IGNORE INTO has_mu_email_seen VALUES(?,?)').run(m.id,now());}
+  await checkFilled();
  }catch(e){console.error('MU email import:',e.message);}finally{busy=false;}}
- return {tick,apply,start(){if(timer)return;void tick();timer=setInterval(()=>void tick(),600000);timer.unref?.();},close(){clearInterval(timer);timer=null;}};
+ return {tick,apply,resting,start(){if(timer)return;void tick();timer=setInterval(()=>void tick(),600000);timer.unref?.();},close(){clearInterval(timer);timer=null;}};
 }
-module.exports={parseEmail,parseDelay,utcTime,createImporter};
+module.exports={parseEmail,parseDelay,utcTime,createImporter,dayFilled};
 

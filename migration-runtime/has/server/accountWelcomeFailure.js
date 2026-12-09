@@ -18,7 +18,8 @@ function report(message){
 function createWelcomeFailure({db,open,rollback=async()=>null,rollbackState=()=>null,now=Date.now,getClient=()=>require('./hasPbbGmail').getClient()}){
  db.exec(`CREATE TABLE IF NOT EXISTS account_welcome_failure(operation_id TEXT,kind TEXT,reason TEXT,PRIMARY KEY(operation_id,kind));
  CREATE TABLE IF NOT EXISTS account_welcome_message_reference(message_id TEXT PRIMARY KEY,rfc_id TEXT NOT NULL);
- CREATE TABLE IF NOT EXISTS account_welcome_failure_notice(operation_id TEXT,kind TEXT,recipient TEXT,sent_at TEXT,message_id TEXT,PRIMARY KEY(operation_id,kind,recipient));`);
+ CREATE TABLE IF NOT EXISTS account_welcome_failure_notice(operation_id TEXT,kind TEXT,recipient TEXT,sent_at TEXT,message_id TEXT,PRIMARY KEY(operation_id,kind,recipient));
+ CREATE TABLE IF NOT EXISTS account_welcome_bounce_seen(message_id TEXT PRIMARY KEY,at INTEGER NOT NULL);`);
  let nextScan=0;
  const record=(operation,kind,reason)=>db.prepare('INSERT OR IGNORE INTO account_welcome_failure VALUES(?,?,?)').run(operation,kind,reason);
  async function tick(){
@@ -34,13 +35,19 @@ function createWelcomeFailure({db,open,rollback=async()=>null,rollbackState=()=>
     }
     if(ref)references.set(ref,row.operation_id);
    }
+   // A bounce already matched to a welcome operation (or not a welcome bounce at all) is not downloaded again.
+   db.prepare('DELETE FROM account_welcome_bounce_seen WHERE at<?').run(now()-32*86400000);
+   const seen=db.prepare('SELECT 1 FROM account_welcome_bounce_seen WHERE message_id=?'),markSeen=db.prepare('INSERT OR IGNORE INTO account_welcome_bounce_seen VALUES(?,?)');
    let pageToken;
    do{
     const page=await gmail.users.messages.list({userId,q:'in:anywhere newer_than:30d {from:mailer-daemon from:postmaster}',maxResults:100,...(pageToken?{pageToken}:{})},{timeout:30000});
     for(const m of page.data.messages||[]){
+     if(seen.get(m.id))continue;
      const response=await gmail.users.messages.get({userId,id:m.id,format:'full'},{timeout:30000});const issue=report(response.data);
      if(issue&&!issue.operation)issue.operation=issue.originalIds.map(id=>references.get(id)).find(Boolean);
      if(issue&&issue.operation&&db.prepare('SELECT 1 FROM account_welcome_mail WHERE operation_id=? AND sent_at IS NOT NULL').get(issue.operation))record(issue.operation,issue.kind,issue.reason);
+     // An unmatched welcome bounce is read again next scan, in case its welcome reference is learned later.
+     if(!issue||issue.operation)markSeen.run(m.id,now());
     }
     pageToken=page.data.nextPageToken;
    }while(pageToken);
