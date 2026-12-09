@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261209T035339587833Z",
+  "capturedAtUTC": "20261209T035413988350Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -942,6 +942,7 @@
     "test/role-account-scopes.test.js": "dfe8b2c942afc3969f16e1fb33cc8246b4ab017b2c211c5566b88689fd8cb8b0",
     "test/role-permissions-ui.test.js": "f70bc71dccddb0e65f073c08f18cbb2296d41ceeb5c697b3f1b093794efbc271",
     "test/role-permissions.test.js": "5c31861495dd6b3323350272843bd22f0c250f6e79a4e651ecb933d957ae2bdf",
+    "test/safety-advocate-account-assignment.test.js": "a67f1b11b9ad839de11cd79b8d9344dd061c7c42d37a35e1cd157ab9d78082a9",
     "test/safety-checklist-home.test.js": "6dcf420a833382c3fe69f7e67bbebc9188d3457ebdb8ba729432fb492f0d7dba",
     "test/safety-checklist.test.js": "3de6dfde1dd0dedc90cac846bc4b86afd1ea2a5da2b19b2cb336803310e412f8",
     "test/safety-station-only.test.cjs": "51423652766596f9b80ae6494be7f0345625ca8c1d186543f66a9991d1e422fe",
