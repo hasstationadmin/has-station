@@ -349,18 +349,21 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 .pbb-cal-legend .is-spotter { background: #f47230; }
 .pbb-cal-legend .is-missing { height: 3px; width: 14px; border-radius: 2px; background: #b7c2cf; vertical-align: 3px; }
 .pbb-cal-legend .is-notdone { background: #d5dde7; }
-/* Day cell: date + completion % on top, a bar split per flight (completed / Spotter only / not done), then completed / scheduled. */
-.pbb-cal-top { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; width: 100%; }
-.pbb-cal-top em { font-style: normal; font-size: 12px; font-weight: 600; color: #5b6b7d; font-variant-numeric: tabular-nums; }
-.pbb-cal-day.is-done .pbb-cal-top em { color: #1f78cc; }
-.pbb-cal-day.is-missing .pbb-cal-top em, .pbb-cal-day.is-spotter .pbb-cal-top em { color: #c2410c; }
-.pbb-cal-bar { display: flex; gap: 2px; width: 100%; height: 8px; border-radius: 4px; overflow: hidden; }
-.pbb-cal-bar u { display: block; min-width: 4px; flex-basis: 0; }
+/* Day cell: small date top-left, big completed / scheduled count, one pill per flight (completed / Spotter only / not done). */
+.pbb-cal-count { display: flex; align-items: baseline; justify-content: center; gap: 5px; margin-top: 6px; font-size: 17px; color: #8a98aa; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pbb-cal-count strong { font-size: 30px; font-weight: 700; color: #0f1b2b; }
+.pbb-cal-day.is-done .pbb-cal-count strong { color: #258be8; }
+.pbb-cal-bar { display: flex; gap: 3px; width: 100%; }
+.pbb-cal-bar u { flex: 1 1 0; min-width: 3px; height: 7px; border-radius: 4px; }
 .pbb-cal-bar .is-done { background: #258be8; }
-.pbb-cal-bar .is-spotter { background: #f47230; }
-.pbb-cal-bar .is-missing { background: #d5dde7; }
-.pbb-cal-day.is-today .pbb-cal-bar .is-missing { box-sizing: border-box; border: 1.5px dashed #8fb6e0; border-radius: 4px; background: none; }
-.pbb-cal-day small { font-size: 11px; color: #4b5a6b; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pbb-cal-bar .is-spotter { background: #f4923f; }
+.pbb-cal-bar .is-missing { background: #b3bccb; }
+.pbb-cal-day.is-today .pbb-cal-bar .is-missing { box-sizing: border-box; border: 1.5px dashed #8fb6e0; background: none; }
+/* Calendar legend: pills matching the day bars. */
+.pbb-cal-legend--bars { justify-content: center; font-size: 13px; }
+.pbb-cal-legend--bars i { width: 18px; height: 7px; border-radius: 4px; vertical-align: 1px; }
+.pbb-cal-legend--bars .is-spotter { background: #f4923f; }
+.pbb-cal-legend--bars .is-notdone { background: #b3bccb; }
 /* Arrival / Departure monthly calendars */
 .has-coverage-main #dashboard-results .pbb-cal-card { text-align: left; }
 .pbb-cal-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
@@ -373,24 +376,27 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 .pbb-cal-incomplete { margin-left: auto; display: flex; flex-direction: column; gap: 6px; padding: 10px 16px; border-radius: 12px; background: #eef2f7; }
 .pbb-cal-incomplete span { font-size: 10px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: #4b5a6b; }
 .pbb-cal-incomplete strong { font-size: 20px; color: #0f1b2b; }
-.pbb-cal { border-radius: 14px; background: #fff; box-shadow: 0 1px 0 #e3e8ef, 0 4px 14px #1a3d660d; overflow: hidden; }
+.pbb-cal { border-radius: 14px; background: #fff; box-shadow: 0 1px 0 #e3e8ef, 0 4px 14px #1a3d660d; overflow: hidden; padding: 4px 12px 12px; }
 .pbb-cal-week, .pbb-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.pbb-cal-week { background: #f1f5fa; }
-.pbb-cal-week span { padding: 12px 0; text-align: center; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #3d4d60; }
-.pbb-cal-day { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 7px; min-width: 0; min-height: 66px; padding: 10px 10px 8px; border-right: 1px solid #edf1f6; border-bottom: 1px solid #edf1f6; }
-.pbb-cal-day:nth-child(7n) { border-right: 0; }
-.pbb-cal-day b { text-align: center; font-size: 17px; font-weight: 500; color: #23364c; }
+.pbb-cal-week { background: none; }
+.pbb-cal-grid { gap: 8px; }
+.pbb-cal-week span { padding: 12px 0; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #7f8ea1; }
+.pbb-cal-day { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; min-width: 0; min-height: 84px; padding: 22px 10px 12px; box-sizing: border-box; border-radius: 9px; background: #f6f8fa; }
+.pbb-cal-day b { position: absolute; top: 8px; left: 10px; font-size: 13px; font-weight: 500; color: #1f2d3d; }
 .pbb-cal-day.is-none b { color: #a4b0bd; }
-.pbb-cal-day.is-blank { background: #fafcfe; }
+.pbb-cal-day.is-blank { background: #f6f8fa; }
 .pbb-cal-legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; font-size: 12px; color: #4b5a6b; }
 @container (max-width: 470px) {
  .pbb-cal-title { border-right: 0; padding-right: 0; }
  .pbb-cal-incomplete { margin-left: 0; }
- .pbb-cal-day { gap: 5px; min-height: 54px; padding: 7px 4px 6px; }
- .pbb-cal-day b { text-align: center; font-size: 14px; }
- .pbb-cal-top em { font-size: 10px; }
- .pbb-cal-bar { height: 6px; }
- .pbb-cal-day small { font-size: 10px; }
+ .pbb-cal-grid { gap: 5px; }
+ .pbb-cal { padding: 2px 6px 6px; }
+ .pbb-cal-day { gap: 6px; min-height: 62px; padding: 18px 4px 8px; }
+ .pbb-cal-day b { top: 5px; left: 6px; font-size: 11px; }
+ .pbb-cal-count { font-size: 12px; gap: 3px; margin-top: 4px; }
+ .pbb-cal-count strong { font-size: 20px; }
+ .pbb-cal-bar { gap: 2px; }
+ .pbb-cal-bar u { height: 5px; }
  .pbb-cal-week span { font-size: 10px; letter-spacing: .04em; }
 }
 /* Arrival / Departure PBB coverage inside the Expected arrivals / departures cards. */
