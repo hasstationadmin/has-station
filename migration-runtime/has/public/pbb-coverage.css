@@ -376,6 +376,7 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 .pbb-cal-incomplete { margin-left: auto; display: flex; flex-direction: column; gap: 6px; padding: 10px 16px; border-radius: 12px; background: #eef2f7; }
 .pbb-cal-incomplete span { font-size: 10px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: #4b5a6b; }
 .pbb-cal-incomplete strong { font-size: 20px; color: #0f1b2b; }
+.pbb-cal-incomplete small { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #4b5a6b; }
 .pbb-cal { border-radius: 14px; background: #fff; box-shadow: 0 1px 0 #e3e8ef, 0 4px 14px #1a3d660d; overflow: hidden; padding: 4px 12px 12px; }
 .pbb-cal-week, .pbb-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .pbb-cal-week { background: none; }
