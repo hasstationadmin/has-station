@@ -1,7 +1,7 @@
 const crypto=require('node:crypto');
 const template=require('./emailTemplate');
 // Hallmark mailboxes are protected by Mimecast, whose link isolation does not open on phones.
-// Their account setup emails carry a setup code typed at has-station.com/setup instead of a link.
+// Their account setup emails carry a setup code typed at www.has-station.com/setup instead of a link.
 const CODE_DOMAINS=['hallmark-aviation.com'];
 const DAY=86400000,ALPHABET='ABCDEFGHJKMNPQRSTUVWXYZ23456789',VALID_MS=14*DAY,REMOVE_AFTER=14*DAY,MIN_MS=2*DAY;
 const normal=value=>String(value||'').trim().toLowerCase();
@@ -43,12 +43,12 @@ const longDate=ms=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angele
 function renderSetupCodeEmail({name,email,station,account,code,expires,title='Your account is ready',category='HAS-STATION / WELCOME',intro='Welcome to HAS-Station. Set up your account in three steps with the code below.',lead='Your HAS-Station account is ready.',footer}){
  const where=station?`\nStation: ${station}${account?' / '+account:''}`:'';
  const until=Number.isFinite(expires)?'The code works until '+longDate(expires)+'.':'The code works for 14 days.';
- const body=`Login email: ${email}${where}\n\n1. Type has-station.com/setup into Safari, Chrome or any other browser.\n2. Enter the setup code below and choose your password.\n3. Type __LOGIN_ADDRESS__ in your browser to login\n\n__SETUP_CODE__\n\nPlease type the address rather than tapping it: your company's email security can block links on phones. ${until} If it expires, use Can't Login? on the sign-in page.`;
+ const body=`Login email: ${email}${where}\n\n1. Type www.has-station.com/setup into Safari, Chrome or any other browser.\n2. Enter the setup code below and choose your password.\n3. Type __LOGIN_ADDRESS__ in your browser to login\n\n__SETUP_CODE__\n\nPlease type the address rather than tapping it: your company's email security can block links on phones. ${until} If it expires, use Can't Login? on the sign-in page.`;
  // Invisible separators prevent mail clients from turning the typed address into a link.
- const typedAddress='has-station\u200b.com/\u200bsetup';
- const text=`Hi ${name||'there'},\n\n${lead}\n\n${body.replace('__SETUP_CODE__','Setup code: '+code).replace('has-station.com/setup',typedAddress).replace('__LOGIN_ADDRESS__','has-station\u200b.com')}`;
+ const typedAddress='www\u200b.has-station\u200b.com/\u200bsetup';
+ const text=`Hi ${name||'there'},\n\n${lead}\n\n${body.replace('__SETUP_CODE__','Setup code: '+code).replace('www.has-station.com/setup',typedAddress).replace('__LOGIN_ADDRESS__','www\u200b.has-station\u200b.com')}`;
  const box='<table role="presentation" cellspacing="0" style="margin:6px 0 22px;border:1px solid #cfe0f7;border-radius:14px;background:#f3f8ff"><tr><td style="padding:16px 24px"><div style="color:#6b84a6;font-size:11px;font-weight:bold;letter-spacing:1.5px">SETUP CODE</div><div style="margin-top:6px;color:#103660;font:bold 30px/1.2 Consolas,Menlo,monospace;letter-spacing:4px">'+template.esc(code)+'</div></td></tr></table>';
- const html=template.render({category,title,greeting:'Hi '+(name||'there')+',',intro,text:body,...(footer?{footer}:{})}).replace(/<p[^>]*>__SETUP_CODE__<\/p>/,box).replace('has-station.com/setup','<span dir="ltr" style="color:#ea580c !important;font-weight:bold;text-decoration:none !important">has-station&#8203;.com/&#8203;setup</span>').replace('__LOGIN_ADDRESS__','<span dir="ltr" style="color:#ea580c !important;font-weight:bold;text-decoration:none !important">has-station&#8203;.com</span>').replace('<br>Do not reply to this email.','');
+ const html=template.render({category,title,greeting:'Hi '+(name||'there')+',',intro,text:body,...(footer?{footer}:{})}).replace(/<p[^>]*>__SETUP_CODE__<\/p>/,box).replace('www.has-station.com/setup','<span dir="ltr" style="color:#ea580c !important;font-weight:bold;text-decoration:none !important">www&#8203;.has-station&#8203;.com/&#8203;setup</span>').replace('__LOGIN_ADDRESS__','<span dir="ltr" style="color:#ea580c !important;font-weight:bold;text-decoration:none !important">www&#8203;.has-station&#8203;.com</span>').replace('<br>Do not reply to this email.','');
  return {text,html};
 }
 // Issues a fresh code and renders the email in one step.
