@@ -8,13 +8,15 @@ const pairs=[
  {station:'LAX',account:'NH',inbound:{flightNo:'NH106',days:daily,standardTime:'17:50',daylightTime:'18:50'},outbound:{flightNo:'NH105',days:daily,standardTime:'00:10',daylightTime:'01:10'}},
  {station:'LAX',account:'CI',inbound:{flightNo:'CI008',days:daily,standardTime:'19:40',daylightTime:'20:40'},outbound:{flightNo:'CI007',days:daily,standardTime:'22:30',daylightTime:'23:30'}},
  {station:'LAX',account:'AM',inbound:{flightNo:'AM648',days:daily,standardTime:'21:54',daylightTime:'22:54'},outbound:{flightNo:'AM785',days:daily,standardTime:'09:55',daylightTime:'10:55'}},
+ {station:'LAX',account:'YY',inbound:{flightNo:'YY1',days:daily,standardTime:'00:20',daylightTime:'01:20'},outbound:{flightNo:'YY2',days:daily,standardTime:'01:50',daylightTime:'02:50'}},
+ {station:'LAX',account:'ZZ',inbound:{flightNo:'ZZ1',days:daily,standardTime:'20:00',daylightTime:'21:00'},outbound:{flightNo:'ZZ2',days:daily,standardTime:'02:30',daylightTime:'03:30'}},
  {station:'LAX',account:'XX',inbound:{flightNo:'XX1',days:[3],standardTime:'08:00',daylightTime:'09:00'},outbound:{flightNo:'XX2',days:[4],standardTime:'00:30',daylightTime:'01:30'}}
 ];
 // PST: local = UTC-8.
 const at=local=>new Date(Date.parse(local+':00Z')+8*3600000);
 const date=(flightNo,movement,local,account='NH')=>operationDate({pairs,station:'LAX',account,flightNo,movement,now:at(local)});
 
-test('overnight departure belongs to the arrival day, whether it leaves before or after midnight',()=>{
+test('a departure scheduled before 02:00 belongs to the previous day, whether it leaves before or after midnight',()=>{
  assert.equal(date('NH105','departure','2026-12-02T23:51'),'2026-12-02');
  assert.equal(date('NH105','departure','2026-12-02T22:30'),'2026-12-02');
  assert.equal(date('NH105','departure','2026-12-03T00:06'),'2026-12-02');
@@ -26,6 +28,15 @@ test('overnight departure belongs to the arrival day, whether it leaves before o
 test('a next-morning departure after an overnight stay keeps its own date',()=>{
  assert.equal(date('AM785','departure','2026-12-03T09:00','AM'),'2026-12-03');
  assert.equal(date('AM648','arrival','2026-12-02T21:40','AM'),'2026-12-02');
+});
+test('the 02:00 cutoff uses the departure time only',()=>{
+ // Departure 01:50 -> previous day even when its arrival is after midnight; arrivals keep their own date.
+ assert.equal(date('YY2','departure','2026-12-03T01:40','YY'),'2026-12-02');
+ assert.equal(date('YY1','arrival','2026-12-03T00:15','YY'),'2026-12-03');
+ // Departure 02:30 is after the cutoff and belongs to its own day.
+ assert.equal(date('ZZ2','departure','2026-12-03T02:20','ZZ'),'2026-12-03');
+ // Handled the evening before, it is filed under its departure date.
+ assert.equal(date('ZZ2','departure','2026-12-02T23:00','ZZ'),'2026-12-03');
 });
 test('during the day the local date is kept',()=>{
  assert.equal(date('NH105','departure','2026-12-02T19:00'),'2026-12-02');

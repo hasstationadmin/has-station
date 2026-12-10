@@ -35,7 +35,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  const scopedSchedule=e=>schedule().pairs.filter(pair=>pair.station===e.station&&pair.account===e.account);
  const requireManager=e=>{if(e.position!=='Manager')fail('Only a Manager can add or delete default flights.',403);};
  const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(store.now());
- // Schedule day of a checklist: an overnight departure (NH106 17:50 / NH105 00:10) belongs to the arrival's day, before or after midnight (see pbbOperationDate).
+ // Schedule day of a checklist: a departure scheduled before 02:00 (e.g. NH105 00:10) belongs to the previous day (see pbbOperationDate).
  const opDates=require('./pbbOperationDate'),operationDate=(r,pairs=schedule().pairs)=>opDates.operationDate({pairs,station:r.station,account:r.account,flightNo:r.flightNo,movement:r.movement||r.type||'arrival',now:store.now()});
  const history=require('./pbbHistory').createPbbHistory(db);
  const delegation=require('./permissionDelegation').createDelegation({employees,profiles});
