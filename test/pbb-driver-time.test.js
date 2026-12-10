@@ -63,27 +63,21 @@ test('DA writer matches date, flight and account, retains unrelated edits and re
  const put=(s,data)=>db.prepare('INSERT OR REPLACE INTO has_reports VALUES(?,?,?,?)').run(key(s),'da','2026-11',JSON.stringify(data));
  put(scope,{revision:2,layoutRevision:1,extraRows:{9:1},values:{C60:'MU583',C61:'MU586',J61:'Keep me'}});
  let published=0;const writer=createFlightTimeWriter({database:()=>db,read,key,template:async()=>({days:[{day:8,start:54,end:58},{day:9,start:59,end:64}],cells:{}}),live:{publish:()=>published++}});
- const r={id:'arrival',station:'LAX',account:'MU',date:'2026-11-09',flightNo:'MU583',type:'arrival',blockTime:'08:04',signatures:{driver:{name:'Driver',at:'now'}}};
+ const r={id:'arrival',station:'LAX',account:'MU',date:'2026-11-09',flightNo:'MU583',type:'arrival',blockTime:'08:04',signatures:{driver:{name:'Driver',at:'2026-11-09T16:10:00.000Z'}}};
  try{await writer(r);assert.equal(read(scope,'da','2026-11').values.F60,'08:04');await writer(r);assert.equal(read(scope,'da','2026-11').revision,3);
  await writer({...r,id:'departure',type:'departure',flightNo:'MU586',blockTime:'11:21'});const saved=read(scope,'da','2026-11');assert.equal(saved.values.H61,'11:21');assert.equal(saved.values.J61,'Keep me');assert.equal(saved.values.F60,'08:04');assert.equal(saved.layoutRevision,1);
- await assert.rejects(writer({...r,flightNo:'UNKNOWN'}),/No matching flight/);await assert.rejects(writer({...r,account:'NZ'}),/No matching flight/);
+ await assert.rejects(writer({...r,id:'unknown-flight',flightNo:'UNKNOWN'}),/No matching flight/);await assert.rejects(writer({...r,account:'NZ'}),/No matching flight/);
  await assert.rejects(writer({...r,id:'reset'},()=>false),/Checklist changed/);assert.equal(published,3);
  }finally{db.close();}
 });
-test('driver screen formats digits, gates the signature, and saves the departure final check',()=>{
- const source=fs.readFileSync('migration-runtime/has/public/has-pbb-client.js','utf8'),start=source.indexOf(' const driverTimes='),end=source.indexOf(' function driverMovementCard()',start);
- let nodes={},sent,rendered=0;const record={id:'r',type:'departure',flightNo:'MU586',date:'2026-11-09',gate:'131',bridge:'L1'};
- const ctx={record,role:'driver',context:{employee:{name:'Driver'}},esc:String,hasPbbTime:time,$:id=>nodes[id],render:()=>rendered++,strokes:[],busy:false,update:value=>sent=value};
- vm.runInNewContext(source.slice(source.indexOf(' const displayName='),source.indexOf(' const historyTime='))+';globalThis.displayName=displayName;',ctx);
- vm.createContext(ctx);vm.runInContext(source.slice(start,end)+';globalThis.ui={signature,drawSignature};',ctx);
- assert.match(ctx.ui.signature(),/Enter Push Back Time/);nodes={'has-time-form':{},'has-driver-time':{value:'1230',selectionStart:4,setSelectionRange(){}},'has-time-error':{hidden:true}};
- ctx.ui.drawSignature();nodes['has-driver-time'].oninput();assert.equal(nodes['has-driver-time'].value,'12:30');nodes['has-time-form'].onsubmit({preventDefault(){}});assert.equal(rendered,1);
- assert.match(ctx.ui.signature(),/Final departure confirmation/);nodes={'has-final-confirm':{checked:false},'confirm-departure-final':{disabled:true}};
- ctx.ui.drawSignature();assert.equal(nodes['confirm-departure-final'].disabled,true);nodes['confirm-departure-final'].onclick();assert.equal(rendered,1);nodes['has-final-confirm'].onchange({target:{checked:true}});assert.equal(nodes['confirm-departure-final'].disabled,false);nodes['confirm-departure-final'].onclick();assert.equal(rendered,2);
- assert.match(ctx.ui.signature(),/Driver signature/);nodes={sign:{},'clear-signature':{},'edit-driver-time':{},'has-signature':{getContext:()=>({clearRect(){}})}};ctx.ui.drawSignature();nodes.sign.onclick();assert.equal(sent.blockTime,'12:30');assert.equal(sent.finalConfirmed,true);
- record.id='optional';assert.match(ctx.ui.signature(),/Push Back Time \(Optional\)/);assert.doesNotMatch(ctx.ui.signature(),/" required aria-describedby/);
- nodes={'has-time-form':{},'has-driver-time':{value:''},'has-time-error':{hidden:true}};ctx.ui.drawSignature();nodes['has-time-form'].onsubmit({preventDefault(){}});assert.equal(rendered,3);assert.match(ctx.ui.signature(),/Final departure confirmation/);
- record.id='arrival-optional';record.type='arrival';assert.match(ctx.ui.signature(),/Block Time \(Optional\)/);assert.doesNotMatch(ctx.ui.signature(),/" required aria-describedby/);nodes={'has-time-form':{},'has-driver-time':{value:'',focus(){}},'has-time-error':{hidden:true}};ctx.ui.drawSignature();nodes['has-time-form'].onsubmit({preventDefault(){}});assert.equal(nodes['has-time-error'].hidden,true);assert.equal(rendered,4);assert.match(ctx.ui.signature(),/Driver signature/);
+// The Push Back / Block Time entry was removed from the Driver screen; the signature carries the departure final confirmation only.
+test('driver signature sends the departure final confirmation and no time entry',()=>{
+ const source=fs.readFileSync('migration-runtime/has/public/has-pbb-client.js','utf8');
+ const at=source.indexOf("$('sign').onclick="),sign=source.slice(at,source.indexOf(String.fromCharCode(10),at));
+ assert.match(sign,/action:'sign'/);
+ assert.match(sign,/role==='driver'\?\{finalConfirmed:driverConfirmations\.get\(signatureKey\(\)\)\?\.finalConfirmed===true\}/);
+ assert.doesNotMatch(sign,/blockTime/);
+ assert.doesNotMatch(source,/has-driver-time|Enter Push Back Time/);
 });
 test('server allows omitted arrival and departure time without syncing DA and validates supplied times',async()=>{
  const db=new Database(':memory:'),now=new Date('2026-11-09T20:00:00Z');
