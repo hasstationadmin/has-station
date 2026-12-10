@@ -101,6 +101,8 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  const gateState=e=>({gateLocks:gateLocks(e),serverTime:stamp(),gateEpoch,gateRevision});
  function publishGates(e){gateRevision++;const state=gateState(e);for(const s of streams){try{const current=employee(s.user,s.scope);if(!same(current,s.scope)||!pbbAccess(current)){s.res.end();continue;}if(same(current,e))s.res.write(`event: gates\ndata: ${JSON.stringify(state)}\n\n`);}catch{s.res.end();}}return state;}
  async function ensurePdf(record){
+  // Flights an administrator backfilled after the checklist itself was lost have no checklist to print.
+  if(record.backfill)fail('This flight was recorded by an administrator after the checklist was lost. No checklist PDF exists.',404);
   const fallback=!['tow-off','tow-in'].includes(record.movement)&&resolvePdfTime?await resolvePdfTime(record):null;
   const source=fallback||null,cached=pdfFiles.get(record);
   if(cached&&['time','field','cell','month','station','account'].every(key=>record.pdfDaTime?.[key]===source?.[key]))return cached;
@@ -140,7 +142,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  }
  // Expiry is measured from this checklist generation, never extended by answers.
  function pruneIncomplete(){
-  const cutoff=store.now().getTime()-60*60*1000,expired=db.prepare('SELECT id,data FROM has_pbb_records').all().filter(row=>{const r=JSON.parse(row.data);return !r.completedAt&&!spotterSubmittedAt(r)&&Date.parse(r.resetAt||r.createdAt)<=cutoff;});
+  const cutoff=store.now().getTime()-2*60*60*1000,expired=db.prepare('SELECT id,data FROM has_pbb_records').all().filter(row=>{const r=JSON.parse(row.data);return !r.completedAt&&!spotterSubmittedAt(r)&&Date.parse(r.resetAt||r.createdAt)<=cutoff;});
   for(const row of expired){
    db.prepare('DELETE FROM has_pbb_records WHERE id=?').run(row.id);
    for(const sub of streams)if(sub.id===row.id){sub.res.write(`event: expired\ndata: ${JSON.stringify({id:row.id})}\n\n`);sub.res.end();streams.delete(sub);}
@@ -148,6 +150,22 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const scopes=new Map(expired.map(row=>{const r=JSON.parse(row.data);return [JSON.stringify([r.station,r.account]),r];}));
   for(const r of scopes.values())publish(r);
   return expired.length;
+ }
+ // Rejected PBB write requests and their reasons, so a failed save can be traced afterwards. Kept 180 days; no photos or signatures.
+ db.exec('CREATE TABLE IF NOT EXISTS has_pbb_rejections(id INTEGER PRIMARY KEY,at TEXT NOT NULL,method TEXT NOT NULL,path TEXT NOT NULL,record_id TEXT,station TEXT,account TEXT,flight TEXT,employee_id TEXT,employee_name TEXT,role TEXT,action TEXT,item_id TEXT,status INTEGER NOT NULL,error TEXT NOT NULL)');
+ db.exec('CREATE INDEX IF NOT EXISTS has_pbb_rejections_at ON has_pbb_rejections(at)');
+ let rejectionCleanup=0;
+ function logRejection(req,status,message){
+  if(['GET','HEAD','OPTIONS'].includes(req.method))return;
+  try{
+   const b=req.body&&typeof req.body==='object'?req.body:{},clip=(v,n=200)=>v===undefined||v===null||v===''?null:String(v).slice(0,n),url=String(req.originalUrl||'').split('?')[0];
+   const recordId=(url.match(/\/records\/([0-9a-f-]{36})/)||[])[1]||null;
+   let r=null;if(recordId)try{r=get(recordId);}catch{}
+   const e=req.hasEmployee||null;
+   db.prepare('INSERT INTO has_pbb_rejections(at,method,path,record_id,station,account,flight,employee_id,employee_name,role,action,item_id,status,error) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(stamp(),req.method,clip(url,300),recordId,clip(r?.station||e?.station||req.query?.station,20),clip(r?.account||e?.account||req.query?.account,20),clip(r?[r.flightNo,r.movement||r.type,r.date,r.gate&&'Gate '+r.gate,r.bridge].filter(Boolean).join(' '):[b.flightNo,b.movement||b.type,b.gate&&'Gate '+b.gate,b.bridge].filter(Boolean).join(' '),120),clip(e?.id,80),clip(e?.name,120),clip(b.role,20),clip(b.action,40),clip(b.itemId,80),status,clip(message,500)||'');
+   if(store.now().getTime()-rejectionCleanup>86400000){rejectionCleanup=store.now().getTime();db.prepare('DELETE FROM has_pbb_rejections WHERE at<?').run(new Date(rejectionCleanup-180*86400000).toISOString());}
+   console.warn('PBB rejected:',status,req.method,url,clip(message,200));
+  }catch(error){console.error('PBB rejection log:',error.message);}
  }
  pruneIncomplete();
  pruneExpiredPdfs(db,store.now());
@@ -173,9 +191,9 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
    }
    pruneIncomplete();
    next();
-  }catch(e){res.status(e.status||401).json({error:e.message});}
+  }catch(e){logRejection(req,e.status||401,e.message);res.status(e.status||401).json({error:e.message});}
  });
- const route=fn=>async(req,res)=>{try{await fn(req,res);}catch(e){res.status(e.status||500).json({error:e.message});}};
+ const route=fn=>async(req,res)=>{try{await fn(req,res);}catch(e){logRejection(req,e.status||500,e.message);res.status(e.status||500).json({error:e.message});}};
  qaPermissions.register(app,'/has-pbb-api/dashboard/qa-permissions',req=>req.hasUser);
  app.use('/has-pbb-api/dashboard/qa-flight-schedule-permissions',(req,res,next)=>{if(req.method==='POST')res.once('finish',()=>{if(res.statusCode===200)publishFlightSchedule();});next();});
  flightPermissions.register(app,'/has-pbb-api/dashboard/qa-flight-schedule-permissions',req=>req.hasUser);
@@ -381,6 +399,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  app.post('/has-pbb-api/records/:id',route(async(req,res)=>{if(req.body.action==='answer'&&req.body.value===false){authorized(req,req.params.id);const photo=req.body.evidence?.photo;if(typeof photo!=='string'||photo.length>1400000||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo))fail('A valid problem photo is required.');try{const bytes=await require('sharp')(Buffer.from(photo.split(',')[1],'base64'),{limitInputPixels:16000000}).rotate().resize({width:1280,height:1280,fit:'inside',withoutEnlargement:true}).jpeg({quality:78}).toBuffer();if(bytes.length>1024*1024)fail('Photo is too large.');req.body.evidence.photo='data:image/jpeg;base64,'+bytes.toString('base64');}catch{fail('Choose a valid problem photo.');}}let r=mutate(req);publish(r);if(req.body.action==='sign'&&req.body.role==='driver'){await syncTime(r.id);r=get(r.id);}res.json(r);if(req.body.action==='answer'&&req.body.value===false)void problemMail.tick().catch(()=>{});if(r.completedAt)void deliver(r.id);}));
  app.post('/has-pbb-api/records/:id/retry',route((req,res)=>{const r=authorized(req,req.params.id);if(!r.completedAt)fail('Checklist is not submitted.',409);void deliver(r.id);res.status(202).json(r);}));
  const sendPdf=async(req,res,r,authorize)=>{
+  if(r.backfill)fail('This flight was recorded by an administrator after the checklist was lost. No checklist PDF exists.',404);
   if(!r.completedAt&&spotterSubmittedAt(r)){
    if(!pdfAvailable(r,store.now()))fail('This PDF has expired after 90 days.',410);
    // Partial downloads are generated from the signed Spotter section, never cached as the full PDF.
