@@ -31,7 +31,8 @@ test('Employee directory, existing sign-in account assignment and independent re
   const profile='/employee-api/people/cross',detail=await (await call(profile,{as:'manager'})).json();assert.equal(detail.employee.canEdit,true);assert.equal('permissionOverrides' in detail.employee,false);
   let response=await call(profile,{as:'manager',body:{revision:detail.revision,section:'profile',changes:{nickname:'Edited across accounts'}}});assert.equal(response.status,200,await response.clone().text());
   let revision=(await response.json()).revision;
-  response=await call(profile,{as:'manager',body:{revision,section:'pbb',changes:{pbbId:'TEST-41',pbbExpiry:'2027-11-12'}}});assert.equal(response.status,200,await response.clone().text());revision=(await response.json()).revision;
+  // PBB IDs are edited only within the editor's own main account, so this cross-account profile's PBB section stays closed.
+  response=await call(profile,{as:'manager',body:{revision,section:'pbb',changes:{pbbId:'TEST-41',pbbExpiry:'2027-11-12'}}});assert.equal(response.status,403,await response.clone().text());
   assert.equal((await call(profile,{as:'manager',body:{revision,section:'profile',changes:{position:'Business Manager'}}})).status,400);
   assert.equal((await call(profile,{as:'manager',preview:true,body:{revision,section:'profile',changes:{nickname:'Blocked'}}})).status,403);
   assert.equal((await call('/employee-api/people/manager',{as:'manager',body:{revision,section:'profile',changes:{nickname:'Blocked'}}})).status,403);
@@ -43,7 +44,8 @@ test('Employee directory, existing sign-in account assignment and independent re
   response=await call('/new-access-api/existing-accounts',{body:payload});assert.equal(response.status,200,await response.clone().text());assert.deepEqual((await response.json()).employee.accounts,[mu,three]);
   const agent=store.get().employees.find(row=>row.id==='agent');assert.equal(agent.loginId,'agent@example.test');assert.equal(personal.permitted(agent,'pbb.access',true,mu),false);assert.equal(roleAccounts.allows(agent,three,store.get().accounts),true);
   const view=await (await call('/employee-admin-api/organization')).json(),projected=organization.forWorkspace(view.employees,three),target=projected.find(row=>row.id==='agent');
-  assert.equal(target.reportsTo,'');assert.ok(organization.managersFor(target,view.access,projected).some(row=>row.id==='manager'));
+  // Adding an existing employee to an account now assigns that account's manager as the reporting line automatically.
+  assert.equal(target.reportsTo,'manager');assert.ok(organization.managersFor(target,view.access,projected).some(row=>row.id==='manager'));
   response=await call('/employee-admin-api/organization/membership-reporting',{body:{id:'agent',scope:three,reportsTo:'manager',revision:view.revision}});assert.equal(response.status,200,await response.clone().text());
   const saved=(await response.json()).employees.find(row=>row.id==='agent');assert.equal(saved.reportsTo,'team:LAX:MU:Supervisor');assert.equal(saved.membershipReporting.find(row=>row.account==='3U').reportsTo,'manager');
   const requestId=randomUUID(),fields={name:'Example new hire',eid:'123456',email:'new@example.test',position:'Agent',...three,rmk:'Training starts Monday.\nPlease confirm when ready.'};
@@ -53,10 +55,12 @@ test('Employee directory, existing sign-in account assignment and independent re
   grant('manager',three,[['employee.access','allow']]);
   const accountRoute='/employee-api/people/cross/accounts';
   const cross=await (await call('/employee-api/people/cross',{as:'manager'})).json();
-  assert.equal(cross.assignment.canChangeMain,false);assert.deepEqual(cross.assignment.available,[three]);
+  // Assignment is station-based: any account at a station both people are assigned to, except OPS, CBS and HQ.
+  assert.equal(cross.assignment.canChangeMain,false);assert.deepEqual(cross.assignment.available,[three,ci,mu]);
   const change={revision:cross.revision,stations:['LAX'],accounts:[ci,three]};
   assert.equal((await call(accountRoute,{as:'manager',body:{...change,accounts:[three,ci]}})).status,403);
-  assert.equal((await call(accountRoute,{as:'manager',body:{...change,accounts:[ci,mu]}})).status,403);
+  // MU shares the LAX station and may be assigned now; an account at a station neither manages stays refused.
+  assert.equal((await call(accountRoute,{as:'manager',body:{...change,accounts:[ci,{station:'SFO',account:'CZ'}]}})).status,403);
   assert.equal((await call(accountRoute,{as:'manager',preview:true,body:change})).status,403);
   response=await call(accountRoute,{as:'manager',body:change});assert.equal(response.status,200,await response.clone().text());
   assert.deepEqual((await response.json()).employee.additionalAccounts,[three]);

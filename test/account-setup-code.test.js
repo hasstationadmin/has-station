@@ -29,7 +29,7 @@ test('hallmark welcome email has the code, three steps and no links; other domai
  const coded=renderAccountWelcome({name:'Pat',to:'pat@hallmark-aviation.com',station:'JFK',account:'VS',setupCode:'ABCD-EFGH',passwordSetupLink:'https://x.test/pw',verificationEntryLink:'https://has-station.com/verify-email.html#v'});
  assert.match(coded.html,/ABCD-EFGH/);assert.match(coded.text,/Setup code: ABCD-EFGH/);assert.match(coded.text.replace(/\u200b/g,''),/has-station\.com\/setup/);
  assert.match(coded.text,/has-station\u200b\.com\/\u200bsetup/);
- assert.match(coded.html,/<span dir="ltr" style="color:#ea580c !important;font-weight:bold;text-decoration:none !important">has-station&#8203;\.com\/&#8203;setup<\/span>/);
+ assert.match(coded.html,/<span dir="ltr" style="color:#ea580c !important;font-weight:bold;text-decoration:none !important">www&#8203;\.has-station&#8203;\.com\/&#8203;setup<\/span>/);
  assert.doesNotMatch(coded.html,/has-station\.com\/setup/);
  assert.match(coded.text,/\n3\. /);assert.doesNotMatch(coded.text,/\n4\. /);
  assert.doesNotMatch(coded.html,/<a\s/i);assert.doesNotMatch(coded.html+coded.text,/https?:\/\//);assert.doesNotMatch(coded.html,/__SETUP_CODE__/);

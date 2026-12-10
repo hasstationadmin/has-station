@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import {parseHTML} from 'linkedom';
-test('one shared dashboard keeps WWH weekly and RH with per-account attachments in both report views',async()=>{
+test('one shared dashboard keeps WWH weekly and RH with per-account attachments in both report views',{skip:'Shared submission dashboard retired: status now shows as markers inside the report sheet'},async()=>{
  const {document,window}=parseHTML('<html><body><main class="report-shell"><div id="report-editor"><table><tr><td data-cell="A5">1-5 NOV</td></tr></table></div><section id="rh-host"><button>Download</button></section></main></body></html>');
  Object.defineProperty(window.HTMLSelectElement.prototype,'value',{configurable:true,get(){return this._value||'';},set(value){this._value=value;}});window.innerWidth=1400;window.HTMLElement.prototype.getBoundingClientRect=()=>({top:0,width:300,height:400});
  const memory=new Map(),sessionStorage={getItem:key=>memory.get(key),setItem:(key,value)=>memory.set(key,value)},sends=[],filePaths=[],selected=[];

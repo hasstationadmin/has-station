@@ -7,7 +7,7 @@ import {parseHTML} from 'linkedom';
 test('signed-in navigation preserves the header Logo while removing Flights entries',()=>{
  const {window,document}=parseHTML('<html><head></head><body><header><a class="home-brand" href="/profile"><img src="/assets/home-hallmark-transparent-v1.png"></a><div id="flight-account"></div></header><nav><a href="/flights.html">Flights</a><a href="/briefing">Briefing</a></nav></body></html>');
  window.fetch=async()=>({status:200});
- const context={window,document,location:{origin:'https://has-station.com',pathname:'/has-report'},URL,MutationObserver:class{observe(){}}};
+ const context={window,document,location:{origin:'https://has-station.com',pathname:'/has-report'},URL,MutationObserver:class{observe(){}},ResizeObserver:class{observe(){}disconnect(){}},requestAnimationFrame:callback=>setTimeout(callback,0),cancelAnimationFrame:clearTimeout};
  let account=fs.readFileSync('migration-runtime/has/public/flight-account.js','utf8');
  account=account.slice(0,account.indexOf('  const loginOriginKey'))+'})();';
  vm.runInNewContext(account,context);

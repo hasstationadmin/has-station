@@ -38,6 +38,6 @@ test('unknown email retains a generic response and successful-request cooldown',
 });
 
 test('mail service must acknowledge the password email before the mailer succeeds',async()=>{
- const send=createPasswordResetMailer({firebase:{getUserByEmail:async()=>({email:'employee@example.test'}),generatePasswordResetLink:async()=> 'https://example.test/reset'},getClient:()=>({userId:'me',sender:'sender@example.test',gmail:{users:{messages:{send:async()=>({data:{}})}}}})});
+ const send=createPasswordResetMailer({firebase:{getUserByEmail:async()=>({email:'employee@example.test'}),generatePasswordResetLink:async()=> 'https://has-station.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=test-code'},getClient:()=>({userId:'me',sender:'sender@example.test',gmail:{users:{messages:{send:async()=>({data:{}})}}}})});
  await assert.rejects(send('employee@example.test'),/acknowledged/);
 });

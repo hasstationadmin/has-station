@@ -13,6 +13,6 @@ test('NO reports route to the matching Business Manager and dynamically CC the S
  try{
  mail.enqueue(record,'spotter','chocks');await mail.tick();assert.equal(messages.length,1);assert.equal(messages[0].to,'manager@example.com');assert.deepEqual(messages[0].cc,[]);
  rows.push({position:'Safety Advocate',station:'HQ',account:'HQ',companyEmail:'safety@example.com'});
- record.evidence.spotter.chocks.reportId='second';mail.enqueue(record,'spotter','chocks');await mail.tick();await mail.tick();assert.equal(messages.length,2);assert.deepEqual(messages[1].cc,['safety@example.com']);assert.match(mime(messages[1],'key','me'),/From: HAS Jet Bridge <hasstationadmin@gmail.com>/);assert.match(mime(messages[1],'key','me'),/Cc: safety@example.com/);
+ record.evidence.spotter.chocks.reportId='second';mail.enqueue(record,'spotter','chocks');await mail.tick();await mail.tick();assert.equal(messages.length,2);assert.deepEqual(messages[1].cc,['safety@example.com']);assert.match(mime(messages[1],'key','me'),/From: HAS Jet Bridge <admin@has-station.com>/);assert.match(mime(messages[1],'key','me'),/Cc: safety@example.com/);
  }finally{mail.close();db.close();if(before===undefined)delete process.env.HAS_PBB_PROBLEM_EMAIL;else process.env.HAS_PBB_PROBLEM_EMAIL=before;}
 });

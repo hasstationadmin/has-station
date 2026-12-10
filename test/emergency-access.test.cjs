@@ -4,7 +4,7 @@ test('station role gate allows scoped Report grants and EPN viewing before modul
  try{
   const root=path.resolve(__dirname,'..'),source=fs.readFileSync(root+'/server/station.js','utf8').replace(/\r\n/g,'\n'),start=source.indexOf('app.use(async (req,res,next)=>{\n  const pathname='),end=source.indexOf('\n});',start)+5;assert(start>=0);
   const authenticate=async req=>{const uid=(req.get('Authorization')||'').replace(/^Bearer /,'');return {uid,email:f.data.employees.find(row=>row.id===uid)?.loginId||''};};
-  vm.runInNewContext(source.slice(start,end),{app,authenticate,profiles:f.profiles,require:name=>require(name.startsWith('./has/')?root+'/migration-runtime/'+name.slice(2):name)});
+  vm.runInNewContext(source.slice(start,end),{app,authenticate,profiles:f.profiles,restrictedQa:{qaOnly:()=>false,passwordOnly:()=>false},require:name=>require(name.startsWith('./has/')?root+'/migration-runtime/'+name.slice(2):name)});
   app.use(f.app);server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
   const call=route=>fetch('http://127.0.0.1:'+server.address().port+route,{headers:{Authorization:'Bearer agent'}});
   let response=await call('/has-report-api/context');assert.equal(response.status,200);assert.equal((await response.json()).canEpn,true);

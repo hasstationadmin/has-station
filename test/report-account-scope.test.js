@@ -29,7 +29,8 @@ const headerPages=[
 function seedEmployees(){
   const db=new Database(':memory:');
   const store=createEmployeeStore(db,{importCatalog:true,seed:[
-    {id:'sup',name:'Supervisor',position:'Supervisor',station:'LAX',account:'MU',additionalAccounts:[{station:'LAX',account:'CZ'}],loginId:'sup@example.com'},
+    // Report access is a role default from Senior Supervisor up.
+    {id:'sup',name:'Supervisor',position:'Senior Supervisor',station:'LAX',account:'MU',additionalAccounts:[{station:'LAX',account:'CZ'}],loginId:'sup@example.com'},
     {id:'lead',name:'Lead',position:'Lead',station:'LAX',account:'MU',additionalAccounts:[{station:'LAX',account:'NH'}],loginId:'lead@example.com'},
     {id:'agent',name:'Agent',position:'Agent',station:'LAX',account:'MU',additionalAccounts:[{station:'LAX',account:'CZ'}],loginId:'agent@example.com'},
     {id:'solo',name:'Solo',position:'Supervisor',station:'LAX',account:'QR',loginId:'solo@example.com'},
@@ -104,10 +105,9 @@ test('report pages follow the selected account and reject unassigned accounts',a
     const bad=await fetch(base+'/has-report-api/context',{headers:{'x-test-user':JSON.stringify(userFor(sup,'sup')),'X-Workspace-Account':'{'}});
     assert.equal(bad.status,400);
 
+    // Agent, Lead and Supervisor roles have no report access; reports start at Senior Supervisor.
     const leadReport=await call('/has-report-api/da/2026-11',lead,{station:'LAX',account:'NH'});
-    assert.equal(leadReport.status,200);
-    assert.equal(leadReport.body.scope.account,'NH');
-    assert.equal(leadReport.body.cells.C4.value,'LAX/NH');
+    assert.equal(leadReport.status,403);
     const leadHours=await call('/has-report-api/wwh/2026-11',lead,{station:'LAX',account:'NH'});
     assert.equal(leadHours.status,403);
 

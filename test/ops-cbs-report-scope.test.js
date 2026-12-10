@@ -28,7 +28,8 @@ test('An OPS employee must select a destination and keeps their signature on the
  const base='/has-pbb-api/records',body={role:'spotter',type:'departure',flightNo:'EK216',gate:'131',bridge:'L1',account:'OPS'},as='ops',selected='?station=LAX&account=EK';
  try{
   assert.equal((await f.call(base,{as,body})).status,400);
-  assert.equal((await f.call(base+'?station=LAX&account=OPS',{as,body})).status,400);
+  // OPS itself is not a PBB destination, so choosing it is refused as an unassigned account.
+  assert.equal((await f.call(base+'?station=LAX&account=OPS',{as,body})).status,403);
   assert.equal((await f.call(base+'?station=LAX&account=INVALID',{as,body})).status,403);
   let res=await f.call(base+selected,{as,scope:lax('OPS'),body});assert.equal(res.status,201,await res.clone().text());const record=await res.json();assert.equal(record.account,'EK');assert.equal(record.createdBy,'ops');
   assert.equal((await f.call(base+'/'+record.id+'?station=LAX&account=MU',{as})).status,403);

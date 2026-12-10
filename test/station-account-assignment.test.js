@@ -15,7 +15,7 @@ test('station assignments save atomically, scope both manager roles, and reject 
  const store=createEmployeeStore(db,{importCatalog:false,seed:[{id:'manager',name:'Station manager',position:'General Manager',station:'LAX',account:'MU',attach:false,detach:false,spotter:false}]});
  for(const [station,account] of [['LAX','CZ'],['SFO','CZ'],['JFK','LH']])db.prepare('INSERT OR IGNORE INTO employee_account_groups VALUES(?,?)').run(station,account);
  let access={mode:'admin',employeeId:'owner',isServerOwner:true};
- const app=express();app.use(express.json());app.use((req,res,next)=>{req.employeeAdmin={email:'owner@example.test'};req.employeeAccess=access;next();});
+ const app=express();app.use(express.json());app.use((req,res,next)=>{req.employeeAdmin={uid:'owner',email:'lake@mu.com'};req.employeeAccess=access;next();});/* saving another employee's accounts needs Edit profile; the system owner has it everywhere */
  registerOrganization(app,{store,accessFor:()=>access,scopedView:data=>data,onChange(){},firebaseDirectory:{}});
  scopes.configure({},()=>store.get().accounts);
  const server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});t.after(()=>new Promise(resolve=>server.close(resolve)));
@@ -37,7 +37,7 @@ test('station assignments save atomically, scope both manager roles, and reject 
  const before=store.get().revision;
  assert.equal((await post({workspaceStations:['LAX'],additionalAccounts:[],name:''})).status,400);
  assert.equal(store.get().revision,before);assert.equal(JSON.parse(db.prepare('SELECT data FROM employee_workspace_access WHERE employee_id=?').get('manager').data).stations.length,2);
- assert.equal((await post({workspaceStations:['LAX']},0)).status,409);
+ assert.equal((await post({workspaceStations:['LAX','SFO','JFK']},0)).status,409);
  const move=await post({station:'SFO',account:'CZ',additionalAccounts:[],workspaceStations:['LAX','SFO']});assert.equal(move.status,200,JSON.stringify(await move.json()));
  assert.equal(store.get().employees.find(p=>p.id==='manager').station,'SFO');
  access={mode:'business-manager',employeeId:'someone',station:'SFO',account:'CZ',editablePositions:['General Manager']};

@@ -4,18 +4,17 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 const source=fs.readFileSync(new URL('../migration-runtime/has/public/has-pbb-client.js',import.meta.url),'utf8');
-for(const dropdown of [false,true])test('PBB '+(dropdown?'dropdown':'account buttons')+' waits for explicit account confirmation',async()=>{
- const {document,window}=parseHTML('<html><body class="has-page"></body></html>');
- window.HTMLElement.prototype.showModal=function(){this.open=true;};window.HTMLElement.prototype.close=function(){this.open=false;};
+// Switching the PBB account takes effect at once: the old confirmation dialog was removed.
+for(const dropdown of [false,true])test('PBB '+(dropdown?'dropdown':'account buttons')+' switch the account immediately without a confirmation dialog',()=>{
+ const {document,window}=parseHTML('<html><body><div id="has-current-account-header" hidden></div></body></html>');
  Object.defineProperty(window.HTMLSelectElement.prototype,'value',{configurable:true,get(){return this._value||'';},set(value){this._value=value;}});
  const options=['EK','MU'].map(account=>({station:'LAX',account})),calls=[];
- const sandbox={document,context:{employee:{id:'test',...options[0]},accounts:options,allAccountAccess:dropdown},selectedScope:null,busy:false,switchingAccount:false,accountOptions:()=>options,defaultAccount:()=>options[0],scopeKey:s=>JSON.stringify([s?.station,s?.account]),esc:s=>String(s).replaceAll('&','&amp;').replaceAll('"','&quot;'),loadAccount:async scope=>{calls.push(scope);}};
+ const sandbox={document,$:id=>document.getElementById(id),context:{employee:{id:'test',...options[0]},accounts:options,allAccountAccess:dropdown},switchingAccount:false,accountOptions:()=>options,scopeKey:s=>JSON.stringify([s?.station,s?.account]),esc:s=>String(s).replaceAll('&','&amp;').replaceAll('"','&quot;'),switchAccount:scope=>calls.push(scope)};
  vm.createContext(sandbox);
- const accountButtons=source.slice(source.indexOf(' function accountButtons()'),source.indexOf(' async function confirmAccount()'));
- const confirm=source.slice(source.indexOf(' async function confirmAccount()'),source.indexOf(' async function loadAccount('));
- vm.runInContext(accountButtons+confirm+'\nglobalThis.pending=confirmAccount();',sandbox);
- const modal=document.querySelector('dialog');assert(modal.open);assert.equal(calls.length,0);assert.equal(modal.querySelector('h2').textContent,'Confirm account');
- if(dropdown){const select=modal.querySelector('select');select.value=JSON.stringify(options[1]);select.onchange();}else modal.querySelectorAll('[data-account-scope]')[1].onclick();
- assert.equal(calls.length,0);await modal.querySelector('[data-confirm-account]').onclick();await sandbox.pending;
- assert.equal(calls[0].account,'MU');assert.equal(document.querySelector('dialog'),null);
+ const at=name=>source.indexOf(' function '+name+'()'),cut=start=>source.slice(start,source.indexOf('\n',start));
+ vm.runInContext(cut(at('accountButtons'))+'\n'+cut(at('renderAccountHeader'))+'\nrenderAccountHeader();',sandbox);
+ const header=document.getElementById('has-current-account-header');assert.equal(header.hidden,false);
+ if(dropdown){const select=header.querySelector('[data-account-select]');select.value=JSON.stringify(options[1]);select.onchange();}else header.querySelectorAll('[data-account-scope]')[1].onclick();
+ assert.equal(calls.length,1);assert.equal(calls[0].account,'MU');
+ assert.equal(document.querySelector('dialog'),null);assert.doesNotMatch(source,/Confirm account|data-confirm-account/);
 });

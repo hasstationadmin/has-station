@@ -12,7 +12,7 @@ const {pagePermissions}=require('../migration-runtime/has/server/pagePermissions
 test('individual grants cannot override Role permissions; administrator access remains',()=>{
  policy.configureRoles({});
  assert.equal(policy.allowed({position:'Agent',permissionOverrides:{'report.da':true}},'report.da'),false);
- assert.equal(policy.allowed({position:'Supervisor',permissionOverrides:{'report.da':false}},'report.da'),true);
+ assert.equal(policy.allowed({position:'Senior Supervisor',permissionOverrides:{'report.da':false}},'report.da'),true);
  policy.configureRoles({Agent:{'report.da':false}});
  assert.equal(policy.allowed({position:'Agent',isServerOwner:true},'report.da'),true);
  assert.equal(policy.allowed({position:'Agent',isServerOwner:true,accountDisabled:true},'report.da'),false);
@@ -20,16 +20,19 @@ test('individual grants cannot override Role permissions; administrator access r
 });
 test('a Role change applies uniformly and rejects stale writes',()=>{
  const db=new Database(':memory:');const service=createRolePermissions({db,policy,positions,isAdmin:()=>true});
- service.save({revision:0,role:'Agent',permissions:{'report.da':true}});
- assert.equal(policy.allowed({id:'one',position:'Agent'},'report.da'),true);
- assert.equal(policy.allowed({id:'two',position:'Agent',permissionOverrides:{'report.da':false}},'report.da'),true);
- assert.throws(()=>service.save({revision:0,role:'Agent',permissions:{'report.da':false}}),e=>e.status===409);
- assert.throws(()=>service.save({revision:1,role:'Agent',permissions:{unknown:true}}),e=>e.status===400);
+ // Report access comes from Senior Supervisor up; Agent, Lead and Supervisor roles cannot be given it.
+ service.save({revision:0,role:'Senior Supervisor',permissions:{'report.da':false}});
+ assert.equal(policy.allowed({id:'one',position:'Senior Supervisor'},'report.da'),false);
+ assert.equal(policy.allowed({id:'two',position:'Senior Supervisor',permissionOverrides:{'report.da':true}},'report.da'),false);
+ service.save({revision:1,role:'Agent',permissions:{'report.da':true}});
+ assert.equal(policy.allowed({id:'three',position:'Agent'},'report.da'),false);
+ assert.throws(()=>service.save({revision:0,role:'Senior Supervisor',permissions:{'report.da':true}}),e=>e.status===409);
+ assert.throws(()=>service.save({revision:2,role:'Senior Supervisor',permissions:{unknown:true}}),e=>e.status===400);
  db.close();policy.configureRoles({});
 });
 test('home button visibility can be saved per Role and defaults to visible',()=>{
  const db=new Database(':memory:');const service=createRolePermissions({db,policy,positions,isAdmin:()=>true});
- try{assert.equal(policy.allowed({position:'Agent'},'home.pbb'),true);service.save({revision:0,role:'Agent',permissions:{'home.pbb':false,'home.approvals':false,'home.reports':true,'home.updates':false}});assert.equal(policy.allowed({position:'Agent'},'home.pbb'),false);assert.equal(policy.allowed({position:'Agent'},'home.reports'),true);assert.equal(policy.allowed({position:'Supervisor'},'home.pbb'),true);assert.equal(policy.allowed({position:'Agent',isServerOwner:true},'home.pbb'),true);}finally{db.close();policy.configureRoles({});}
+ try{assert.equal(policy.allowed({position:'Agent'},'home.pbb'),true);/* Agents never see Updates, so it is not an Agent setting. */assert.equal(policy.allowed({position:'Agent'},'home.updates'),false);service.save({revision:0,role:'Agent',permissions:{'home.pbb':false,'home.approvals':false,'home.reports':true}});assert.equal(policy.allowed({position:'Agent'},'home.pbb'),false);assert.equal(policy.allowed({position:'Agent'},'home.reports'),true);assert.equal(policy.allowed({position:'Supervisor'},'home.pbb'),true);assert.equal(policy.allowed({position:'Agent',isServerOwner:true},'home.pbb'),true);}finally{db.close();policy.configureRoles({});}
 });
 test('employee and account page allowlists no longer grant access',()=>{
  const db=new Database(':memory:');const page=pagePermissions(db,'has-report',()=>[]);

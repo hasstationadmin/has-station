@@ -19,8 +19,10 @@ test('all Checklist reads, exports and emergency writes enforce access; exactly 
  const supervisor={id:'supervisor',name:'Supervisor Example',position:'Supervisor',station:'LAX',account:'MU',loginId:'supervisor@example.test'};f.data.employees.push(supervisor,{...supervisor,id:'duty',position:'Duty Manager',loginId:'duty@example.test'});
  for(const path of [endpoint,endpoint+'/bomb-threat/preview',endpoint+'/bomb-threat/export',endpoint+'/incident-occurrence/preview',endpoint+'/incident-occurrence/export',endpoint+'/emergency-notification/content',endpoint+'/emergency-notification/export']){
  assert.equal((await f.call(path,{as:null})).status,401,path);
- assert.equal((await f.call(path,{as:'agent'})).status,path.includes('emergency-notification')?200:403,path);
+ // Every employee may view the Emergency Procedure Notification, so the list opens for an Agent but holds only that form.
+ assert.equal((await f.call(path,{as:'agent'})).status,path===endpoint||path.includes('emergency-notification')?200:403,path);
  }
+ assert.deepEqual((await(await f.call(endpoint,{as:'agent'})).json()).categories.flatMap(c=>c.items.map(i=>i.id)),['emergency-notification']);
  assert.equal((await f.call(endpoint+'/emergency-notification/content',{as:'agent',body:{revision:0,values:{}}})).status,403);
  const context=await(await f.call('/has-report-api/context',{as:'supervisor'})).json();assert.equal(context.canChecklist,true);
  const list=await(await f.call(endpoint,{as:'supervisor'})).json();assert.deepEqual(list.categories.map(c=>c.name),['SAFETY']);assert.deepEqual(list.categories[0].items.map(i=>i.id),ids);assert.equal(list.categories[0].items[0].canEdit,false);
@@ -37,11 +39,12 @@ test('permission pool grants and denials control Checklist independently per acc
  const f=await fixture();try{
  const scope=f.data.accounts[0],other=f.data.accounts[2];
  f.save('agent',[{...scope,feature:'checklist.supervisor',effect:'allow'}],[scope,other]);
- assert.equal((await f.call(endpoint,{as:'agent'})).status,200);
- assert.equal((await f.call(endpoint,{as:'agent',scope:other})).status,403);
+ const listed=async options=>(await(await f.call(endpoint,{as:'agent',...options})).json()).categories.flatMap(c=>c.items.map(i=>i.id));
+ assert.deepEqual(await listed({}),ids);
+ assert.deepEqual(await listed({scope:other}),['emergency-notification']);assert.equal((await f.call(endpoint+'/bomb-threat/export',{as:'agent',scope:other})).status,403);
  const ctx=await(await f.call('/has-report-api/context',{as:'agent',scope:other})).json();assert.equal(ctx.canChecklist,false);
  f.save('agent',[{...scope,feature:'checklist.supervisor',effect:'deny'}],[scope,other]);
- assert.equal((await f.call(endpoint,{as:'agent'})).status,403);
+ assert.deepEqual(await listed({}),['emergency-notification']);assert.equal((await f.call(endpoint+'/bomb-threat/export',{as:'agent'})).status,403);
  assert.equal((await f.call(endpoint+'/emergency-notification/content',{as:'agent',body:{revision:0,values:{}}})).status,403);
  }finally{await f.close();}
 });

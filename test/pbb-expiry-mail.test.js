@@ -41,10 +41,12 @@ test('failures retry after an hour and renewed certificates cancel unsent remind
 });
 test('Gmail sent-mail reconciliation prevents duplicate delivery after a lost acknowledgement',async()=>{
  const item=reminders([person,bm('NH','nh@example.com')],now())[0],email=message(item);let sends=0;
- const send=createSender(()=>({userId:'me',gmail:{users:{getProfile:async()=>({data:{emailAddress:'hasstationadmin@gmail.com'}}),messages:{
+ // A sent reminder is recognised by the notification id it carries, not by its subject alone.
+ const sender=headers=>createSender(()=>({userId:'me',gmail:{users:{getProfile:async()=>({data:{emailAddress:'admin@has-station.com'}}),messages:{
   list:async()=>({data:{messages:[{id:'already-delivered'}]}}),
-  get:async()=>({data:{payload:{headers:[{name:'Subject',value:email.subject},{name:'To',value:email.to}]}}}),
+  get:async()=>({data:{payload:{headers}}}),
   send:async()=>{sends++;return {data:{id:'new'}}},
  }}}}));
- assert.equal(await send(email,item.id),'already-delivered');assert.equal(sends,0);
+ assert.equal(await sender([{name:'Subject',value:email.subject},{name:'To',value:email.to},{name:'Message-ID',value:'<has-pbb-expiry-'+item.id+'@has-station.com>'},{name:'X-HAS-Notification-ID',value:item.id}])(email,item.id),'already-delivered');assert.equal(sends,0);
+ assert.equal(await sender([{name:'Subject',value:email.subject},{name:'To',value:email.to}])(email,item.id),'new');assert.equal(sends,1);
 });

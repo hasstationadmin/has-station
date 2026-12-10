@@ -25,7 +25,7 @@ test('config fills arrival then departure, signed times only, and repeat opening
   add(record);add({...record,account:'CZ',blockTime:'09:00'});add({...record,type:'departure',flightNo:'MU586',blockTime:'11:21'});
   await f.sync(scope,'2026-11');let saved=f.read(scope,'da','2026-11');
   assert.equal(saved.values.C6,'MU583');assert.equal(saved.values.C7,'MU586');assert.equal(saved.values.F6,'08:04');assert.equal(saved.values.H7,'11:21');
-  assert.equal(Object.keys(saved.values).filter(a=>/^C\d+$/.test(a)).length,60);assert.equal(Object.keys(saved.values).filter(a=>/^L\d+$/.test(a)).length,30);assert.equal(saved.values.L6,1);assert.equal(saved.values.E6,undefined);assert.equal(saved.values.G7,undefined);assert.equal(saved.values.D6,undefined);
+  assert.equal(Object.keys(saved.values).filter(a=>/^C\d+$/.test(a)).length,60);/* # flights (L) is computed from departures with PAX CNT, so the sync leaves it empty */assert.equal(Object.keys(saved.values).filter(a=>/^L\d+$/.test(a)).length,0);assert.equal(saved.values.E6,undefined);assert.equal(saved.values.G7,undefined);assert.equal(saved.values.D6,undefined);
   await f.sync(scope,'2026-11');assert.deepEqual(f.read(scope,'da','2026-11'),saved);
   await f.sync({...scope,account:'CZ'},'2026-11');assert.equal(f.read({...scope,account:'CZ'},'da','2026-11').revision,0);
  }finally{f.db.close();}
