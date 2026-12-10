@@ -512,7 +512,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
    const result={checked:0,updated:0,missing:0,failed:0};
    for(const row of db.prepare('SELECT id,data FROM has_pbb_records').all()){
     if(closed)break;const r=JSON.parse(row.data);
-    if(!r.completedAt||!pdfAvailable(r,store.now())||scope&&!same(scope,r)||month&&r.date.slice(0,7)!==month)continue;
+    /* Admin-entered flights (lost checklists) have no PDF to read. */if(r.backfill||!r.completedAt||!pdfAvailable(r,store.now())||scope&&!same(scope,r)||month&&r.date.slice(0,7)!==month)continue;
     result.checked++;
     try{const before=r.pdfDaTime;await ensurePdf(r);const after=get(r.id).pdfDaTime;if(after){if(!before||before.time!==after.time||before.cell!==after.cell)result.updated++;}else result.missing++;}
     catch(error){result.failed++;console.error('PBB PDF time backfill:',r.id,error.message);}
