@@ -35,6 +35,8 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  const scopedSchedule=e=>schedule().pairs.filter(pair=>pair.station===e.station&&pair.account===e.account);
  const requireManager=e=>{if(e.position!=='Manager')fail('Only a Manager can add or delete default flights.',403);};
  const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(store.now());
+ // Schedule day of a checklist: a 00:10 departure handled at 23:50 belongs to the next day (see pbbOperationDate).
+ const opDates=require('./pbbOperationDate'),operationDate=(r,pairs=schedule().pairs)=>opDates.operationDate({pairs,station:r.station,account:r.account,flightNo:r.flightNo,movement:r.movement||r.type||'arrival',now:store.now()});
  const history=require('./pbbHistory').createPbbHistory(db);
  const delegation=require('./permissionDelegation').createDelegation({employees,profiles});
  app.get('/pbb-history-api',async(req,res)=>{res.set('Cache-Control','private, no-store');try{const user=await authenticate(req);profiles.status(user);const me=profiles.linked(user);if(!me||me.accountDisabled||me.accountStatusPending)fail('Employee access required.',403);const id=typeof req.query.employeeId==='string'?req.query.employeeId:me.id,target=((employees.getAll||employees.get).call(employees).employees||[]).find(row=>row.id===id&&!row.mergedInto);if(!target)fail('Employee not found.',404);const scopes=delegation.isAdmin(user)||id===me.id?null:delegation.scopes(user,target);if(scopes!==null&&!scopes.length)fail('This employee history is outside your management scope.',403);res.json(history.list(id,{role:req.query.role||'',limit:req.query.limit,cursor:req.query.cursor||'',scopes}));}catch(error){res.status(error.status||401).json({error:error.status?error.message:'Sign in required.'});}});
@@ -91,7 +93,8 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   if(role==='driver'&&!(gate===undefined?terminalLicense.any(e,date):terminalLicense.valid(terminalLicense.forGate(e,gate),date)))fail(terminalLicense.trainingStation(e.station)?'Training completion must be confirmed. Cannot drive PBB.':'A valid '+(gate!==undefined&&e.station==='LAX'?(terminalLicense.terminal(e.station,gate)||'recognized LAX gate')+' ':'')+'PBB ID and unexpired qualification are required. Cannot drive PBB.',403);
 
  }
- const list=e=>db.prepare('SELECT data FROM has_pbb_records WHERE station=? AND account=? AND date=? ORDER BY flight,bridge').all(e.station,e.account,today()).map(x=>JSON.parse(x.data));
+ // Today's open checklists plus, for each flight, the checklists of its current schedule day (which can be yesterday or tomorrow near midnight).
+ const list=e=>{const date=today(),pairs=schedule().pairs;return db.prepare('SELECT data FROM has_pbb_records WHERE station=? AND account=? AND date IN (?,?,?) ORDER BY flight,bridge').all(e.station,e.account,opDates.shiftDate(date,-1),date,opDates.shiftDate(date,1)).map(x=>JSON.parse(x.data)).filter(r=>r.date===operationDate(r,pairs)||r.date===date&&!r.completedAt);};
  function authorized(req,id){const current=employee(req.hasUser,req.hasEmployee);if(!pbbAccess(current))fail('PBB access denied.',403);const r=get(id);if(!same(current,r))fail('This checklist belongs to another station/account.',403);return r;}
  function publish(r){for(const s of streams){try{const current=employee(s.user,s.scope);if(!same(current,s.scope)||!pbbAccess(current)){s.res.end();continue;}if(s.id?s.id===r.id:same(current,r))s.res.write(`event: state\ndata: ${JSON.stringify(s.id?r:list(current))}\n\n`);}catch{s.res.end();}}}
  const stamp=()=>store.now().toISOString();
@@ -307,8 +310,11 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  }
  app.post('/has-pbb-api/records',route((req,res)=>{
   const e=req.hasEmployee;roleCheck(e,req.body.role);
-  const movement=req.body.movement||req.body.type||'arrival';if(!['arrival','tow-off','tow-in','departure'].includes(movement))fail('Invalid operation');const type=movement==='tow-off'||movement==='departure'?'departure':'arrival',flightNo=String(req.body.flightNo||'').trim().toUpperCase(),flightKey=movement==='arrival'?flightNo:flightNo+'|'+movement,gate=String(req.body.gate||'').trim().toUpperCase(),bridge=req.body.bridge,date=today();
+  const movement=req.body.movement||req.body.type||'arrival';if(!['arrival','tow-off','tow-in','departure'].includes(movement))fail('Invalid operation');const type=movement==='tow-off'||movement==='departure'?'departure':'arrival',flightNo=String(req.body.flightNo||'').trim().toUpperCase(),flightKey=movement==='arrival'?flightNo:flightNo+'|'+movement,gate=String(req.body.gate||'').trim().toUpperCase(),bridge=req.body.bridge;let date=today();
   if(!/^[A-Z0-9]{2,3}\d{1,4}$/.test(flightNo)||! /^[A-Z0-9-]{1,20}$/.test(gate)||!['L1','L2','L3'].includes(bridge))fail('Confirm flight, gate number and L1/L2/L3.');
+  date=operationDate({station:e.station,account:e.account,flightNo,movement});
+  // An unfinished checklist started earlier today for this flight and bridge stays on today.
+  if(date!==today()){const open=db.prepare('SELECT data FROM has_pbb_records WHERE station=? AND account=? AND date=? AND flight=? AND bridge=?').get(e.station,e.account,today(),flightKey,bridge);if(open&&!JSON.parse(open.data).completedAt)date=today();}
   roleCheck(e,req.body.role,date,gate);
   requireManualRole({station:e.station,account:e.account,flightNo,type},req.body.role);
   const pair=schedule().pairs.find(p=>same(p,e)&&(p.inbound.flightNo===flightNo||p.outbound.flightNo===flightNo));
@@ -324,7 +330,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  app.get('/has-pbb-api/records/:id',route((req,res)=>res.json(authorized(req,req.params.id))));
  const resetRecord=db.transaction(req=>{
   const previous=authorized(req,req.params.id),e=req.hasEmployee;roleCheck(e,req.body.role);requireManualRole(previous,req.body.role);
-  if(previous.date!==today())fail('This checklist is from a previous day.',409);
+  if(previous.date!==today()&&previous.date!==operationDate(previous))fail('This checklist is from a previous day.',409);
   if(req.body.revision!==previous.revision)fail('Checklist changed. Review the latest shared state before resetting.',409);
   const r={id:previous.id,station:previous.station,account:previous.account,date:previous.date,flightNo:previous.flightNo,gate:previous.gate,bridge:previous.bridge,type:previous.type,movement:previous.movement||previous.type,gateConfirmedAt:previous.gateConfirmedAt||null,revision:previous.revision+1,createdAt:previous.createdAt,createdBy:previous.createdBy,updatedAt:stamp(),resetAt:stamp(),resetBy:e.id,resetToken:crypto.randomUUID(),answers:{driver:{},spotter:{}},ready:{driver:null,spotter:null},owners:{},signatures:{},delivery:{status:'pending'}};
   applyOpsArrival(r);db.prepare('UPDATE has_pbb_records SET data=?,pdf=NULL WHERE id=?').run(JSON.stringify(r),r.id);return r;
@@ -333,7 +339,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  const mutate=db.transaction((req)=>{
   const r=authorized(req,req.params.id),b=req.body,e=req.hasEmployee,role=b.role;roleCheck(e,role,today(),r.gate);requireManualRole(r,role);
   if(r.completedAt)fail('Submitted checklist is locked.',409);
-  if(r.date!==today())fail('This checklist is from a previous day.',409);
+  if(r.date!==today()&&r.date!==operationDate(r))fail('This checklist is from a previous day.',409);
   if(b.revision!==r.revision)fail('Checklist changed. Review the latest shared state.',409);
   if(r.owners[role]&&r.owners[role]!==e.id)fail('This role is already assigned to another employee.',403);
   if(r.owners[role==='driver'?'spotter':'driver']===e.id)fail('Driver and Spotter must be different employees.',403);
