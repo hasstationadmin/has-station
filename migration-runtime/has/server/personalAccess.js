@@ -56,7 +56,7 @@ function legacyDefault(row,key){
  if(key==='qa.access'&&positions.normalize(row?.position)==='Safety Advocate')return true;
  if(key==='employee.access'){const role=positions.normalize(row?.position),stationRoles=positions.groups[0].positions;return stationRoles.indexOf(role)>=0&&stationRoles.indexOf(role)<=stationRoles.indexOf('Supervisor');}
  if(key==='admin.access'){const titles=positions.groups[0].positions,index=titles.indexOf(positions.normalize(row?.position));return index>=0&&index<=titles.indexOf('Supervisor');}
- if(key==='pbb.id')return legacyDefault(row,'employee.access');
+ if(key==='pbb.id'){const titles=positions.groups[0].positions,index=titles.indexOf(positions.normalize(row?.position));return index>=0&&index<=titles.indexOf('Lead');}
  if(key==='admin.profileEdit')return ['Business Manager','Supervisor'].includes(positions.normalize(row?.position));
  if(key==='security.resetPassword')return positions.normalize(row?.position)==='Business Manager';
  if(key==='security.resetPasskey')return false;
