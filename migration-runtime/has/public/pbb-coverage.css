@@ -538,3 +538,6 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 .pbb-cal-legend--bars { gap: 8px 18px; }
 .pbb-cal-legend--bars b { font-weight: 600; color: #1f2d3d; margin-right: 3px; }
 .pbb-cal-legend--bars .is-today { box-sizing: border-box; background: none; border: 2px dashed #b3bccb; }
+/* Total Completion: Not covered = no Spotter or Driver signature at all. */
+.has-coverage-main .total-completion .completion-legend .is-none > i { box-sizing: border-box; background: none; border: 2px solid #c3ccd7; }
+.has-coverage-main .total-completion .completion-legend .is-none strong { color: #5b6b7d; }
