@@ -182,16 +182,18 @@
   const [year,month]=d.start.split('-').map(Number),monthDays=new Date(Date.UTC(year,month,0)).getUTCDate();
   const days=Array.from({length:monthDays},(_,i)=>{const date=d.start.slice(0,8)+String(i+1).padStart(2,'0'),r=byDate.get(date);
    if(!r||date>today)return {date,status:'none',label:!r?'Outside the selected dates':'Upcoming'};
-   const expected=num(r['expected'+leg]),covered=Math.min(expected,num(r['covered'+leg])),spotterOnly=Math.max(0,Math.min(expected,num(r['spotter'+leg]))-covered);
-   // Today counts only once completed; until then it shows as in progress and is not counted.
+   const expected=num(r['expected'+leg]),covered=Math.min(expected,num(r['covered'+leg])),spotterOnly=Math.max(0,Math.min(expected,num(r['spotter'+leg]))-covered),driverOnly=Math.max(0,Math.min(expected,num(r['driver'+leg]))-covered);
+   // Today shows as in progress until every flight is completed.
    const status=!expected?'none':covered>=expected?'done':date===today?'today':spotterOnly?'spotter':'missing';
    const label=!expected?'No scheduled flights':(status==='today'?'Today, in progress · ':'')+covered+' / '+flights(expected)+' completed'+(spotterOnly?' · '+flights(spotterOnly)+' Spotter only':'');
-   return {date:r.date,status,label,expected,covered,spotterOnly};});
+   return {date:r.date,status,label,expected,covered,spotterOnly,driverOnly};});
   const scheduled=days.filter(day=>day.status!=='none'&&day.status!=='today').length,done=days.filter(day=>day.status==='done').length;
-  // Incomplete rate counts flights, not days: flights not fully completed / scheduled flights on the same counted days (today excluded until done).
-  const counted=days.filter(day=>day.status!=='none'&&day.status!=='today'),flightsDue=counted.reduce((n,day)=>n+day.expected,0),flightsOpen=counted.reduce((n,day)=>n+day.expected-day.covered,0);
-  const incomplete=flightsDue?Math.round(flightsOpen/flightsDue*1000)/10:null;
-  const rate=scheduled?Math.round(done/scheduled*1000)/10:null,fmt=v=>v===null?'—':v.toFixed(1)+'%';
+  // Header rates count flights, the same way as the Arrival / Departure cards above: completed flights / scheduled flights through today,
+  // where today counts only its flights already started (completed, Spotter only or Driver only). Incomplete rate = the rest.
+  const due=day=>day.status==='none'?0:day.status==='today'?Math.min(day.expected,day.covered+day.spotterOnly+day.driverOnly):day.expected;
+  const flightsDue=days.reduce((n,day)=>n+due(day),0),flightsDone=days.reduce((n,day)=>n+(day.status==='none'?0:day.covered),0),flightsOpen=Math.max(0,flightsDue-flightsDone);
+  const rate=flightsDue?Math.round(flightsDone/flightsDue*1000)/10:null,incomplete=rate===null?null:Math.round((100-rate)*10)/10;
+  const scheduledDays=scheduled,fmt=v=>v===null?'—':v.toFixed(1)+'%';
   const charge=(v,k)=>v===null?'':`data-charge-number="${v}" data-charge-digits="1" data-charge-suffix="%" data-charge-key="${k}-${key}"`;
   const lead=days.length?(new Date(days[0].date+'T12:00:00Z').getUTCDay()+2)%7:0,cells=[...Array(lead).fill('<span class="pbb-cal-day is-blank" aria-hidden="true"></span>')];
   // Each scheduled day shows a ring split by flight (blue completed, orange Spotter only, grey not done; dashed while today is in progress),
@@ -202,7 +204,7 @@
    cells.push(`<span class="pbb-cal-day is-${day.status}" title="${esc(day.date+' · '+day.label)}"><b>${Number(day.date.slice(8))}</b>${ring}</span>`);}
   while(cells.length%7)cells.push('<span class="pbb-cal-day is-blank" aria-hidden="true"></span>');
   const weekdays=['Fri','Sat','Sun','Mon','Tue','Wed','Thu'].map(w=>`<span>${w}</span>`).join('');
-  return `<section class="has-chart-card leg-card pbb-cal-card leg-card--${noun}"><header class="pbb-cal-head"><span class="leg-card-icon" aria-hidden="true"></span><div class="pbb-cal-title"><h2>${legName[leg]}</h2><p>Monthly PBB coverage</p></div><div class="pbb-cal-rate"><strong ${charge(rate,'cal-rate')}>${fmt(rate)}</strong><span>${done} / ${scheduled} days</span></div><div class="pbb-cal-incomplete"><span>Incomplete rate</span><strong ${charge(incomplete,'cal-incomplete')}>${fmt(incomplete)}</strong><small>${flightsOpen} / ${flightsDue} flights</small></div></header><div class="pbb-cal" role="grid" aria-label="${legName[leg]} daily PBB coverage"><div class="pbb-cal-week">${weekdays}</div><div class="pbb-cal-grid">${cells.join('')}</div></div><div class="pbb-cal-legend pbb-cal-legend--bars"><span><i class="is-done"></i><b>Completed</b> Driver and Spotter signed</span><span><i class="is-spotter"></i><b>Partial</b> Spotter signed only</span><span><i class="is-notdone"></i><b>Missing</b> not done</span><span><i class="is-today"></i><b>Today</b> in progress, not counted yet</span></div></section>`;
+  return `<section class="has-chart-card leg-card pbb-cal-card leg-card--${noun}"><header class="pbb-cal-head"><span class="leg-card-icon" aria-hidden="true"></span><div class="pbb-cal-title"><h2>${legName[leg]}</h2><p>Monthly PBB coverage</p></div><div class="pbb-cal-rate" title="${done} / ${scheduledDays} days fully completed"><strong ${charge(rate,'cal-rate')}>${fmt(rate)}</strong><span>${flightsDone} / ${flightsDue} flights</span></div><div class="pbb-cal-incomplete"><span>Incomplete rate</span><strong ${charge(incomplete,'cal-incomplete')}>${fmt(incomplete)}</strong><small>${flightsOpen} / ${flightsDue} flights</small></div></header><div class="pbb-cal" role="grid" aria-label="${legName[leg]} daily PBB coverage"><div class="pbb-cal-week">${weekdays}</div><div class="pbb-cal-grid">${cells.join('')}</div></div><div class="pbb-cal-legend pbb-cal-legend--bars"><span><i class="is-done"></i><b>Completed</b> Driver and Spotter signed</span><span><i class="is-spotter"></i><b>Partial</b> Spotter signed only</span><span><i class="is-notdone"></i><b>Missing</b> not done</span><span><i class="is-today"></i><b>Today</b> in progress, not counted yet</span></div></section>`;
  }
  function charts(d,plotWidth=550,k=countable(d)){
   // Total Completion: scheduled flights (both legs) through today, split Completed / Not completed (every flight not completed), then inside Not completed: Spotter only, and Not covered (nothing signed at all). Today's flights not started yet are left out (countable).
