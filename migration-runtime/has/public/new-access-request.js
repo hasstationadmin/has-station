@@ -5,7 +5,7 @@
  const label=r=>r.needsRevision?'Returned for revision':r.status==='approved'?'Approved':({pending:!r.profileReview?'Awaiting employee profile review':r.reviewer?'Awaiting '+(r.reviewer.nickname||r.reviewer.name)+' approval':'Awaiting System Admin approval',completed:'Completed',rejected:'Rejected'}[r.status]||r.status);
  let data,selected,busy=false,requestId=crypto.randomUUID(),generation=0,selectionRun=0;
  const accessOnly=document.body.hasAttribute('data-access-only');
- const requestedTitles=['Duty Manager','Senior Supervisor','Supervisor','Lead','Agent'];
+ const requestedTitles=['Regional Manager','General Manager','Business Manager','Duty Manager','Senior Supervisor','Supervisor','Lead','Agent'];
  async function api(path='',body){
   const user=firebase.auth().currentUser;if(!user)throw Error('Sign in required.');
   const response=await fetch((window.MU_API_BASE||'https://has-station.com').replace(/\/$/,'')+'/new-access-api'+path,{method:body?'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(30000),headers:{...(window.workspaceHeaders?.()||{}),Authorization:'Bearer '+await user.getIdToken(),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});

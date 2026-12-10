@@ -33,7 +33,7 @@ function createNewAccessStore({employees,profiles,accountWelcome,now=()=>new Dat
   if(email.includes('@')?!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email):!/^[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$/.test(email))fail('Enter a valid Hallmark email or preferred username.');
   const scope={station:text(body.station,'station',20).toUpperCase(),account:text(body.account,'account',50).toUpperCase()};
   if(!/^[A-Z0-9][A-Z0-9 ._-]{0,19}$/.test(scope.station)||!/^[A-Z0-9][A-Z0-9 &/_.+-]{0,49}$/.test(scope.account))fail('Enter a valid station and account.');
-  const position=positions.normalize(body.position||'Agent');if(!['Duty Manager','Senior Supervisor','Supervisor','Lead','Agent'].includes(position))fail('Choose a requested title below Business Manager.',403);
+  const position=positions.normalize(body.position||'Agent');if(!['Regional Manager','General Manager','Business Manager','Duty Manager','Senior Supervisor','Supervisor','Lead','Agent'].includes(position))fail('Choose a valid requested title.',403);
   const remark=body.rmk??'';if(typeof remark!=='string'||remark.length>2000||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(remark))fail('Enter a remark of up to 2,000 characters.');
   const rmk=remark.trim();return {name,eid,...scope,email,position,...(rmk?{rmk}:{})};
  };
