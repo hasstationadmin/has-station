@@ -326,6 +326,16 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   r.signatures.spotter={employeeId:'has-ops-ramp',name:'HAS OPS RAMP',strokes:[],typedSignature:'HAS OPS RAMP',at:stamp(),source:'configured-ops-arrival',configuredBy:schedule().updatedBy};
   return r;
  }
+ // One employee per role. Whoever opens a role last takes it over and the earlier person is moved out.
+ // Only the same role is replaced: a Spotter never displaces the Driver, a Driver never displaces the Spotter, and one person never holds both.
+ const claimRole=db.transaction((id,e,role)=>{
+  const r=get(id);
+  if(r.completedAt||r.signatures[role]||r.owners[role]===e.id||Object.entries(r.owners).some(([k,v])=>k!==role&&v===e.id))return r;
+  if(r.date!==today()&&r.date!==operationDate(r))return r;
+  const from=r.owners[role];
+  if(from){(r.takeovers||=[]).push({role,from,to:e.id,toName:e.name,at:stamp()});if(!r.movingAt)r.ready[role]=null;}
+  r.owners[role]=e.id;r.updatedAt=stamp();r.revision++;return put(r);
+ });
  app.post('/has-pbb-api/records',route((req,res)=>{
   const e=req.hasEmployee;roleCheck(e,req.body.role);
   const movement=req.body.movement||req.body.type||'arrival';if(!['arrival','tow-off','tow-in','departure'].includes(movement))fail('Invalid operation');const type=movement==='tow-off'||movement==='departure'?'departure':'arrival',flightNo=String(req.body.flightNo||'').trim().toUpperCase(),flightKey=movement==='arrival'?flightNo:flightNo+'|'+movement,gate=String(req.body.gate||'').trim().toUpperCase(),bridge=req.body.bridge;let date=today();
@@ -343,7 +353,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
     applyOpsArrival(r);db.prepare('UPDATE has_pbb_records SET data=?,pdf=NULL WHERE id=?').run(JSON.stringify(r),r.id);return r;}
    const r={id:crypto.randomUUID(),station:e.station,account:e.account,date,flightNo,gate,bridge,type,movement,gateConfirmedAt:heldGate?.confirmedAt||null,revision:1,createdAt:stamp(),updatedAt:stamp(),createdBy:e.id,answers:{driver:{},spotter:{}},ready:{driver:null,spotter:null},owners:{},signatures:{},delivery:{status:'pending'}};
    applyOpsArrival(r);db.prepare('INSERT INTO has_pbb_records(id,station,account,date,flight,bridge,data) VALUES(?,?,?,?,?,?,?)').run(r.id,e.station,e.account,date,flightKey,bridge,JSON.stringify(r));return r;
-  });const r=create();publish(r);res.status(201).json(r);
+  });let r=create();r=claimRole(r.id,e,req.body.role);publish(r);res.status(201).json(r);
  }));
  app.get('/has-pbb-api/records/:id',route((req,res)=>res.json(authorized(req,req.params.id))));
  const resetRecord=db.transaction(req=>{
@@ -359,7 +369,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   if(r.completedAt)fail('Submitted checklist is locked.',409);
   if(r.date!==today()&&r.date!==operationDate(r))fail('This checklist is from a previous day.',409);
   if(b.revision!==r.revision)fail('Checklist changed. Review the latest shared state.',409);
-  if(r.owners[role]&&r.owners[role]!==e.id)fail('This role is already assigned to another employee.',403);
+  if(r.owners[role]&&r.owners[role]!==e.id)fail('Another employee took over this role. You have left this checklist.',403);
   if(r.owners[role==='driver'?'spotter':'driver']===e.id)fail('Driver and Spotter must be different employees.',403);
   if(r.signatures[role]&&b.action!=='ready')fail('Your signed section is locked.',409);
   if(b.action==='answer'){

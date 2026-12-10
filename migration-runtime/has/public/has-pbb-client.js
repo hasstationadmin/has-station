@@ -60,7 +60,7 @@
  const cursorKey=phase=>record.id+':'+(record.resetToken||'')+':'+role+':'+phase;
  function cursor(phase){const key=cursorKey(phase),items=getItems(phase);if(!cursors.has(key)){const next=items.findIndex(q=>answerValue(q)===undefined);cursors.set(key,next<0?items.length:next);}return cursors.get(key);}
  const atEnd=phase=>cursor(phase)>=getItems(phase).length;
- function apply(r){if(record&&r.id===record.id&&r.revision<record.revision)return;if(record&&record.id===r.id&&record.resetToken!==r.resetToken){strokes=[];slide=0;draft.gate=r.gate;status.textContent='Gate changed. Checklist cleared; restart the checks.';}record=r;operation=r.movement||r.type||'arrival';if(operation.startsWith('tow-'))towExpanded=true;render();}
+ function apply(r){if(record&&r.id===record.id&&r.revision<record.revision)return;const me=context?.employee?.id;if(record&&record.id===r.id&&(record.resetToken||'')===(r.resetToken||'')&&me&&record.owners?.[role]===me&&r.owners?.[role]&&r.owners[role]!==me&&!r.signatures?.[role]){const taker=(r.takeovers||[]).filter(t=>t.role===role).pop();record=null;strokes=[];noReport=null;noDialog.close();render();status.textContent=(taker?.toName||'Another employee')+' took over the '+(role==='driver'?'Driver':'Spotter')+' role on this checklist. You have left it.';api('/records').then(list=>{if(!record){contextRecords=list;render();}}).catch(()=>{});connect();return;}if(record&&record.id===r.id&&record.resetToken!==r.resetToken){strokes=[];slide=0;draft.gate=r.gate;status.textContent='Gate changed. Checklist cleared; restart the checks.';}record=r;operation=r.movement||r.type||'arrival';if(operation.startsWith('tow-'))towExpanded=true;render();}
  function feedback(message,error=false){saveFeedback=message;saveError=error;status.textContent=message;const inline=$('has-question-status');if(inline){inline.textContent=message;inline.hidden=!message;inline.classList.toggle('has-save-error',error);}}
  let noReport,reportPhoto='',photoBusy=false;
  const noDialog=$('has-no-dialog');
@@ -88,7 +88,7 @@
    apply(result);
    if(body.action==='answer'&&savedAnswer(body,before)&&role===requestRole){const q=HAS_PBB_ITEMS.find(q=>q.id===body.itemId);cursors.set(cursorKey(q.phase),getItems(q.phase).findIndex(item=>item.id===q.id)+1);}
    feedback(sameRun(record,before)?'Saved · Shared live':'Gate changed. Restart the checks.');
-  }catch(error){failure=error;feedback(error.message,true);}
+  }catch(error){failure=error;if(record)feedback(error.message,true);}
   finally{busy=false;if(!failure&&body.action==='answer')saveFeedback='';render();if(!failure&&body.action==='ready'&&body.value===true&&record.type==='departure')view.querySelector('.has-movement-experience')?.scrollIntoView({block:'start'});if(!failure&&body.action==='answer')view.querySelector('.has-question-progress,.has-question-summary')?.scrollIntoView({block:'start'});}
   return !failure;
  }
