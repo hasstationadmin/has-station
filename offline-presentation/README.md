@@ -12,6 +12,7 @@ click **More info → Run anyway**.
 - Slide 1: the 3D apron animation is removed; the cover shows the real sign-in page on a laptop and a phone.
 - Slide 4 (new): clickable copy of the home page for LAX / MU (`site/demo-home.html`).
 - Last slide: uses the 3D apron animation that used to be on the cover.
+- The three "Plan 1" slides (data sources, the report, automation) are removed; the deck has 8 slides.
 
 ## Rebuild
 ```bash

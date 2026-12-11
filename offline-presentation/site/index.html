@@ -819,127 +819,6 @@ kbd{font-family:inherit;border:1px solid var(--line);border-radius:6px;padding:2
     </div>
   </section>
 
-  <!-- 7 PIPELINE -->
-  <section class="scene" data-title="Plan 1 · data sources">
-    <div class="eyebrow a">07 · Plan 1</div>
-    <h2 class="a" style="--d:1">Daily Flight Activity Report</h2>
-    <div class="pipe a" style="--d:2">
-      <svg class="wires" viewBox="0 0 1640 610" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="w1" x1="0" x2="1"><stop offset="0" stop-color="#2f6bff"/><stop offset="1" stop-color="#7356f0"/></linearGradient>
-          <linearGradient id="w2" gradientUnits="userSpaceOnUse" x1="430" y1="0" x2="650" y2="0"><stop offset="0" stop-color="#0aa88f"/><stop offset="1" stop-color="#7356f0"/></linearGradient>
-          <linearGradient id="w3" x1="0" x2="1"><stop offset="0" stop-color="#e08a00"/><stop offset="1" stop-color="#7356f0"/></linearGradient>
-        </defs>
-        <path class="wire" stroke="url(#w1)" d="M430 90 C 560 90, 560 305, 650 305"/>
-        <path class="wire" stroke="url(#w2)" d="M430 305 C 540 305, 560 305, 650 305"/>
-        <path class="wire" stroke="url(#w3)" d="M430 520 C 560 520, 560 305, 650 305"/>
-      </svg>
-      <div class="card node clk" style="left:0;top:0" data-sched title="View the flight schedule">
-        <div class="k" style="color:var(--blue)">Source A · Flight schedule</div>
-        <h4>QA · Flight Schedule</h4>
-        <div class="u mono">has-station.com/QA#flight-schedule</div>
-        <div class="chips"><span class="chip">FLT #</span><span class="chip">A/C type</span><span class="chip">STA</span><span class="chip">STD</span></div>
-      </div>
-      <div class="card node" style="left:0;top:215px">
-        <div class="k" style="color:var(--cyan)">Source B · MVT email</div>
-        <h4>Aircraft movement messages</h4>
-        <div class="u">Read automatically from the MVT inbox</div>
-        <div class="chips"><span class="chip">ATA</span><span class="chip">ATD</span><span class="chip">Airborne</span><span class="chip">Delay code</span><span class="chip">PAX</span></div>
-      </div>
-      <div class="card node" style="left:0;top:430px">
-        <div class="k" style="color:var(--amber)">Source C · ETAB email</div>
-        <h4>ETAB advisories</h4>
-        <div class="u">Gate assignment &amp; ETA, read from the ETAB inbox</div>
-        <div class="chips"><span class="chip">Reg</span><span class="chip">ETA</span><span class="chip">Gate</span><span class="chip">PAX</span><span class="chip">Crew</span></div>
-      </div>
-      <div class="engine">Report<br>engine</div>
-      <div class="card mvt">
-        <div class="k" style="color:var(--cyan);font-size:13px;letter-spacing:.18em;font-weight:700">LIVE DECODE · MVT</div>
-        <pre class="mono" id="mvt-pre"></pre>
-        <div class="decode" id="decode">
-          <div><small>Flight · date · reg</small><b>MU586 · 06 · B-2001</b></div>
-          <div><small>Off-block (ATD)</small><b>19:29Z → 11:29 PT</b></div>
-          <div><small>Airborne</small><b>19:45Z → 11:45 PT</b></div>
-          <div><small>Est. arrival PVG</small><b>07 · 09:24Z</b></div>
-          <div><small>Passengers</small><b>299</b></div>
-          <div><small>Station</small><b>LAX → PVG</b></div>
-        </div>
-        <div class="cor" id="cor">⟳ COR message received: the corrected values replace the originals automatically</div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 8 REPORT -->
-  <section class="scene" data-title="Plan 1 · the report">
-    <div class="eyebrow a">07 · Plan 1</div>
-    <h2 class="a" style="--d:1">LAX / MU · <span class="grad">DEC-26</span></h2>
-    <div class="rep">
-      <div class="card tbl a" style="--d:2">
-        <table>
-          <thead><tr>
-            <th>Date</th><th>Day</th>
-            <th>FLT #<i class="src" style="background:var(--blue)"></i></th>
-            <th>A/C type<i class="src" style="background:var(--blue)"></i></th>
-            <th>STA<i class="src" style="background:var(--blue)"></i></th>
-            <th>ATA<i class="src" style="background:var(--cyan)"></i></th>
-            <th>STD<i class="src" style="background:var(--blue)"></i></th>
-            <th>ATD<i class="src" style="background:var(--cyan)"></i></th>
-            <th>Airborne<i class="src" style="background:var(--cyan)"></i></th>
-            <th>Delay · code · reason<i class="src" style="background:var(--cyan)"></i></th>
-            <th>PAX<i class="src" style="background:var(--cyan)"></i></th>
-            <th># flights<i class="src" style="background:var(--blue)"></i></th>
-            <th>HAS delay<i class="src" style="background:var(--amber)"></i></th>
-          </tr></thead>
-          <tbody id="rep-body"></tbody>
-        </table>
-        <div class="legend"><span><i style="background:var(--blue)"></i>Flight schedule</span><span><i style="background:var(--cyan)"></i>MVT email</span><span><i style="background:var(--amber)"></i>Not live yet</span><span style="margin-left:auto">FLT CT / WK <b style="color:var(--ink)">6</b></span></div>
-      </div>
-      <div class="side">
-        <div class="card a" style="--d:3">
-          <span class="tag" style="color:var(--amber)">Open question</span>
-          <h4>Which delay codes count as HAS delay?</h4>
-          <p>HAS delay is not live yet. We still need to agree which delay codes belong to us. One proposal, based on the standard IATA delay-code groups, is shown below for discussion.</p>
-          <div class="codes">
-            <span class="h">11–19 Passenger &amp; baggage</span>
-            <span class="h">31–39 Ramp handling</span>
-            <span class="h">52 Ground equipment damage</span>
-            <span class="x">81 ATC</span>
-            <span class="x">93 Late arrival</span>
-          </div>
-        </div>
-        <div class="card a" style="--d:4">
-          <span class="tag" style="color:var(--cyan)">Today</span>
-          <h4>What fills in automatically</h4>
-          <p>FLT #, A/C type, STA and STD come from the flight schedule. ATA, ATD, airborne time, delay codes and passenger count come from the MVT emails.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 9 AUTOMATION -->
-  <section class="scene" data-title="Plan 1 · automation">
-    <div class="eyebrow a">07 · Plan 1 · Next step</div>
-    <h2 class="a" style="--d:1">When a period closes, <span class="grad">the report sends itself</span></h2>
-    <div class="auto a" style="--d:2">
-      <div class="week" id="week">
-        <div class="day"><div class="fill"></div><b>Fri</b><small>auto-filled</small></div>
-        <div class="day"><div class="fill"></div><b>Sat</b><small>auto-filled</small></div>
-        <div class="day"><div class="fill"></div><b>Sun</b><small>auto-filled</small></div>
-        <div class="day"><div class="fill"></div><b>Mon</b><small>auto-filled</small></div>
-        <div class="day"><div class="fill"></div><b>Tue</b><small>auto-filled</small></div>
-        <div class="day"><div class="fill"></div><b>Wed</b><small>auto-filled</small></div>
-        <div class="day"><div class="fill"></div><b>Thu</b><small>auto-filled</small></div>
-        <div class="gen" id="gen"><b>Period complete</b><small>Report compiled and checked</small></div>
-        <div class="send" id="send"><span class="env">✉️</span><b>Emailed to sassma</b><small>Automatically, on schedule</small></div>
-      </div>
-    </div>
-    <div class="steps">
-      <div class="card a" style="--d:3"><div class="n">STEP 1 · LIVE</div><h4>Automatic data entry</h4><p>Schedule, MVT and ETAB data flow straight into the report. No retyping.</p></div>
-      <div class="card a" style="--d:4"><div class="n" style="color:var(--amber)">STEP 2 · TO CONFIRM</div><h4>HAS delay</h4><p>Agree which delay codes count as HAS delay, then mark them automatically.</p></div>
-      <div class="card a" style="--d:5"><div class="n" style="color:var(--violet)">STEP 3 · PLANNED</div><h4>Auto-send per period</h4><p>As soon as each period is complete, the report is emailed to sassma.</p></div>
-    </div>
-  </section>
-
   <!-- 10 END -->
   <section class="scene end-scene" data-title="Thank you">
     <canvas id="cover-map" width="1920" height="1080" style="display:none"></canvas>
@@ -1058,7 +937,7 @@ $$('#bars [data-ad]').forEach(el=>el.addEventListener('click',()=>openAdopt(el.d
 renderPeople();
 
 /* report table */
-$('#rep-body').innerHTML=DATA.flights.map(([d,day,rows])=>rows.map((r,j)=>`<tr class="${j==0?'dayrow':''}"><td>${j==0?d:''}</td><td>${j==0?day:''}</td>${
+if($('#rep-body'))$('#rep-body').innerHTML=DATA.flights.map(([d,day,rows])=>rows.map((r,j)=>`<tr class="${j==0?'dayrow':''}"><td>${j==0?d:''}</td><td>${j==0?day:''}</td>${
   r.map((v,k)=>{const cls=[ 's1','s1','s1','s2','s1','s2','s2','dl','s2'][k];return `<td class="${cls}"><span class="c">${v}</span></td>`}).join('')
  }<td class="s1 nf">${j==1?'<span class="c">1</span>':''}</td><td class="hd"></td></tr>`).join('')).join('');
 
@@ -1107,28 +986,6 @@ const enter={
       later(()=>{fid.classList.remove('on');show(1)},4100);
       later(()=>show(2),7600)};
     run();loops.push(setInterval(run,11500))},
-  7(sc){ // MVT decoder
-    const pre=$('#mvt-pre'),dec=$$('#decode div'),cor=$('#cor');cor.style.opacity=0;dec.forEach(d=>d.classList.remove('on'));
-    const lines=['MVT','MU586/06.B2001.LAX','AD061929/051945 EA060924 PVG','PX299'];
-    const full=lines.join('\n');let n=0;pre.textContent='';
-    const ty=setInterval(()=>{n++;pre.textContent=full.slice(0,n)+(n<full.length?'▍':'');if(n>=full.length){clearInterval(ty);hi()}},38);loops.push(ty);
-    function hi(){
-      pre.innerHTML=`MVT\n<span class="tk" id="t0">MU586/06.B2001.LAX</span>\n<span class="tk" id="t1">AD061929</span>/<span class="tk" id="t2">051945</span> <span class="tk" id="t3">EA060924 PVG</span>\n<span class="tk" id="t4">PX299</span>`;
-      const map=[[0,0],[1,1],[2,2],[3,3],[4,4],[0,5]];
-      map.forEach(([t,d],i)=>later(()=>{const el=$('#t'+t);el.style.background='rgba(10,168,143,.16)';el.style.color='var(--ink)';dec[d].classList.add('on')},300+i*450));
-      later(()=>{ // COR correction
-        cor.style.transition='opacity .5s';cor.style.opacity=1;
-        const t2=$('#t2'),t3=$('#t3');t2.style.background='rgba(255,181,71,.25)';t2.textContent='061945';
-        t3.style.background='rgba(255,181,71,.25)';t3.textContent='EA070924 PVG';
-      },300+6*450+600);
-    }},
-  8(sc){const cells=$$('#rep-body .c');cells.forEach(c=>c.classList.remove('on'));
-    cells.forEach((c,i)=>later(()=>c.classList.add('on'),500+i*28))},
-  9(sc){const run=()=>{const days=$$('#week .day');days.forEach(d=>d.classList.remove('done'));$('#gen').classList.remove('on');$('#send').classList.remove('on');
-      days.forEach((d,i)=>later(()=>d.classList.add('done'),600+i*380));
-      later(()=>$('#gen').classList.add('on'),600+7*380+200);
-      later(()=>$('#send').classList.add('on'),600+7*380+1100)};
-    run();loops.push(setInterval(run,7500))}
 };
 
 /* navigation */

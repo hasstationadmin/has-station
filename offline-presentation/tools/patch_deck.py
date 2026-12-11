@@ -53,6 +53,17 @@ blk = blk.replace('const enter={\n', "const enter={\n  3(sc){$$('#dm-links butto
 s = s[:a] + blk + s[b:]
 rep('cur===3||cur===4', 'cur===4||cur===5', 2)
 
+# 5b. drop the three "Plan 1" slides (data sources, the report, automation) and their hooks 7-9
+a = s.index('  <!-- 7 PIPELINE -->'); b = s.index('  <!-- 10 END -->')
+s = s[:a] + s[b:]
+a = s.index('const enter={'); b = s.index('/* navigation */')
+blk = s[a:b]
+i7 = blk.index('\n  7(sc)'); end = blk.rindex('\n};')
+blk = blk[:i7] + blk[end:]
+assert '\n  6(sc)' in blk and '8(sc)' not in blk
+s = s[:a] + blk + s[b:]
+rep("$('#rep-body').innerHTML=", "if($('#rep-body'))$('#rep-body').innerHTML=")
+
 # 6. the animated 3D apron scene moves from the cover to the last slide
 end_anim = '''    <canvas id="cover-map" width="1920" height="1080" style="display:none"></canvas>
     <canvas id="cover-scene" width="1920" height="1080"></canvas>
@@ -81,8 +92,6 @@ rep('/* click wiring (no inline handlers: the site CSP blocks them) */', wire + 
 rep("[data-sched],[data-tab]'", "[data-sched],[data-tab],.browser,#dm-links'")
 rep('<title>HAS-Station · Station Briefing</title>', '<title>HAS-Station · Station Briefing (offline)</title>')
 
-# remove the "View schedule" chip on the data-sources slide
-rep('<span class="chip go">View schedule →</span>', '')
 # 8. latest numbers (QA → PBB coverage on has-station.com, Dec 11 2026 7:41 AM, period Dec 5 – Dec 11)
 rep('const SNAP_COV={LAX:38,SFO:17,JFK:24,DFW:30};', 'const SNAP_COV={LAX:38,SFO:19,JFK:26,DFW:52};')
 rep('snapshot: "Dec 10, 2026",', 'snapshot: "Dec 11, 2026",')
