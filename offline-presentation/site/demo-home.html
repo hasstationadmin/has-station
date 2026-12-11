@@ -84,6 +84,12 @@
 .home-emergency-edit{border:1px solid #c9dbf3;border-radius:8px;background:#fff;color:#2b5fa8;font:inherit;font-size:11px;font-weight:600;padding:6px 11px;cursor:pointer;letter-spacing:.04em}
 .home-emergency-panel .panel-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .home-task-view-all{display:inline-block;font-size:11px;color:#2b6fd6;margin-top:4px}
+.real-view{position:fixed;inset:0;z-index:80;background:#dce9fc;overflow:auto}
+.real-view[hidden]{display:none}
+.rv-wrap{position:relative;width:100%}
+.rv-wrap img{display:block;width:100%}
+.hot{position:absolute;cursor:pointer;border-radius:8px;transition:background .15s}
+.hot:hover{background:rgba(47,107,255,.10);outline:2px solid rgba(47,107,255,.35)}
 </style>
 </head>
 <body data-workspace-page="home" class="home-page profile-page">
@@ -172,6 +178,7 @@
     <footer class="page-footer"><span>HALLMARK AVIATION SERVICES</span><span>One team. A world of possibilities.</span></footer>
   </main>
 </div>
+<div class="real-view" id="rv" hidden><div class="rv-wrap"><img id="rv-img" alt=""><div id="rv-hots"></div></div></div>
 <div class="demo-toast" id="toast"></div>
 
 <script src="demo-data.js"></script>
@@ -268,10 +275,32 @@ const pages={
 const MYREQ=[['Time off','Dec 02','Approved']];
 const CHK={Driver:['Walk-around: bridge path clear of FOD and equipment','Canopy and cab controls tested','Aircraft parked · chocks in · engines off · beacon off','Drive bridge to door, auto-level ON','Canopy down · door opened by crew','Post-op: bridge parked in the safety zone'],
   Spotter:['Wing-walker position confirmed','Path clear between bridge and aircraft','Hand signals agreed with the driver','Spot the bridge to the door','Confirm canopy contact · give all-clear']};
+
+/* ---- real pages: screenshots of has-station.com (LAX / MU, Dec 11 2026) with clickable menus ---- */
+const NAV=(x)=>[[255,22,100,72,'home'],[x,45,64,34,'home'],[x+75,45,64,34,'report:da'],[x+157,45,64,34,'admin'],[x+238,45,84,34,'employee'],[x+322,45,46,34,'qa']];
+const RSIDE=[[258,172,125,38,'report:da'],[258,216,125,38,'report:wwh'],[258,260,125,38,'report:rch']];
+const QSIDE=[[258,140,125,40,'qa'],[258,188,125,38,'qa:pbb']];
+const OFF='This view is a snapshot of the live page';
+const REAL={
+ 'report:da':{img:'report-da',hots:[...NAV(430),...RSIDE]},
+ 'report:wwh':{img:'report-wwh',hots:[...NAV(430),...RSIDE]},
+ 'report:rch':{img:'report-recharge',hots:[...NAV(430),...RSIDE]},
+ 'request':{img:'request',hots:[...NAV(430).slice(0,4),[265,222,343,50,'!'],[613,222,344,50,'!'],[962,222,344,50,'!'],[1311,222,344,50,'!']]},
+ 'employee':{img:'employee',hots:[...NAV(430)]},
+ 'qa:sched':{img:'qa-schedule',hots:[...NAV(445),...QSIDE]},
+ 'qa:pbb':{img:'qa-pbb',hots:[...NAV(445),...QSIDE]}
+};
+const realKey=(pg,sub)=>pg==='report'?'report:'+(sub||'da'):pg==='qa'?'qa:'+(sub||'sched'):pg==='pbb'?'qa:pbb':pg==='request'?'request':pg==='employee'?'employee':null;
+function showReal(key){const r=REAL[key],img=$('#rv-img');if(!r){$('#rv').hidden=true;return false}
+  img.onload=()=>{const X0=220,W=1480,H=img.naturalHeight*W/img.naturalWidth;
+    $('#rv-hots').innerHTML=r.hots.map(([x,y,w,h,g])=>`<a class="hot" ${g==='!'?'data-toast="'+OFF+'"':'data-go="'+g+'"'} style="left:${(x-X0)/W*100}%;top:${y/H*100}%;width:${w/W*100}%;height:${h/H*100}%"></a>`).join('');
+    $$('#rv-hots [data-toast]').forEach(b=>b.onclick=()=>toast(b.dataset.toast))};
+  img.src='real/'+r.img+'.webp';$('#rv').hidden=false;$('#rv').scrollTop=0;return true}
 function go(where){where=where||'home';const [pg,sub]=where.split(':');
   $$('.top-nav a').forEach(a=>{const on=a.dataset.nav===(['request','pbb'].includes(pg)?'':pg);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
   $$('[data-side]').forEach(a=>a.classList.toggle('on',a.dataset.side===pg));
   $$('.demo-pop').forEach(x=>x.classList.remove('on'));
+  if(showReal(realKey(pg,sub)))return;
   if(pg==='home'){$('#v-home').hidden=false;$('#v-page').hidden=true;return}
   $('#v-home').hidden=true;$('#v-page').hidden=false;$('#page').innerHTML=pages[pg](sub);bind();scrollTo(0,0)}
 function bind(){

@@ -81,5 +81,9 @@ rep('/* click wiring (no inline handlers: the site CSP blocks them) */', wire + 
 rep("[data-sched],[data-tab]'", "[data-sched],[data-tab],.browser,#dm-links'")
 rep('<title>HAS-Station · Station Briefing</title>', '<title>HAS-Station · Station Briefing (offline)</title>')
 
+# 8. latest numbers (QA → PBB coverage on has-station.com, Dec 11 2026 7:41 AM, period Dec 5 – Dec 11)
+rep('const SNAP_COV={LAX:38,SFO:17,JFK:24,DFW:30};', 'const SNAP_COV={LAX:38,SFO:19,JFK:26,DFW:52};')
+rep('snapshot: "Dec 10, 2026",', 'snapshot: "Dec 11, 2026",')
+
 OUT.write_text(s)
 print('wrote', OUT)

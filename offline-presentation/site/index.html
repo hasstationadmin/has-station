@@ -737,12 +737,12 @@ kbd{font-family:inherit;border:1px solid var(--line);border-radius:6px;padding:2
         <p class="lead a" style="--d:2">A working copy of the home page. Click any menu, panel or button.</p>
         <div class="dm-links a" style="--d:3" id="dm-links">
           <button data-dm="home"><i>🏠</i>Home<small>Dashboard</small></button>
-          <button data-dm="report:da"><i>📊</i>Report<small>DA · DEC-26</small></button>
+          <button data-dm="report:da"><i>📊</i>Report<small>DA · WWH · Recharge</small></button>
           <button data-dm="admin"><i>🛡️</i>Admin<small>Statistics</small></button>
-          <button data-dm="employee"><i>👥</i>Employee<small>MU team</small></button>
-          <button data-dm="qa"><i>✅</i>QA<small>Flight schedule</small></button>
-          <button data-dm="request"><i>📝</i>Request<small>Forms</small></button>
-          <button data-dm="pbb"><i>🛫</i>PBB<small>Checklist</small></button>
+          <button data-dm="employee"><i>👥</i>Employee<small>Directory</small></button>
+          <button data-dm="qa"><i>✅</i>QA<small>Flight Schedule</small></button>
+          <button data-dm="request"><i>📝</i>Request<small>New request</small></button>
+          <button data-dm="qa:pbb"><i>🛫</i>PBB<small>Coverage</small></button>
         </div>
       </div>
       <div class="browser a" style="--d:2"><div class="bbar"><i></i><i></i><i></i><span>has-station.com/home · LAX / MU · offline demo</span></div>
@@ -979,7 +979,7 @@ kbd{font-family:inherit;border:1px solid var(--line);border-radius:6px;padding:2
 <script>
 /* ============ EDIT DATA & LINKS HERE ============ */
 const DATA = {
-  snapshot: "Dec 10, 2026",
+  snapshot: "Dec 11, 2026",
   links: {
     qaPbb: "https://has-station.com/qa",
     admin: "https://has-station.com/admin",
@@ -1024,7 +1024,7 @@ $$('[data-link]').forEach(el=>el.href=DATA.links[el.dataset.link]);
 
 /* stations */
 const ringC=2*Math.PI*44;
-const SNAP_COV={LAX:38,SFO:17,JFK:24,DFW:30};
+const SNAP_COV={LAX:38,SFO:19,JFK:26,DFW:52};
 const SNAP_STA={LAX:'c',SFO:'c',JFK:'c',DFW:'c'};
 const liveQa=c=>{try{const q=QA[c];return q&&q.live?q:null}catch(e){return null}};
 const covOf=c=>{const q=liveQa(c);return q&&q.coverage?(q.coverage.expected?Math.round(q.coverage.covered/q.coverage.expected*100):0):(SNAP_COV[c]??0)};
