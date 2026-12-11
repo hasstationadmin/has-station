@@ -8,7 +8,11 @@ function createAutoAccessProvisioning({employees,store,accountWelcome,directory}
   let outcome;
   try{
    const fields=record.fields,email=String(fields.email||'').trim().toLowerCase();
-   if(!groups.same(fields,record.employee))throw Error('The requested account differs from the requester account. Review it in Processing.');
+   // A Safety Advocate requests access for accounts across their station, so a different
+   // account is expected and does not need manual review.
+   const requester=(employees.getAll?.()||employees.get()).employees.find(e=>e.id===record.employee?.id);
+   const crossAccount=!groups.same(fields,record.employee),safetyAdvocate=require('../public/employee-positions').normalize(requester?.position)==='Safety Advocate';
+   if(crossAccount&&!safetyAdvocate)throw Error('The requested account differs from the requester account. Review it in Processing.');
    if(!accountWelcome)throw Error('Welcome email service is unavailable. Use Processing.');
    if(!email.includes('@'))throw Error('A complete login email is required. Use Processing.');
    const nameKey=v=>String(v||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(/\s+/).sort().join(' ');
@@ -18,7 +22,8 @@ function createAutoAccessProvisioning({employees,store,accountWelcome,directory}
    const options=processor.managerOptions(body);let reportsTo=processor.defaultManager(body);
    // When no single default manager exists, the person who submitted the request becomes the
    // manager, provided they hold a higher title in this account.
-   if(!reportsTo||!options.some(row=>row.id===reportsTo))reportsTo=options.find(row=>row.id===record.employee?.id)?.id||'';
+   // A Safety Advocate outside the requested account never becomes the fallback manager.
+   if(!reportsTo||!options.some(row=>row.id===reportsTo))reportsTo=crossAccount?'':options.find(row=>row.id===record.employee?.id)?.id||'';
    const manager=options.find(row=>row.id===reportsTo);
    if(!reportsTo||!manager)throw Error('No clear reporting manager was found for this title and account. Choose Reports to in Processing.');
 

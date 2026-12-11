@@ -916,18 +916,18 @@ kbd{font-family:inherit;border:1px solid var(--line);border-radius:6px;padding:2
 <script>
 /* ============ EDIT DATA & LINKS HERE ============ */
 const DATA = {
-  snapshot: "Dec 7, 2026",
+  snapshot: "Dec 10, 2026",
   links: {
     qaPbb: "/qa",
     admin: "/admin",
     flightSchedule: "/qa#flight-schedule"
   },
-  totals: { totalUsers:670, registered:364, activeUsers:364, pbbDone:179, drivers:255 },
+  totals: { totalUsers:693, registered:413, activeUsers:413, pbbDone:233, drivers:265 },
   stations: [ // code, name, total, registered, active, pbb checklist (>=1)
-    { code:"SFO", name:"San Francisco", total:300, registered:121, active:121, pbb:22 },
-    { code:"LAX", name:"Los Angeles",   total:287, registered:201, active:201, pbb:139 },
-    { code:"JFK", name:"New York",  total:76,  registered:41,  active:41,  pbb:17 },
-    { code:"DFW", name:"Dallas / Fort Worth", total:5, registered:1, active:1, pbb:1 }
+    { code:"SFO", name:"San Francisco", total:300, registered:144, active:144, pbb:53 },
+    { code:"LAX", name:"Los Angeles",   total:297, registered:210, active:210, pbb:147 },
+    { code:"JFK", name:"New York",  total:89, registered:55, active:55, pbb:31 },
+    { code:"DFW", name:"Dallas / Fort Worth", total:5, registered:4, active:4, pbb:2 }
   ],
   flights: [ // date, day, [flt, type, sta, ata, std, atd, airborne, delay, pax]
     [1,"TUE",[["MU583","B777-300ER","09:05","08:21","","","","",288],["MU586","B777-300ER","","","11:30","11:29","11:55","",288]]],
@@ -961,8 +961,8 @@ $$('[data-link]').forEach(el=>el.href=DATA.links[el.dataset.link]);
 
 /* stations */
 const ringC=2*Math.PI*44;
-const SNAP_COV={LAX:32,SFO:4,JFK:13,DFW:0};
-const SNAP_STA={LAX:'c',SFO:'c',JFK:'c',DFW:'s'};
+const SNAP_COV={LAX:38,SFO:17,JFK:24,DFW:30};
+const SNAP_STA={LAX:'c',SFO:'c',JFK:'c',DFW:'c'};
 const liveQa=c=>{try{const q=QA[c];return q&&q.live?q:null}catch(e){return null}};
 const covOf=c=>{const q=liveQa(c);return q&&q.coverage?(q.coverage.expected?Math.round(q.coverage.covered/q.coverage.expected*100):0):(SNAP_COV[c]??0)};
 const staOf=c=>{const q=liveQa(c);if(!q)return SNAP_STA[c]||'n';const a=q.accounts||[];return a.some(x=>x[2]==='c')?'c':a.some(x=>x[2]==='s')?'s':'n'};
@@ -1098,17 +1098,50 @@ go((parseInt(location.hash.slice(1))||1)-1);
    Per-station data lives in QA below. Add SFO / JFK / DFW the same way as LAX. */
 const QA={
   LAX:{
-    asOf:"QA-PBB snapshot · Dec 7, 2026",
-    coverage:{expected:377,covered:119},
+    asOf:"QA-PBB snapshot · Dec 10, 2026",
+    coverage:{expected:333,covered:127},
     // account, coverage %, state: c = has coverage, s = spotter only, n = none
-    accounts:[["3U",0,"n"],["BF",0,"n"],["BR",0,"s"],["CI",43,"c"],["CZ",80,"c"],["EK",71,"c"],["FJ",25,"c"],["JX",0,"s"],["LHG",0,"n"],["LY",0,"n"],
-      ["MF",83,"c"],["MS",17,"c"],["MU",71,"c"],["NH",67,"c"],["QF",0,"s"],["QR",0,"n"],["SQ",0,"n"],["TK",71,"c"],["VS",69,"c"],["YP",50,"c"]],
-    arrival:{flights:188,done:59,spotter:78,driver:59},
-    departure:{flights:189,done:60,spotter:75,driver:60},
-    spotters:[["Andie L.",12,6,6,"BR",5],["Francisco D.",10,4,6,"VS",4],["Inthanon S.",10,6,4,"BR",4],["George",8,8,0,"CZ, MU",3],["Mohammed A.",7,2,5,"VS",3],
-      ["Thuy C.",7,0,7,"CZ",3],["Mingfeng G.",6,2,4,"TK",3],["Tolgahan B.",6,2,4,"TK",3],["Bipulankar S.",5,5,0,"EK",2]],
-    drivers:[["Brenda P.",13,8,5,"TK",8],["Adel J.",8,4,4,"VS",5],["Mio O.",8,4,4,"NH",5],["Tuong L.",8,7,1,"CZ",5],["Michiyo T.",7,4,3,"NH",4],
-      ["Jialu F.",5,5,0,"MU",3],["Huy T.",5,3,2,"NH",3],["Julio G.",5,3,2,"VS",3],["Keiko T.",5,3,2,"NH",3]]
+    accounts:[["3U",0,"n"],["BR",0,"s"],["CI",58,"c"],["CZ",100,"c"],["EK",83,"c"],["FJ",36,"c"],["JX",8,"c"],["LHG",0,"n"],["LY",0,"n"],["MF",100,"c"],
+      ["MS",25,"c"],["MU",100,"c"],["NH",86,"c"],["QF",0,"s"],["QR",0,"n"],["SQ",0,"n"],["TK",75,"c"],["VS",75,"c"],["YP",63,"c"]],
+    arrival:{flights:165,done:61,spotter:84,driver:61},
+    departure:{flights:168,done:66,spotter:88,driver:66},
+    spotters:[["Andie L.",18,9,9,"BR",7],["Inthanon S.",13,7,6,"BR",5],["Hasan S.",12,6,6,"BR",5],["Francisco D.",9,3,6,"VS",3],["Krishia V.",9,9,0,"EK",3],
+      ["George",8,8,0,"CZ, MU",3],["KHALID E.",8,0,8,"CI",3],["Mohammed A.",8,3,5,"VS",3],["Rozanne P.",8,1,7,"FJ",3]],
+    drivers:[["Brenda P.",13,8,5,"TK",7],["Tuong L.",12,9,3,"CZ",7],["Michiyo T.",9,5,4,"NH",5],["Adel J.",8,4,4,"VS",4],["Claudia G.",7,1,6,"FJ",4],
+      ["Julio G.",7,5,2,"VS",4],["Huy T.",6,3,3,"NH",3],["Keiko T.",6,3,3,"NH",3],["LAL, YOGESH",6,6,0,"MU",3]]
+  },
+  SFO:{
+    asOf:"QA-PBB snapshot · Dec 10, 2026",
+    coverage:{expected:270,covered:45},
+    accounts:[["AM",50,"c"],["BF",13,"c"],["CI",0,"s"],["CZ",0,"n"],["EI",0,"n"],["EK",83,"c"],["FJ",0,"n"],["IB",0,"n"],["JL",0,"n"],["JX",0,"n"],
+      ["KE",0,"n"],["LHG",47,"c"],["LL",0,"n"],["MU",0,"n"],["OZ",0,"n"],["PR",0,"n"],["QF",67,"c"],["QR",0,"n"],["SQ",0,"s"],["TK",8,"c"],
+      ["VS",0,"s"],["WS",0,"n"],["YP",0,"n"]],
+    arrival:{flights:135,done:21,spotter:25,driver:21},
+    departure:{flights:135,done:24,spotter:29,driver:24},
+    spotters:[["Tri N.",14,5,9,"EK",14],["Lorens S.",9,3,6,"EK",9],["Cristian C.",6,3,3,"AM",6],["Thi B.",6,4,2,"LHG",6],["Jonathan H.",5,1,4,"LHG",5],
+      ["Pyae P.",5,2,3,"LHG",5],["Rulya F.",5,5,0,"EK",5],["Gerardo M.",4,2,2,"AM",4],["Rocel S.",4,2,2,"LHG",4]],
+    drivers:[["Hubert L.",8,4,4,"EK",12],["Yuhua Q.",6,3,3,"LHG",9],["Jonathan C.",5,0,5,"LHG",8],["Caroline E.",4,2,2,"AM",6],["Basir K.",3,3,0,"LHG",5],
+      ["Gabriel L.",3,2,1,"AM",5],["Genoveva S.",3,1,2,"AM",5],["Thi B.",3,0,3,"LHG",5],["Ulysses M.",3,3,0,"LHG",5]]
+  },
+  JFK:{
+    asOf:"QA-PBB snapshot · Dec 10, 2026",
+    coverage:{expected:129,covered:31},
+    accounts:[["CI",43,"c"],["EK",45,"c"],["FI",0,"n"],["MF",100,"c"],["QF",0,"s"],["SQ",0,"n"],["VS",10,"c"]],
+    arrival:{flights:62,done:12,spotter:17,driver:12},
+    departure:{flights:67,done:19,spotter:23,driver:19},
+    spotters:[["HOSSAIN M.",9,3,6,"EK",15],["SAMIUL I.",8,0,8,"EK",14],["Kiran B.",5,2,3,"CI, MF",8],["Naharul C.",5,1,4,"VS",8],["ASHFAQ S.",4,4,0,"EK",7],
+      ["MOHAMMAD A.",4,0,4,"EK",7],["RIZWAN K.",4,2,2,"EK",7],["VERESH S.",3,1,2,"EK",5],["Carl B.",2,0,2,"VS",3]],
+    drivers:[["VERESH S.",11,5,6,"EK",27],["Richard M.",4,2,2,"MF",10],["ASHANUL O.",3,2,1,"EK",7],["ASHFAQ S.",3,1,2,"EK",7],["Iftekar E.",3,0,3,"VS",7],
+      ["Jay C.",3,2,1,"CI",7],["Ulricka L.",3,1,2,"VS",7],["ABDUVOKHID A.",2,0,2,"EK",5],["HOSSAIN M.",2,0,2,"EK",5]]
+  },
+  DFW:{
+    asOf:"QA-PBB snapshot · Dec 10, 2026",
+    coverage:{expected:23,covered:7},
+    accounts:[["QF",30,"c"]],
+    arrival:{flights:12,done:4,spotter:6,driver:4},
+    departure:{flights:11,done:3,spotter:3,driver:3},
+    spotters:[["Axell D.",9,6,3,"QF",60],["Diane.Chavez",6,4,2,"QF",40]],
+    drivers:[["Diane.Chavez",9,6,3,"QF",69],["Axell D.",4,2,2,"QF",31]]
   }
 };
 let accStation=null,accFilter='all';
@@ -1163,25 +1196,71 @@ function renderAcc(quick){
 }
 
 /* ===== Flight Schedule panel (mirrors has-station.com/QA#flight-schedule) =====
-   days: 7 letters Mon..Sun, 1 = operates, 0 = not. Rows are those visible in the Dec 7 screenshot. */
+   days: 7 letters Mon..Sun, 1 = operates, 0 = not. Snapshot of every station from QA Flight Schedule on Dec 10, 2026. */
 const SNAP_SCHED={
-  station:"LAX", note:"Synced with Flight Configuration", notConfigured:["CBS","KE","OPS","OZ"],
-  arrTotal:37, depTotal:38,
-  arr:[["06:00","LY005","LY","B787-9","1111100"],["06:00","QF11","QF","A380-800","1101111"],["07:00","BR6","BR","B777-300ER","1111111"],["07:20","YP101","YP","B787-9","1111111"],
-    ["08:05","QF15","QF","B787-9","1110101"],["09:05","MU583","MU","B777-300ER","1111111"],["09:45","AM646","AM","B787-8 / B787-9","1111111"],["09:50","NH006","NH","B787-9","1111111"],
-    ["10:50","TK179","TK","B787-9","1111111"],["11:15","SQ12","SQ","B777-300ER","1111111"],["12:00","AM644","AM","B737 MAX 9","1111111"],["12:00","FJ810","FJ","A350-900","1111111"],
-    ["12:20","MS983","MS","A350-900","1001010"],["13:25","QR739","QR","A350-1000","0101011"],["13:50","EK215","EK","A380-800","1111111"],["14:05","NH126","NH","B787-9","1111111"],
-    ["14:10","VS7","VS","A330-900 / A350-1000","1111111"]],
-  dep:[["00:10","NH105","NH","B787-8 / B787-9","1111111"],["09:50","YP102","YP","B787-9","1111111"],["09:55","AM785","AM","B737 MAX 9","1111111"],["10:40","BR5","BR","B777-300ER","1111111"],
-    ["11:30","MU586","MU","B777-300ER","1111111"],["11:30","NH005","NH","B787-9","1111111"],["11:45","AM647","AM","B787-8 / B787-9","1111111"],["12:45","SQ11","SQ","B777-300ER","1111111"],
-    ["12:45","TK180","TK","B787-9","1111111"],["13:48","AM645","AM","B737 MAX 9","1111111"],["14:00","LY006","LY","B787-9","1111001"],["15:35","QR740","QR","A350-1000","0101011"],
-    ["15:45","NH125","NH","B787-9","1111111"],["15:50","EK216","EK","A380-800","1111111"],["16:25","MS984","MS","A350-900","1001010"],["17:10","VS8","VS","A330-900 / A350-1000","1111111"],
-    ["17:30","LH453","LHG","A330-900","1111111"]]
+  ATL:{station:"ATL", stations:["ATL","DFW","IAH","JFK","LAX","SFO"], note:"Snapshot · Dec 10, 2026", notConfigured:["LA","QR","TK"],
+    arrTotal:0, depTotal:0,
+    arr:[],
+    dep:[]},
+  DFW:{station:"DFW", stations:["ATL","DFW","IAH","JFK","LAX","SFO"], note:"Snapshot · Dec 10, 2026", notConfigured:[],
+    arrTotal:2, depTotal:2,
+    arr:[["10:55","QF21","QF","","0101011"],["12:30","QF7","QF","","1111111"]],
+    dep:[["18:25","QF22","QF","","0101011"],["20:45","QF8","QF","","1111111"]]},
+  IAH:{station:"IAH", stations:["ATL","DFW","IAH","JFK","LAX","SFO"], note:"Snapshot · Dec 10, 2026", notConfigured:["BR","EK","LHG","NZ","QR"],
+    arrTotal:0, depTotal:0,
+    arr:[],
+    dep:[]},
+  JFK:{station:"JFK", stations:["ATL","DFW","IAH","JFK","LAX","SFO"], note:"Snapshot · Dec 10, 2026", notConfigured:["AZ","LHG","SQ"],
+    arrTotal:12, depTotal:12,
+    arr:[["08:15","EK203","EK","A380-800","1111111"],["10:55","MF849","MF","B787-9","1000100"],["12:25","VS0003","VS","A330-900","1111111"],["14:05","EK201","EK","A380-800","1111111"],
+      ["14:35","QF3","QF","B787-9","1010110"],["14:55","VS0045","VS","A350-1000","1111111"],["17:55","VS0127","VS","A330-300","1110011"],["18:00","FI615","FI","B737 MAX 9","1111111"],
+      ["18:55","EK205","EK","A380-800","1111111"],["19:10","VS0009","VS","A330-900","1111111"],["19:20","CI12","CI","B777-300ER","0101011"],["23:30","VS0025","VS","A330-900","1111111"]],
+    dep:[["08:00","VS0026","VS","A330-900","1111111"],["10:40","EK204","EK","A380-800","1111111"],["12:55","MF850","MF","B787-9","1000100"],["17:15","QF4","QF","B787-9","1010110"],
+      ["18:00","VS0004","VS","A330-900","1111111"],["19:01","VS0046","VS","A350-1000","1111111"],["19:25","FI614","FI","B737 MAX 9","1111111"],["21:10","VS0010","VS","A330-900","1111111"],
+      ["21:40","VS0128","VS","A330-300","1110011"],["22:20","EK206","EK","A380-800","1111111"],["23:00","EK202","EK","A380-800","1111111"],["23:40","CI11","CI","B777-300ER","1010101"]]},
+  LAX:{station:"LAX", stations:["ATL","DFW","IAH","JFK","LAX","SFO"], note:"Snapshot · Dec 10, 2026", notConfigured:["CBS","KE","OPS","OZ"],
+    arrTotal:38, depTotal:39,
+    arr:[["","BF730","BF","A350-900","1010101"],["","DE2080","DE","A330-900","1010011"],["06:00","LY005","LY","B787-9","1111100"],["06:00","QF11","QF","A380-800","1101111"],
+      ["07:00","BR6","BR","B777-300ER","1111111"],["07:20","YP101","YP","B787-9","1111111"],["08:05","QF15","QF","B787-9","1110101"],["09:05","MU583","MU","B777-300ER","1111111"],
+      ["09:45","AM646","AM","B787-8 / B787-9","1111111"],["09:50","NH006","NH","B787-9","1111111"],["10:50","TK179","TK","B787-9","1111111"],["11:15","SQ12","SQ","B777-300ER","1111111"],
+      ["12:00","AM644","AM","B737 MAX 9","1111111"],["12:00","FJ810","FJ","A350-900","1111111"],["12:20","MS983","MS","A350-900","1001010"],["13:05","LH456","LHG","B747-800","1111111"],
+      ["13:25","QR739","QR","A350-1000","0101011"],["13:50","EK215","EK","A380-800","1111111"],["14:05","NH126","NH","B787-9","1111111"],["14:10","VS7","VS","A330-900 / A350-1000","1111111"],
+      ["15:15","LH452","LHG","A330-900","1111111"],["15:20","BR12","BR","B777-300ER","1111111"],["16:20","YP103","YP","B787-9","0010100"],["16:25","AM642","AM","B737 MAX 8","1111111"],
+      ["16:35","LX40","LHG","777-300","1111111"],["16:35","TK09","TK","B777-300ER","1111111"],["17:50","NH106","NH","B787-8 / B787-9","1111111"],["18:05","QF93","QF","B787-9","1010111"],
+      ["18:10","SQ36","SQ","A350-900","0010101"],["18:30","CZ327","CZ","B777-300ER","1010111"],["19:00","3U3837","3U","A350-900","0100101"],["19:00","MF829","MF","B787-9","0101001"],
+      ["19:05","JX002","JX","A350-1000","1111111"],["19:25","CI008","CI","A350-900","1111111"],["19:35","BR16","BR","B777-300ER","1111111"],["19:55","SQ38","SQ","A350-900","1111111"],
+      ["20:15","VS23","VS","B787-9","1110111"],["21:54","AM648","AM","B737 MAX 8","1111111"]],
+    dep:[["","BF731","BF","A350-900","1010101"],["","DE2081","DE","A330-900","1010011"],["00:10","NH105","NH","B787-8 / B787-9","1111111"],["09:50","YP102","YP","B787-9","1111111"],
+      ["09:55","AM785","AM","B737 MAX 9","1111111"],["10:40","BR5","BR","B777-300ER","1111111"],["11:30","MU586","MU","B777-300ER","1111111"],["11:30","NH005","NH","B787-9","1111111"],
+      ["11:45","AM647","AM","B787-8 / B787-9","1111111"],["12:45","SQ11","SQ","B777-300ER","1111111"],["12:45","TK180","TK","B787-9","1111111"],["13:48","AM645","AM","B737 MAX 9","1111111"],
+      ["14:00","LY006","LY","B787-9","1111001"],["15:00","LH457","LHG","","1111111"],["15:35","QR740","QR","A350-1000","0101011"],["15:45","NH125","NH","B787-9","1111111"],
+      ["15:50","EK216","EK","A380-800","1111111"],["16:25","MS984","MS","A350-900","1001010"],["17:10","VS8","VS","A330-900 / A350-1000","1111111"],["17:30","LH453","LHG","A330-900","1111111"],
+      ["18:05","AM643","AM","B737 MAX 8","1111111"],["18:30","TK10","TK","B777-300ER","1111111"],["19:30","LX41","LHG","777-300","1111111"],["19:50","SQ35","SQ","A350-900","0010101"],
+      ["20:25","QF12","QF","A380-800","0111111"],["21:30","3U3838","3U","A350-900","0100101"],["21:45","QF16","QF","B787-9","1110101"],["22:00","CZ328","CZ","B777-300ER","1010111"],
+      ["22:05","SQ37","SQ","A350-900","1111111"],["22:05","VS24","VS","B787-9","1110111"],["22:30","YP104","YP","B787-9","0010100"],["22:35","BR11","BR","B777-300ER","1111111"],
+      ["22:35","FJ811","FJ","A350-900","1111111"],["22:40","CI007","CI","A350-900","1111111"],["22:45","LY106","LY","B787-9","0000010"],["22:50","JX001","JX","A350-1000","1111111"],
+      ["22:50","QF94","QF","B787-9","1010111"],["22:55","MF830","MF","B787-9","0101001"],["23:00","BR15","BR","B777-300ER","1111111"]]},
+  SFO:{station:"SFO", stations:["ATL","DFW","IAH","JFK","LAX","SFO"], note:"Snapshot · Dec 10, 2026", notConfigured:["IB","LL"],
+    arrTotal:28, depTotal:28,
+    arr:[["07:50","SQ32","SQ","A350-900","1111111"],["09:00","MU589","MU","B777-300ER","1001010"],["09:35","KE23","KE","B787-10","1111111"],["09:55","JL58","JL","B787-9","1111111"],
+      ["10:25","JL2","JL","B777-300ER","1111111"],["11:38","AM668","AM","B737 MAX 9","1111111"],["12:35","FJ870","FJ","A330-200 / A330-300 / A350-900","0010111"],["12:35","LH454","LHG","A350-900","1111111"],
+      ["13:20","YP111","YP","B787-9","1010111"],["13:30","QR737","QR","A350-1000","1101010"],["13:35","EK225","EK","A380-800","1111111"],["14:30","OZ212","OZ","A350-900","1111111"],
+      ["14:50","VS19","VS","B787-9","1111111"],["15:35","EI61","EI","A330-200 / A330-300","1111111"],["15:50","WS1500","WS","","1001101"],["15:55","QF73","QF","B787-9","0010101"],
+      ["16:30","LX38","LHG","B777-300ER","1111111"],["16:30","TK79","TK","A350-900","1111111"],["17:30","BF711","BF","A350-900","0100100"],["18:35","SQ34","SQ","A350-900","1111111"],
+      ["18:45","CI4","CI","B777-300ER","1111111"],["19:10","JX12","JX","A350-900 / A350-1000","1111111"],["19:35","LH458","LHG","A350-900 / A380-800","1111111"],["19:40","CZ657","CZ","B777-300ER","0100010"],
+      ["19:40","CZ659","CZ","B777-300ER","1001000"],["19:45","PR104","PR","A350-1000","1111111"],["19:55","AM664","AM","B737 MAX 8","1111111"],["20:10","BF710","BF","A350-900","0010001"]],
+    dep:[["09:40","SQ31","SQ","A350-900","1111111"],["11:45","JL57","JL","B787-9","1111111"],["11:45","KE24","KE","B787-10","1111111"],["12:00","MU590","MU","B777-300ER","1001010"],
+      ["12:50","JL1","JL","B777-300ER","1111111"],["13:31","AM669","AM","B737 MAX 9","1111111"],["14:45","LH455","LHG","A350-900","1111111"],["15:20","YP112","YP","B787-9","1010111"],
+      ["15:40","EK226","EK","A380-800","1111111"],["15:50","QR738","QR","A350-1000","1101010"],["16:40","VS20","VS","B787-9","1111111"],["16:40","WS1501","WS","","1001101"],
+      ["17:20","EI60","EI","A330-200 / A330-300","1111111"],["18:35","TK80","TK","A350-900","1111111"],["19:25","LX39","LHG","B777-300ER","1111111"],["20:00","BF711","BF","A350-900","0100100"],
+      ["20:15","SQ33","SQ","A350-900","1111111"],["20:45","QF74","QF","B787-9","0010101"],["21:40","LH459","LHG","A350-900 / A380-800","1111111"],["22:05","FJ871","FJ","A330-200 / A330-300 / A350-900","0010111"],
+      ["22:23","AM665","AM","B737 MAX 8","1111111"],["22:40","BF710","BF","A350-900","0010001"],["22:40","PR105","PR","A350-1000","1111111"],["23:00","OZ211","OZ","A350-900","1111111"],
+      ["23:10","JX11","JX","A350-900 / A350-1000","1111111"],["23:35","CZ658","CZ","B777-300ER","0100010"],["23:35","CZ660","CZ","B777-300ER","1001000"],["23:40","CI3","CI","B777-300ER","1111111"]]}
 };
 let panelMode='station';
 function openSched(){panelMode='sched';$('#d-q').value='';renderAcc();$('#drawer').classList.add('on');$('#dbg').classList.add('on');$('#d-body').scrollTop=0}
 function renderSched(quick){
-  const SCHED=liveSched()||SNAP_SCHED;
+  const SCHED=liveSched()||SNAP_SCHED[LIVE.schedStation]||SNAP_SCHED.LAX;
   $('#d-code').textContent='Flight Schedule';
   $('#d-name').textContent='Quality Assurance · '+SCHED.station+' · '+SCHED.note;
   $('#d-filter').style.display='none';$('#d-q').placeholder='Search flight, airline or aircraft…';
@@ -1281,12 +1360,21 @@ addEventListener('load',()=>{
 });
 
 /* ===== Adoption by account (mirrors Admin → Statistics → station) =====
-   Snapshot below is LAX from the Admin page on Dec 7. Live (signed-in system owner): every station. */
+   Snapshot below is LAX from the Admin page on Dec 10. Live (signed-in system owner): every station. */
 const ADOPT={
-  LAX:{asOf:'Admin snapshot · Dec 7, 2026',cards:{total:287,verified:201,active:201,pbb:139,drivers:107},
+  LAX:{asOf:'Admin snapshot · Dec 10, 2026',cards:{total:297,verified:210,active:210,pbb:147,drivers:109},
     // account, total, register finished, active, PBB checklist >=1
-    accounts:[["NH",43,41,41,31],["OPS",30,16,16,7],["VS",28,25,25,19],["EK",27,21,21,18],["TK",26,20,20,17],["MU",21,19,19,17],["YP",19,15,15,11],["FJ",18,8,8,6],["LHG",17,9,9,3],
-      ["CI",14,13,13,7],["QF",14,4,4,1],["QR",13,5,5,1],["MF",10,8,8,4],["SQ",10,3,3,1],["BR",6,5,5,4],["CZ",5,5,5,5],["JX",5,3,3,3],["MS",5,3,3,3]]}
+    accounts:[["NH",45,43,43,31],["OPS",30,16,16,9],["VS",28,25,25,20],["EK",27,21,21,19],["TK",26,20,20,17],["QF",23,7,7,1],["MU",21,19,19,18],["YP",19,16,16,12],["FJ",18,10,10,6],
+      ["LHG",17,9,9,3],["CI",14,13,13,7],["QR",14,6,6,2],["MF",10,8,8,5],["SQ",10,5,5,1],["BR",6,5,5,5],["CZ",5,5,5,5],["JX",5,3,3,3],["MS",5,3,3,3],
+      ["3U",4,3,3,2],["KE",2,2,2,1],["BF",1,1,1,0],["LY",1,1,1,0],["OZ",1,1,1,0]]},
+  SFO:{asOf:'Admin snapshot · Dec 10, 2026',cards:{total:300,verified:144,active:144,pbb:53,drivers:122},
+    accounts:[["LHG",39,27,27,22],["EK",30,21,21,11],["PR",28,7,7,0],["VS",26,13,13,1],["TK",23,10,10,3],["SQ",17,1,1,2],["JL",16,5,5,0],["BF",14,8,8,2],["KE",14,5,5,1],
+      ["MU",14,8,8,1],["QF",14,8,8,6],["AM",12,12,12,7],["FJ",12,6,6,0],["QR",11,2,2,0],["YP",11,3,3,0],["WS",10,3,3,1],["EI",9,6,6,0],["OZ",7,3,3,0],
+      ["CI",6,2,2,1],["JX",6,3,3,0],["CZ",5,3,3,1]]},
+  JFK:{asOf:'Admin snapshot · Dec 10, 2026',cards:{total:89,verified:55,active:55,pbb:31,drivers:30},
+    accounts:[["EK",46,24,24,16],["VS",25,18,18,7],["CI",7,7,7,5],["MF",5,3,3,3],["QF",5,3,3,2],["FI",3,1,1,0],["SQ",3,1,1,1],["AZ",1,1,1,0],["LHG",1,1,1,0]]},
+  DFW:{asOf:'Admin snapshot · Dec 10, 2026',cards:{total:5,verified:4,active:4,pbb:2,drivers:4},
+    accounts:[["QF",4,3,3,2]]}
 };
 function openAdopt(code){panelMode='adopt';accStation=code;$('#d-q').value='';renderAcc();$('#drawer').classList.add('on');$('#dbg').classList.add('on');$('#d-body').scrollTop=0}
 function renderAdopt(quick){
