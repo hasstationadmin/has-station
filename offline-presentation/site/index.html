@@ -90,7 +90,7 @@ h2{font-size:64px;line-height:1.05;font-weight:700;letter-spacing:-.03em;margin:
 /* workspace demo slide */
 .demo-scene{padding:118px 80px 90px}
 .dm-grid{display:grid;grid-template-columns:1fr 1352px;gap:44px;height:100%}
-.dm-side h2{font-size:54px}
+.dm-side h2{font-size:52px;white-space:nowrap}
 .dm-side .lead{font-size:20px;margin-top:18px;max-width:none}
 .dm-links{display:grid;gap:10px;margin-top:28px}
 .dm-links button{display:flex;align-items:center;gap:12px;text-align:left;font:inherit;font-size:18px;padding:13px 16px;border-radius:14px;border:1px solid var(--line);background:var(--glass);color:var(--ink);cursor:pointer;transition:all .2s}
@@ -733,7 +733,7 @@ kbd{font-family:inherit;border:1px solid var(--line);border-radius:6px;padding:2
     <div class="dm-grid">
       <div class="dm-side">
         <div class="eyebrow a">03 · Live walkthrough</div>
-        <h2 class="a" style="--d:1">The workspace, <span class="grad">LAX / MU</span></h2>
+        <h2 class="a" style="--d:1">The <span class="grad">workspace</span></h2>
         <p class="lead a" style="--d:2">A working copy of the home page. Click any menu, panel or button.</p>
         <div class="dm-links a" style="--d:3" id="dm-links">
           <button data-dm="home"><i>🏠</i>Home<small>Dashboard</small></button>
@@ -838,7 +838,7 @@ kbd{font-family:inherit;border:1px solid var(--line);border-radius:6px;padding:2
         <div class="k" style="color:var(--blue)">Source A · Flight schedule</div>
         <h4>QA · Flight Schedule</h4>
         <div class="u mono">has-station.com/QA#flight-schedule</div>
-        <div class="chips"><span class="chip">FLT #</span><span class="chip">A/C type</span><span class="chip">STA</span><span class="chip">STD</span><span class="chip go">View schedule →</span></div>
+        <div class="chips"><span class="chip">FLT #</span><span class="chip">A/C type</span><span class="chip">STA</span><span class="chip">STD</span></div>
       </div>
       <div class="card node" style="left:0;top:215px">
         <div class="k" style="color:var(--cyan)">Source B · MVT email</div>

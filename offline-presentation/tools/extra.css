@@ -20,7 +20,7 @@
 /* workspace demo slide */
 .demo-scene{padding:118px 80px 90px}
 .dm-grid{display:grid;grid-template-columns:1fr 1352px;gap:44px;height:100%}
-.dm-side h2{font-size:54px}
+.dm-side h2{font-size:52px;white-space:nowrap}
 .dm-side .lead{font-size:20px;margin-top:18px;max-width:none}
 .dm-links{display:grid;gap:10px;margin-top:28px}
 .dm-links button{display:flex;align-items:center;gap:12px;text-align:left;font:inherit;font-size:18px;padding:13px 16px;border-radius:14px;border:1px solid var(--line);background:var(--glass);color:var(--ink);cursor:pointer;transition:all .2s}
