@@ -99,7 +99,6 @@
     <nav class="top-nav" aria-label="Main navigation">
       <a data-go="home" data-nav="home" aria-current="page">Home</a>
       <a data-go="report" data-nav="report">Report</a>
-      <a data-go="admin" data-nav="admin">Admin</a>
       <a data-go="employee" data-nav="employee">Employee</a>
       <a data-go="qa" data-nav="qa">QA</a>
     </nav>
@@ -277,7 +276,7 @@ const CHK={Driver:['Walk-around: bridge path clear of FOD and equipment','Canopy
   Spotter:['Wing-walker position confirmed','Path clear between bridge and aircraft','Hand signals agreed with the driver','Spot the bridge to the door','Confirm canopy contact · give all-clear']};
 
 /* ---- real pages: screenshots of has-station.com (LAX / MU, Dec 11 2026) with clickable menus ---- */
-const NAV=(x)=>[[255,22,100,72,'home'],[x,45,64,34,'home'],[x+75,45,64,34,'report:da'],[x+157,45,64,34,'admin'],[x+238,45,84,34,'employee'],[x+322,45,46,34,'qa']];
+const NAV=(x)=>[[255,22,100,72,'home'],[x,45,64,34,'home'],[x+75,45,64,34,'report:da'],[x+238,45,84,34,'employee'],[x+322,45,46,34,'qa']];
 const RSIDE=[[258,172,125,38,'report:da'],[258,216,125,38,'report:wwh'],[258,260,125,38,'report:rch']];
 const QSIDE=[[258,140,125,40,'qa'],[258,188,125,38,'qa:pbb']];
 const OFF='This view is a snapshot of the live page';
@@ -285,7 +284,7 @@ const REAL={
  'report:da':{img:'report-da',hots:[...NAV(430),...RSIDE]},
  'report:wwh':{img:'report-wwh',hots:[...NAV(430),...RSIDE]},
  'report:rch':{img:'report-recharge',hots:[...NAV(430),...RSIDE]},
- 'request':{img:'request',hots:[...NAV(430).slice(0,4),[265,222,343,50,'!'],[613,222,344,50,'!'],[962,222,344,50,'!'],[1311,222,344,50,'!']]},
+ 'request':{img:'request',hots:[...NAV(430).slice(0,3),[265,222,343,50,'!'],[613,222,344,50,'!'],[962,222,344,50,'!'],[1311,222,344,50,'!']]},
  'employee':{img:'employee',hots:[...NAV(430)]},
  'qa:sched':{img:'qa-schedule',hots:[...NAV(445),...QSIDE]},
  'qa:pbb':{img:'qa-pbb',hots:[...NAV(445),...QSIDE]}
