@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1480">
+<title>Home · Hallmark Aviation Services · Offline demo (LAX / MU)</title>
+<link rel="stylesheet" href="demo-home-base.css">
+<style>
+/* ---- header widgets (station switcher, bell, account) ---- */
+.flight-account{display:flex;align-items:center;gap:12px;position:relative}
+.demo-acct{display:flex;align-items:center;gap:6px;border:1px solid #e0eaf5;border-radius:10px;background:#fff;padding:9px 12px;color:#294d75;font-size:13px;cursor:pointer;box-shadow:0 4px 12px #5c85be14}
+.demo-acct svg{width:10px;height:10px;fill:currentColor}
+.demo-bell{position:relative;width:36px;height:38px;display:grid;place-items:center;border:0;background:none;cursor:pointer}
+.demo-bell img{width:26px;height:29px;object-fit:contain;filter:drop-shadow(0 2px 3px #3a71aa24)}
+.demo-bell i{position:absolute;top:2px;right:2px;min-width:15px;height:15px;line-height:15px;background:#f04d59;color:#fff;border-radius:10px;font-size:10px;font-style:normal;padding:0 3px;text-align:center}
+.demo-user{display:flex;align-items:center;gap:9px;border:1px solid #fff;border-radius:24px;background:#ffffffb3;padding:4px 14px 4px 4px;cursor:pointer;font-size:13px;color:#23486c;box-shadow:0 6px 16px #5c85be1a}
+.demo-user img{width:34px;height:34px;border-radius:50%;object-fit:cover;object-position:50% 8%;background:#dfeafa}
+.demo-user svg{width:12px;height:12px;fill:#23486c}
+.demo-pop{position:absolute;right:0;top:54px;width:300px;padding:14px;background:#fff;border:1px solid #dfebf6;box-shadow:0 12px 30px #21486c20;border-radius:12px;z-index:60;color:#23486c;font-size:13px;display:none}
+.demo-pop.on{display:block}
+.demo-pop h3{font-size:14px;margin:0 0 8px}
+.demo-pop button,.demo-pop a{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid #edf2f7;padding:11px 4px;font:inherit;color:#245c94;cursor:pointer}
+.demo-pop button.on{font-weight:700;color:#0a5bd8}
+.demo-pop small{display:block;color:#7a8ea6;margin-top:3px}
+/* nav as buttons */
+.top-nav a{cursor:pointer}
+.top-nav a.on{color:#1f6fe0}
+.home-sidebar nav a{cursor:pointer}
+.home-sidebar nav a.on{background:#ffffffb8;box-shadow:0 6px 16px #5c85be1c}
+.home-team-art img{display:block;width:100%;max-width:170px;margin:0 auto}
+/* emergency list */
+.home-emergency-person{cursor:pointer}
+.home-emergency-name-call{display:none}
+.epn-hidden{font-size:11px;color:#8296ae}
+.home-emergency-list input{font:inherit;font-size:12px;border:1px solid #bcd4f0;border-radius:6px;padding:4px 6px;width:150px;color:#173c6c;background:#fff}
+.home-emergency-panel.editing .home-emergency-edit{background:#2f6fe0;color:#fff}
+/* views */
+.view[hidden]{display:none!important}
+.dv{padding:26px 30px;border-radius:24px;background:#ffffffa6;border:1px solid #fff;box-shadow:0 12px 30px #5c85be14;min-height:640px;color:#173c6c}
+.dv .eyebrow{font-size:11px;letter-spacing:.22em;color:#5f7da3;font-weight:700}
+.dv h1{font-size:30px;margin:6px 0 4px;color:#14306a}
+.dv .sub{color:#64809f;font-size:13px;margin-bottom:18px}
+.dv-tabs{display:flex;gap:8px;margin:4px 0 18px;flex-wrap:wrap}
+.dv-tabs button{border:1px solid #d5e4f6;background:#fff;color:#2b5583;border-radius:10px;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer}
+.dv-tabs button.on{background:#1f6fe0;border-color:#1f6fe0;color:#fff}
+.dv table{width:100%;border-collapse:collapse;font-size:12.5px;background:#fff;border-radius:14px;overflow:hidden}
+.dv th{background:#eef4fd;color:#3f638c;font-weight:700;text-align:left;padding:9px 10px;font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+.dv td{padding:8px 10px;border-top:1px solid #edf2f8}
+.dv tr.hl td{background:#eef6ff}
+.dv .pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700}
+.pill.ok{background:#e3f7ec;color:#13844a}.pill.wait{background:#fff2dc;color:#b06b00}.pill.no{background:#fde7ea;color:#c22d43}.pill.mu{background:#e4efff;color:#1f5fc9}
+.dv-grid{display:grid;gap:16px}
+.dv-card{background:#fff;border:1px solid #e3edf8;border-radius:16px;padding:16px 18px}
+.dv-card h3{font-size:15px;margin:0 0 8px;color:#14306a}
+.kpi5{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px}
+.kpi5 .dv-card b{display:block;font-size:30px;color:#14306a}
+.kpi5 .dv-card span{font-size:12px;color:#5f7da3}
+.bar{height:8px;background:#edf3fb;border-radius:8px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;border-radius:8px;background:#2f6bff}
+.abr{display:grid;grid-template-columns:48px 1fr 110px;gap:10px;align-items:center;font-size:12px;padding:4px 0}
+.abr.hl{background:#eef6ff;border-radius:8px;padding:4px 6px}
+.days i{display:inline-block;width:22px;text-align:center;font-style:normal;font-size:10px;border-radius:4px;margin-right:2px;background:#f0f4fa;color:#a8b6c8}
+.days i.on{background:#d8ecd0;color:#2f6d1f}
+.req-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.req-grid button{text-align:left;background:#fff;border:1px solid #e3edf8;border-radius:16px;padding:18px;font:inherit;cursor:pointer;color:#173c6c}
+.req-grid button:hover{border-color:#9cc3f5;box-shadow:0 8px 20px #2f6bff1a}
+.req-grid b{display:block;font-size:15px;margin-bottom:4px}.req-grid small{color:#64809f}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:760px}
+.form label{display:grid;gap:6px;font-size:12px;font-weight:700;color:#3f638c}
+.form input,.form select,.form textarea{font:inherit;font-size:13px;padding:10px 12px;border:1px solid #cfe0f3;border-radius:10px;background:#fff;color:#173c6c}
+.form .full{grid-column:1/-1}
+.btn{border:0;border-radius:10px;padding:10px 18px;background:#1f6fe0;color:#fff;font:inherit;font-weight:700;font-size:13px;cursor:pointer}
+.btn.ghost{background:#fff;color:#1f6fe0;border:1px solid #cfe0f3}
+.gate-flow{display:grid;grid-template-columns:420px 1fr;gap:20px}
+.roles2{display:flex;gap:10px}.roles2 button{flex:1;padding:12px;border-radius:12px;border:1px solid #cfe0f3;background:#fff;font:inherit;cursor:pointer;color:#173c6c}
+.roles2 button.on{background:#1f6fe0;color:#fff;border-color:#1f6fe0}
+.chk{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid #e3edf8;border-radius:12px;background:#fff;margin-bottom:8px;cursor:pointer;font-size:13px}
+.chk input{width:18px;height:18px;accent-color:#1f6fe0}
+.chk.done{background:#eefaf2;border-color:#bfe8cf}
+.demo-toast{position:fixed;left:50%;bottom:34px;transform:translate(-50%,30px);opacity:0;background:#14306a;color:#fff;padding:12px 20px;border-radius:12px;font-size:13px;box-shadow:0 12px 30px #14306a40;transition:all .3s;z-index:99;pointer-events:none}
+.demo-toast.on{opacity:1;transform:translate(-50%,0)}
+.demo-ribbon{position:fixed;left:14px;bottom:10px;font-size:10px;letter-spacing:.16em;color:#7d93ad;z-index:5}
+.home-flight-pair{position:relative}
+.home-flight-leg-row .flight-clock input{min-width:58px}
+.home-emergency-edit{border:1px solid #c9dbf3;border-radius:8px;background:#fff;color:#2b5fa8;font:inherit;font-size:11px;font-weight:600;padding:6px 11px;cursor:pointer;letter-spacing:.04em}
+.home-emergency-panel .panel-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.home-task-view-all{display:inline-block;font-size:11px;color:#2b6fd6;margin-top:4px}
+</style>
+</head>
+<body data-workspace-page="home" class="home-page profile-page">
+<div class="app-frame">
+  <header class="home-topbar profile-topbar">
+    <a class="home-brand" data-go="home" aria-label="Home"><img src="assets/home-hallmark-transparent-v1.png" alt="Hallmark Aviation Services"></a>
+    <nav class="top-nav" aria-label="Main navigation">
+      <a data-go="home" data-nav="home" aria-current="page">Home</a>
+      <a data-go="report" data-nav="report">Report</a>
+      <a data-go="admin" data-nav="admin">Admin</a>
+      <a data-go="employee" data-nav="employee">Employee</a>
+      <a data-go="qa" data-nav="qa">QA</a>
+    </nav>
+    <span class="topbar-date" id="home-date"></span>
+    <div id="flight-account" class="flight-account">
+      <button class="demo-acct" id="acct-btn" type="button">LAX / MU <svg viewBox="0 0 10 10"><path d="M1 3h8L5 8z"/></svg></button>
+      <button class="demo-bell" id="bell-btn" type="button" aria-label="Notifications"><img src="assets/notification-bell-blue-v1.webp" alt=""><i>2</i></button>
+      <button class="demo-user" id="user-btn" type="button"><img src="assets/pbb/staff/sidebar-welcome-glasses-man-v2.webp" alt="">Lake <svg viewBox="0 0 10 10"><path d="M1 3h8L5 8z"/></svg></button>
+      <div class="demo-pop" id="acct-pop"><h3>Switch account</h3>
+        <button class="on" data-acct="LAX / MU">LAX / MU<small>China Eastern · mirrored in this demo</small></button>
+        <button data-acct="LAX / FJ">LAX / FJ<small>Fiji Airways</small></button>
+        <button data-acct="LAX / NH">LAX / NH<small>All Nippon Airways</small></button>
+      </div>
+      <div class="demo-pop" id="bell-pop"><h3>Notifications</h3>
+        <a data-go="pbb">PBB checklist due · MU583 arrival 09:05<small>Confirm gate and role before the aircraft blocks in</small></a>
+        <a data-go="report:da">Daily Flight Activity · DEC-26 updated<small>MVT for MU586 decoded automatically</small></a>
+      </div>
+      <div class="demo-pop" id="user-pop"><h3>Lake Xia</h3><small style="margin:-4px 0 8px">Account Business Manager · LAX / MU</small>
+        <a data-go="employee">My profile</a><a data-go="request">My requests</a><button data-toast="Sign-out is disabled in the offline demo">Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <aside id="home-sidebar" class="home-sidebar profile-sidebar" aria-label="Workspace navigation">
+    <button class="sidebar-collapse" type="button" id="collapse" aria-label="Collapse sidebar" aria-expanded="true"><svg class="collapse-arrow" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="arrow-blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#91d6ff"/><stop offset=".45" stop-color="#328aff"/><stop offset="1" stop-color="#0951c8"/></linearGradient><linearGradient id="arrow-edge" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#e7f7ff"/><stop offset="1" stop-color="#7ebaff"/></linearGradient></defs><path d="M25 10 11 22a4 4 0 0 0 0 6l14 12a3.8 3.8 0 0 0 6-3v-5h8a4 4 0 0 0 4-4v-5a4 4 0 0 0-4-4h-8v-6a3.8 3.8 0 0 0-6-3Z" fill="#0e53bd" opacity=".24" transform="translate(0 2)"/><path d="M24 8 10 20a4 4 0 0 0 0 6l14 12a3.8 3.8 0 0 0 6-3v-5h8a4 4 0 0 0 4-4v-5a4 4 0 0 0-4-4h-8v-6a3.8 3.8 0 0 0-6-3Z" fill="url(#arrow-blue)" stroke="url(#arrow-edge)" stroke-width="1.5"/><path d="m25 11-13 11m19-2h7" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <p class="sidebar-caption">QUICK ACCESS</p>
+    <nav>
+      <a data-go="report" data-side="report"><span class="art-icon icon-report" aria-hidden="true"></span><span>Report</span></a>
+      <a data-go="request" data-side="request"><span class="art-icon icon-request" aria-hidden="true"></span><span>Request</span></a>
+      <a data-go="pbb" data-side="pbb"><span class="art-icon icon-bridge" aria-hidden="true"></span><span>PBB</span></a>
+    </nav>
+    <div class="home-team-art" data-employee-art><img src="assets/pbb/staff/sidebar-welcome-glasses-man-v2.webp" alt="" class="has-sidebar-employee"></div>
+    <div class="sidebar-footer"><span class="footer-mark">HALLMARK</span><p>People. Operations. Together.</p><span class="footer-line"></span><small>Providing Peace of Mind.</small></div>
+  </aside>
+
+  <main class="home-main">
+    <!-- HOME -->
+    <div class="view" id="v-home">
+      <div class="home-overview">
+        <section class="home-hero" aria-labelledby="hero-title">
+          <div class="hero-copy"><p class="eyebrow">WELCOME TO HALLMARK</p><h1 id="hero-title">One Platform.<br><span>Smarter Operations.</span></h1><p class="hero-description">Simplify work. Save time.<br>Stay connected.</p></div>
+          <div class="hero-caption"><span class="status-dot"></span> PEOPLE AT THE HEART OF AVIATION</div>
+        </section>
+      </div>
+      <div class="home-panels">
+        <section class="glass-panel home-quick-panel home-emergency-panel" aria-labelledby="home-quick-heading">
+          <div class="panel-heading"><h2 id="home-quick-heading">Emergency Procedure Notification</h2><button type="button" class="home-emergency-edit" id="epn-edit">EDIT</button></div>
+          <div id="home-emergency-contact"><p id="home-emergency-scope" class="home-emergency-account">LAX / MU</p><ol id="home-emergency-list" class="home-emergency-list" aria-label="Emergency notification call order"></ol></div>
+          <div class="home-emergency-reminders" aria-label="Emergency procedure reminders"><p>8th: Debrief all employees involved that they are NOT to talk to any media, press, newspapers, or radio representatives.</p><p>9th: The Hallmark Incident / Occurrence Report must be completed BEFORE leaving the station.</p></div>
+        </section>
+        <section class="glass-panel home-flight-panel" id="home-flight-panel" aria-labelledby="home-flight-heading">
+          <div class="panel-heading"><h2 id="home-flight-heading">Flight Configuration</h2><strong id="home-flight-account" class="home-flight-account">LAX / MU</strong></div>
+          <div class="home-flight-summary" aria-label="Schedule summary">
+            <div class="home-flight-metric home-flight-metric--arrival"><span class="home-flight-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.5 10.5-7.2-1.2-5-6.8H6.8l3 6.8-5.7.9-2-2H.7l1 4 1 4h1.4l2-2 5.7.9-3 6.8h2.5l5-6.8 5.2-1.2c1.3-.3 1.3-3.1 0-3.4Z"/></svg></span><div class="home-flight-metric-copy"><span>Arrivals / week</span><strong id="home-flight-arrivals">0</strong></div></div>
+            <div class="home-flight-metric home-flight-metric--departure"><span class="home-flight-metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.5 10.5-7.2-1.2-5-6.8H6.8l3 6.8-5.7.9-2-2H.7l1 4 1 4h1.4l2-2 5.7.9-3 6.8h2.5l5-6.8 5.2-1.2c1.3-.3 1.3-3.1 0-3.4Z"/></svg></span><div class="home-flight-metric-copy"><span>Departures / week</span><strong id="home-flight-departures">0</strong></div></div>
+          </div>
+          <form id="home-flight-form"><div id="home-flight-pairs"></div><button type="button" id="home-flight-add">+ Add flight schedule</button><p id="home-flight-status" role="status">Saved schedule loaded. Leave an unused Arrival or Departure blank.</p><div class="home-flight-actions"><button type="button" id="home-flight-reload">Reload saved</button><button type="submit" id="home-flight-save">Save schedule</button></div></form>
+        </section>
+        <div class="home-side-panels">
+          <section class="glass-panel home-tasks-panel" aria-labelledby="home-tasks-heading"><div class="panel-heading"><h2 id="home-tasks-heading">To-do</h2><span class="panel-tag">MY UPDATES</span></div>
+            <div class="home-task-tabs" role="tablist"><button type="button" id="home-tab-approve" role="tab" aria-selected="true">Pending Approve <span id="home-approve-count" hidden></span></button></div>
+            <div id="home-approve-panel" role="tabpanel"><p class="home-task-empty">No pending approvals. You’re all caught up.</p><a class="home-task-view-all" data-go="request" style="cursor:pointer">View All →</a></div>
+          </section>
+          <section class="glass-panel home-report-panel" aria-labelledby="home-report-heading"><div class="panel-heading"><h2 id="home-report-heading">Report</h2><a class="panel-view-all" data-go="report" style="cursor:pointer">View All <span aria-hidden="true">→</span></a></div><p class="home-report-description">Your team’s reports, in one place.</p>
+            <nav class="home-report-links" aria-label="Report shortcuts">
+              <a data-go="report:da" style="cursor:pointer"><span class="art-icon icon-report" aria-hidden="true"></span><span><strong>Daily Flight Activity</strong><small>DA · Daily operations</small></span><span aria-hidden="true">↗</span></a>
+              <a data-go="report:wwh" style="cursor:pointer"><span class="art-icon icon-schedule" aria-hidden="true"></span><span><strong>Weekly Worked Hours</strong><small>WWH · Team hours</small></span><span aria-hidden="true">↗</span></a>
+              <a data-go="report:rch" style="cursor:pointer"><span class="art-icon icon-request" aria-hidden="true"></span><span><strong>Rechargeable hours</strong><small>Account reporting</small></span><span aria-hidden="true">↗</span></a>
+            </nav>
+          </section>
+        </div>
+      </div>
+    </div>
+    <!-- OTHER PAGES -->
+    <div class="view" id="v-page" hidden><div class="dv" id="page"></div></div>
+    <footer class="page-footer"><span>HALLMARK AVIATION SERVICES</span><span>One team. A world of possibilities.</span></footer>
+  </main>
+</div>
+<div class="demo-toast" id="toast"></div>
+
+<script src="demo-data.js"></script>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const D=window.DEMO;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2200)}
+$('#home-date').textContent=new Date().toLocaleDateString('en-US',{timeZone:'America/Los_Angeles',weekday:'short',month:'short',day:'numeric'});
+
+/* ---- popovers ---- */
+const pops={'acct-btn':'acct-pop','bell-btn':'bell-pop','user-btn':'user-pop'};
+Object.entries(pops).forEach(([b,p])=>$('#'+b).addEventListener('click',e=>{e.stopPropagation();const on=!$('#'+p).classList.contains('on');$$('.demo-pop').forEach(x=>x.classList.remove('on'));$('#'+p).classList.toggle('on',on)}));
+document.addEventListener('click',e=>{if(!e.target.closest('.demo-pop'))$$('.demo-pop').forEach(x=>x.classList.remove('on'))});
+$$('[data-acct]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.acct!=='LAX / MU')toast('This offline demo mirrors LAX / MU');$$('.demo-pop').forEach(x=>x.classList.remove('on'))}));
+$$('[data-toast]').forEach(b=>b.addEventListener('click',()=>toast(b.dataset.toast)));
+$('#collapse').addEventListener('click',()=>{const c=document.body.classList.toggle('sidebar-collapsed');$('#collapse').setAttribute('aria-expanded',String(!c));$('#home-sidebar').style.width=c?'84px':'';$$('.home-sidebar nav a span:last-child,.sidebar-caption,.home-team-art,.sidebar-footer').forEach(x=>x.style.display=c?'none':'');$('.home-main').style.marginLeft=c?'110px':'';$('#collapse').style.transform=c?'scaleX(-1)':''});
+
+/* ---- Emergency Procedure Notification ---- */
+const EPN=[['1st','Airport Police',null,'424-646-7911'],['2nd','Account Business Manager','Lake Xia'],['3rd','Client Station Manager','Stephen Dou'],['4th','General Manager','Nouri, Nihad'],
+ ['5th','Corporate Safety Manager','Matthew Overmyer'],['6th','VP of Operations','Oscar Yiu'],['7th','VP of Human Resources','Paula Hooks']];
+let epnEdit=false;
+function renderEPN(){$('#home-emergency-list').innerHTML=EPN.map((c,i)=>`<li data-call="${i+1}"><div class="home-emergency-call-heading"><span class="home-emergency-order">${c[0]} CALL</span><strong class="home-emergency-role">${esc(c[1])}</strong></div>${
+  epnEdit?`<input data-i="${i}" value="${esc(c[2]||c[3])}">`:c[2]?`<div class="home-emergency-contact-actions"><button type="button" class="home-emergency-person home-emergency-name-toggle" data-i="${i}">${esc(c[2])}</button><span class="epn-hidden" id="epn-p${i}" hidden>tap-to-call · number hidden offline</span></div>`:`<a class="home-emergency-phone">${esc(c[3])}</a>`}</li>`).join('');
+  $$('.home-emergency-name-toggle').forEach(b=>b.onclick=()=>{const p=$('#epn-p'+b.dataset.i);p.hidden=!p.hidden});}
+$('#epn-edit').onclick=()=>{if(epnEdit){$$('#home-emergency-list input').forEach(x=>{const c=EPN[+x.dataset.i];if(c[2])c[2]=x.value;else c[3]=x.value});toast('Emergency contacts saved for LAX / MU (demo)')}
+  epnEdit=!epnEdit;$('#epn-edit').textContent=epnEdit?'SAVE':'EDIT';$('.home-emergency-panel').classList.toggle('editing',epnEdit);renderEPN()};
+renderEPN();
+
+/* ---- Flight Configuration ---- */
+const WD=['M','T','W','TH','F','SA','SU'];
+const SAVED=[{id:'p1',inbound:{flightNo:'MU583',time:'09:05',aircraftType:'B777-300ER',days:[1,2,3,4,5,6,7]},outbound:{flightNo:'MU586',time:'11:30',aircraftType:'B777-300ER',days:[1,2,3,4,5,6,7]}}];
+let pairs=JSON.parse(JSON.stringify(SAVED));
+const days=(sel)=>WD.map((d,i)=>`<label class="${sel.includes(i+1)?'is-on':''}"><input type="checkbox" value="${i+1}" ${sel.includes(i+1)?'checked':''}>${d}</label>`).join('');
+const leg=(p,n,label)=>{const l=p[n]||{flightNo:'',time:'',aircraftType:'',days:[]};return `<div class="home-flight-leg-row" data-leg="${n}"><input name="flightNo" value="${esc(l.flightNo)}" maxlength="14" placeholder="${n==='inbound'?'No arrival flight':'No departure flight'}"><label class="flight-clock"><span>${n==='inbound'?'STA':'STD'}</span><input type="text" name="time" value="${esc(l.time)}" placeholder="HH:MM" maxlength="5"></label><label class="flight-aircraft"><span title="Aircraft type">A/C</span><input name="aircraftType" value="${esc(l.aircraftType)}" maxlength="40" placeholder="Search or enter A/C"></label><span class="home-flight-leg" data-kind="${n}">${label}</span><div class="home-flight-days" role="group">${days(l.days)}</div></div>`};
+function renderPairs(){$('#home-flight-pairs').innerHTML=pairs.map(p=>`<section class="home-flight-pair" data-pair-id="${p.id}"><button type="button" data-remove-pair>Remove</button>${leg(p,'inbound','Arrival')}${leg(p,'outbound','Departure')}</section>`).join('');
+  $$('.home-flight-days input').forEach(x=>x.onchange=()=>{x.parentElement.classList.toggle('is-on',x.checked);readPairs();count()});
+  $$('[data-remove-pair]').forEach(b=>b.onclick=()=>{readPairs();pairs=pairs.filter(p=>p.id!==b.closest('section').dataset.pairId);renderPairs();$('#home-flight-status').textContent='Flight removed. Save schedule to keep the change.'});
+  count()}
+function readPairs(){pairs=$$('.home-flight-pair').map(s=>{const o={id:s.dataset.pairId};s.querySelectorAll('.home-flight-leg-row').forEach(r=>{o[r.dataset.leg]={flightNo:r.querySelector('[name=flightNo]').value,time:r.querySelector('[name=time]').value,aircraftType:r.querySelector('[name=aircraftType]').value,days:[...r.querySelectorAll('.home-flight-days input:checked')].map(x=>+x.value)}});return o})}
+function count(){let a=0,d=0;$$('.home-flight-pair').forEach(s=>{const r=s.querySelectorAll('.home-flight-leg-row');if(r[0].querySelector('[name=flightNo]').value.trim())a+=r[0].querySelectorAll('.home-flight-days input:checked').length;if(r[1].querySelector('[name=flightNo]').value.trim())d+=r[1].querySelectorAll('.home-flight-days input:checked').length});$('#home-flight-arrivals').textContent=a;$('#home-flight-departures').textContent=d}
+$('#home-flight-pairs').addEventListener('input',count);
+$('#home-flight-add').onclick=()=>{readPairs();pairs.push({id:'p'+Date.now(),inbound:{flightNo:'',time:'',aircraftType:'',days:[]},outbound:{flightNo:'',time:'',aircraftType:'',days:[]}});renderPairs();$('#home-flight-status').textContent='New flight added. Fill in the flight number, time, A/C and days.'};
+$('#home-flight-reload').onclick=()=>{pairs=JSON.parse(JSON.stringify(SAVED));renderPairs();$('#home-flight-status').textContent='Saved schedule loaded. Leave an unused Arrival or Departure blank.'};
+$('#home-flight-form').onsubmit=e=>{e.preventDefault();readPairs();SAVED.splice(0,SAVED.length,...JSON.parse(JSON.stringify(pairs)));$('#home-flight-status').textContent='Schedule saved for LAX / MU (offline demo).';toast('Flight schedule saved')};
+renderPairs();
+
+/* ---- pages ---- */
+const today=(new Date(new Date().toLocaleString('en-US',{timeZone:'America/Los_Angeles'})).getDay()+6)%7;
+const dayCells=b=>`<span class="days">${WD.map((d,k)=>`<i class="${b[k]==='1'?'on':''}">${d}</i>`).join('')}</span>`;
+const P=(n,d)=>d?Math.round(n/d*100):0;
+const pages={
+  report(sub){sub=sub||'da';const tabs=`<div class="dv-tabs">${[['da','Daily Flight Activity'],['wwh','Weekly Worked Hours'],['rch','Rechargeable hours']].map(([k,t])=>`<button data-go="report:${k}" class="${k===sub?'on':''}">${t}</button>`).join('')}</div>`;
+    if(sub==='da'){const rows=D.flights.flatMap(([d,day,r])=>r.map((x,j)=>`<tr><td>${j?'':d}</td><td>${j?'':day}</td>${x.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`)).join('');
+      return `<div class="eyebrow">REPORT · LAX / MU</div><h1>Daily Flight Activity · DEC-26</h1><div class="sub">Built automatically from the QA flight schedule and MVT emails.</div>${tabs}
+      <table><thead><tr><th>Date</th><th>Day</th><th>FLT #</th><th>A/C type</th><th>STA</th><th>ATA</th><th>STD</th><th>ATD</th><th>Airborne</th><th>Delay · code · reason</th><th>PAX</th></tr></thead><tbody>${rows}</tbody></table>
+      <div style="margin-top:16px;display:flex;gap:10px"><button class="btn" data-toast="Export works on has-station.com">Export Excel</button><button class="btn ghost" data-toast="Email sending is disabled offline">Email to sassma</button></div>`}
+    if(sub==='wwh'){const names=['Agent 01','Agent 02','Agent 03','Agent 04','Agent 05','Agent 06'],h=[[8,8,8,8,8,0,0],[0,8,8,8,8,8,0],[8,8,0,0,8,8,8],[6,6,6,6,6,0,0],[8,0,8,8,8,8,0],[0,0,8,8,8,8,8]];
+      return `<div class="eyebrow">REPORT · LAX / MU</div><h1>Weekly Worked Hours</h1><div class="sub">Sample week · employee names are hidden in the offline demo.</div>${tabs}
+      <table><thead><tr><th>Employee</th>${WD.map(d=>`<th>${d}</th>`).join('')}<th>Total</th></tr></thead><tbody>${names.map((n,i)=>`<tr><td>${n}</td>${h[i].map(v=>`<td>${v||'—'}</td>`).join('')}<td><b>${h[i].reduce((a,b)=>a+b,0)}</b></td></tr>`).join('')}</tbody></table>`}
+    return `<div class="eyebrow">REPORT · LAX / MU</div><h1>Rechargeable hours</h1><div class="sub">Sample entries for the account report.</div>${tabs}
+      <table><thead><tr><th>Date</th><th>Flight</th><th>Service</th><th>Staff</th><th>Hours</th><th>Status</th></tr></thead><tbody>
+      <tr><td>Dec 01</td><td>MU583</td><td>Extra ramp staff · late arrival</td><td>2</td><td>3.0</td><td><span class="pill ok">Approved</span></td></tr>
+      <tr><td>Dec 03</td><td>MU586</td><td>Wheelchair assistance</td><td>3</td><td>2.5</td><td><span class="pill ok">Approved</span></td></tr>
+      <tr><td>Dec 04</td><td>MU583</td><td>Delay handling · 93 late arrival</td><td>4</td><td>6.0</td><td><span class="pill wait">Pending</span></td></tr></tbody></table>`},
+  admin(){const a=D.adopt,c=a.cards;const k=[['Total users',c.total,100],['Register finished',c.verified,P(c.verified,c.total)],['Active users',c.active,P(c.active,c.total)],['PBB checklist ≥1',c.pbb,P(c.pbb,c.total)],['Valid PBB drivers',c.drivers,P(c.drivers,c.total)]];
+    const max=Math.max(...a.accounts.map(r=>r[1]));
+    return `<div class="eyebrow">ADMIN · STATISTICS</div><h1>LAX · By account</h1><div class="sub">${esc(a.asOf)} · MU highlighted</div>
+    <div class="kpi5">${k.map(x=>`<div class="dv-card"><b>${x[1]}</b><span>${x[0]}</span><div class="bar"><i style="width:${x[2]}%"></i></div></div>`).join('')}</div>
+    <div class="dv-card"><h3>Register finished · PBB checklist by account</h3>${a.accounts.map(r=>`<div class="abr ${r[0]==='MU'?'hl':''}"><b>${r[0]}</b><div class="bar" style="width:${r[1]/max*100}%"><i style="width:${P(r[2],r[1])}%"></i></div><span>${r[2]}/${r[1]} · PBB ${r[4]}</span></div>`).join('')}</div>`},
+  employee(){const mu=D.adopt.accounts.find(r=>r[0]==='MU')||['MU',21,19,19,18],roles=['Supervisor','Lead Agent','Station Agent','Station Agent','PBB Driver','Station Agent','Ramp Agent'];
+    const rows=Array.from({length:mu[1]},(_,i)=>{const reg=i<mu[2],pbb=i<mu[4];return `<tr><td>MU Agent ${String(i+1).padStart(2,'0')}</td><td>${roles[i%roles.length]}</td><td>LAX / MU</td><td>${reg?'<span class="pill ok">Registered</span>':'<span class="pill wait">Invite sent</span>'}</td><td>${pbb?'<span class="pill mu">'+(i%3?'Spotter':'Driver')+'</span>':'—'}</td></tr>`}).join('');
+    return `<div class="eyebrow">EMPLOYEE · DIRECTORY</div><h1>LAX / MU team</h1><div class="sub">${mu[1]} accounts · ${mu[2]} registered · ${mu[4]} completed a PBB checklist. Names are hidden in the offline demo.</div>
+    <table><thead><tr><th>Employee</th><th>Position</th><th>Account</th><th>Sign-in</th><th>PBB role</th></tr></thead><tbody>${rows}</tbody></table>`},
+  qa(sub){sub=sub||'sched';const tabs=`<div class="dv-tabs"><button data-go="qa:sched" class="${sub==='sched'?'on':''}">Flight Schedule</button><button data-go="qa:pbb" class="${sub==='pbb'?'on':''}">QA-PBB coverage</button></div>`;
+    if(sub==='pbb'){const q=D.qa;return `<div class="eyebrow">QUALITY ASSURANCE · LAX</div><h1>QA-PBB coverage</h1><div class="sub">${esc(q.asOf)} · ${q.coverage.covered} of ${q.coverage.expected} flights covered</div>${tabs}
+      <div class="dv-grid" style="grid-template-columns:repeat(5,1fr)">${q.accounts.map(r=>`<div class="dv-card" style="${r[0]==='MU'?'border-color:#7fb0f5;background:#eef6ff':''}"><h3>${r[0]}</h3><b style="font-size:26px">${r[1]}%</b><div class="bar"><i style="width:${r[1]}%;background:${r[2]==='s'?'#e08a00':'#2f6bff'}"></i></div><small style="color:#64809f">${r[2]==='c'?'Covered':r[2]==='s'?'Spotter only':'No coverage'}</small></div>`).join('')}</div>`}
+    const s=D.sched,row=r=>`<tr class="${r[2]==='MU'?'hl':''}"><td>${r[0]||'—'}</td><td><b>${r[1]}</b></td><td>${r[2]}</td><td>${esc(r[3])}</td><td>${dayCells(r[4])}</td></tr>`;
+    return `<div class="eyebrow">QUALITY ASSURANCE · LAX</div><h1>Flight Schedule</h1><div class="sub">${esc(s.note)} · MU flights highlighted</div>${tabs}
+    <div class="dv-grid" style="grid-template-columns:1fr 1fr"><div><h3 style="margin:0 0 8px">Arrivals (STA) · ${s.arrTotal}</h3><table><thead><tr><th>Time</th><th>Flight</th><th>Airline</th><th>A/C</th><th>Days</th></tr></thead><tbody>${s.arr.map(row).join('')}</tbody></table></div>
+    <div><h3 style="margin:0 0 8px">Departures (STD) · ${s.depTotal}</h3><table><thead><tr><th>Time</th><th>Flight</th><th>Airline</th><th>A/C</th><th>Days</th></tr></thead><tbody>${s.dep.map(row).join('')}</tbody></table></div></div>`},
+  request(sub){if(sub&&sub!=='list')return `<div class="eyebrow">REQUEST · LAX / MU</div><h1>${esc(sub)}</h1><div class="sub">Fill in the form and submit for approval.</div>
+      <form class="form" id="req-form"><label>Employee<input value="Lake Xia" readonly></label><label>Account<input value="LAX / MU" readonly></label><label>Start date<input type="date"></label><label>End date<input type="date"></label><label class="full">Notes<textarea rows="4" placeholder="Reason or details"></textarea></label><div class="full" style="display:flex;gap:10px"><button class="btn" type="submit">Submit request</button><button class="btn ghost" type="button" data-go="request">Cancel</button></div></form>`;
+    return `<div class="eyebrow">REQUEST · LAX / MU</div><h1>Request</h1><div class="sub">Choose a request type.</div>
+    <div class="req-grid">${[['Time off','Vacation, sick or personal day'],['Shift swap','Trade a shift with a teammate'],['Uniform','Order or replace uniform items'],['Expense','Submit a reimbursement'],['Access request','New system or badge access'],['Incident report','Occurrence or damage report']].map(([t,s])=>`<button data-go="request:${t}"><b>${t}</b><small>${s}</small></button>`).join('')}</div>
+    <h3 style="margin:24px 0 10px">My requests</h3><table><thead><tr><th>Type</th><th>Submitted</th><th>Status</th></tr></thead><tbody id="my-req">${MYREQ.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td><span class="pill ${r[2]==='Approved'?'ok':'wait'}">${r[2]}</span></td></tr>`).join('')}</tbody></table>`},
+  pbb(){return `<div class="eyebrow">PBB · LAX / MU</div><h1>PBB checklist</h1><div class="sub">Confirm the gate and your role, then work through the checklist on the ramp.</div>
+    <div class="gate-flow"><div class="dv-card"><h3>✈ Confirm Gate</h3>
+      <form class="form" style="grid-template-columns:1fr" id="gate-form"><label>Flight<select id="g-flt"><option>MU583 · Arrival · STA 09:05</option><option>MU586 · Departure · STD 11:30</option></select></label><label>Gate<select id="g-gate"><option>152</option><option>153</option><option>154</option><option>156</option></select></label>
+      <label>My role<div class="roles2"><button type="button" data-role="Spotter">♟ Spotter</button><button type="button" class="on" data-role="Driver">◉ Driver</button></div></label>
+      <div style="font-size:12px;color:#64809f">STATION AGENT · TBIT · PBB ID 1071 · Valid to 2028-09-28</div><button class="btn" type="submit">Confirm Gate ›</button></form></div>
+      <div class="dv-card" id="chk"><h3>Checklist</h3><p style="color:#64809f;font-size:13px">Confirm the gate to start.</p></div></div>`}
+};
+const MYREQ=[['Time off','Dec 02','Approved']];
+const CHK={Driver:['Walk-around: bridge path clear of FOD and equipment','Canopy and cab controls tested','Aircraft parked · chocks in · engines off · beacon off','Drive bridge to door, auto-level ON','Canopy down · door opened by crew','Post-op: bridge parked in the safety zone'],
+  Spotter:['Wing-walker position confirmed','Path clear between bridge and aircraft','Hand signals agreed with the driver','Spot the bridge to the door','Confirm canopy contact · give all-clear']};
+function go(where){where=where||'home';const [pg,sub]=where.split(':');
+  $$('.top-nav a').forEach(a=>{const on=a.dataset.nav===(['request','pbb'].includes(pg)?'':pg);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+  $$('[data-side]').forEach(a=>a.classList.toggle('on',a.dataset.side===pg));
+  $$('.demo-pop').forEach(x=>x.classList.remove('on'));
+  if(pg==='home'){$('#v-home').hidden=false;$('#v-page').hidden=true;return}
+  $('#v-home').hidden=true;$('#v-page').hidden=false;$('#page').innerHTML=pages[pg](sub);bind();scrollTo(0,0)}
+function bind(){
+  $$('#page [data-toast]').forEach(b=>b.onclick=()=>toast(b.dataset.toast));
+  const rf=$('#req-form');if(rf)rf.onsubmit=e=>{e.preventDefault();MYREQ.unshift([$('#page h1').textContent,new Date().toLocaleDateString('en-US',{month:'short',day:'2-digit'}),'Pending']);toast('Request submitted for approval (demo)');go('request')};
+  $$('[data-role]').forEach(b=>b.onclick=()=>{$$('[data-role]').forEach(x=>x.classList.toggle('on',x===b))});
+  const gf=$('#gate-form');if(gf)gf.onsubmit=e=>{e.preventDefault();const role=$('[data-role].on').dataset.role,list=CHK[role];
+    $('#chk').innerHTML=`<h3>${role} checklist · ${$('#g-flt').value.split(' · ')[0]} · Gate ${$('#g-gate').value}</h3>${list.map((t,i)=>`<label class="chk"><input type="checkbox">${t}</label>`).join('')}<div id="chk-done" style="font-size:13px;color:#64809f;margin-top:6px">0 / ${list.length} done</div>`;
+    $$('#chk input').forEach(x=>x.onchange=()=>{x.parentElement.classList.toggle('done',x.checked);const n=$$('#chk input:checked').length;$('#chk-done').innerHTML=n===list.length?'<b style="color:#13844a">✓ Checklist complete · saved to QA-PBB</b>':n+' / '+list.length+' done';if(n===list.length)toast('PBB checklist complete')})}}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-go]');if(!t)return;e.preventDefault();go(t.dataset.go)});
+
+/* forward slide navigation keys to the presentation when embedded */
+addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select'))return;if(['ArrowRight','ArrowLeft','PageDown','PageUp','Home','End','f','F'].includes(e.key)&&parent!==window){e.preventDefault();parent.postMessage({deckKey:e.key},'*')}});
+go(location.hash.slice(1)||'home');
+</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+/* static cover with device mock-ups (same frame style as the phone on the vision slide) */
+.cover2{padding:150px 110px 110px}
+.cv-grid{display:grid;grid-template-columns:780px 1fr;gap:20px;align-items:center;height:100%}
+.cover2 .cover-text{margin-top:0}
+.cover2 .cover-text h1{font-size:112px;white-space:nowrap}
+.cover2 .eyebrow{font-size:14px;letter-spacing:.26em}
+.cover2 .cover-meta{gap:44px}
+.cv-devices{position:relative;height:760px}
+.laptop{position:absolute;right:0;top:60px;width:900px}
+.lscreen{border-radius:26px;padding:16px;background:linear-gradient(160deg,#2a3350,#0b0f1c);box-shadow:0 40px 100px rgba(30,60,140,.28),inset 0 0 0 2px rgba(255,255,255,.08)}
+.lscreen img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:12px;background:#eef3fb}
+.lbase{height:22px;margin:0 -46px;border-radius:0 0 26px 26px;background:linear-gradient(#c9d3e6,#8e9ab3);box-shadow:0 22px 40px rgba(30,60,140,.22);position:relative}
+.lbase:before{content:"";position:absolute;left:50%;top:0;width:150px;height:8px;margin-left:-75px;border-radius:0 0 10px 10px;background:#7a86a0}
+.cphone{position:absolute;left:-10px;top:250px;width:250px;height:512px;border-radius:44px;padding:9px;background:linear-gradient(160deg,#2a3350,#0b0f1c);box-shadow:0 30px 80px rgba(30,60,140,.35),inset 0 0 0 2px rgba(255,255,255,.08)}
+.cscreen{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;background:#eef3fb}
+.cscreen img{display:block;width:100%;height:100%;object-fit:cover;object-position:top center}
+.cnotch{position:absolute;left:50%;top:8px;width:78px;height:22px;margin-left:-39px;border-radius:12px;background:#0b0f1c;z-index:2}
+.cv-cap{position:absolute;right:20px;bottom:0;font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);display:flex;align-items:center;gap:10px}
+.cv-cap .dot{width:8px;height:8px;border-radius:50%;background:var(--cyan)}
+/* workspace demo slide */
+.demo-scene{padding:118px 80px 90px}
+.dm-grid{display:grid;grid-template-columns:1fr 1352px;gap:44px;height:100%}
+.dm-side h2{font-size:54px}
+.dm-side .lead{font-size:20px;margin-top:18px;max-width:none}
+.dm-links{display:grid;gap:10px;margin-top:28px}
+.dm-links button{display:flex;align-items:center;gap:12px;text-align:left;font:inherit;font-size:18px;padding:13px 16px;border-radius:14px;border:1px solid var(--line);background:var(--glass);color:var(--ink);cursor:pointer;transition:all .2s}
+.dm-links button:hover,.dm-links button.on{border-color:var(--blue);box-shadow:0 8px 24px rgba(47,107,255,.15)}
+.dm-links button small{color:var(--mute);font-size:14px;margin-left:auto}
+.dm-links i{font-style:normal;width:26px;text-align:center}
+.browser{border-radius:22px;padding:0 10px 10px;background:linear-gradient(160deg,#2a3350,#0b0f1c);box-shadow:0 40px 100px rgba(30,60,140,.28);width:1352px;height:858px;display:flex;flex-direction:column}
+.bbar{height:40px;display:flex;align-items:center;gap:8px;padding:0 8px;color:#aab6cf;font-size:14px}
+.bbar i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.bbar i:nth-child(2){background:#febc2e}.bbar i:nth-child(3){background:#28c840}
+.bbar span{margin-left:16px;flex:1;background:rgba(255,255,255,.08);border-radius:8px;padding:5px 14px;letter-spacing:.02em}
+.bview{position:relative;flex:1;overflow:hidden;border-radius:12px;background:#dce9fc}
+.bview iframe{position:absolute;left:0;top:0;width:1850px;height:1130px;border:0;transform:scale(.7146);transform-origin:0 0}
