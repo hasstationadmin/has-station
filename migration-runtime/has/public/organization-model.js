@@ -81,8 +81,8 @@
   function titlesFor(row,access,rows){
     if(!canEdit(row,access,rows))return [normalize(row.position)];
     const candidates=access.mode==='admin'?(row.station==='HQ'||row.account==='HQ'?positions.selectablePositions:[...stationTitles,'Safety Advocate']):access.editablePositions||[];
-    const managers=reportingManagers(row,rows),children=rows.filter(r=>reportingManagers(r,rows).some(manager=>manager.id===row.id));
-    return candidates.filter(title=>managers.every(manager=>rank(manager.position)<0||rank(title)<0||rank(manager.position)<rank(title))&&children.every(child=>rank(child.position)<0||rank(title)<0||rank(title)<rank(child.position)));
+    // Every permitted title is offered; the reporting line is checked when the change is saved.
+    return candidates;
   }
   // `index` is an optional childIndex(rows) the caller already built for these same rows.
   function validateLine(row,managerId,rows,index){
