@@ -308,7 +308,7 @@
       if(original&&reportingRow.reportsTo&&!managers.some(manager=>manager.id===reportingRow.reportsTo)){const option=document.createElement('option');option.value=reportingRow.reportsTo;option.textContent=existing?'Current manager outside your reporting choices':'Manager outside this view';option.disabled=true;form.elements.reportsTo.append(option);}
     };
     fillReportsTo(employeePositions.normalize(row.position));
-    form.elements.reportsTo.value=reportingRow.reportsTo||'';form.elements.reportsTo.disabled=!editable||!!accessProfileIds()&&!accessProfileIds().includes(row.id);
+    form.elements.reportsTo.value=context.shown.reportsTo||'';form.elements.reportsTo.disabled=!editable||!!accessProfileIds()&&!accessProfileIds().includes(row.id);
     form.elements.position.onchange=()=>{const keep=form.elements.reportsTo.value;fillReportsTo(form.elements.position.value);form.elements.reportsTo.value=[...form.elements.reportsTo.options].some(option=>option.value===keep&&!option.disabled)?keep:'';};
     window.createSearchableSelect(form.elements.reportsTo,{placeholder:'Search account, title or name',matchTokens:true});
     form.elements.scope.innerHTML=(data.accounts||[]).filter(account=>employeeAccountGroups.normalize(account.station)===employeeAccountGroups.normalize(row.station)).map(account=>`<option value="${escape(key(account))}">${escape(label(key(account)))}</option>`).join('');
