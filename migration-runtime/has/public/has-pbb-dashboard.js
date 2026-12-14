@@ -94,7 +94,8 @@
    for(const metric of Object.keys(group))group[metric]+=row[metric]||0;
    groups.set(key,group);
   }
-  const cards=[...groups].sort(([a],[b])=>Number(b==='LAX')-Number(a==='LAX')||a.localeCompare(b)).map(([key,row])=>{
+  // LAX first, then stations with scheduled flights, then those without; alphabetical within each.
+  const cards=[...groups].sort(([a,x],[b,y])=>Number(b==='LAX')-Number(a==='LAX')||Number(y.expectedFlights>0)-Number(x.expectedFlights>0)||a.localeCompare(b)).map(([key,row])=>{
    const rate=row.expectedFlights?Math.min(100,Math.round(row.coveredFlights/row.expectedFlights*100)):null;
    // After the blue completed arc: orange = Spotter part only (scheduled flights, checklist not complete). Driver-only cannot happen, so it is not shown.
    const share=n=>row.expectedFlights&&n?Math.max(1,Math.round(n/row.expectedFlights*100)):0,base=rate||0;
@@ -174,7 +175,8 @@ function submittedTime(value){const date=new Date(value);if(Number.isNaN(date.ge
    // Today counts only its flights already started (completed, Spotter only or Driver only).
    t[0]+=date===today?Math.min(e,c+sp+dr):e;t[1]+=c;t[2]+=sp;t[3]+=dr;});stations.set(row.station,t);}
   let all=[0,0];
-  const rows=[...stations].sort(([a],[b])=>Number(b==='LAX')-Number(a==='LAX')||a.localeCompare(b)).map(([station,[e,c,sp,dr]])=>{all[0]+=e;all[1]+=c;
+  // LAX first, then stations with scheduled flights, then those without; alphabetical within each.
+  const rows=[...stations].sort(([a,x],[b,y])=>Number(b==='LAX')-Number(a==='LAX')||Number(y[0]>0)-Number(x[0]>0)||a.localeCompare(b)).map(([station,[e,c,sp,dr]])=>{all[0]+=e;all[1]+=c;
    const pct=n=>e?Math.min(100,n/e*100):0,done=pct(c),spot=Math.min(100-done,pct(sp)),rate=e?Math.round(done)+'%':'—';
    const label=`${station} · ${c} / ${e} flights completed · ${sp} Spotter only`;
    return `<li><button type="button" data-qa-scope="${esc(station)}" title="${esc(label)}"><span class="leg-bar-name">${esc(station)}</span><span class="leg-bar-rate" ${e?`data-charge-number="${Math.round(done)}" data-charge-suffix="%" data-charge-key="bar-${key}-${esc(station)}"`:''}>${rate}</span><span class="leg-bar-track" role="img" aria-label="${esc(label)}"><b class="is-done" style="width:${done}%"></b><b class="is-spotter" style="width:${spot}%"></b></span></button></li>`;}).join('');
