@@ -36,7 +36,7 @@ function parseEmail(subject,text,received){
  if(/\bMVT\b/.test(title)&&/^\s*MVT\b/m.test(body)){
   const h=body.match(/\b(MU\d{3,4})\/(\d{2})\.\s*B[.\-]?(\d{4,5})\.?\s*([A-Z]{3})\b/);if(!h||h[4]!=='LAX')return [];
   const sm=title.match(/\bMU\d{3,4}[\s/]+(\d{2})([A-Z]{3})\b/),date=dateFor(h[2],sm?.[1]===h[2]?sm[2]:null,Number(received));if(!date)return [];
-  const actual=body.match(/\b(AA|AD)(\d{4}|\d{6})\/(\d{4}|\d{6})\b/);if(!actual)return [];
+  const actual=body.match(/\b(AA|AD)\s*(\d{4}|\d{6})\s*\/\s*(\d{4}|\d{6})\b/);if(!actual)return [];
   const a=utcTime(actual[2],date),b=utcTime(actual[3],date);if(!a||!b)return [];
   const arrival=actual[1]==='AA',fields=arrival?{F:b.time}:{H:a.time,I:b.time};
   const pax=body.match(/\bPX\s*(\d{1,3})\b/);if(pax)fields.K=+pax[1];
