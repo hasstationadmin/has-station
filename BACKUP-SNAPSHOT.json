@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261214T025238824366Z",
+  "capturedAtUTC": "20261214T025344018430Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -854,7 +854,7 @@
     "test/attendance-migration.test.js": "cf7bee5c6debc334217becbb76dfeeca052d74b210d8a695a02f41dd750f2c0e",
     "test/authentication.test.js": "f2678c3e6c4bdeb0eee668507a5ad78e7025848c9394b00ed954c5a235998d3d",
     "test/authenticator-migration.test.js": "e4f87e0899a46f0e7d7ac119f2e81c12d61879627e8415d39decebd57bdd36b7",
-    "test/auto-access-provisioning.test.cjs": "b07e369a9d8df4f4c0ec63ce6d09372cb8c7be1b5021a91040384ea90181e4e6",
+    "test/auto-access-provisioning.test.cjs": "2af9a31a0b7b0c82c2a26d333856f0dd34abc7de45e09af786fd13d4716bc11b",
     "test/business-manager-mail-cc.test.js": "b743867c30223b17e05c09cf93846f8859a848cc8254f3bdbc292e6306a2e945",
     "test/da-config-flights.test.js": "a0fcdb52474997c46d5cc62cb3a4f839c487cd97926a53655d1c4da6b44919ed",
     "test/delegated-permissions.test.js": "dd056d8be82d54f7eaf2e6dca078c4a1039af8575935b26fc405faa98f54c044",
