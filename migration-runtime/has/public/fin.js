@@ -1,0 +1,85 @@
+(() => {
+ // FIN: DA completion and HAS delays, Station → Account → Report. Green arc = completed DA rows; orange card = HAS delay.
+ const $=id=>document.getElementById(id);
+ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+ let data=null,station='',account='',report='',version=0;
+ const base=()=>(window.MU_API_BASE||'https://has-station.com').replace(/\/$/,'');
+ async function request(path){
+  const user=firebase.auth().currentUser;if(!user)throw Object.assign(Error('Please sign in first.'),{status:401});
+  const response=await fetch(base()+'/has-report-api'+path,{cache:'no-store',signal:AbortSignal.timeout(60000),headers:{...(window.workspaceHeaders?.()||{}),Authorization:'Bearer '+await user.getIdToken()}});
+  const body=await response.json().catch(()=>({}));if(!response.ok)throw Object.assign(Error(body.error||'Unable to load FIN.'),{status:response.status});return body;
+ }
+ const currentMonth=()=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit'}).formatToParts(new Date()),get=t=>p.find(x=>x.type===t).value;return get('year')+'-'+get('month');};
+ const reportId=r=>r.account+(r.part?'|'+r.part:'');
+ function total(list){
+  const rows=list.reduce((s,r)=>s+r.rows,0),complete=list.reduce((s,r)=>s+r.complete,0);
+  return {rows,complete,completion:rows?Math.round(complete/rows*100):null,hasDelays:list.reduce((s,r)=>s+r.hasDelays,0)};
+ }
+ function ring(rate,key,label){
+  const done=rate||0;
+  return '<svg class="has-progress-ring" data-charge-percent="'+(rate===null?'':rate)+'" data-charge-key="'+esc(key)+'" viewBox="0 0 160 160" role="img" aria-label="'+esc(label)+'"><circle cx="80" cy="80" r="58" fill="none" stroke="#dbe8f5" stroke-width="13"/>'+(done?'<circle cx="80" cy="80" r="58" fill="none" stroke="#2fb344" stroke-width="13" stroke-linecap="round" pathLength="100" stroke-dasharray="'+done+' 100" transform="rotate(-90 80 80)"/>':'')+'<text x="80" y="89" text-anchor="middle" font-size="30" font-weight="700" fill="#205f9e">'+(rate===null?'—':rate+'%')+'</text></svg>';
+ }
+ function card(name,summary,attrs,key){
+  const label=(summary.completion===null?'No DA rows yet':summary.completion+'% complete ('+summary.complete+'/'+summary.rows+' rows)')+(summary.hasDelays?' · HAS delay '+summary.hasDelays:'');
+  return '<button type="button" class="has-qa-scope fin-card" '+attrs+' data-has-delay="'+Boolean(summary.hasDelays)+'" title="'+esc(name+' · '+label)+'"><strong>'+esc(name)+'</strong>'+ring(summary.completion,key,label)+(summary.hasDelays?'<span class="fin-delay-badge">HAS delay '+summary.hasDelays+'</span>':'<span class="fin-delay-badge is-empty">&nbsp;</span>')+'</button>';
+ }
+ function group(list,by){const map=new Map();for(const r of list){const k=by(r);if(!map.has(k))map.set(k,[]);map.get(k).push(r);}return map;}
+ function delayList(list){
+  const items=list.flatMap(r=>r.days.filter(d=>d.hasDelays).map(d=>({r,d}))).sort((a,b)=>a.d.date.localeCompare(b.d.date)||reportLabel(a.r).localeCompare(reportLabel(b.r)));
+  const rows=items.map(({r,d})=>'<tr><td>'+esc(r.station)+'</td><td><button type="button" class="fin-link" data-open-report="'+esc(reportId(r))+'" data-open-station="'+esc(r.station)+'">'+esc(r.label)+'</button></td><td>'+esc(d.date)+'</td><td class="fin-num">'+d.hasDelays+'</td><td>'+(d.hasDelayFlights.length?d.hasDelayFlights.map(f=>'<span class="fin-flight">'+esc(f.flight||'—')+' <small>'+esc(f.codes.join(', '))+'</small></span>').join(''):'<small>Marked in HAS Delay</small>')+'</td></tr>').join('');
+  return '<section class="has-panel fin-delays"><h2>HAS delays</h2><p class="fin-note">Delay codes 11–19 (passenger &amp; baggage) and 31 (aircraft documentation). One flight counts as 1.</p>'+(rows?'<div class="has-table-wrap"><table><thead><tr><th>Station</th><th>Account</th><th>Date</th><th>HAS delay</th><th>Flights · codes</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="has-empty-checklists">No HAS delay this month.</p>')+'</section>';
+ }
+ const reportLabel=r=>r.station+' '+r.label;
+ const legend='<div class="coverage-legend"><span><i class="is-done fin-green"></i>DA completed</span><span><i class="fin-orange"></i>HAS delay</span></div>';
+ function detail(r){
+  const days=r.days.map(d=>'<tr'+(d.hasDelays?' class="is-has-delay"':'')+'><td>'+esc(d.date)+'</td><td class="fin-num">'+d.rows+'</td><td class="fin-num">'+d.complete+'</td><td>'+(d.missing.length?d.missing.map(m=>'<span class="fin-missing"><b>'+esc(m.flight)+'</b> '+esc(m.fields.join(', '))+'</span>').join(''):d.rows?'<span class="fin-ok">Complete</span>':'—')+'</td><td class="fin-num">'+(d.hasDelays||'')+'</td><td>'+d.hasDelayFlights.map(f=>'<span class="fin-flight">'+esc(f.flight||'—')+' <small>'+esc(f.delay)+'</small></span>').join('')+'</td></tr>').join('');
+  const link='/has-report?kind=da&month='+encodeURIComponent(data.month)+(r.part?'&part='+encodeURIComponent(r.part):'');
+  return '<section class="has-panel fin-detail'+(r.hasDelays?' is-has-delay':'')+'"><div class="fin-detail-head">'+ring(r.completion,'detail/'+reportId(r),'DA completion')+'<div><h2>'+esc(r.station+' / '+r.label)+' · DA</h2><p>'+(r.completion===null?'No DA rows up to today.':r.completion+'% complete · '+r.complete+' of '+r.rows+' flight rows up to today')+'</p><p>'+(r.hasDelays?'<b class="fin-delay-text">HAS delay: '+r.hasDelays+' flight'+(r.hasDelays===1?'':'s')+'</b>':'No HAS delay')+'</p><p class="fin-note">'+(r.updatedAt?'Last saved '+esc(new Date(r.updatedAt).toLocaleString('en-US')):'Not saved yet')+' · <a href="'+esc(link)+'">Open DA in Report</a> (uses your current account)</p></div></div>'+(days?'<div class="has-table-wrap"><table><thead><tr><th>Date</th><th>Flight rows</th><th>Complete</th><th>Missing</th><th>HAS delay</th><th>Delay code / reason</th></tr></thead><tbody>'+days+'</tbody></table></div>':'<p class="has-empty-checklists">No days to show yet.</p>')+'</section>';
+ }
+ function render(){
+  const results=$('fin-results'),crumbs=[];if(!data)return;
+  let reports=data.reports;
+  if(station)reports=reports.filter(r=>r.station===station);
+  if(account)reports=reports.filter(r=>r.account===account);
+  const back=(label,target)=>'<button type="button" data-fin-back="'+target+'">← '+esc(label)+'</button>';
+  if(station)crumbs.push(back('All stations','root'));
+  if(account)crumbs.push(back('All accounts in '+station,'station'));
+  if(report&&group(data.reports.filter(r=>r.station===station&&r.account===account),r=>reportId(r)).size>1)crumbs.push(back(account+' reports','account'));
+  $('fin-breadcrumb').innerHTML=crumbs.join('');
+  let html='';
+  if(report){const r=reports.find(x=>reportId(x)===report);html=r?detail(r):'<p>Report not found.</p>';reports=r?[r]:[];}
+  else if(account){html='<section class="has-panel has-qa-overview"><h2>'+esc(station+' / '+account)+' · reports</h2>'+legend+'<div class="has-chart-grid has-qa-grid">'+reports.map(r=>card(r.part?r.label:r.account+' DA',r,'data-fin-report="'+esc(reportId(r))+'"','report/'+reportId(r))).join('')+'</div></section>';}
+  else if(station){const accounts=group(reports,r=>r.account);html='<section class="has-panel has-qa-overview"><h2>'+esc(station)+' · accounts</h2>'+legend+'<div class="has-chart-grid has-qa-grid">'+[...accounts].map(([name,list])=>card(name,total(list),'data-fin-account="'+esc(name)+'"','account/'+station+'/'+name)).join('')+'</div></section>';}
+  else{const stations=group(reports,r=>r.station);html='<section class="has-panel has-qa-overview"><h2>Stations</h2>'+legend+'<div class="has-chart-grid has-qa-grid">'+([...stations].map(([name,list])=>card(name,total(list),'data-fin-station="'+esc(name)+'"','station/'+name)).join('')||'<p>No DA reports this month.</p>')+'</div></section>';}
+  results.innerHTML=html+delayList(reports);window.chargeDashboard?.(results);
+ }
+ async function load(){
+  const run=++version,month=$('fin-month').value;$('fin-status').textContent='Loading DA for '+month+'…';
+  try{const body=await request('/fin-overview/'+month);if(run!==version)return;data=body;$('fin-status').textContent='';render();}
+  catch(error){if(run===version)$('fin-status').textContent=error.message;}
+ }
+ function step(delta){const [y,m]=$('fin-month').value.split('-').map(Number),d=new Date(Date.UTC(y,m-1+delta,1));$('fin-month').value=d.toISOString().slice(0,7);report='';void load();}
+ document.addEventListener('click',event=>{
+  const target=event.target.closest('[data-fin-station],[data-fin-account],[data-fin-report],[data-fin-back],[data-open-report],[data-month-step]');if(!target||!data)return;
+  if(target.dataset.monthStep){step(Number(target.dataset.monthStep));return;}
+  if(target.dataset.finStation){station=target.dataset.finStation;account='';report='';}
+  else if(target.dataset.finAccount){account=target.dataset.finAccount;report='';const list=data.reports.filter(r=>r.station===station&&r.account===account);if(list.length===1)report=reportId(list[0]);}
+  else if(target.dataset.finReport)report=target.dataset.finReport;
+  else if(target.dataset.openReport){station=target.dataset.openStation;report=target.dataset.openReport;account=report.split('|')[0];}
+  else if(target.dataset.finBack==='root'){station='';account='';report='';}
+  else if(target.dataset.finBack==='station'){account='';report='';}
+  else if(target.dataset.finBack==='account')report='';
+  render();window.scrollTo({top:0,behavior:'smooth'});
+ });
+ function start(){
+  $('fin-month').value=currentMonth();$('fin-month').addEventListener('change',()=>{report='';void load();});
+  if(!window.firebase?.apps?.length){$('fin-status').textContent='Sign-in is unavailable.';return;}
+  firebase.auth().onAuthStateChanged(async user=>{
+   $('fin-panel').hidden=true;data=null;
+   if(!user){location.replace('/has-login.html?next=/fin');return;}
+   try{const access=await request('/fin-access');if(!access.canAccess){$('fin-status').textContent='FIN is not available for this account.';return;}$('fin-panel').hidden=false;await load();}
+   catch(error){$('fin-status').textContent=error.message;}
+  });
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();

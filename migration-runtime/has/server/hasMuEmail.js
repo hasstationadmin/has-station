@@ -19,15 +19,21 @@ function utcTime(raw,date){
  const p=new Intl.DateTimeFormat('en-CA',{timeZone:ZONE,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d),get=k=>p.find(v=>v.type===k).value;
  return {date:['year','month','day'].map(get).join('-'),time:get('hour')+':'+get('minute')};
 }
-function parseDelay(body){
- const reasons=new Map();
- for(const m of body.matchAll(/(?:^|\n)\s*(?:SI\s+)?(\d{2})\s*[-:]\s*([^\n]+)/g))reasons.set(m[1],m[2].trim());
- const delays=[];
- for(const m of body.matchAll(/(?:^|\n)\s*DL\s*([0-9/ \t]+)(?=\n|$)/g)){
-  const parts=m[1].replace(/\s/g,'').split('/'),codes=parts.filter(p=>/^\d{2}$/.test(p)),durations=parts.filter(p=>/^\d{4}$/.test(p));
-  if(codes.length!==durations.length)continue;
-  for(let i=0;i<codes.length;i++){const t=durations[i];if(+t.slice(2)>59)continue;const minutes=String(Number(t.slice(0,2))*60+Number(t.slice(2))).padStart(2,'0');delays.push(minutes+(delays.length?' MINS':'')+' ON '+codes[i]+(reasons.has(codes[i])?' '+reasons.get(codes[i]):''));}
+const delayCodes=require('../public/has-delay-codes');
+// MVT delay line: DL<code>[/<code>]/<hhmm>[/<hhmm>], also "DL 11/0015", sub-codes (31A), alpha codes (PD) and EDL.
+function delayEntries(body){
+ const reasons=new Map(),entries=[];
+ for(const m of body.matchAll(/(?:^|\n)\s*(?:SI\s+)?(\d{2})[A-Z]?\s*[-:]\s*([^\n]+)/g))reasons.set(m[1],m[2].trim());
+ for(const m of body.matchAll(/(?:^|\n)[ \t]*E?DL[ \t]*([0-9A-Z]+(?:[ \t]*\/[ \t]*[0-9A-Z]+)*)/g)){
+  const parts=m[1].replace(/\s/g,'').split('/'),codes=[],durations=[];
+  for(const part of parts){if(/^\d{4}$/.test(part))durations.push(part);else if(delayCodes.numeric(part))codes.push(/^\d/.test(part)?part:delayCodes.numeric(part));}
+  if(!codes.length||durations.length>codes.length)continue;
+  codes.forEach((code,i)=>{const t=durations[i];let minutes=null;if(t){if(+t.slice(2)>59)return;minutes=Number(t.slice(0,2))*60+Number(t.slice(2));}const number=delayCodes.numeric(code);entries.push({code,number,minutes,reason:reasons.get(number)||'',has:delayCodes.isHas(number)});});
  }
+ return entries;
+}
+function parseDelay(body){
+ const delays=delayEntries(body).map((e,i)=>(e.minutes===null?'':String(e.minutes).padStart(2,'0')+(i?' MINS':'')+' ')+'ON '+e.code+(e.reason?' '+e.reason:''));
  return delays.length?'DELAY '+delays.join(', '):'';
 }
 function parseEmail(subject,text,received){
@@ -41,8 +47,8 @@ function parseEmail(subject,text,received){
   const arrival=actual[1]==='AA',fields=arrival?{F:b.time}:{H:a.time,I:b.time};
   // Passenger count is only recorded for departures; arrival PAX is not written to the DA.
   const pax=!arrival&&body.match(/\bPX\s*(\d{1,3})\b/);if(pax)fields.K=+pax[1];
-  const delay=parseDelay(body);if(delay)fields.J=delay;
-  out.push({flightNo:h[1],date:arrival?b.date:a.date,fields,notes:{registration:'B-'+h[3],...(arrival?{touchdown:a.time}: {})},kind:'MVT'});
+  const delay=parseDelay(body);if(delay)fields.J=delay;const hasDelay=delayEntries(body).some(e=>e.has);
+  out.push({flightNo:h[1],date:arrival?b.date:a.date,fields,notes:{registration:'B-'+h[3],...(arrival?{touchdown:a.time}: {})},kind:'MVT',hasDelay});
  }
  return out;
 }
@@ -85,6 +91,9 @@ function createImporter({database,read,key,template,live,schedule=()=>[],getClie
    }
    let departures=0;for(let r=day.start;r<=day.end;r++)if(/^MU\d{3,4}$/.test(String(value('C'+r)||''))&&['G','H'].some(c=>value(c+r)!=null&&value(c+r)!==''))departures++;
    if(departures)put('L'+day.start,departures);
+   // HAS Delay (M): one per flight in the day whose delay code is a HAS code (11–19, 31). Never lowered here, so a manual count stays.
+   let hasDelays=0;for(let r=day.start;r<=day.end;r++)if(delayCodes.hasDelayIn(value('J'+r)))hasDelays++;
+   const currentHas=Number(value('M'+day.start));if(hasDelays&&!(Number.isFinite(currentHas)&&currentHas>=hasDelays&&String(value('M'+day.start)).trim()!==''))put('M'+day.start,hasDelays);
    if(changed.length){const at=new Date(now()).toISOString(),data={...latest,values,revision:latest.revision+1,updatedAt:at,updatedBy:'MU Email',history:[...(latest.history||[]),{at,name:'MU Email',action:record.kind+' '+record.flightNo+' '+record.date,cells:changed}].slice(-30)};db.prepare('INSERT OR REPLACE INTO has_reports VALUES(?,?,?,?)').run(key(scope),'da',month,JSON.stringify(data));}
    db.prepare('INSERT INTO has_mu_email_events VALUES(?)').run(event);return changed.length;
   })();
@@ -113,5 +122,5 @@ function createImporter({database,read,key,template,live,schedule=()=>[],getClie
  }catch(e){console.error('MU email import:',e.message);}finally{busy=false;}}
  return {tick,apply,resting,start(){if(timer)return;void tick();timer=setInterval(()=>void tick(),600000);timer.unref?.();},close(){clearInterval(timer);timer=null;}};
 }
-module.exports={parseEmail,parseDelay,utcTime,createImporter,dayFilled};
+module.exports={parseEmail,parseDelay,delayEntries,utcTime,createImporter,dayFilled};
 

@@ -1,4 +1,5 @@
 const {scheduledTime}=require('./flightScheduleTime');
+const split=require('./hasDaSplit');
 const {valid}=require('../public/has-pbb-time');
 const {moveValues,validateRows}=require('./hasReportRows');
 const normalize=value=>String(value??'').replace(/\s/g,'').toUpperCase();
@@ -11,7 +12,7 @@ function planFlights(model,saved,pairs,records,scope,month){
  const put=(address,text)=>{values[address]=text;changes[address]=text;};
  for(const day of model.days){
   const date=month+'-'+String(day.day).padStart(2,'0'),weekday=new Date(date+'T12:00:00Z').getUTCDay()||7,used=new Set();
-  const legs=pairs.filter(p=>p.station===scope.station&&p.account===scope.account).flatMap(p=>[['arrival',p.inbound],['departure',p.outbound]]).filter(([,leg])=>leg?.days.includes(weekday));
+  const legs=pairs.filter(p=>p.station===scope.station&&p.account===scope.account).flatMap(p=>[['arrival',p.inbound],['departure',p.outbound]]).filter(([,leg])=>leg?.days.includes(weekday)&&split.belongs(scope,leg.flightNo));
   for(const [type,leg] of legs){
    const matches=[];
    for(let row=day.start;row<=day.end;row++)if(!used.has(row)&&normalize(value('C'+row))===normalize(leg.flightNo))matches.push(row);

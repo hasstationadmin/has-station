@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head><script src="/station-runtime.js"></script><style>#has-briefing-button,#home-tab-sign,#home-sign-panel,[data-briefing-nav],[data-schedule-nav],a[href="/read-sign"],a[href="/briefing"],a[href="/schedule"]{display:none!important}</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FIN · Hallmark Aviation Services</title>
+  <link rel="stylesheet" href="/home.css?v=20261109-role-account-scope">
+  <link rel="stylesheet" href="/has-pbb.css?v=20261208-training-dashboard">
+  <link rel="stylesheet" href="/has/pbb-coverage.css?v=20261210-incomplete">
+  <link rel="stylesheet" href="/has/fin.css?v=20261217-fin">
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script defer src="/__/firebase/init.js"></script>
+  <script defer src="/has-network.js?v=20261024-direct-api"></script>
+  <script defer src="/service-common.js?v=coverage-review"></script>
+  <script defer src="/flight-account.js?v=20261112-employee-revisions"></script>
+  <script defer src="/department-access.js?v=20261217-fin-nav"></script>
+  <script defer src="/has/dashboard-charge.js?v=20261206-partial-arc"></script>
+  <script defer src="/has/fin.js?v=20261217-fin"></script>
+  <meta name="apple-mobile-web-app-title" content="HAS-Station"><link rel="icon" type="image/png" sizes="32x32" href="/assets/station-icons/has-station-fullbleed-v3-32.png"><link rel="apple-touch-icon" sizes="180x180" href="/assets/station-icons/has-station-fullbleed-v3-180.png"></head>
+<body class="home-page qa-workspace fin-workspace">
+<div class="app-frame">
+  <header class="home-topbar profile-topbar">
+    <button class="menu-toggle" aria-label="Open FIN navigation" aria-expanded="false" aria-controls="fin-sidebar">☰</button>
+    <a class="home-brand" href="/home" aria-label="Hallmark Home"><img src="/assets/home-hallmark-transparent-v1.png" alt="Hallmark Aviation Services"></a>
+    <nav class="top-nav" aria-label="Main navigation"><a href="/home">Home</a><a data-department="hr" data-department-href="/admin" aria-disabled="true" tabindex="-1">Admin</a><a data-department="qa" aria-disabled="true" tabindex="-1">QA</a></nav>
+    <div id="flight-account" class="flight-account"><span role="status">Checking session…</span></div>
+  </header>
+  <button class="sidebar-scrim" aria-label="Close FIN navigation" hidden></button>
+  <aside class="home-sidebar" id="fin-sidebar" aria-label="FIN navigation">
+    <p class="sidebar-caption">FINANCE</p>
+    <nav><a href="/fin" class="is-active" aria-current="page"><span class="art-icon icon-report" aria-hidden="true"></span><span>DA</span></a></nav>
+    <div class="sidebar-footer"><span class="footer-mark">HALLMARK</span><p>People. Operations. Together.</p><span class="footer-line"></span><small>Providing Peace of Mind.</small></div>
+  </aside>
+  <main class="home-main has-coverage-main">
+    <header class="has-page-intro"><span class="eyebrow">FIN</span><h1>DA completion</h1><p>Station → Account → Report</p></header>
+    <p id="fin-status" role="status" aria-live="polite">Checking access…</p>
+    <section id="fin-panel" hidden>
+      <form id="fin-form" class="has-form fin-form" onsubmit="return false">
+        <nav class="has-month-navigation" aria-label="DA month"><button type="button" data-month-step="-1" aria-label="Previous month">‹</button><label>Month<input type="month" id="fin-month" aria-label="DA month"></label><button type="button" data-month-step="1" aria-label="Next month">›</button></nav>
+        <div id="fin-breadcrumb" class="fin-breadcrumb"></div>
+      </form>
+      <div id="fin-results"></div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

@@ -21,7 +21,7 @@ function flightTimeCell(model,values,record,fromDaSchedule=false){
 function createFlightTimeWriter({database,read,key,template,live,ensureFlights=async()=>{}}){
  return async (record,isCurrent=()=>true)=>{
   if(!valid(record.blockTime)||!record.signatures?.driver)throw Error('A signed driver time is required.');
-  const scope={station:record.station,account:record.account},month=record.date.slice(0,7);
+  const scope=require('./hasDaSplit').scopeForFlight({station:record.station,account:record.account},record.flightNo),month=record.date.slice(0,7);
   if(!isCurrent())throw Error('Checklist changed before time synchronization.');
   await ensureFlights(scope,month);
   // Template loading is asynchronous; retry if rows are inserted in the meantime.
@@ -52,7 +52,7 @@ function createFlightTimeWriter({database,read,key,template,live,ensureFlights=a
 // DA is the report time source; retain the signed operator answer for history.
 function createPdfTimeReader({read,template}){
  return async record=>{
-  const scope={station:record.station,account:record.account},month=record.date.slice(0,7);
+  const scope=require('./hasDaSplit').scopeForFlight({station:record.station,account:record.account},record.flightNo),month=record.date.slice(0,7);
   const saved=read(scope,'da',month);if(!saved.updatedAt)return null;
   const model=await template('da',month,scope,saved.extraRows);
   let cell;try{cell=flightTimeCell(model,saved.values,record);}catch{return null;}
@@ -61,7 +61,7 @@ function createPdfTimeReader({read,template}){
   const math=require('../public/has-report-math'),normalized=math.setInput({type:'time'},value).value;
   if(typeof normalized!=='number'||!Number.isFinite(normalized)||normalized<0||normalized>=1)return null;
   const time=math.format(normalized,{type:'time'});if(!valid(time))return null;
-  return {time,source:'DA',field:record.type==='departure'?'ATD':'ATA',cell,month,station:scope.station,account:scope.account,revision:saved.revision};
+  return {time,source:'DA',field:record.type==='departure'?'ATD':'ATA',cell,month,station:scope.station,account:scope.account,...(scope.part?{part:scope.part}:{}),revision:saved.revision};
  };
 }
 module.exports={flightTimeCell,createFlightTimeWriter,createPdfTimeReader};

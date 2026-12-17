@@ -48,3 +48,24 @@
  async function start(){if(!window.firebase?.apps?.length)return;firebase.auth().onAuthStateChanged(async user=>{uid=user?.uid||'';apply(false);if(!user)return;try{const response=await fetch('/account-mode-api',{headers:{Authorization:'Bearer '+await user.getIdToken()},cache:'no-store'});if(response.ok&&uid===user.uid)apply((await response.json()).qaOnly===true);}catch{}});}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
+
+// FIN (right of QA) is shown only to the server owner; /has-report-api/fin-access decides.
+(() => {
+ let allowed=false,uid='';
+ function place(){
+  for(const nav of document.querySelectorAll('.top-nav')){
+   let link=nav.querySelector('[data-fin-nav]');
+   if(!allowed){link?.remove();continue;}
+   if(!link){link=document.createElement('a');link.href='/fin';link.textContent='FIN';link.dataset.finNav='';if(/^\/fin(?:\.html)?\/?$/i.test(location.pathname))link.setAttribute('aria-current','page');}
+   const qa=[...nav.children].filter(node=>node.matches('[data-top-qa],[data-department="qa"]')).at(-1);
+   if(qa){if(qa.nextElementSibling!==link)qa.after(link);}else if(link.parentElement!==nav)nav.append(link);
+  }
+ }
+ new MutationObserver(()=>{if(allowed)place();}).observe(document.documentElement,{childList:true,subtree:true});
+ async function check(user){
+  uid=user?.uid||'';allowed=false;place();if(!user)return;
+  try{const response=await fetch((window.MU_API_BASE||'https://has-station.com').replace(/\/$/,'')+'/has-report-api/fin-access',{cache:'no-store',headers:{...(window.workspaceHeaders?.()||{}),Authorization:'Bearer '+await user.getIdToken()},signal:AbortSignal.timeout(15000)});if(response.ok&&uid===user.uid){allowed=(await response.json()).canAccess===true;place();}}catch{}
+ }
+ function start(){if(window.firebase?.apps?.length&&typeof firebase.auth==='function')firebase.auth().onAuthStateChanged(user=>void check(user));}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();

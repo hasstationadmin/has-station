@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import Database from 'better-sqlite3';
+const require=createRequire(import.meta.url);
+const delayCodes=require('../migration-runtime/has/public/has-delay-codes');
+const {parseEmail,parseDelay}=require('../migration-runtime/has/server/hasMuEmail');
+const split=require('../migration-runtime/has/server/hasDaSplit');
+const {createConfigFlightSync}=require('../migration-runtime/has/server/hasReportFlightConfig');
+const {template}=require('../migration-runtime/has/server/hasReports');
+const {summarize}=require('../migration-runtime/has/server/finOverview');
+const {setInput}=require('../migration-runtime/has/public/has-report-math');
+
+test('HAS delay codes are 11-19 and 31, numeric, alpha and sub-codes',()=>{
+ for(const code of ['11','15','19','31','31A','PD','GD'])assert.equal(delayCodes.isHas(code),true,code);
+ for(const code of ['10','20','32','93','81','GL'])assert.equal(delayCodes.isHas(code),false,code);
+ assert.deepEqual(delayCodes.codesInText('DELAY 15 ON 11 LATE PAX, 20 MINS ON 93'),['11','93']);
+ assert.equal(delayCodes.hasDelayIn('0:25 / 31 / loadsheet late'),true);
+ assert.equal(delayCodes.hasDelayIn('DELAY 25 MINS ATC 81'),false);
+ assert.equal(delayCodes.hasDelayIn('15 MINS'),false);
+});
+
+test('MVT delay lines: spaces, multiple codes, sub-codes, alpha codes and missing time',()=>{
+ assert.equal(parseDelay('MVT\nDL 11/31/0010/0005\nSI 31: LOADSHEET'),'DELAY 10 ON 11, 05 MINS ON 31 LOADSHEET');
+ assert.equal(parseDelay('MVT\nDLPD/0012'),'DELAY 12 ON 11');
+ assert.equal(parseDelay('MVT\nDL31A/0020'),'DELAY 20 ON 31A');
+ assert.equal(parseDelay('MVT\nDL93'),'DELAY ON 93');
+ const received=Date.parse('2026-12-10T20:00:00Z');
+ const body='MVT\nMU586/10.B2002.LAX\nAD1505/1515 EA0300 PVG\nDL11/0015\nPX250';
+ const [record]=parseEmail('MVT MU586/10DEC',body,received);
+ assert.equal(record.hasDelay,true);assert.match(record.fields.J,/ON 11/);
+ assert.equal(parseEmail('MVT MU586/10DEC',body.replace('DL11','DL81'),received)[0].hasDelay,false);
+});
+
+const scope={station:'LAX',account:'LHG'};
+function fixture(){
+ const db=new Database(':memory:');
+ db.exec('CREATE TABLE has_reports(scope TEXT,kind TEXT,month TEXT,data TEXT,PRIMARY KEY(scope,kind,month));CREATE TABLE has_pbb_schedule(singleton INTEGER,data TEXT);CREATE TABLE has_pbb_records(station TEXT,account TEXT,date TEXT,data TEXT)');
+ const pairs=[{...scope,inbound:{flightNo:'LH452',days:[1,2,3,4,5,6,7]},outbound:{flightNo:'LH453',days:[1,2,3,4,5,6,7]}},{...scope,inbound:{flightNo:'LX40',days:[1,2,3,4,5,6,7]},outbound:{flightNo:'LX41',days:[1,2,3,4,5,6,7]}}];
+ db.prepare('INSERT INTO has_pbb_schedule VALUES(1,?)').run(JSON.stringify({pairs}));
+ const key=split.storageKey,read=(s,k,m)=>JSON.parse(db.prepare('SELECT data FROM has_reports WHERE scope=? AND kind=? AND month=?').get(key(s),k,m)?.data||'{"revision":0,"values":{}}');
+ const options={pbbDatabase:db,database:()=>db,read,key,template,live:{publish(){}}};
+ return {db,read,key,options,sync:createConfigFlightSync(options),migrate:split.createSplitMigration(options)};
+}
+test('LHG DA splits into LH (original key) and LX reports',async()=>{
+ assert.deepEqual(split.parts(scope),['LH','LX']);
+ assert.equal(split.storageKey(split.scopeFor(scope,'LH')),JSON.stringify(['LAX','LHG']));
+ assert.equal(split.storageKey(split.scopeFor(scope,'LX')),JSON.stringify(['LAX','LHG','LX']));
+ assert.equal(split.scopeForFlight(scope,'LX 41').part,'LX');assert.equal(split.scopeForFlight(scope,'LH453').part,'LH');
+ assert.equal(split.storageKey({station:'LAX',account:'MU'}),JSON.stringify(['LAX','MU']));
+ const f=fixture();
+ // Combined DA written before the split.
+ await f.sync({...scope},'2026-12');
+ const combined=f.read(scope,'da','2026-12');assert.equal(combined.values.C6,'LH452');assert.equal(combined.values.C8,'LX40');
+ combined.values.J9='DELAY 20 ON 31';f.db.prepare('UPDATE has_reports SET data=?').run(JSON.stringify(combined));
+ assert.equal(await f.migrate(scope,'2026-12'),true);
+ const lh=f.read(split.scopeFor(scope,'LH'),'da','2026-12'),lx=f.read(split.scopeFor(scope,'LX'),'da','2026-12');
+ assert.equal(lh.values.C6,'LH452');assert.equal(lh.values.C8,undefined);assert.equal(lh.splitParts,true);
+ assert.equal(lx.values.C8,'LX40');assert.equal(lx.values.J9,'DELAY 20 ON 31');assert.equal(lx.values.C6,undefined);
+ assert.equal(await f.migrate(scope,'2026-12'),false);
+ // Config sync per part only adds that airline's flights.
+ for(const part of split.allScopes(scope))await f.sync(part,'2026-12');
+ const after=f.read(split.scopeFor(scope,'LH'),'da','2026-12'),cs=Object.entries(after.values).filter(([a])=>/^C\d+$/.test(a)).map(([,v])=>v);
+ assert.ok(cs.every(v=>v.startsWith('LH')));
+ const lxAfter=f.read(split.scopeFor(scope,'LX'),'da','2026-12');assert.ok(Object.entries(lxAfter.values).filter(([a])=>/^C\d+$/.test(a)).every(([,v])=>v.startsWith('LX')));
+});
+
+test('FIN summary: completion up to today and HAS delay per day',async()=>{
+ const f=fixture();const lx=split.scopeFor(scope,'LX');
+ await f.sync(lx,'2026-12');const saved=f.read(lx,'da','2026-12');
+ const model=await template('da','2026-12',lx,saved.extraRows);
+ for(const [a,v] of Object.entries({...saved.values,F6:'16:40',H7:'19:45',I7:'20:00',K7:'210',J7:'DELAY 15 ON 11 LATE PAX',D6:'B777',D7:'B777'}))setInput(model.cells[a],v);
+ const summary=summarize(model,'2026-12','2026-12-02');
+ assert.equal(summary.days.length,2);
+ assert.equal(summary.days[0].complete,2);assert.equal(summary.days[0].hasDelays,1);assert.equal(summary.days[0].hasDelayFlights[0].flight,'LX41');
+ assert.equal(summary.rows,4);assert.equal(summary.complete,2);assert.equal(summary.completion,50);assert.equal(summary.hasDelays,1);
+});
+
+test('MVT import marks HAS Delay (M) with one per delayed flight in the day',async()=>{
+ const {createImporter}=require('../migration-runtime/has/server/hasMuEmail');
+ const db=new Database(':memory:');
+ db.exec('CREATE TABLE has_reports(scope TEXT,kind TEXT,month TEXT,data TEXT,PRIMARY KEY(scope,kind,month));CREATE TABLE has_mu_email_events(id TEXT PRIMARY KEY);CREATE TABLE has_mu_email_sources(id TEXT PRIMARY KEY,received INTEGER,message TEXT,kind TEXT,value TEXT)');
+ const key=split.storageKey,read=(s,k,m)=>JSON.parse(db.prepare('SELECT data FROM has_reports WHERE scope=? AND kind=? AND month=?').get(key(s),k,m)?.data||'{"revision":0,"values":{}}');
+ const importer=createImporter({database:()=>db,read,key,template,live:{publish(){}},getClient:()=>{throw Error('no gmail');}});
+ const received=Date.parse('2026-12-10T23:00:00Z');
+ const mail=(flight,dl)=>parseEmail('MVT '+flight+'/10DEC','MVT\n'+flight+'/10.B2002.LAX\nAD1505/1515 EA0300 PVG\n'+dl+'\nPX250',received)[0];
+ await importer.apply(mail('MU586','DL11/0015'),'m1',received);
+ await importer.apply(mail('MU588','DL31/0020'),'m2',received+1);
+ await importer.apply(mail('MU578','DL81/0020'),'m3',received+2);
+ const saved=read({station:'LAX',account:'MU'},'da','2026-12'),model=await template('da','2026-12',{station:'LAX',account:'MU'});
+ const day=model.days.find(d=>d.day===10);
+ assert.equal(saved.values['M'+day.start],2);
+});

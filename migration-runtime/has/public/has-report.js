@@ -7,8 +7,10 @@
  let dashboardAllowed=false,model=null,busy=false,dirty=false,baseline={},saveTimer,paused=false,saveConflict=false,stopLive,liveKey='',pendingRevision,computed={},grid,formatChanges={};const invalid=new Set();
  const col=n=>{let s='';while(n){n--;s=String.fromCharCode(65+n%26)+s;n=Math.floor(n/26);}return s;};
  const coord=a=>{const [,c,r]=a.match(/^([A-Z]+)(\d+)$/);return {r:+r,c:[...c].reduce((n,x)=>n*26+x.charCodeAt(0)-64,0)};};
+ let daParts=null,baseScope='';
  function updateDashboard(){
-  document.querySelectorAll('[data-report-category]').forEach(button=>{const active=button.dataset.reportCategory===$('report-kind').value;button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));button.disabled=busy;});
+  if(baseScope)setDaScope();
+  document.querySelectorAll('[data-report-category]').forEach(button=>{const active=button.dataset.reportCategory===$('report-kind').value&&(!button.dataset.daPart||button.dataset.daPart===window.hasDaPart);button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));button.disabled=busy;});
   $('report-clear').hidden=!['terrific','expense'].includes(model?.kind)||$('report-kind').value!==model?.kind;
   $('report-dashboard').hidden=!dashboardAllowed||$('report-kind').value!=='wwh';
  }
@@ -19,6 +21,8 @@
   const top=heading.getBoundingClientRect().top-sidebar.getBoundingClientRect().top+sidebar.scrollTop-sidebar.clientTop+(heading.offsetHeight-button.offsetHeight)/2;
   button.style.top=Math.round(top)+'px';
  }
+
+ function setDaScope(){$('report-scope').textContent=baseScope+(daParts&&$('report-kind').value==='da'?' · '+window.hasDaPart:'');}
  function renderReportCategories(){
   const sidebar=document.querySelector('.profile-sidebar'),nav=sidebar?.querySelector('#report-category-navigation,nav[aria-label="Workspace pages"]');if(!nav)return;
   nav.id='report-category-navigation';
@@ -30,7 +34,10 @@
     const button=document.createElement('button');button.type='button';button.dataset.reportCategory=option.value;button.title=option.textContent;
     const icon=document.createElement('span');icon.className='art-icon icon-'+(['da','wwh','rechargeable'].includes(option.value)?'report':'request');icon.setAttribute('aria-hidden','true');
     const label=document.createElement('span');label.textContent=({da:'DA',wwh:'WWH',rechargeable:'RECHARGE',terrific:'Terrific Ten',expense:'expense',investigation:'Incident Report'})[option.value]||option.textContent;button.append(icon,label);
-    button.onclick=()=>{if(busy||$('report-kind').value===option.value)return;$('report-kind').value=option.value;void load();};nav.append(button);
+    button.onclick=()=>{if(busy||$('report-kind').value===option.value)return;$('report-kind').value=option.value;void load();};
+    // Split DA (e.g. LHG): one button per airline report.
+    if(option.value==='da'&&daParts?.length){for(const part of daParts){const item=button.cloneNode(true);item.dataset.daPart=part;item.title='DA · '+part;item.lastChild.textContent='DA · '+part;item.onclick=()=>{if(busy||$('report-kind').value==='da'&&window.hasDaPart===part)return;window.hasDaPart=part;setDaScope();$('report-kind').value='da';void load();};nav.append(item);}continue;}
+    nav.append(button);
    }
   }
   if(!categoryNavObserver){categoryNavObserver=new ResizeObserver(()=>requestAnimationFrame(alignReportCollapse));categoryNavObserver.observe(nav);}
@@ -139,7 +146,7 @@
   if(busy||!$('report-kind').value||!availableOnDevice($('report-kind').value))return;window.muSubmissionPilot?.hide();window.muSubmissionPilot?.hide();setBusy(true);try{await window.hasWordReports.flush();}catch(error){status.textContent=error.message;$('report-kind').value=window.hasWordReports.currentKind()||model?.kind||$('report-kind').value;return;}finally{setBusy(false);}const target={kind:$('report-kind').value,month:$('report-month').value};clearTimeout(saveTimer);if(window.hasWordReports.kinds.includes(target.kind)){try{if(dirty)await save();stopUpdates();window.hasRecharge.hide();window.hasWordReports.hide();model=null;grid.reset();$('report-history').replaceChildren();setBusy(true);await window.hasWordReports.open(target.kind);}catch(error){saveError(error);}finally{setBusy(false);}return;}window.hasWordReports.hide();if(target.kind==='rechargeable'){try{if(dirty)await save();stopUpdates();model=null;grid.reset();$('report-history').replaceChildren();await window.hasRecharge.open(target.month);}catch(error){saveError(error);if(model)$('report-kind').value=model.kind;}return;}window.hasRecharge.hide();setBusy(true);editor.inert=true;
   try{
    if(dirty){if((saveConflict||invalid.size)&&manual&&confirm('Discard local edits and reload the shared report?')){dirty=false;invalid.clear();}else await save();}
-   status.textContent='Loading report…';const next=await window.hasReportRequest('/'+target.kind+'/'+target.month),changed=!model||model.kind!==next.kind||model.month!==next.month;model=next;render();if(changed){editor.scrollTop=0;editor.scrollLeft=0;}baseline=editableValues();history(model.history);dirty=false;paused=false;saveConflict=false;pendingRevision=null;startUpdates();status.textContent=model.updatedAt?'Saved by '+model.updatedBy+' · '+new Date(model.updatedAt).toLocaleString('en-US'):'Shared report · Changes save automatically.';
+   status.textContent='Loading report…';const next=await window.hasReportRequest('/'+target.kind+'/'+target.month),changed=!model||model.kind!==next.kind||model.month!==next.month||model.scope?.part!==next.scope?.part;model=next;render();if(changed){editor.scrollTop=0;editor.scrollLeft=0;}baseline=editableValues();history(model.history);dirty=false;paused=false;saveConflict=false;pendingRevision=null;startUpdates();status.textContent=model.updatedAt?'Saved by '+model.updatedBy+' · '+new Date(model.updatedAt).toLocaleString('en-US'):'Shared report · Changes save automatically.';
   }catch(error){if(model){$('report-kind').value=model.kind;setReportMonth(model.month);}status.textContent=error.message;}
   finally{editor.inert=false;setBusy(false);$('report-export').disabled=!model;if(dirty&&!paused)scheduleSave(5000);}
  }
@@ -188,7 +195,7 @@
     :'Report access is unavailable for this account.';
    accessError(message);return;
   }
-  $('report-controls').hidden=false;$('report-scope').textContent=ctx.scope.station+'/'+ctx.scope.account;
+  $('report-controls').hidden=false;baseScope=ctx.scope.station+'/'+ctx.scope.account;daParts=Array.isArray(ctx.daParts)&&ctx.daParts.length?ctx.daParts:null;const requestedPart=String(new URLSearchParams(location.search).get('part')||'').toUpperCase();window.hasDaPart=daParts?(daParts.includes(window.hasDaPart)?window.hasDaPart:daParts.includes(requestedPart)?requestedPart:daParts[0]):'';setDaScope();
   const reportGroups=[['Weekly & Monthly',[['da','DA - Daily Flight Activity'],['wwh','WWH - Weekly Worked Hours'],['rechargeable','Rechargeable hours']]],['General',[['terrific','Terrific Ten Distribution Form']]],['Safety',[['investigation','Incident Investigation Report']]],['HR',[['cos','COS'],['paf','PAF'],['discussion','Record of Discussion']]]];
   $('report-kind').replaceChildren(...reportGroups.flatMap(([label,items])=>{
    const options=items.filter(([kind])=>kinds.includes(kind));
