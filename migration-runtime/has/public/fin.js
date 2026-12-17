@@ -32,8 +32,8 @@
  const reportLabel=r=>r.station+' '+r.label;
  const legend='<div class="coverage-legend"><span><i class="is-done fin-green"></i>DA completed</span><span><i class="fin-orange"></i>HAS delay</span></div>';
  function detail(r){
-  const link='/has-report?kind=da&month='+encodeURIComponent(data.month)+(r.part?'&part='+encodeURIComponent(r.part):'');
-  return '<section class="has-panel fin-detail'+(r.hasDelays?' is-has-delay':'')+'"><div class="fin-detail-head">'+ring(r.completion,'detail/'+reportId(r),'DA completion')+'<div><h2>'+esc(r.station+' / '+r.label)+' · DA</h2><p>'+(r.completion===null?'No DA rows up to today.':r.completion+'% complete · '+r.complete+' of '+r.rows+' flight rows up to today')+'</p><p>'+(r.hasDelays?'<b class="fin-delay-text">HAS delay: '+r.hasDelays+' flight'+(r.hasDelays===1?'':'s')+'</b>':'No HAS delay')+'</p><p class="fin-note">'+(r.updatedAt?'Last saved '+esc(new Date(r.updatedAt).toLocaleString('en-US')):'Not saved yet')+' · <a href="'+esc(link)+'">Open DA in Report</a> (uses your current account)</p></div></div>'+'<div id="fin-da-table" class="fin-da-wrap"><p class="fin-note">Loading DA…</p></div></section>';
+  const [y,m]=data.month.split('-').map(Number),monthName=new Date(Date.UTC(y,m-1,1)).toLocaleString('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
+  return '<section class="has-panel fin-detail"><h2 class="fin-detail-title">'+esc(r.station+'/'+r.label)+' · '+esc(monthName)+' · Daily Flight Activity</h2><div id="fin-da-table" class="fin-da-wrap"><p class="fin-note">Loading DA…</p></div></section>';
  }
 
  // Read-only copy of the DA sheet: missing required cells are outlined, HAS delay rows are orange.
