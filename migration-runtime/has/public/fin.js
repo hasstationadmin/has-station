@@ -33,7 +33,7 @@
  const legend='<div class="coverage-legend"><span><i class="is-done fin-green"></i>DA completed</span><span><i class="fin-orange"></i>HAS delay</span></div>';
  function detail(r){
   const [y,m]=data.month.split('-').map(Number),monthName=new Date(Date.UTC(y,m-1,1)).toLocaleString('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
-  return '<section class="has-panel fin-detail"><h2 class="fin-detail-title">'+esc(r.station+'/'+r.label)+' · '+esc(monthName)+' · Daily Flight Activity</h2><div id="fin-da-table" class="fin-da-wrap"><p class="fin-note">Loading DA…</p></div></section>';
+  return '<section class="has-panel fin-detail"><div class="fin-detail-bar"><h2 class="fin-detail-title">'+esc(r.station+'/'+r.label)+' · '+esc(monthName)+' · Daily Flight Activity</h2><button type="button" class="primary fin-download" data-fin-download="'+esc(reportId(r))+'">Download Excel</button></div><div id="fin-da-table" class="fin-da-wrap"><p class="fin-note">Loading DA…</p></div></section>';
  }
 
  // Read-only copy of the DA sheet: missing required cells are outlined, HAS delay rows are orange.
@@ -46,6 +46,18 @@
   const run=version,query='?station='+encodeURIComponent(r.station)+'&account='+encodeURIComponent(r.account)+(r.part?'&part='+encodeURIComponent(r.part):'');
   try{const body=await request('/fin-report/'+data.month+query);if(run!==version||report!==reportId(r))return;const target=$('fin-da-table');if(target)target.innerHTML=daTable(body);}
   catch(error){const target=$('fin-da-table');if(target)target.innerHTML='<p class="fin-note">'+esc(error.message)+'</p>';}
+ }
+
+ async function download(r,button){
+  const user=firebase.auth().currentUser;if(!user)return;button.disabled=true;const label=button.textContent;button.textContent='Preparing…';
+  try{
+   const query='?station='+encodeURIComponent(r.station)+'&account='+encodeURIComponent(r.account)+(r.part?'&part='+encodeURIComponent(r.part):'');
+   const response=await fetch(base()+'/has-report-api/fin-export/'+data.month+query,{cache:'no-store',signal:AbortSignal.timeout(120000),headers:{...(window.workspaceHeaders?.()||{}),Authorization:'Bearer '+await user.getIdToken()}});
+   if(!response.ok){const body=await response.json().catch(()=>({}));throw Error(body.error||'Download failed.');}
+   const name=(response.headers.get('content-disposition')||'').match(/filename="?([^";]+)"?/)?.[1]||'DA_'+r.station+'_'+r.account+(r.part?'_'+r.part:'')+'_'+data.month+'.xlsx';
+   const url=URL.createObjectURL(await response.blob()),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+  }catch(error){$('fin-status').textContent=error.message;}
+  finally{button.disabled=false;button.textContent=label;}
  }
  function render(){
   const results=$('fin-results'),crumbs=[];if(!data)return;
@@ -71,6 +83,7 @@
  }
  function step(delta){const [y,m]=$('fin-month').value.split('-').map(Number),d=new Date(Date.UTC(y,m-1+delta,1));$('fin-month').value=d.toISOString().slice(0,7);report='';void load();}
  document.addEventListener('click',event=>{
+  const dl=event.target.closest('[data-fin-download]');if(dl&&data){const r=data.reports.find(x=>reportId(x)===dl.dataset.finDownload);if(r)void download(r,dl);return;}
   const target=event.target.closest('[data-fin-station],[data-fin-account],[data-fin-report],[data-fin-back],[data-open-report],[data-month-step]');if(!target||!data)return;
   if(target.dataset.monthStep){step(Number(target.dataset.monthStep));return;}
   if(target.dataset.finStation){station=target.dataset.finStation;account='';report='';}

@@ -130,7 +130,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,pbbDb=
   }
   model.daRevision=sources.reduce((sum,item)=>sum+(item.saved.revision||0),0);Object.defineProperty(model,'daSources',{value:sources.map(item=>item.source),enumerable:false,configurable:true});return sources[0].source;
  };
- require('./finOverview').register(app,{handler,database,read,template:readTemplate,apply,profiles,pbbDb,prepare:ensureConfigFlights});
+ require('./finOverview').register(app,{handler,database,read,template:readTemplate,apply,profiles,pbbDb,prepare:ensureConfigFlights,exportDa:(...args)=>exportDa(...args)});
  app.get('/has-report-api/dashboard/:year',handler(async(req,res)=>{
   const ctx=context(req.reportUser);if(!canDashboard(ctx.employee))fail('Dashboard access requires Supervisor or above for this account.',403);
   if(!/^\d{4}$/.test(req.params.year)||+req.params.year<2026)fail('Select a year from 2026 onward.');
@@ -211,15 +211,15 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,pbbDb=
   const values={};for(const [address,cell] of Object.entries(model.cells))if(cell.editable&&!cell.webOnly){const source=sheet.getCell(address);let value=source.value;if(source.formula){if(cell.formulaAllowed)value='='+source.formula;else value=source.result??'';}if(value instanceof Date)value=(value.getTime()-Date.UTC(1899,11,30))/86400000;if(value?.richText)value=value.richText.map(t=>t.text).join('');if(value==null)value='';if(['string','number'].includes(typeof value))values[address]=value;}
   res.json(write(ctx,model,req.reportUser,{revision:req.body.revision,layoutRevision:req.body.layoutRevision||0,values},'Imported Excel'));
  }));
- app.get('/has-report-api/:kind/:month/export',handler(async(req,res)=>{
-  const {ctx,model}=await build(req,true),year=model.month.slice(0,4),filename=(require('../public/report-filename')(ctx.scope,model.kind,model.month)||`${model.kind.toUpperCase()}_${ctx.scope.station}_${ctx.scope.account}_${model.month}.xlsx`).replace(/\.xlsx$/,'')+(ctx.scope.part?'_'+ctx.scope.part:'');
-  if(forms.kinds.includes(model.kind)){apply(model,read(ctx.scope,model.kind,model.month).values,true);model.formats=read(ctx.scope,model.kind,model.month).formats||{};const bytes=await forms.exportForm(model),latest=authorize(req);if(key(latest.scope)!==key(ctx.scope))fail('Account access changed.',403);return res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').attachment(model.kind+'_'+ctx.scope.station+'_'+ctx.scope.account+'_'+model.month+'.xlsx').send(bytes);}
+ // Fills the annual DA/WWH workbook of a scope (all monthly tabs) for Excel export.
+ async function fillWorkbook(scope,model){
+  const year=model.month.slice(0,4);
   // The originals are annual workbooks. Populate every monthly tab from this
   // Main Account's shared records, including the selected month's live totals.
   const hoursCache=new Map();
   for(let m=1;m<=12;m++){
-   const month=year+'-'+String(m).padStart(2,'0');if(model.kind==='da')await ensureConfigFlights(ctx.scope,month);const stored=read(ctx.scope,model.kind,month),current=month===model.month?model:await scopedTemplate(model.kind,month,ctx.scope,stored.extraRows,hoursCache);
-   apply(current,stored.values,true);const source=await linkDA(current,ctx.scope),results=calculate(current.cells),sheet=model.workbook.getWorksheet(current.sheetName);if(current!==model){prepareCalendar(sheet,model.kind,+year);if(model.kind==='da')applyExtraRows(sheet,stored.extraRows);}
+   const month=year+'-'+String(m).padStart(2,'0');if(model.kind==='da')await ensureConfigFlights(scope,month);const stored=read(scope,model.kind,month),current=month===model.month?model:await scopedTemplate(model.kind,month,scope,stored.extraRows,hoursCache);
+   apply(current,stored.values,true);const source=await linkDA(current,scope),results=calculate(current.cells),sheet=model.workbook.getWorksheet(current.sheetName);if(current!==model){prepareCalendar(sheet,model.kind,+year);if(model.kind==='da')applyExtraRows(sheet,stored.extraRows);}
    if(model.kind==='wwh')for(const row of [47,50,53])sheet.getCell('A'+row).value=row===47?'ADDITIONAL COMMENTS:':'COMMENTS:';
    const sourceName=month===model.month?'DA Source':'DA Source '+current.sheetName;
    if(source){const data=model.workbook.addWorksheet(sourceName,{state:'hidden'}),computed=calculate(source.cells);for(const [address,cell] of Object.entries(source.cells))if(!cell.webOnly)data.getCell(address).value=cell.formula?{formula:cell.formula,result:typeof computed[address]==='string'?{error:computed[address]}:computed[address]}:cell.value===''?null:cell.value;}
@@ -230,6 +230,17 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,pbbDb=
    require('./hasReportFormatting').apply(sheet,stored.formats);if(model.kind==='da'){const summary=model.workbook.getWorksheet('Summary Page'),value=results['M'+current.rows];summary.getCell(m,2).value={formula:current.sheetName+'!M'+current.rows,result:typeof value==='string'?{error:value}:value};}
   }
   model.workbook.calcProperties.fullCalcOnLoad=true;
+ }
+ // FIN download: the DA Excel of any scope, without switching the workspace account.
+ async function exportDa(scope,month){
+  await ensureConfigFlights(scope,month);const saved=read(scope,'da',month),model=await exportTemplate('da',month,scope,saved.extraRows);await fillWorkbook(scope,model);
+  const filename=((require('../public/report-filename')(scope,'da',month)||`DA_${scope.station}_${scope.account}_${month}.xlsx`).replace(/\.xlsx$/,'')+(scope.part?'_'+scope.part:''))+'.xlsx';
+  return {bytes:await exportWorkbook(model.workbook,model.sheetName),filename};
+ }
+ app.get('/has-report-api/:kind/:month/export',handler(async(req,res)=>{
+  const {ctx,model}=await build(req,true),year=model.month.slice(0,4),filename=(require('../public/report-filename')(ctx.scope,model.kind,model.month)||`${model.kind.toUpperCase()}_${ctx.scope.station}_${ctx.scope.account}_${model.month}.xlsx`).replace(/\.xlsx$/,'')+(ctx.scope.part?'_'+ctx.scope.part:'');
+  if(forms.kinds.includes(model.kind)){apply(model,read(ctx.scope,model.kind,model.month).values,true);model.formats=read(ctx.scope,model.kind,model.month).formats||{};const bytes=await forms.exportForm(model),latest=authorize(req);if(key(latest.scope)!==key(ctx.scope))fail('Account access changed.',403);return res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').attachment(model.kind+'_'+ctx.scope.station+'_'+ctx.scope.account+'_'+model.month+'.xlsx').send(bytes);}
+  await fillWorkbook(ctx.scope,model);
   const bytes=await exportWorkbook(model.workbook,model.sheetName),latest=authorize(req);if(key(latest.scope)!==key(ctx.scope))fail('Account access changed.',403);res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').attachment(filename+'.xlsx').send(bytes);
  }));
  const muEmailImporter=require('./hasMuEmail').createImporter({database,read,key,template:readTemplate,live,schedule:()=>{try{const row=pbbDb.prepare('SELECT data FROM has_pbb_schedule WHERE singleton=1').get();return row?JSON.parse(row.data).pairs||[]:[];}catch{return [];}}});
