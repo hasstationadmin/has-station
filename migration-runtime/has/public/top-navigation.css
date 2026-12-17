@@ -104,3 +104,8 @@ html[data-qa-home-role] :is([data-top-admin],[data-department="hr"],#profile-adm
 
 /* Safety Advocate does not have a Report navigation entry, including role preview. */
 html[data-safety-report-hidden] :is([data-top-report],a[href^="/has-report"],a[href^="/has/has-report"]){display:none!important}
+/* QA menu takes the same width as the other top links, so spacing around it (and FIN) is even. */
+.top-nav .glass-nav-menu>summary{min-width:90px;justify-content:center;box-sizing:border-box}
+@media(max-width:760px){.top-nav .glass-nav-menu>summary{min-width:50px}}
+.top-nav .glass-nav-menu>summary{position:relative}
+.top-nav .glass-nav-menu>summary .glass-down{position:absolute;right:2px;top:50%;margin-top:-7px}

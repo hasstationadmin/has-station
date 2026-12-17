@@ -40,7 +40,7 @@ function parseEmail(subject,text,received){
  if(!Number.isFinite(Number(received)))return [];
  const normalized=clean(text),start=normalized.search(/(?:^|\n)\s*(?:MVT\s*\n|\/*\s*E T A B|MU\d{3,4}\/\d{2}[A-Z]{3})/),body=(start>=0?normalized.slice(start):normalized).split(/REGARDS|\nON .+WROTE:/)[0],title=clean(subject),out=[];
  if(/\bMVT\b/.test(title)&&/^\s*MVT\b/m.test(body)){
-  const h=body.match(/\b(MU\d{3,4})\/(\d{2})\.\s*B[.\-]?(\d{4,5})\.?\s*([A-Z]{3})\b/);if(!h||h[4]!=='LAX')return [];
+  const h=body.match(/\b(MU\d{3,4})\/(\d{2})\.\s*B[.\-]?([0-9][0-9A-Z]{3,4})\.?\s*([A-Z]{3})\b/);if(!h||h[4]!=='LAX')return [];
   const sm=title.match(/\bMU\d{3,4}[\s/]+(\d{2})([A-Z]{3})\b/),date=dateFor(h[2],sm?.[1]===h[2]?sm[2]:null,Number(received));if(!date)return [];
   const actual=body.match(/\b(AA|AD)\s*(\d{4}|\d{6})\s*\/\s*(\d{4}|\d{6})\b/);if(!actual)return [];
   const a=utcTime(actual[2],date),b=utcTime(actual[3],date);if(!a||!b)return [];
@@ -52,7 +52,8 @@ function parseEmail(subject,text,received){
  }
  return out;
 }
-const DONE_GRACE_MS=3600000,SEEN_DAYS=8;
+// Bump when parseEmail reads more formats: emails it could not read before are downloaded again once.
+const DONE_GRACE_MS=3600000,SEEN_DAYS=8,PARSER_VERSION='2026-12-17';
 const blank=value=>value==null||String(value).trim()==='';
 const localDate=at=>new Intl.DateTimeFormat('en-CA',{timeZone:ZONE,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(at));
 // Today's DA is filled when every configured arrival has its actual arrival (F) and every configured
@@ -74,7 +75,7 @@ function createImporter({database,read,key,template,live,schedule=()=>[],getClie
   const month=record.date.slice(0,7),snapshot=read(scope,'da',month),model=await template('da',month,scope,snapshot.extraRows);
   return database().transaction(()=>{
    const latest=read(scope,'da',month);if((latest.layoutRevision||0)!==(snapshot.layoutRevision||0))throw Error('DA layout changed; retry later');
-   const db=database(),event='delay-v2|'+id+'|'+record.flightNo+'|'+record.date;
+   const db=database(),event='delay-v3|'+id+'|'+record.flightNo+'|'+record.date;
    if(db.prepare('SELECT 1 FROM has_mu_email_events WHERE id=?').get(event))return;
    const values={...latest.values},value=a=>values[a]??model.cells[a]?.value,day=model.days.find(d=>d.day===+record.date.slice(8));if(!day)throw Error('DA date unavailable');
    const matches=[];for(let r=day.start;r<=day.end;r++)if(String(value('C'+r)||'').replace(/\s/g,'').toUpperCase()===record.flightNo)matches.push(r);
@@ -109,15 +110,19 @@ function createImporter({database,read,key,template,live,schedule=()=>[],getClie
  async function tick(){if(busy)return;busy=true;try{
   // While resting, re-check the DA (no Gmail) so a cleared actual time resumes the import.
   if(resting()){await checkFilled();if(resting())return;}
-  const db=database();db.exec('CREATE TABLE IF NOT EXISTS has_mu_email_events(id TEXT PRIMARY KEY); CREATE TABLE IF NOT EXISTS has_mu_email_sources(id TEXT PRIMARY KEY,received INTEGER,message TEXT,kind TEXT,value TEXT); CREATE TABLE IF NOT EXISTS has_mu_email_seen(id TEXT PRIMARY KEY,at INTEGER NOT NULL)');
-  db.prepare('DELETE FROM has_mu_email_seen WHERE at<?').run(now()-SEEN_DAYS*86400000);
+  const db=database();db.exec('CREATE TABLE IF NOT EXISTS has_mu_email_events(id TEXT PRIMARY KEY); CREATE TABLE IF NOT EXISTS has_mu_email_sources(id TEXT PRIMARY KEY,received INTEGER,message TEXT,kind TEXT,value TEXT); CREATE TABLE IF NOT EXISTS has_mu_email_seen2(id TEXT PRIMARY KEY,at INTEGER NOT NULL,parser TEXT)');
+  db.prepare('DELETE FROM has_mu_email_seen2 WHERE at<?').run(now()-SEEN_DAYS*86400000);
   const {gmail,userId}=await getClient(),profile=await gmail.users.getProfile({userId},{timeout:15000});if(profile.data.emailAddress?.toLowerCase()!==mailbox.toLowerCase())throw Error('MU email mailbox does not match configured account');
   const messages=[];let pageToken;
   do{const r=await gmail.users.messages.list({userId,q:'in:anywhere -in:spam -in:trash newer_than:7d subject:MVT',maxResults:100,...(pageToken?{pageToken}:{})},{timeout:15000});messages.push(...(r.data.messages||[]));pageToken=r.data.nextPageToken;}while(pageToken);
   // A message whose records were all imported is not downloaded again (email content never changes).
-  const seen=db.prepare('SELECT 1 FROM has_mu_email_seen WHERE id=?'),full=[];for(const m of messages){if(seen.get(m.id))continue;const r=await gmail.users.messages.get({userId,id:m.id,format:'full'},{timeout:15000});full.push(r.data);}
+  const seen=db.prepare('SELECT 1 FROM has_mu_email_seen2 WHERE id=? AND (parser IS NULL OR parser=?)'),full=[];for(const m of messages){if(seen.get(m.id,PARSER_VERSION))continue;const r=await gmail.users.messages.get({userId,id:m.id,format:'full'},{timeout:15000});full.push(r.data);}
   full.sort((a,b)=>Number(a.internalDate)-Number(b.internalDate)||a.id.localeCompare(b.id));
-  for(const m of full){const subject=m.payload?.headers?.find(h=>h.name.toLowerCase()==='subject')?.value||'';let complete=true;for(const record of parseEmail(subject,mailBody(m.payload),m.internalDate)){try{if(await apply(record,m.id,Number(m.internalDate)))live.publish(scope,'da',record.date.slice(0,7));}catch(e){complete=false;console.error('MU email flight import:',record.flightNo,record.date,e.message);}}if(complete)db.prepare('INSERT OR IGNORE INTO has_mu_email_seen VALUES(?,?)').run(m.id,now());}
+  for(const m of full){const subject=m.payload?.headers?.find(h=>h.name.toLowerCase()==='subject')?.value||'';let complete=true;const body=mailBody(m.payload),records=parseEmail(subject,body,m.internalDate);
+   // An MVT email the parser cannot read is retried when PARSER_VERSION changes; its first lines are logged once.
+   if(!records.length)log('MU email import: no LAX MU flight read from "'+subject.slice(0,80)+'" '+m.id+' · '+clean(body).replace(/\s+/g,' ').trim().slice(0,160));
+   for(const record of records){try{if(await apply(record,m.id,Number(m.internalDate)))live.publish(scope,'da',record.date.slice(0,7));}catch(e){complete=false;console.error('MU email flight import:',record.flightNo,record.date,e.message);}}
+   if(complete)db.prepare('INSERT OR REPLACE INTO has_mu_email_seen2 VALUES(?,?,?)').run(m.id,now(),records.length?null:PARSER_VERSION);}
   await checkFilled();
  }catch(e){console.error('MU email import:',e.message);}finally{busy=false;}}
  return {tick,apply,resting,start(){if(timer)return;void tick();timer=setInterval(()=>void tick(),600000);timer.unref?.();},close(){clearInterval(timer);timer=null;}};
