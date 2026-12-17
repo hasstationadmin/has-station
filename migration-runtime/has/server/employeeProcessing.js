@@ -47,7 +47,8 @@ function registerEmployeePending(app,{store,onChange=()=>{},welcome,directory=re
   const reportsTo=Object.hasOwn(body,'reportsTo')?String(body.reportsTo||''):defaultManager({...body,employeeId:employee.id});
   if(reportsTo&&!managerOptions({...body,employeeId:employee.id}).some(row=>row.id===reportsTo))fail('Choose a valid reporting manager for this title and account.');
   const updated={...employee,...scope,name,position:body.position,loginId:email,username:email};if(updated.additionalAccounts?.some(value=>groups.same(value,scope)))updated.additionalAccounts=updated.additionalAccounts.filter(value=>!groups.same(value,scope));
-  const reporting=organizationRows(store).filter(row=>row.id!==employee.id).concat({...updated,reportsTo});
+  // Check the line in this account's view, so people who belong here as an additional account count as team members (as in the reporting choices).
+  const reporting=model.forWorkspace(organizationRows(store).filter(row=>row.id!==employee.id),scope).concat({...updated,reportsTo});
   try{model.validateLine(updated,reportsTo,reporting);for(const child of reporting.filter(row=>model.reportingManagers(row,reporting).some(manager=>manager.id===updated.id)))model.validateLine(child,child.reportsTo,reporting);}catch(error){fail(error.message);}
   return {revision:data.revision,employee:updated,reportsTo,rows:data.employees.some(row=>row.id===employee.id)?data.employees.map(row=>row.id===employee.id?updated:row):[...data.employees,updated]};
  }
