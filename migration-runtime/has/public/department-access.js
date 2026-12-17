@@ -1,3 +1,15 @@
+// Pages built by workspace-shell.js load this file after the page is parsed, sometimes before
+// Firebase is set up; wait for Firebase instead of giving up, or Employee/QA/FIN never appear.
+function whenFirebase(start){
+ const ready=()=>!!(window.firebase?.apps?.length&&typeof window.firebase.auth==='function');
+ let done=false;const run=()=>{if(!done){done=true;start();}};
+ const check=()=>{if(ready())run();};
+ if(document.readyState!=='loading')check();
+ if(done)return;
+ document.addEventListener('DOMContentLoaded',check,{once:true});window.addEventListener('load',check,{once:true});
+ const timer=setInterval(()=>{check();if(done)clearInterval(timer);},100);
+ setTimeout(()=>{clearInterval(timer);run();},20000);
+}
 (() => {
  if(window.departmentAccessStarted)return;window.departmentAccessStarted=true;
  const menus=document.createElement('script');menus.src='/top-navigation.js?v=20261217-even-qa';document.head.append(menus);
@@ -24,7 +36,7 @@
  function start(){setAccess(false,false);if(window.firebase?.apps?.length&&typeof firebase.auth==='function'){auth=firebase.auth();auth.onAuthStateChanged(()=>void refresh(true));}}
  window.addEventListener('focus',()=>{if(auth)refresh();});window.addEventListener('role-permissions-updated',()=>{lastLoaded=0;if(auth)void refresh(true);});
  window.addEventListener('workspace-profile',event=>{const detail=event.detail;if(auth?.currentUser===detail?.user&&(detail.profile?.navigationAdmin===true||detail.profile?.canOpenPersonnel===true&&String(detail.profile?.position||'').trim().toLowerCase()==='safety advocate')&&!sessionStorage.getItem('has-role-preview')&&!sessionStorage.getItem('has-employee-preview')){accessState.hr=true;accessState.employee=true;apply();}if(auth)void refresh(true);});
- if(document.readyState!=='loading')start();else document.addEventListener('DOMContentLoaded',start,{once:true});
+ whenFirebase(start);
  setInterval(()=>{if(auth?.currentUser)void refresh();},30000);
  setAccess(false,false);
 })();
@@ -46,7 +58,7 @@
  new MutationObserver(()=>{if(qaOnly)apply(true);}).observe(document.body,{childList:true,subtree:true});
  window.addEventListener('workspace-profile',event=>{if(event.detail?.user?.uid===firebase.auth().currentUser?.uid)apply(event.detail.profile?.qaOnly===true);});
  async function start(){if(!window.firebase?.apps?.length)return;firebase.auth().onAuthStateChanged(async user=>{uid=user?.uid||'';apply(false);if(!user)return;try{const response=await fetch('/account-mode-api',{headers:{Authorization:'Bearer '+await user.getIdToken()},cache:'no-store'});if(response.ok&&uid===user.uid)apply((await response.json()).qaOnly===true);}catch{}});}
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+ whenFirebase(start);
 })();
 
 // FIN (right of QA) is shown only to the server owner; /has-report-api/fin-access decides.
@@ -67,5 +79,5 @@
   try{const response=await fetch((window.MU_API_BASE||'https://has-station.com').replace(/\/$/,'')+'/has-report-api/fin-access',{cache:'no-store',headers:{...(window.workspaceHeaders?.()||{}),Authorization:'Bearer '+await user.getIdToken()},signal:AbortSignal.timeout(15000)});if(response.ok&&uid===user.uid){allowed=(await response.json()).canAccess===true;place();}}catch{}
  }
  function start(){if(window.firebase?.apps?.length&&typeof firebase.auth==='function')firebase.auth().onAuthStateChanged(user=>void check(user));}
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+ whenFirebase(start);
 })();

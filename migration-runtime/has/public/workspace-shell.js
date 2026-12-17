@@ -15,7 +15,7 @@
   navigation.innerHTML = '<a href="/home">Home</a><a hidden data-department="hr" data-department-href="/admin" aria-disabled="true" tabindex="-1">Admin</a><a hidden data-department="qa" aria-disabled="true" tabindex="-1">QA</a>';
 
   header.querySelector('.topbar-date').before(navigation);
-  if(!document.querySelector('script[src*="department-access.js?v=20261217-even-qa"]')){const access=document.createElement('script');access.src='/department-access.js?v=20261217-even-qa';document.head.append(access);}
+  if(!document.querySelector('script[src*="department-access.js?v=20261217-nav-ready"]')){const access=document.createElement('script');access.src='/department-access.js?v=20261217-nav-ready';document.head.append(access);}
   const admin = sidebar.querySelector('#profile-admin-nav');
   const links = [
     ['/briefing', 'Briefing', 'briefing', 'data-briefing-nav hidden'],
