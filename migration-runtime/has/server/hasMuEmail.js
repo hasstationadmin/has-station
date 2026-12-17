@@ -20,6 +20,10 @@ function utcTime(raw,date){
  return {date:['year','month','day'].map(get).join('-'),time:get('hour')+':'+get('minute')};
 }
 const delayCodes=require('../public/has-delay-codes');
+const daSplit=require('./hasDaSplit');
+// Flight numbers compare without spaces or leading zeros: LH0452 = LH 452 = LH452.
+const flightKey=value=>{const v=String(value??'').replace(/\s/g,'').toUpperCase(),m=v.match(/^([A-Z0-9]{2}?)(\d{1,4})([A-Z]?)$/);return m?m[1]+Number(m[2])+m[3]:v;};
+const FLIGHT=/^[A-Z0-9]{2}\d{1,4}[A-Z]?$/;
 // MVT delay line: DL<code>[/<code>]/<hhmm>[/<hhmm>], also "DL 11/0015", sub-codes (31A), alpha codes (PD) and EDL.
 function delayEntries(body){
  const reasons=new Map(),entries=[];
@@ -38,17 +42,18 @@ function parseDelay(body){
 }
 function parseEmail(subject,text,received){
  if(!Number.isFinite(Number(received)))return [];
- const normalized=clean(text),start=normalized.search(/(?:^|\n)\s*(?:MVT\s*\n|\/*\s*E T A B|MU\d{3,4}\/\d{2}[A-Z]{3})/),body=(start>=0?normalized.slice(start):normalized).split(/REGARDS|\nON .+WROTE:/)[0],title=clean(subject),out=[];
+ const normalized=clean(text),start=normalized.search(/(?:^|\n)\s*(?:MVT\s*\n|\/*\s*E T A B|[A-Z0-9]{2}\d{1,4}\/\d{2}[A-Z]{3})/),body=(start>=0?normalized.slice(start):normalized).split(/REGARDS|\nON .+WROTE:/)[0],title=clean(subject),out=[];
  if(/\bMVT\b/.test(title)&&/^\s*MVT\b/m.test(body)){
-  const h=body.match(/\b(MU\d{3,4})\/(\d{2})\.\s*B[.\-]?([0-9][0-9A-Z]{3,4})\.?\s*([A-Z]{3})\b/);if(!h||h[4]!=='LAX')return [];
-  const sm=title.match(/\bMU\d{3,4}[\s/]+(\d{2})([A-Z]{3})\b/),date=dateFor(h[2],sm?.[1]===h[2]?sm[2]:null,Number(received));if(!date)return [];
+  // Header: FLIGHT/DD.REGISTRATION.STATION (e.g. MU586/14.B2002.LAX, LH452/14.DAIMA.LAX); the station is where the movement happened.
+  const h=body.match(/(?:^|\n)\s*([A-Z0-9]{2}\d{1,4}[A-Z]?)\/(\d{2})\.\s*(B[.\-]?[0-9][0-9A-Z]{3,4}|[A-Z0-9][A-Z0-9\-]{2,7})\.?\s*([A-Z]{3})\b/);if(!h)return [];
+  const sm=title.match(new RegExp('\\b'+h[1]+'[\\s/]+(\\d{2})([A-Z]{3})\\b')),date=dateFor(h[2],sm?.[1]===h[2]?sm[2]:null,Number(received));if(!date)return [];
   const actual=body.match(/\b(AA|AD)\s*(\d{4}|\d{6})\s*\/\s*(\d{4}|\d{6})\b/);if(!actual)return [];
   const a=utcTime(actual[2],date),b=utcTime(actual[3],date);if(!a||!b)return [];
   const arrival=actual[1]==='AA',fields=arrival?{F:b.time}:{H:a.time,I:b.time};
   // Passenger count is only recorded for departures; arrival PAX is not written to the DA.
   const pax=!arrival&&body.match(/\bPX\s*(\d{1,3})\b/);if(pax)fields.K=+pax[1];
   const delay=parseDelay(body);if(delay)fields.J=delay;const hasDelay=delayEntries(body).some(e=>e.has);
-  out.push({flightNo:h[1],date:arrival?b.date:a.date,fields,notes:{registration:'B-'+h[3],...(arrival?{touchdown:a.time}: {})},kind:'MVT',hasDelay});
+  out.push({flightNo:h[1],station:h[4],date:arrival?b.date:a.date,fields,notes:{registration:/^B[.\-]?\d/.test(h[3])?'B-'+h[3].replace(/^B[.\-]?/,''):h[3],...(arrival?{touchdown:a.time}: {})},kind:'MVT',hasDelay});
  }
  return out;
 }
@@ -59,58 +64,71 @@ const localDate=at=>new Intl.DateTimeFormat('en-CA',{timeZone:ZONE,year:'numeric
 // Today's DA is filled when every configured arrival has its actual arrival (F) and every configured
 // departure, and any other row with an STD, has its actual departure (H). With no configured flight
 // that day, or a flight that never departs, the day stays open and email keeps being imported.
-async function dayFilled({read,template,schedule,scope,date}){
+async function dayFilled({read,template,schedule,scope,date,empty=false}){
  const weekday=new Date(date+'T12:00:00Z').getUTCDay()||7,normalize=value=>String(value??'').replace(/\s/g,'').toUpperCase();
- const legs=(schedule()||[]).filter(p=>p.station===scope.station&&p.account===scope.account).flatMap(p=>[['F',p.inbound],['H',p.outbound]]).filter(([,leg])=>leg?.flightNo&&leg.days?.includes(weekday));
- if(!legs.length)return false;
+ const legs=(schedule()||[]).filter(p=>p.station===scope.station&&p.account===scope.account).flatMap(p=>[['F',p.inbound],['H',p.outbound]]).filter(([,leg])=>leg?.flightNo&&leg.days?.includes(weekday)&&daSplit.belongs(scope,leg.flightNo));
+ if(!legs.length)return empty;
  const month=date.slice(0,7),saved=read(scope,'da',month),model=await template('da',month,scope,saved.extraRows),day=model.days.find(d=>d.day===+date.slice(8));if(!day)return false;
  const value=address=>saved.values?.[address]??model.cells[address]?.value,rows=[];for(let r=day.start;r<=day.end;r++)rows.push(r);
- for(const [column,leg] of legs){const matches=rows.filter(r=>normalize(value('C'+r))===normalize(leg.flightNo));if(matches.length!==1||blank(value(column+matches[0])))return false;}
- return rows.every(r=>!/^MU\d{3,4}$/.test(normalize(value('C'+r)))||blank(value('G'+r))||!blank(value('H'+r)));
+ for(const [column,leg] of legs){const matches=rows.filter(r=>flightKey(value('C'+r))===flightKey(leg.flightNo));if(matches.length!==1||blank(value(column+matches[0])))return false;}
+ return rows.every(r=>!FLIGHT.test(normalize(value('C'+r)))||blank(value('G'+r))||!blank(value('H'+r)));
 }
 function createImporter({database,read,key,template,live,schedule=()=>[],getClient=()=>require('./hasPbbGmail').getClient(),now=Date.now,mailbox=process.env.HAS_MU_EMAIL_MAILBOX||require('./hasPbbGmail').sender,log=console.log}){
  let timer,busy=false,filled=null;
- const scope={station:'LAX',account:'MU'};
+ const MU={station:'LAX',account:'MU'};
+ // The DA account comes from Flight Config: the pair at the MVT's station whose inbound or outbound flight matches.
+ function scopeOf(record){
+  const flight=flightKey(record.flightNo),station=record.station||'LAX',pair=(schedule()||[]).find(p=>p.station===station&&[p.inbound,p.outbound].some(leg=>leg?.flightNo&&flightKey(leg.flightNo)===flight));
+  if(pair)return daSplit.scopeForFlight({station:pair.station,account:pair.account},record.flightNo);
+  return station==='LAX'&&/^MU\d/.test(flight)?MU:null;
+ }
  async function apply(record,id,received){
+  database().exec('CREATE TABLE IF NOT EXISTS has_mu_email_scopes(scope TEXT PRIMARY KEY,at INTEGER NOT NULL)');
+  const scope=scopeOf(record);if(!scope)throw Object.assign(Error('No Flight Config account for '+record.flightNo+' at '+(record.station||'LAX')),{unmatched:true});
   const month=record.date.slice(0,7),snapshot=read(scope,'da',month),model=await template('da',month,scope,snapshot.extraRows);
   return database().transaction(()=>{
    const latest=read(scope,'da',month);if((latest.layoutRevision||0)!==(snapshot.layoutRevision||0))throw Error('DA layout changed; retry later');
    const db=database(),event='delay-v3|'+id+'|'+record.flightNo+'|'+record.date;
    if(db.prepare('SELECT 1 FROM has_mu_email_events WHERE id=?').get(event))return;
    const values={...latest.values},value=a=>values[a]??model.cells[a]?.value,day=model.days.find(d=>d.day===+record.date.slice(8));if(!day)throw Error('DA date unavailable');
-   const matches=[];for(let r=day.start;r<=day.end;r++)if(String(value('C'+r)||'').replace(/\s/g,'').toUpperCase()===record.flightNo)matches.push(r);
+   const matches=[];for(let r=day.start;r<=day.end;r++)if(flightKey(value('C'+r))===flightKey(record.flightNo))matches.push(r);
    if(matches.length>1)throw Error('Ambiguous DA flight rows');
    let row=matches[0];if(row===undefined)for(let r=day.start;r<=day.end;r++)if('CDEFGHIJKOP'.split('').every(c=>value(c+r)==null||value(c+r)==='')){row=r;break;}
    if(row===undefined)throw Error('No empty DA row');
-   const changed=[],put=(a,v)=>{if(value(a)!==v){values[a]=v;changed.push(a);}};put('C'+row,record.flightNo);
+   const changed=[],put=(a,v)=>{if(value(a)!==v){values[a]=v;changed.push(a);}};if(matches[0]===undefined)put('C'+row,record.flightNo);
    for(const [column,v] of Object.entries(record.fields)){
-    const sourceKey=record.date+'|'+record.flightNo+'|'+column,old=db.prepare('SELECT * FROM has_mu_email_sources WHERE id=?').get(sourceKey),current=value(column+row);
+    const sourceKey=(scope===MU?'':scope.station+'|')+record.date+'|'+flightKey(record.flightNo)+'|'+column,old=db.prepare('SELECT * FROM has_mu_email_sources WHERE id=?').get(sourceKey),current=value(column+row);
     if(old&&(old.received>received||old.received===received&&old.message>=id))continue;
     // Preserve edits made by staff or signed checklists after an email import.
     if(current!=null&&current!==''&&(!old||String(current)!==old.value))continue;
     put(column+row,v);db.prepare('INSERT OR REPLACE INTO has_mu_email_sources VALUES(?,?,?,?,?)').run(sourceKey,received,id,record.kind,String(v));
    }
-   let departures=0;for(let r=day.start;r<=day.end;r++)if(/^MU\d{3,4}$/.test(String(value('C'+r)||''))&&['G','H'].some(c=>value(c+r)!=null&&value(c+r)!==''))departures++;
+   let departures=0;for(let r=day.start;r<=day.end;r++)if(FLIGHT.test(String(value('C'+r)||'').replace(/\s/g,'').toUpperCase())&&['G','H'].some(c=>value(c+r)!=null&&value(c+r)!==''))departures++;
    if(departures)put('L'+day.start,departures);
    // HAS Delay (M): one per flight in the day whose delay code is a HAS code (11–19, 31). Never lowered here, so a manual count stays.
    let hasDelays=0;for(let r=day.start;r<=day.end;r++)if(delayCodes.hasDelayIn(value('J'+r)))hasDelays++;
    const currentHas=Number(value('M'+day.start));if(hasDelays&&!(Number.isFinite(currentHas)&&currentHas>=hasDelays&&String(value('M'+day.start)).trim()!==''))put('M'+day.start,hasDelays);
-   if(changed.length){const at=new Date(now()).toISOString(),data={...latest,values,revision:latest.revision+1,updatedAt:at,updatedBy:'MU Email',history:[...(latest.history||[]),{at,name:'MU Email',action:record.kind+' '+record.flightNo+' '+record.date,cells:changed}].slice(-30)};db.prepare('INSERT OR REPLACE INTO has_reports VALUES(?,?,?,?)').run(key(scope),'da',month,JSON.stringify(data));}
-   db.prepare('INSERT INTO has_mu_email_events VALUES(?)').run(event);return changed.length;
+   if(changed.length){const at=new Date(now()).toISOString(),data={...latest,values,revision:latest.revision+1,updatedAt:at,updatedBy:'MVT Email',history:[...(latest.history||[]),{at,name:'MVT Email',action:record.kind+' '+record.flightNo+' '+record.date,cells:changed}].slice(-30)};db.prepare('INSERT OR REPLACE INTO has_reports VALUES(?,?,?,?)').run(key(scope),'da',month,JSON.stringify(data));}
+   db.prepare('INSERT INTO has_mu_email_events VALUES(?)').run(event);db.prepare('INSERT OR REPLACE INTO has_mu_email_scopes VALUES(?,?)').run(JSON.stringify(scope),now());return changed.length?scope:0;
   })();
  }
  // Gmail is not searched again for the rest of the day once today's DA has been filled for an hour.
  function resting(){const today=localDate(now());return filled?.date===today&&now()-filled.since>=DONE_GRACE_MS;}
  async function checkFilled(){
   const today=localDate(now());
-  let done=false;try{done=await dayFilled({read,template,schedule,scope,date:today});}catch(e){console.error('MU email day check:',e.message);}
+  // Every account that received an MVT import in the last 3 days (and LAX/MU) must have today's DA filled.
+  let done=false;try{
+   let scopes=[MU];try{database().exec('CREATE TABLE IF NOT EXISTS has_mu_email_scopes(scope TEXT PRIMARY KEY,at INTEGER NOT NULL)');scopes=[MU,...database().prepare('SELECT scope FROM has_mu_email_scopes WHERE at>=?').all(now()-3*86400000).map(r=>JSON.parse(r.scope)).filter(s=>daSplit.storageKey(s)!==daSplit.storageKey(MU))];}catch{}
+   const results=[];for(const scope of scopes)results.push(await dayFilled({read,template,schedule,scope,date:today,empty:null}));
+   done=results.some(r=>r===true)&&results.every(r=>r!==false);
+  }catch(e){console.error('MU email day check:',e.message);}
   if(!done){filled=null;return;}
   if(filled?.date!==today){filled={date:today,since:now()};log('MU email import: '+today+' DA is filled; Gmail search stops after one more hour.');}
  }
  async function tick(){if(busy)return;busy=true;try{
   // While resting, re-check the DA (no Gmail) so a cleared actual time resumes the import.
   if(resting()){await checkFilled();if(resting())return;}
-  const db=database();db.exec('CREATE TABLE IF NOT EXISTS has_mu_email_events(id TEXT PRIMARY KEY); CREATE TABLE IF NOT EXISTS has_mu_email_sources(id TEXT PRIMARY KEY,received INTEGER,message TEXT,kind TEXT,value TEXT); CREATE TABLE IF NOT EXISTS has_mu_email_seen2(id TEXT PRIMARY KEY,at INTEGER NOT NULL,parser TEXT)');
+  const db=database();db.exec('CREATE TABLE IF NOT EXISTS has_mu_email_events(id TEXT PRIMARY KEY); CREATE TABLE IF NOT EXISTS has_mu_email_sources(id TEXT PRIMARY KEY,received INTEGER,message TEXT,kind TEXT,value TEXT); CREATE TABLE IF NOT EXISTS has_mu_email_seen2(id TEXT PRIMARY KEY,at INTEGER NOT NULL,parser TEXT); CREATE TABLE IF NOT EXISTS has_mu_email_scopes(scope TEXT PRIMARY KEY,at INTEGER NOT NULL)');
   db.prepare('DELETE FROM has_mu_email_seen2 WHERE at<?').run(now()-SEEN_DAYS*86400000);
   const {gmail,userId}=await getClient(),profile=await gmail.users.getProfile({userId},{timeout:15000});if(profile.data.emailAddress?.toLowerCase()!==mailbox.toLowerCase())throw Error('MU email mailbox does not match configured account');
   const messages=[];let pageToken;
@@ -120,8 +138,8 @@ function createImporter({database,read,key,template,live,schedule=()=>[],getClie
   full.sort((a,b)=>Number(a.internalDate)-Number(b.internalDate)||a.id.localeCompare(b.id));
   for(const m of full){const subject=m.payload?.headers?.find(h=>h.name.toLowerCase()==='subject')?.value||'';let complete=true;const body=mailBody(m.payload),records=parseEmail(subject,body,m.internalDate);
    // An MVT email the parser cannot read is retried when PARSER_VERSION changes; its first lines are logged once.
-   if(!records.length)log('MU email import: no LAX MU flight read from "'+subject.slice(0,80)+'" '+m.id+' · '+clean(body).replace(/\s+/g,' ').trim().slice(0,160));
-   for(const record of records){try{if(await apply(record,m.id,Number(m.internalDate)))live.publish(scope,'da',record.date.slice(0,7));}catch(e){complete=false;console.error('MU email flight import:',record.flightNo,record.date,e.message);}}
+   if(!records.length)log('MU email import: no flight read from "'+subject.slice(0,80)+'" '+m.id+' · '+clean(body).replace(/\s+/g,' ').trim().slice(0,160));
+   for(const record of records){try{const changed=await apply(record,m.id,Number(m.internalDate));if(changed)live.publish(changed,'da',record.date.slice(0,7));}catch(e){if(e.unmatched){log('MVT import: '+e.message);continue;}complete=false;console.error('MU email flight import:',record.flightNo,record.date,e.message);}}
    if(complete)db.prepare('INSERT OR REPLACE INTO has_mu_email_seen2 VALUES(?,?,?)').run(m.id,now(),records.length?null:PARSER_VERSION);}
   await checkFilled();
  }catch(e){console.error('MU email import:',e.message);}finally{busy=false;}}

@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261217T221036617414Z",
+  "capturedAtUTC": "20261217T222423078929Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -648,7 +648,7 @@
     "migration-runtime/has/server/hasChecklists.js": "64a0e032117450a8d67df246923d5e39dcef2d2ad9ac1f034ba4fdd87023f5a8",
     "migration-runtime/has/server/hasDaSplit.js": "b60561061e2c7fe5f1fca3fdbeba0d5f22fbe06c1a7d1131cded269eba606fa1",
     "migration-runtime/has/server/hasEmergencyChecklist.js": "a68fc2292353eb9768a2b51f54cae03a62295a73641bc2db9f609b15dd21a52a",
-    "migration-runtime/has/server/hasMuEmail.js": "ea2851561edb77d14a1d27cca73ffaca2b7dac0fd4ec8fcf34116615d1fa6aed",
+    "migration-runtime/has/server/hasMuEmail.js": "d5c6314bffa494ecf372c75963fe2756b40c8e0ebc044879eb5d8aa68226713f",
     "migration-runtime/has/server/hasMuWheelchair.js": "e129928236e5d19767939ce3fb9292e9665e60428ed158d19628e55bd35eda7d",
     "migration-runtime/has/server/hasPbb.js": "b6558252f4f6f6f0cef82d7c796698abc749e44db218281192ea799caf897bf2",
     "migration-runtime/has/server/hasPbbExpiryMail.js": "0b1dd12f7ce6e89c1f4b01d472368d3dc204de9679e643485997bafcf6b241fd",
