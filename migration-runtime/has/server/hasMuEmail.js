@@ -39,21 +39,10 @@ function parseEmail(subject,text,received){
   const actual=body.match(/\b(AA|AD)\s*(\d{4}|\d{6})\s*\/\s*(\d{4}|\d{6})\b/);if(!actual)return [];
   const a=utcTime(actual[2],date),b=utcTime(actual[3],date);if(!a||!b)return [];
   const arrival=actual[1]==='AA',fields=arrival?{F:b.time}:{H:a.time,I:b.time};
-  const pax=body.match(/\bPX\s*(\d{1,3})\b/);if(pax)fields.K=+pax[1];
+  // Passenger count is only recorded for departures; arrival PAX is not written to the DA.
+  const pax=!arrival&&body.match(/\bPX\s*(\d{1,3})\b/);if(pax)fields.K=+pax[1];
   const delay=parseDelay(body);if(delay)fields.J=delay;
   out.push({flightNo:h[1],date:arrival?b.date:a.date,fields,notes:{registration:'B-'+h[3],...(arrival?{touchdown:a.time}: {})},kind:'MVT'});
- }else if(/\bETAB\b/.test(title)){
-  const segments=[...body.matchAll(/\b(MU\d{3,4})\/(\d{2})([A-Z]{3})\b/g)];
-  for(let i=0;i<segments.length;i++){
-   const h=segments[i],date=dateFor(h[2],h[3],Number(received));if(!date)continue;
-   const part=body.slice(h.index,segments[i+1]?.index||body.length),fields={},notes={};
-   const std=part.match(/\bSTD\s+(\d{2})(\d{2})L\b/),eta=part.match(/\bETA\s+(\d{2})(\d{2})L\b/);
-   for(const [m,target] of [[std,fields],[eta,notes]])if(m&&+m[1]<24&&+m[2]<60)target[m===std?'G':'eta']=m[1]+':'+m[2];
-   const reg=part.match(/\bB[.\-]?(\d{4,5})\b/),gate=part.match(/\bGATE\s+(\d{1,3}[A-Z]?)\b/),pax=part.match(/\bPAX\s+(\d{1,3})\s*\//);
-   
-   if(reg)notes.registration='B-'+reg[1];if(gate)notes.gate=gate[1];if(pax)fields.K=+pax[1];
-   if(Object.keys(fields).length||Object.keys(notes).length)out.push({flightNo:h[1],date,fields,notes,kind:'ETAB'});
-  }
  }
  return out;
 }
@@ -89,7 +78,7 @@ function createImporter({database,read,key,template,live,schedule=()=>[],getClie
    const changed=[],put=(a,v)=>{if(value(a)!==v){values[a]=v;changed.push(a);}};put('C'+row,record.flightNo);
    for(const [column,v] of Object.entries(record.fields)){
     const sourceKey=record.date+'|'+record.flightNo+'|'+column,old=db.prepare('SELECT * FROM has_mu_email_sources WHERE id=?').get(sourceKey),current=value(column+row);
-    if(old&&(old.received>received||old.received===received&&old.message>=id||old.kind==='MVT'&&record.kind==='ETAB'))continue;
+    if(old&&(old.received>received||old.received===received&&old.message>=id))continue;
     // Preserve edits made by staff or signed checklists after an email import.
     if(current!=null&&current!==''&&(!old||String(current)!==old.value))continue;
     put(column+row,v);db.prepare('INSERT OR REPLACE INTO has_mu_email_sources VALUES(?,?,?,?,?)').run(sourceKey,received,id,record.kind,String(v));
@@ -115,7 +104,7 @@ function createImporter({database,read,key,template,live,schedule=()=>[],getClie
   db.prepare('DELETE FROM has_mu_email_seen WHERE at<?').run(now()-SEEN_DAYS*86400000);
   const {gmail,userId}=await getClient(),profile=await gmail.users.getProfile({userId},{timeout:15000});if(profile.data.emailAddress?.toLowerCase()!==mailbox.toLowerCase())throw Error('MU email mailbox does not match configured account');
   const messages=[];let pageToken;
-  do{const r=await gmail.users.messages.list({userId,q:'in:anywhere -in:spam -in:trash newer_than:7d {subject:MVT subject:ETAB}',maxResults:100,...(pageToken?{pageToken}:{})},{timeout:15000});messages.push(...(r.data.messages||[]));pageToken=r.data.nextPageToken;}while(pageToken);
+  do{const r=await gmail.users.messages.list({userId,q:'in:anywhere -in:spam -in:trash newer_than:7d subject:MVT',maxResults:100,...(pageToken?{pageToken}:{})},{timeout:15000});messages.push(...(r.data.messages||[]));pageToken=r.data.nextPageToken;}while(pageToken);
   // A message whose records were all imported is not downloaded again (email content never changes).
   const seen=db.prepare('SELECT 1 FROM has_mu_email_seen WHERE id=?'),full=[];for(const m of messages){if(seen.get(m.id))continue;const r=await gmail.users.messages.get({userId,id:m.id,format:'full'},{timeout:15000});full.push(r.data);}
   full.sort((a,b)=>Number(a.internalDate)-Number(b.internalDate)||a.id.localeCompare(b.id));
