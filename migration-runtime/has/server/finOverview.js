@@ -1,6 +1,6 @@
 // FIN workspace: DA completion and HAS delays by Station → Account → Report. Visible to the server owner only.
 const {assess}=require('../public/has-da-guide');
-const {calculate}=require('../public/has-report-math');
+const {calculate,format}=require('../public/has-report-math');
 const delayCodes=require('../public/has-delay-codes');
 const daSplit=require('./hasDaSplit');
 const ZONE='America/Los_Angeles';
@@ -12,10 +12,12 @@ function allowed(user,profiles){
  try{const employee=profiles?.linked?.(user);return Boolean(employee&&(employee.isServerOwner||owners.isOwner(employee.loginId)||owners.isOwner(employee.email)));}catch{return false;}
 }
 // One DA report: completion of rows up to today, and the days with HAS delays.
+// A DA row counts when it holds flight data (C–K); the per-day # flights / HAS Delay cells alone do not make it a flight.
+const flightRow=(value,row)=>[...'CDEFGHIJK'].some(c=>present(value(c+row)));
 function summarize(model,month,date=today()){
  const calculated=calculate(model.cells),value=address=>model.cells[address]?.formula?calculated[address]:model.cells[address]?.value;
  const lastDay=month<date.slice(0,7)?31:month>date.slice(0,7)?0:+date.slice(8);
- const result=assess(model,calculated),rows=result.rows.filter(row=>row.day<=lastDay);
+ const result=assess(model,calculated),rows=result.rows.filter(row=>row.day<=lastDay&&flightRow(value,row.row));
  const days=[];
  for(const day of model.days){
   if(day.day>lastDay)continue;
@@ -27,10 +29,29 @@ function summarize(model,month,date=today()){
  const complete=rows.filter(row=>row.complete).length;
  return {rows:rows.length,complete,completion:rows.length?Math.round(complete/rows.length*100):null,hasDelays:days.reduce((sum,day)=>sum+day.hasDelays,0),days};
 }
+// The DA itself, read-only: every day of the month with its flight rows, missing cells and HAS delay rows.
+function table(model){
+ const calculated=calculate(model.cells),raw=address=>model.cells[address]?.formula?calculated[address]:model.cells[address]?.value;
+ const shown=address=>{const value=raw(address);if(value==null||value==='')return '';try{return String(format(value,model.cells[address]||{}));}catch{return String(value);}};
+ const missing=new Set();const result=assess(model,calculated);for(const row of result.rows)if(flightRow(raw,row.row))for(const item of row.missing)missing.add(item.address);for(const item of result.sharedMissing||[])missing.add(item.address);
+ return model.days.map(day=>{
+  const rows=[];for(let r=day.start;r<=day.end;r++){const cells={};for(const c of 'CDEFGHIJK')cells[c]=shown(c+r);rows.push({row:r,cells,missing:[...'CDEFGHIJK'].filter(c=>missing.has(c+r)),hasDelay:delayCodes.hasDelayIn(raw('J'+r))});}
+  // Empty rows are left out; a day without flights still shows one blank row.
+  const used=rows.filter(row=>flightRow(raw,row.row));
+  return {day:day.day,weekday:shown('B'+day.start),flights:shown('L'+day.start),hasDelays:shown('M'+day.start),rows:used.length?used:rows.slice(0,1)};
+ });
+}
 function register(app,{handler,database,read,template,apply,profiles,pbbDb,prepare=async()=>{}}){
  const fail=(message,status)=>{throw Object.assign(Error(message),{status});};
  const guard=req=>{if(!allowed(req.reportUser,profiles))fail('FIN access denied.',403);};
  app.get('/has-report-api/fin-access',handler(async(req,res)=>{res.json({canAccess:allowed(req.reportUser,profiles)});}));
+ app.get('/has-report-api/fin-report/:month',handler(async(req,res)=>{
+  guard(req);const month=req.params.month;if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))fail('Choose a month.',400);
+  const station=String(req.query.station||'').toUpperCase(),account=String(req.query.account||'').toUpperCase();if(!station||!account)fail('Choose a report.',400);
+  const scope=daSplit.parts({station,account})?daSplit.scopeFor({station,account},req.query.part):{station,account};
+  const saved=read(scope,'da',month),model=await template('da',month,scope,saved.extraRows);apply(model,saved.values,true);
+  res.json({month,station,account,part:scope.part||null,label:daSplit.label(scope),updatedAt:saved.updatedAt||null,updatedBy:saved.updatedBy||'',days:table(model)});
+ }));
  app.get('/has-report-api/fin-overview/:month',handler(async(req,res)=>{
   guard(req);const month=req.params.month;if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))fail('Choose a month.',400);
   // Split accounts (LHG) move combined rows into LH / LX before reading.
@@ -49,4 +70,4 @@ function register(app,{handler,database,read,template,apply,profiles,pbbDb,prepa
   res.json({month,today:today(),reports,hasDelayCodes:[...delayCodes.HAS]});
  }));
 }
-module.exports={register,summarize,allowed};
+module.exports={register,summarize,table,allowed};

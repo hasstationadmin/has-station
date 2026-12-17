@@ -20,3 +20,15 @@
 .fin-detail-head .has-progress-ring{width:120px;height:auto;flex:none}
 .fin-delay-text{color:#c4501a}
 .fin-detail tr.is-has-delay td{background:#fff4ec}
+.fin-da-wrap{margin-top:8px}
+table.fin-da{border-collapse:collapse;width:100%;font-size:13px}
+table.fin-da th,table.fin-da td{border:1px solid #d5e2f1;padding:6px 8px;vertical-align:middle}
+table.fin-da th{background:#eef4fc;white-space:nowrap}
+table.fin-da tr.is-band td{background:#f4f8fe}
+table.fin-da tr.is-has-delay td{background:#fff4ec}
+table.fin-da td.is-missing{box-shadow:inset 0 0 0 2px #e5484d;background:#fff5f5}
+table.fin-da td.fin-da-delay{min-width:220px;white-space:pre-wrap}
+table.fin-da td.fin-delay-cell{color:#c4501a;font-weight:700}
+.fin-key{display:inline-block;width:12px;height:12px;vertical-align:-2px;margin-right:4px;border-radius:2px}
+.fin-key.is-missing{box-shadow:inset 0 0 0 2px #e5484d;background:#fff5f5}
+.fin-key.is-has{background:#fff4ec;border:1px solid #f6a979;margin-left:10px}

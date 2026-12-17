@@ -32,9 +32,20 @@
  const reportLabel=r=>r.station+' '+r.label;
  const legend='<div class="coverage-legend"><span><i class="is-done fin-green"></i>DA completed</span><span><i class="fin-orange"></i>HAS delay</span></div>';
  function detail(r){
-  const days=r.days.map(d=>'<tr'+(d.hasDelays?' class="is-has-delay"':'')+'><td>'+esc(d.date)+'</td><td class="fin-num">'+d.rows+'</td><td class="fin-num">'+d.complete+'</td><td>'+(d.missing.length?d.missing.map(m=>'<span class="fin-missing"><b>'+esc(m.flight)+'</b> '+esc(m.fields.join(', '))+'</span>').join(''):d.rows?'<span class="fin-ok">Complete</span>':'—')+'</td><td class="fin-num">'+(d.hasDelays||'')+'</td><td>'+d.hasDelayFlights.map(f=>'<span class="fin-flight">'+esc(f.flight||'—')+' <small>'+esc(f.delay)+'</small></span>').join('')+'</td></tr>').join('');
   const link='/has-report?kind=da&month='+encodeURIComponent(data.month)+(r.part?'&part='+encodeURIComponent(r.part):'');
-  return '<section class="has-panel fin-detail'+(r.hasDelays?' is-has-delay':'')+'"><div class="fin-detail-head">'+ring(r.completion,'detail/'+reportId(r),'DA completion')+'<div><h2>'+esc(r.station+' / '+r.label)+' · DA</h2><p>'+(r.completion===null?'No DA rows up to today.':r.completion+'% complete · '+r.complete+' of '+r.rows+' flight rows up to today')+'</p><p>'+(r.hasDelays?'<b class="fin-delay-text">HAS delay: '+r.hasDelays+' flight'+(r.hasDelays===1?'':'s')+'</b>':'No HAS delay')+'</p><p class="fin-note">'+(r.updatedAt?'Last saved '+esc(new Date(r.updatedAt).toLocaleString('en-US')):'Not saved yet')+' · <a href="'+esc(link)+'">Open DA in Report</a> (uses your current account)</p></div></div>'+(days?'<div class="has-table-wrap"><table><thead><tr><th>Date</th><th>Flight rows</th><th>Complete</th><th>Missing</th><th>HAS delay</th><th>Delay code / reason</th></tr></thead><tbody>'+days+'</tbody></table></div>':'<p class="has-empty-checklists">No days to show yet.</p>')+'</section>';
+  return '<section class="has-panel fin-detail'+(r.hasDelays?' is-has-delay':'')+'"><div class="fin-detail-head">'+ring(r.completion,'detail/'+reportId(r),'DA completion')+'<div><h2>'+esc(r.station+' / '+r.label)+' · DA</h2><p>'+(r.completion===null?'No DA rows up to today.':r.completion+'% complete · '+r.complete+' of '+r.rows+' flight rows up to today')+'</p><p>'+(r.hasDelays?'<b class="fin-delay-text">HAS delay: '+r.hasDelays+' flight'+(r.hasDelays===1?'':'s')+'</b>':'No HAS delay')+'</p><p class="fin-note">'+(r.updatedAt?'Last saved '+esc(new Date(r.updatedAt).toLocaleString('en-US')):'Not saved yet')+' · <a href="'+esc(link)+'">Open DA in Report</a> (uses your current account)</p></div></div>'+'<div id="fin-da-table" class="fin-da-wrap"><p class="fin-note">Loading DA…</p></div></section>';
+ }
+
+ // Read-only copy of the DA sheet: missing required cells are outlined, HAS delay rows are orange.
+ const DA_HEAD=['DATE','DAY','FLT#','A/C TYPE','STA','ATA','STD','ATD','Airborne','Delay Time / Code / Reason','PAX CNT','# flights','HAS Delay'];
+ function daTable(body){
+  const html=body.days.map((day,i)=>day.rows.map((row,j)=>'<tr class="'+(i%2?'is-band':'')+(row.hasDelay?' is-has-delay':'')+'">'+(j?'':'<td rowspan="'+day.rows.length+'" class="fin-num"><b>'+day.day+'</b></td><td rowspan="'+day.rows.length+'" class="fin-num"><b>'+esc(day.weekday)+'</b></td>')+[...'CDEFGHIJK'].map(c=>'<td class="'+(c==='J'?'fin-da-delay':'fin-num')+(row.missing.includes(c)?' is-missing':'')+'">'+esc(row.cells[c])+'</td>').join('')+(j?'':'<td rowspan="'+day.rows.length+'" class="fin-num">'+esc(day.flights)+'</td><td rowspan="'+day.rows.length+'" class="fin-num'+(Number(day.hasDelays)>0?' fin-delay-cell':'')+'">'+esc(day.hasDelays)+'</td>')+'</tr>').join('')).join('');
+  return '<div class="has-table-wrap"><table class="fin-da"><thead><tr>'+DA_HEAD.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+html+'</tbody></table></div><p class="fin-note"><span class="fin-key is-missing"></span> required but empty · <span class="fin-key is-has"></span> HAS delay</p>';
+ }
+ async function loadTable(r){
+  const run=version,query='?station='+encodeURIComponent(r.station)+'&account='+encodeURIComponent(r.account)+(r.part?'&part='+encodeURIComponent(r.part):'');
+  try{const body=await request('/fin-report/'+data.month+query);if(run!==version||report!==reportId(r))return;const target=$('fin-da-table');if(target)target.innerHTML=daTable(body);}
+  catch(error){const target=$('fin-da-table');if(target)target.innerHTML='<p class="fin-note">'+esc(error.message)+'</p>';}
  }
  function render(){
   const results=$('fin-results'),crumbs=[];if(!data)return;
@@ -47,11 +58,11 @@
   if(report&&group(data.reports.filter(r=>r.station===station&&r.account===account),r=>reportId(r)).size>1)crumbs.push(back(account+' reports','account'));
   $('fin-breadcrumb').innerHTML=crumbs.join('');
   let html='';
-  if(report){const r=reports.find(x=>reportId(x)===report);html=r?detail(r):'<p>Report not found.</p>';reports=r?[r]:[];}
+  let open=null;if(report){const r=reports.find(x=>reportId(x)===report);html=r?detail(r):'<p>Report not found.</p>';reports=r?[r]:[];open=r;}
   else if(account){html='<section class="has-panel has-qa-overview"><h2>'+esc(station+' / '+account)+' · reports</h2>'+legend+'<div class="has-chart-grid has-qa-grid">'+reports.map(r=>card(r.part?r.label:r.account+' DA',r,'data-fin-report="'+esc(reportId(r))+'"','report/'+reportId(r))).join('')+'</div></section>';}
   else if(station){const accounts=group(reports,r=>r.account);html='<section class="has-panel has-qa-overview"><h2>'+esc(station)+' · accounts</h2>'+legend+'<div class="has-chart-grid has-qa-grid">'+[...accounts].map(([name,list])=>card(name,total(list),'data-fin-account="'+esc(name)+'"','account/'+station+'/'+name)).join('')+'</div></section>';}
   else{const stations=group(reports,r=>r.station);html='<section class="has-panel has-qa-overview"><h2>Stations</h2>'+legend+'<div class="has-chart-grid has-qa-grid">'+([...stations].map(([name,list])=>card(name,total(list),'data-fin-station="'+esc(name)+'"','station/'+name)).join('')||'<p>No DA reports this month.</p>')+'</div></section>';}
-  results.innerHTML=html+delayList(reports);window.chargeDashboard?.(results);
+  results.innerHTML=html+delayList(reports);window.chargeDashboard?.(results);if(open)void loadTable(open);
  }
  async function load(){
   const run=++version,month=$('fin-month').value;$('fin-status').textContent='Loading DA for '+month+'…';
