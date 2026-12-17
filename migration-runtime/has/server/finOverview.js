@@ -46,6 +46,10 @@ function table(model){
 }
 function register(app,{handler,database,read,template,apply,profiles,pbbDb,prepare=async()=>{},exportDa}){
  const fail=(message,status)=>{throw Object.assign(Error(message),{status});};
+ // DA summaries and tables are cached per report and revision (summaries also per day, since they count up to today).
+ const summaries=new Map(),tables=new Map(),preparedAt=new Map(),templates=new Map();
+ // The DA layout depends only on month, added rows and the LAX/MU web-only columns, so one copy serves every account.
+ const daTemplate=async(month,scope,extraRows={})=>{const id=month+'|'+JSON.stringify(extraRows||{})+'|'+(scope.station==='LAX'&&scope.account==='MU');let base=templates.get(id);if(!base){base=await template('da',month,scope,extraRows);templates.set(id,base);if(templates.size>40)templates.delete(templates.keys().next().value);}return structuredClone(base);};
  const guard=req=>{if(!allowed(req.reportUser,profiles))fail('FIN access denied.',403);};
  app.get('/has-report-api/fin-access',handler(async(req,res)=>{res.json({canAccess:allowed(req.reportUser,profiles)});}));
  app.get('/has-report-api/fin-export/:month',handler(async(req,res)=>{
@@ -59,13 +63,15 @@ function register(app,{handler,database,read,template,apply,profiles,pbbDb,prepa
   guard(req);const month=req.params.month;if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))fail('Choose a month.',400);
   const station=String(req.query.station||'').toUpperCase(),account=String(req.query.account||'').toUpperCase();if(!station||!account)fail('Choose a report.',400);
   const scope=daSplit.parts({station,account})?daSplit.scopeFor({station,account},req.query.part):{station,account};
-  const saved=read(scope,'da',month),model=await template('da',month,scope,saved.extraRows);apply(model,saved.values,true);
-  res.json({month,station,account,part:scope.part||null,label:daSplit.label(scope),updatedAt:saved.updatedAt||null,updatedBy:saved.updatedBy||'',days:table(model)});
+  const saved=read(scope,'da',month),id=daSplit.storageKey(scope)+'|'+month,hit=tables.get(id);
+  if(hit&&hit.revision===saved.revision)return res.json({month,station,account,part:scope.part||null,label:daSplit.label(scope),updatedAt:saved.updatedAt||null,updatedBy:saved.updatedBy||'',days:hit.days});
+  const model=await daTemplate(month,scope,saved.extraRows);apply(model,saved.values,true);
+  res.json({month,station,account,part:scope.part||null,label:daSplit.label(scope),updatedAt:saved.updatedAt||null,updatedBy:saved.updatedBy||'',days:(()=>{const days=table(model);tables.set(id,{revision:saved.revision,days});if(tables.size>100)tables.delete(tables.keys().next().value);return days;})()});
  }));
  app.get('/has-report-api/fin-overview/:month',handler(async(req,res)=>{
   guard(req);const month=req.params.month;if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))fail('Choose a month.',400);
   // Split accounts (LHG) move combined rows into LH / LX before reading.
-  const prepared=new Set();for(const row of database().prepare("SELECT scope FROM has_reports WHERE kind='da' AND month=?").all(month)){try{const [station,account]=JSON.parse(row.scope),id=station+'|'+account;if(daSplit.parts({station,account})&&!prepared.has(id)){prepared.add(id);await prepare({station,account},month);}}catch(error){console.error('FIN DA split:',error.message);}}
+  const prepared=new Set(),now=Date.now();if(now-(preparedAt.get(month)||0)<600000)prepared.add('*');else preparedAt.set(month,now);for(const row of database().prepare("SELECT scope FROM has_reports WHERE kind='da' AND month=?").all(month)){try{const [station,account]=JSON.parse(row.scope),id=station+'|'+account;if(daSplit.parts({station,account})&&!prepared.has('*')&&!prepared.has(id)){prepared.add(id);await prepare({station,account},month);}}catch(error){console.error('FIN DA split:',error.message);}}
   const scopes=new Map(),addScope=scope=>{for(const part of daSplit.allScopes(scope)){const id=JSON.stringify([part.station,part.account,part.part||'']);if(!scopes.has(id))scopes.set(id,part);}};
   for(const row of database().prepare("SELECT scope FROM has_reports WHERE kind='da' AND month=?").all(month)){try{const [station,account,part]=JSON.parse(row.scope);if(part)scopes.set(JSON.stringify([station,account,part]),{station,account,part});else addScope({station,account});}catch{}}
   try{const row=pbbDb?.prepare('SELECT data FROM has_pbb_schedule WHERE singleton=1').get();for(const pair of row?JSON.parse(row.data).pairs||[]:[])if(pair.station&&pair.account)addScope({station:pair.station,account:pair.account});}catch{}
@@ -73,7 +79,7 @@ function register(app,{handler,database,read,template,apply,profiles,pbbDb,prepa
   for(const scope of scopes.values()){
    const saved=read(scope,'da',month);
    let summary={rows:0,complete:0,completion:null,hasDelays:0,days:[]};
-   if(saved.revision){const model=await template('da',month,scope,saved.extraRows);apply(model,saved.values,true);summary=summarize(model,month);}
+   if(saved.revision){const id=daSplit.storageKey(scope)+'|'+month,hit=summaries.get(id),day=today();if(hit&&hit.revision===saved.revision&&hit.day===day)summary=hit.summary;else{const model=await daTemplate(month,scope,saved.extraRows);apply(model,saved.values,true);summary=summarize(model,month);summaries.set(id,{revision:saved.revision,day,summary});if(summaries.size>500)summaries.delete(summaries.keys().next().value);}}
    reports.push({station:scope.station,account:scope.account,part:scope.part||null,label:daSplit.label(scope),updatedAt:saved.updatedAt||null,...summary});
   }
   reports.sort((a,b)=>Number(b.station==='LAX')-Number(a.station==='LAX')||a.station.localeCompare(b.station)||a.account.localeCompare(b.account)||String(a.part).localeCompare(String(b.part)));
