@@ -23,11 +23,11 @@ function summarize(model,month,date=today()){
   if(day.day>lastDay)continue;
   const dayRows=rows.filter(row=>row.day===day.day),flights=[];
   for(let r=day.start;r<=day.end;r++){const text=value('J'+r);if(present(text)&&delayCodes.hasDelayIn(text))flights.push({flight:String(value('C'+r)||''),codes:delayCodes.codesInText(text).filter(delayCodes.isHas),delay:String(text)});}
-  // Aircraft types that actually operated (ATA or ATD written) and flights with any delay text / code.
-  const types=new Set(),delayFlights=[];for(let r=day.start;r<=day.end;r++){const type=String(value('D'+r)??'').trim();if(type&&(present(value('F'+r))||present(value('H'+r))))types.add(type);const text=value('J'+r);if(present(text)&&(delayCodes.codesInText(text).length||/\bDELAY\b/i.test(String(text))))delayFlights.push({flight:String(value('C'+r)||''),delay:String(text)});}
+  // Flights per aircraft type (departure rows with ATD written) and flights with any delay text / code.
+  const types={},delayFlights=[];for(let r=day.start;r<=day.end;r++){const type=String(value('D'+r)??'').trim();if(type&&present(value('H'+r)))types[type]=(types[type]||0)+1;const text=value('J'+r);if(present(text)&&(delayCodes.codesInText(text).length||/\bDELAY\b/i.test(String(text))))delayFlights.push({flight:String(value('C'+r)||''),delay:String(text)});}
   const dayFlights=Number(value('L'+day.start));
   const marked=Number(value('M'+day.start)),hasDelays=Math.max(flights.length,Number.isFinite(marked)&&marked>0?marked:0);
-  days.push({day:day.day,date:month+'-'+String(day.day).padStart(2,'0'),rows:dayRows.length,complete:dayRows.filter(row=>row.complete).length,missing:dayRows.filter(row=>!row.complete).map(row=>({flight:row.flight,fields:row.missing.map(item=>item.label)})),hasDelays,hasDelayFlights:flights,types:[...types],flights:Number.isFinite(dayFlights)?dayFlights:0,delayFlights});
+  days.push({day:day.day,date:month+'-'+String(day.day).padStart(2,'0'),rows:dayRows.length,complete:dayRows.filter(row=>row.complete).length,missing:dayRows.filter(row=>!row.complete).map(row=>({flight:row.flight,fields:row.missing.map(item=>item.label)})),hasDelays,hasDelayFlights:flights,types,flights:Number.isFinite(dayFlights)?dayFlights:0,delayFlights});
  }
  const complete=rows.filter(row=>row.complete).length;
  return {rows:rows.length,complete,completion:rows.length?Math.round(complete/rows.length*100):null,hasDelays:days.reduce((sum,day)=>sum+day.hasDelays,0),flights:days.reduce((sum,day)=>sum+day.flights,0),days};

@@ -47,17 +47,42 @@
  let tableBody=null,tableFilter='';
  const hasCode=day=>day.rows.some(row=>(window.hasDelayCodes?.codesInText(row.cells.J)||[]).length>0||/\bDELAY\b/i.test(row.cells.J||''));
  const hasCount=day=>Math.max(Number(day.hasDelays)||0,day.rows.filter(row=>row.hasDelay).length);
+
+ // Summary cards (style of the PBB overall statistics): ring + big number + metric line. Cards with a filter key are buttons.
+ function miniRing(rate,color,key){
+  const value=rate===null?'':Math.max(0,Math.min(100,rate));
+  return '<svg class="fin-ring" data-charge-percent="'+value+'" data-charge-key="'+esc(key)+'" viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="58" fill="none" stroke="#dbe8f5" stroke-width="14"/>'+(value?'<circle cx="80" cy="80" r="58" fill="none" stroke="'+color+'" stroke-width="14" stroke-linecap="round" pathLength="100" stroke-dasharray="'+value+' 100" transform="rotate(-90 80 80)"/>':'')+'<text x="80" y="91" text-anchor="middle" font-size="32" font-weight="700" fill="#205f9e">'+(rate===null?'—':Math.round(value)+'%')+'</text></svg>';
+ }
+ function statCards(s,attr,active,key){
+  const pct=(n,d)=>d?Math.round(n/d*100):null,plural=(n,w)=>n+' '+w+(n===1?'':'s');
+  const card=(filter,ring,number,label,metricLabel,metric,note,extra='')=>(filter!==null?'<button type="button" '+attr+'="'+esc(filter)+'"':'<div')+' class="fin-card-stat'+extra+(filter&&active===filter?' is-active':'')+'">'+ring+'<div class="fin-card-body"><strong>'+number+'</strong><span class="fin-card-label">'+label+'</span><span class="fin-card-metric">'+metricLabel+' <b>'+metric+'</b></span><small>'+note+'</small></div>'+(filter!==null?'</button>':'</div>');
+  const maxType=Math.max(1,...s.types.map(([,n])=>n));
+  const types='<div class="fin-card-stat fin-card-types"><div class="fin-card-body"><span class="fin-card-label">Aircraft type</span>'+(s.types.map(([type,n])=>'<button type="button" class="fin-type'+(active==='type:'+type?' is-active':'')+'" '+attr+'="'+esc('type:'+type)+'"><b>'+esc(type)+'</b><i><em style="width:'+Math.round(n/maxType*100)+'%"></em></i><span>'+n+' flt</span></button>').join('')||'<small>No flights yet</small>')+'</div></div>';
+  return '<div class="fin-card-grid">'
+   +card(null,miniRing(s.completion,'#2fb344',key+'/done'),s.flights,'Flights','DA rows complete',s.complete+' / '+s.rows,'Ring: DA completion')
+   +card('delay',miniRing(pct(s.codeDays,s.dayCount),'#258be8',key+'/code'),s.codeDays,'Delay code '+s.dayWord,'Flights',s.codeFlights,'Click to filter')
+   +card('has',miniRing(pct(s.hasTotal,s.flights),'#f47230',key+'/has'),s.hasTotal,'HAS delay flights',s.dayWord==='days'?'Days':'Account-days',s.hasDays,'Codes 11–19, 31 · click to filter',s.hasTotal?' is-has':'')
+   +types+'</div>';
+ }
  function summaryBoxes(body){
-  const types=new Map();for(const day of body.days){const seen=new Set(day.rows.filter(row=>row.cells.F||row.cells.H).map(row=>String(row.cells.D||'').trim()).filter(Boolean));for(const type of seen)types.set(type,(types.get(type)||0)+1);}
-  const flights=body.days.reduce((sum,day)=>sum+(Number(day.flights)||0),0),codeDays=body.days.filter(hasCode).length,hasTotal=body.days.reduce((sum,day)=>sum+hasCount(day),0),hasDays=body.days.filter(day=>hasCount(day)>0).length;
-  const box=(filter,title,value,sub,extra='')=>'<button type="button" class="fin-stat'+extra+(filter&&tableFilter===filter?' is-active':'')+'" data-fin-filter="'+esc(filter)+'"><span>'+title+'</span><strong>'+value+'</strong><small>'+sub+'</small></button>';
-  const typeRows=[...types].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([type,days])=>'<button type="button" class="fin-type'+(tableFilter==='type:'+type?' is-active':'')+'" data-fin-filter="'+esc('type:'+type)+'"><b>'+esc(type)+'</b><span>'+days+' day'+(days===1?'':'s')+'</span></button>').join('')||'<small>No aircraft type yet</small>';
-  return '<div class="fin-stats"><div class="fin-stat fin-types"><span>Aircraft type</span>'+typeRows+'</div>'+box('','Flights',flights,'# flights this month')+box('delay','Delay code',codeDays,'day'+(codeDays===1?'':'s')+' · click to show')+box('has','HAS delay',hasTotal,hasDays+' day'+(hasDays===1?'':'s')+' · click to show',hasTotal?' is-has':'')+'</div>'+(tableFilter?'<p class="fin-note fin-filter-note">Showing '+esc(tableFilter==='delay'?'days with a delay code':tableFilter==='has'?'days with HAS delay':'days with '+tableFilter.slice(5))+' · <button type="button" class="fin-link" data-fin-filter="">Show all days</button></p>':'');
+  const r=data.reports.find(x=>reportId(x)===report)||{complete:0,rows:0,completion:null},types=new Map();
+  for(const day of body.days)for(const row of day.rows){const type=String(row.cells.D||'').trim();if(type&&row.cells.H)types.set(type,(types.get(type)||0)+1);}
+  const s={types:[...types].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])),flights:body.days.reduce((sum,day)=>sum+(Number(day.flights)||0),0),completion:r.completion,complete:r.complete,rows:r.rows,
+   codeDays:body.days.filter(hasCode).length,codeFlights:body.days.reduce((sum,day)=>sum+day.rows.filter(row=>(window.hasDelayCodes?.codesInText(row.cells.J)||[]).length||/\bDELAY\b/i.test(row.cells.J||'')).length,0),
+   dayCount:body.days.filter(day=>day.rows.some(row=>row.cells.F||row.cells.H)).length,hasTotal:body.days.reduce((sum,day)=>sum+hasCount(day),0),hasDays:body.days.filter(day=>hasCount(day)>0).length,dayWord:'days'};
+  return statCards(s,'data-fin-filter',tableFilter,'report/'+report)+(tableFilter?'<p class="fin-note fin-filter-note">Showing '+esc(tableFilter==='delay'?'days with a delay code':tableFilter==='has'?'days with HAS delay':'days with '+tableFilter.slice(5))+' · <button type="button" class="fin-link" data-fin-filter="">Show all days</button></p>':'');
+ }
+ function stationBoxes(list){
+  const types=new Map();for(const r of list)for(const d of r.days)for(const [type,n] of Object.entries(d.types||{}))types.set(type,(types.get(type)||0)+n);
+  const t=total(list),s={types:[...types].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])),flights:list.reduce((sum,r)=>sum+(r.flights||0),0),completion:t.completion,complete:t.complete,rows:t.rows,
+   codeDays:list.reduce((sum,r)=>sum+r.days.filter(d=>d.delayFlights?.length).length,0),codeFlights:list.reduce((sum,r)=>sum+r.days.reduce((n,d)=>n+(d.delayFlights?.length||0),0),0),
+   dayCount:list.reduce((sum,r)=>sum+r.days.filter(d=>d.rows).length,0),hasTotal:t.hasDelays,hasDays:list.reduce((sum,r)=>sum+r.days.filter(d=>d.hasDelays).length,0),dayWord:'account-days'};
+  return statCards(s,'data-fin-station-filter',stationFilter,'station/'+station)+(stationFilter?'<p class="fin-note fin-filter-note">Showing accounts with '+esc(stationFilter==='delay'?'a delay code':stationFilter==='has'?'HAS delay':stationFilter.slice(5))+' · <button type="button" class="fin-link" data-fin-station-filter="">Show all accounts</button></p>':'');
  }
  function paintTable(){
   const target=$('fin-da-table');if(!target||!tableBody)return;
-  const days=tableBody.days.filter(day=>!tableFilter||(tableFilter==='delay'?hasCode(day):tableFilter==='has'?hasCount(day)>0:day.rows.some(row=>(row.cells.F||row.cells.H)&&String(row.cells.D||'').trim()===tableFilter.slice(5))));
-  target.innerHTML=summaryBoxes(tableBody)+(days.length?daTable(tableBody,days):'<p class="has-empty-checklists">No days match.</p>');
+  const days=tableBody.days.filter(day=>!tableFilter||(tableFilter==='delay'?hasCode(day):tableFilter==='has'?hasCount(day)>0:day.rows.some(row=>row.cells.H&&String(row.cells.D||'').trim()===tableFilter.slice(5))));
+  target.innerHTML=summaryBoxes(tableBody)+(days.length?daTable(tableBody,days):'<p class="has-empty-checklists">No days match.</p>');window.chargeDashboard?.(target);
  }
  async function loadTable(r){
   const run=version,query='?station='+encodeURIComponent(r.station)+'&account='+encodeURIComponent(r.account)+(r.part?'&part='+encodeURIComponent(r.part):'');
@@ -79,14 +104,7 @@
 
  // Station level: the same boxes over all accounts (days up to today); they filter the account cards.
  let stationFilter='';
- const reportMatches=(r,filter)=>!filter||(filter==='delay'?r.days.some(d=>d.delayFlights?.length):filter==='has'?r.hasDelays>0:r.days.some(d=>(d.types||[]).includes(filter.slice(5))));
- function stationBoxes(list){
-  const types=new Map();for(const r of list)for(const d of r.days)for(const type of d.types||[])types.set(type,(types.get(type)||0)+1);
-  const flights=list.reduce((sum,r)=>sum+(r.flights||0),0),codeDays=list.reduce((sum,r)=>sum+r.days.filter(d=>d.delayFlights?.length).length,0),hasTotal=list.reduce((sum,r)=>sum+r.hasDelays,0),hasDays=list.reduce((sum,r)=>sum+r.days.filter(d=>d.hasDelays).length,0);
-  const box=(filter,title,value,sub,extra='')=>'<button type="button" class="fin-stat'+extra+(filter&&stationFilter===filter?' is-active':'')+'" data-fin-station-filter="'+esc(filter)+'"><span>'+title+'</span><strong>'+value+'</strong><small>'+sub+'</small></button>';
-  const typeRows=[...types].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([type,days])=>'<button type="button" class="fin-type'+(stationFilter==='type:'+type?' is-active':'')+'" data-fin-station-filter="'+esc('type:'+type)+'"><b>'+esc(type)+'</b><span>'+days+' day'+(days===1?'':'s')+'</span></button>').join('')||'<small>No aircraft type yet</small>';
-  return '<div class="fin-stats"><div class="fin-stat fin-types"><span>Aircraft type</span>'+typeRows+'</div>'+box('','Flights',flights,'# flights up to today')+box('delay','Delay code',codeDays,'account-day'+(codeDays===1?'':'s')+' · click to show')+box('has','HAS delay',hasTotal,hasDays+' account-day'+(hasDays===1?'':'s')+' · click to show',hasTotal?' is-has':'')+'</div>'+(stationFilter?'<p class="fin-note fin-filter-note">Showing accounts with '+esc(stationFilter==='delay'?'a delay code':stationFilter==='has'?'HAS delay':stationFilter.slice(5))+' · <button type="button" class="fin-link" data-fin-station-filter="">Show all accounts</button></p>':'');
- }
+ const reportMatches=(r,filter)=>!filter||(filter==='delay'?r.days.some(d=>d.delayFlights?.length):filter==='has'?r.hasDelays>0:r.days.some(d=>(d.types||{})[filter.slice(5)]>0));
  function delayCodeList(list){
   const items=list.flatMap(r=>r.days.filter(d=>d.delayFlights?.length).map(d=>({r,d}))).sort((a,b)=>a.d.date.localeCompare(b.d.date)||a.r.label.localeCompare(b.r.label));
   const rows=items.map(({r,d})=>'<tr><td><button type="button" class="fin-link" data-open-report="'+esc(reportId(r))+'" data-open-station="'+esc(r.station)+'">'+esc(r.label)+'</button></td><td>'+esc(d.date)+'</td><td>'+d.delayFlights.map(f=>'<span class="fin-flight">'+esc(f.flight||'—')+' <small>'+esc(f.delay)+'</small></span>').join('')+'</td></tr>').join('');
