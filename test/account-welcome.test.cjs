@@ -1,9 +1,9 @@
 const test=require('node:test'),assert=require('node:assert/strict'),crypto=require('node:crypto'),path=require('node:path');
 const {createRequire}=require('node:module');const root=process.env.WELCOME_TEST_ROOT||path.resolve(__dirname,'..'),load=createRequire(root+'/package.json'),base=root+'/migration-runtime/has/server';
 const Database=load('better-sqlite3'),express=load('express');
-async function fixture(t){
+async function fixture(t,extra=[]){
  const db=new Database(':memory:');t.after(()=>db.close());let clock=Date.parse('2026-11-23T22:00:00Z');
- const people=[['owner','Lake','lake@mu.com'],['requester','Requester','requester@example.test'],['viewer','Other reviewer','other@example.test']].map(([id,name,loginId])=>({id,name,loginId,position:'Business Manager',station:'LAX',account:'OPS',attach:false,detach:false,spotter:false}));
+ const people=[['owner','Lake','lake@mu.com'],['requester','Requester','requester@example.test'],['viewer','Other reviewer','other@example.test']].map(([id,name,loginId])=>({id,name,loginId,position:'Business Manager',station:'LAX',account:'OPS',attach:false,detach:false,spotter:false})).concat(extra);
  const store=require(base+'/employees').createEmployeeStore(db,{seed:people,importCatalog:false}),users=new Map(),sent=[],hooks={};
  const directory={list:async()=>[...users.values()],get:async uid=>users.get(uid)||null,getByEmail:async email=>[...users.values()].find(u=>u.email===email)||null,create:async u=>{if(hooks.create)hooks.create();const result={...u,providers:['password']};users.set(u.uid,result);return result;},setDisabled:async(uid,disabled)=>{if(hooks.activate)throw Error('Unavailable');users.get(uid).disabled=disabled;},remove:async uid=>{if(hooks.remove)throw Error('Removal unavailable');users.delete(uid);},passwordResetLink:async()=> 'https://example.test/set-password',verificationLink:async(email,settings)=>{hooks.verificationContinue=settings.url;return 'https://has-station.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=test&email='+encodeURIComponent(email);}};
  const welcome=require(base+'/accountWelcome').createAccountWelcome({db,directory,key:Buffer.alloc(32,7),failureGetClient:()=>({gmail:{users:{messages:{list:async()=>({data:{}}),get:async()=>({data:{payload:{headers:[{name:'Message-ID',value:'<test@mail.gmail.com>'}]}}}),send:async()=>({data:{id:'bm-notice'}})}}},userId:'me'}),intervalMs:0,now:()=>clock,send:async message=>{assert.equal(users.get(message.operationId)?.disabled??[...users.values()].find(u=>u.email===message.to)?.disabled,true);if(hooks.send)throw Error('Unavailable');sent.push(message);return 'gmail-'+sent.length;}});t.after(()=>welcome.close());
@@ -71,4 +71,8 @@ test('Firebase removal failure keeps cleanup pending, disables login and finishe
  f.db.prepare('INSERT INTO account_welcome_failure VALUES(?,?,?)').run(f.body.operationId,'failed','5.1.1');
  await f.welcome.flush();assert.equal(f.users.size,1);assert([...f.users.values()][0].disabled);assert.equal(f.db.prepare('SELECT status FROM account_welcome_rollback').get().status,'pending');
  f.hooks.remove=false;await f.welcome.flush();assert.equal(f.users.size,0);assert.equal(f.db.prepare('SELECT status FROM account_welcome_rollback').get().status,'removed');
+});
+test('a team whose member belongs to the account as an additional account can be chosen in Processing',async t=>{
+ const f=await fixture(t,[{id:'sup',name:'Shared Supervisor',loginId:'sup@example.test',position:'Supervisor',station:'LAX',account:'MU',additionalAccounts:[{station:'LAX',account:'OPS'}],attach:false,detach:false,spotter:false}]);
+ const res=await f.create({revision:f.store.get().revision,reportsTo:'team:LAX:OPS:Supervisor'});assert.equal(res.status,200,await res.text());
 });
