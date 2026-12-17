@@ -252,7 +252,7 @@
   },true);
   chartPanel.addEventListener('dragstart',event=>{if(chartViewport(event.target))event.preventDefault()});
   const chartResize=new ResizeObserver(()=>requestAnimationFrame(drawConnections));chartResize.observe($('#org-tree'));chartResize.observe($('#org-canvas'));chartResize.observe($('#org-unassigned'));
-  window.hrCanManageAccounts=()=>canManageAccounts();
+  window.hrCanManageAccounts=()=>canManageAccounts();window.hrAccountCatalog=()=>canManageAccounts()?data?.accounts||[]:[];
   window.hrAdminRequest=async(path,body)=>{const currentUser=user||window.firebase?.auth?.().currentUser;if(!currentUser)throw Error('Sign in required.');const response=await fetch((window.MU_API_BASE||'https://has-station.com').replace(/\/$/,'')+'/employee-admin-api'+path,{method:body?'POST':'GET',cache:'no-store',headers:{Authorization:'Bearer '+await currentUser.getIdToken(),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const result=await response.json();if(!response.ok)throw Error(result.error||'Account request failed.');return result;};
   let deletingAccount=null;
   $('#add-hr-account').onclick=()=>{if(!canManageAccounts())return;$('#hr-account-form').reset();$('#hr-account-form-status').textContent='';$('#hr-account-dialog').showModal();};
