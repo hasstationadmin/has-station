@@ -97,7 +97,9 @@
     if(managerId===row.id||isBelow(managerId))throw Error('A person cannot report to themselves or someone below them.');
     const manager=rows.find(r=>r.id===managerId);if(!manager||manager.accountDisabled)throw Error('Choose an existing manager.');
     const allowed=managerTitles(row,rows);
-    if(allowed&&(!sameScope(row,manager)||!allowed.includes(normalize(manager.position))))throw Error('Choose the reporting manager required by this account’s reporting order.');
+    // An account head with no higher account title in the account (e.g. a Senior Supervisor running it) may report to station management.
+    const stationHead=allowed&&rank(manager.position)>=0&&rank(manager.position)<rank('Business Manager')&&[row.station,'HQ','HEADQUARTER','HEADQUARTERS'].includes(String(manager.station||'').toUpperCase())&&!rows.some(other=>other.id!==row.id&&!other.accountDisabled&&sameScope(other,row)&&allowed.includes(normalize(other.position)));
+    if(allowed&&!stationHead&&(!sameScope(row,manager)||!allowed.includes(normalize(manager.position))))throw Error('Choose the reporting manager required by this account’s reporting order.');
     if(rank(manager.position)>=0&&rank(row.position)>=0&&rank(manager.position)>=rank(row.position))throw Error('The reporting manager must hold a higher title.');
     return managerId;
   }

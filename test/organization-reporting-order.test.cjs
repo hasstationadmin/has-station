@@ -10,3 +10,4 @@ test('Secondary memberships use the destination account reporting order',()=>{co
 test('Cycle prevention remains active for team edges',()=>{const agent=row('agent','Agent'),sup=row('sup','Supervisor',{reportsTo:'agent'});assert.throws(()=>m.validateLine(agent,m.supervisorGroup(agent),[agent,sup]));});
 
 
+test('Account head without a higher account title may report to the station General Manager',()=>{const gm=row('gm','General Manager',{account:''}),ss=row('ss','Senior Supervisor',{account:'3U'}),sup=row('sup','Supervisor',{account:'3U'});assert.equal(m.validateLine(ss,'gm',[gm,ss,sup]),'gm');const bm=row('bm','Business Manager',{account:'3U'});assert.throws(()=>m.validateLine(ss,'gm',[gm,bm,ss,sup]));assert.throws(()=>m.validateLine(ss,'gm',[{...gm,station:'SFO'},ss,sup]));});

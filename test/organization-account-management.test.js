@@ -25,3 +25,17 @@ test('Organization grants only owners account management and preserves account m
  assert.equal((await request('owner','/employee-admin-api/accounts/delete',{station:'SFO',account:'ZZ',revision:view.data.revision})).status,200);
  view=await request('owner','/organization-api');assert(!view.data.accounts.some(row=>row.station==='SFO'&&row.account==='ZZ'));
 });
+test('Deleting an account removes it from 2nd/3rd account slots but keeps Main account members safe',t=>{
+ const db=new Database(':memory:');t.after(()=>db.close());
+ const store=createEmployeeStore(db,{importCatalog:false,seed:[
+ {id:'head',name:'Head',position:'Senior Supervisor',station:'LAX',account:'3U',additionalAccounts:[{station:'LAX',account:'OZ'},{station:'LAX',account:'KE'}],membershipReporting:[{station:'LAX',account:'OZ',reportsTo:''}]},
+ {id:'oz',name:'Oz Main',position:'Agent',station:'LAX',account:'OZ'}
+ ].map(row=>({attach:false,detach:false,spotter:false,...row}))});
+ const user={email:'owner@example.test'};
+ assert.throws(()=>store.changeAccount({station:'LAX',account:'OZ',revision:store.get().revision},user,true),/Oz Main/);
+ const all=store.getAll();all.employees=all.employees.filter(row=>row.id!=='oz');store.save({...all},user);
+ store.changeAccount({station:'LAX',account:'OZ',revision:store.get().revision},user,true);
+ const head=store.get().employees.find(row=>row.id==='head');
+ assert.deepEqual(head.additionalAccounts.map(a=>a.account),['KE']);assert.deepEqual(head.membershipReporting||[],[]);
+ assert(!store.get().accounts.some(a=>a.account==='OZ'));
+});

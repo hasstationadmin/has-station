@@ -102,7 +102,10 @@ function createEmployeeStore(db,{seed,importCatalog=seed===undefined}={}){
   const existing=db.prepare('SELECT station FROM employee_account_groups WHERE station=? AND account=?').get(station,account);
   if(remove){
    if(!existing)throw Object.assign(Error('Account not found.'),{status:404});
-   if(current.employees.some(row=>employeeAccounts.belongs(row,{station,account})))throw Object.assign(Error('Remove all employees from this account and save before deleting it.'),{status:409});
+   // Main-account employees must be moved first. 2nd/3rd account memberships are removed with the account.
+   const target={station,account},mains=current.employees.filter(row=>!row.stationOnly&&!employeeAccounts.isHeadquarter(row)&&employeeAccounts.same(employeeAccounts.scope(row),target));
+   if(mains.length)throw Object.assign(Error('Move these Main account employees to another account before deleting it: '+mains.map(row=>(row.name||'Vacant '+(row.position||'position'))+(row.mergedInto?' (merged record)':'')).join(', ')+'.'),{status:409});
+   current.employees=current.employees.map(row=>{const additional=(row.additionalAccounts||[]).filter(scope=>!employeeAccounts.same(employeeAccounts.scope(scope),target));if(additional.length===(row.additionalAccounts||[]).length)return row;return {...row,additionalAccounts:additional,membershipReporting:(row.membershipReporting||[]).filter(scope=>!employeeAccounts.same(employeeAccounts.scope(scope),target))};});
    db.prepare('DELETE FROM employee_account_groups WHERE station=? AND account=?').run(station,account);
   }else{if(existing)throw Object.assign(Error('This station/account already exists.'),{status:409});db.prepare('INSERT INTO employee_account_groups VALUES(?,?)').run(station,account);}
   const {accounts:ignored,...data}=current;data.revision++;data.updatedAt=new Date().toISOString();data.updatedBy=user.email;db.prepare('UPDATE pbb_employees SET data=? WHERE singleton=1').run(JSON.stringify(data));return get();
