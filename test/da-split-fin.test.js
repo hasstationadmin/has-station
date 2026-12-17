@@ -108,3 +108,21 @@ test('FIN download returns the DA Excel of the chosen report, owner only',async 
  assert.equal(book.getWorksheet((await template('da','2026-12',scope)).sheetName).getCell('C6').value,'LX40');
  email='someone@example.com';assert.equal((await fetch(url)).status,403);
 });
+
+test('MVT for any airline goes to the Flight Config account of its flight (LH → LHG · LH, LX → LHG · LX)',async()=>{
+ const {createImporter}=require('../migration-runtime/has/server/hasMuEmail');
+ const f=fixture(),pairs=JSON.parse(f.db.prepare('SELECT data FROM has_pbb_schedule').get().data).pairs;
+ f.db.exec('CREATE TABLE has_mu_email_events(id TEXT PRIMARY KEY);CREATE TABLE has_mu_email_sources(id TEXT PRIMARY KEY,received INTEGER,message TEXT,kind TEXT,value TEXT)');
+ const importer=createImporter({database:()=>f.db,read:f.read,key:f.key,template,live:{publish(){}},schedule:()=>pairs,getClient:()=>{throw Error('no gmail');}});
+ const received=Date.parse('2026-12-10T23:00:00Z');
+ const [lh]=parseEmail('MVT LH453/10DEC','MVT\nLH0453/10.DAIMA.LAX\nAD2205/2220 EA0900 FRA\nDL12/0010\nPX402',received);
+ assert.equal(lh.station,'LAX');assert.equal(lh.notes.registration,'DAIMA');
+ const scope=await importer.apply(lh,'x1',received);assert.deepEqual(scope,{station:'LAX',account:'LHG',part:'LH'});
+ const [lx]=parseEmail('MVT LX41/10DEC','MVT\nLX41/10.HBJHA.LAX\nAD2205/2215\nPX250',received);
+ assert.equal((await importer.apply(lx,'x2',received)).part,'LX');
+ const model=await template('da','2026-12',scope),day=model.days.find(d=>d.day===10),lhSaved=f.read(scope,'da','2026-12');
+ const row=[...Array(day.end-day.start+1)].map((_,i)=>day.start+i).find(r=>lhSaved.values['C'+r]==='LH0453');
+ assert.ok(row);assert.equal(lhSaved.values['K'+row],402);assert.equal(lhSaved.values['M'+day.start],1);
+ const [other]=parseEmail('MVT AA12/10DEC','MVT\nAA12/10.N123AA.LAX\nAD2205/2215',received);
+ await assert.rejects(importer.apply(other,'x3',received),/No Flight Config account/);
+});
