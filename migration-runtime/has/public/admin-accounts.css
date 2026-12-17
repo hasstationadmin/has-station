@@ -49,3 +49,4 @@
 .account-scope-dialog .account-scope-options>input{margin:0 0 12px}
 .account-scope-dialog input,.account-scope-dialog select{box-sizing:border-box;width:100%;min-height:44px;padding:11px 12px;border:1px solid #cbdff5;border-radius:12px;background:#ffffffd9;color:#315b88;font-family:inherit;font-size:16px;line-height:1.4}
 .account-scope-dialog input:focus,.account-scope-dialog select:focus{outline:2px solid #78b6ff;outline-offset:1px}
+.account-delete-scope{width:100%;margin:0 0 10px;padding:8px 10px;border:1px solid #f0c9cf;border-radius:10px;background:#fff5f6;color:#b74753;font-size:12px;cursor:pointer}.account-delete-scope[hidden]{display:none}
