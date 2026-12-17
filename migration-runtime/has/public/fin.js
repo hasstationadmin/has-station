@@ -38,13 +38,30 @@
 
  // Read-only copy of the DA sheet: missing required cells are outlined, HAS delay rows are orange.
  const DA_HEAD=['DATE','DAY','FLT#','A/C TYPE','STA','ATA','STD','ATD','Airborne','Delay Time / Code / Reason','PAX CNT','# flights','HAS Delay'];
- function daTable(body){
-  const html=body.days.map((day,i)=>day.rows.map((row,j)=>'<tr class="'+(i%2?'is-band':'')+(row.hasDelay?' is-has-delay':'')+'">'+(j?'':'<td rowspan="'+day.rows.length+'" class="fin-num"><b>'+day.day+'</b></td><td rowspan="'+day.rows.length+'" class="fin-num"><b>'+esc(day.weekday)+'</b></td>')+[...'CDEFGHIJK'].map(c=>'<td class="'+(c==='J'?'fin-da-delay':'fin-num')+(row.missing.includes(c)?' is-missing':'')+'">'+esc(row.cells[c])+'</td>').join('')+(j?'':'<td rowspan="'+day.rows.length+'" class="fin-num">'+esc(day.flights)+'</td><td rowspan="'+day.rows.length+'" class="fin-num'+(Number(day.hasDelays)>0?' fin-delay-cell':'')+'">'+esc(day.hasDelays)+'</td>')+'</tr>').join('')).join('');
+ function daTable(body,days=body.days){
+  const html=days.map((day,i)=>day.rows.map((row,j)=>'<tr class="'+(i%2?'is-band':'')+(row.hasDelay?' is-has-delay':'')+'">'+(j?'':'<td rowspan="'+day.rows.length+'" class="fin-num"><b>'+day.day+'</b></td><td rowspan="'+day.rows.length+'" class="fin-num"><b>'+esc(day.weekday)+'</b></td>')+[...'CDEFGHIJK'].map(c=>'<td class="'+(c==='J'?'fin-da-delay':'fin-num')+(row.missing.includes(c)?' is-missing':'')+'">'+esc(row.cells[c])+'</td>').join('')+(j?'':'<td rowspan="'+day.rows.length+'" class="fin-num">'+esc(day.flights)+'</td><td rowspan="'+day.rows.length+'" class="fin-num'+(Number(day.hasDelays)>0?' fin-delay-cell':'')+'">'+esc(day.hasDelays)+'</td>')+'</tr>').join('')).join('');
   return '<div class="has-table-wrap"><table class="fin-da"><thead><tr>'+DA_HEAD.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+html+'</tbody></table></div><p class="fin-note"><span class="fin-key is-missing"></span> required but empty · <span class="fin-key is-has"></span> HAS delay</p>';
+ }
+
+ // Summary boxes above the DA: aircraft types (days flown), total flights, days with a delay code, HAS delays. Boxes filter the days.
+ let tableBody=null,tableFilter='';
+ const hasCode=day=>day.rows.some(row=>(window.hasDelayCodes?.codesInText(row.cells.J)||[]).length>0||/\bDELAY\b/i.test(row.cells.J||''));
+ const hasCount=day=>Math.max(Number(day.hasDelays)||0,day.rows.filter(row=>row.hasDelay).length);
+ function summaryBoxes(body){
+  const types=new Map();for(const day of body.days){const seen=new Set(day.rows.map(row=>String(row.cells.D||'').trim()).filter(Boolean));for(const type of seen)types.set(type,(types.get(type)||0)+1);}
+  const flights=body.days.reduce((sum,day)=>sum+(Number(day.flights)||0),0),codeDays=body.days.filter(hasCode).length,hasTotal=body.days.reduce((sum,day)=>sum+hasCount(day),0),hasDays=body.days.filter(day=>hasCount(day)>0).length;
+  const box=(filter,title,value,sub,extra='')=>'<button type="button" class="fin-stat'+extra+(filter&&tableFilter===filter?' is-active':'')+'" data-fin-filter="'+esc(filter)+'"><span>'+title+'</span><strong>'+value+'</strong><small>'+sub+'</small></button>';
+  const typeRows=[...types].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([type,days])=>'<button type="button" class="fin-type'+(tableFilter==='type:'+type?' is-active':'')+'" data-fin-filter="'+esc('type:'+type)+'"><b>'+esc(type)+'</b><span>'+days+' day'+(days===1?'':'s')+'</span></button>').join('')||'<small>No aircraft type yet</small>';
+  return '<div class="fin-stats"><div class="fin-stat fin-types"><span>Aircraft type</span>'+typeRows+'</div>'+box('','Flights',flights,'# flights this month')+box('delay','Delay code',codeDays,'day'+(codeDays===1?'':'s')+' · click to show')+box('has','HAS delay',hasTotal,hasDays+' day'+(hasDays===1?'':'s')+' · click to show',hasTotal?' is-has':'')+'</div>'+(tableFilter?'<p class="fin-note fin-filter-note">Showing '+esc(tableFilter==='delay'?'days with a delay code':tableFilter==='has'?'days with HAS delay':'days with '+tableFilter.slice(5))+' · <button type="button" class="fin-link" data-fin-filter="">Show all days</button></p>':'');
+ }
+ function paintTable(){
+  const target=$('fin-da-table');if(!target||!tableBody)return;
+  const days=tableBody.days.filter(day=>!tableFilter||(tableFilter==='delay'?hasCode(day):tableFilter==='has'?hasCount(day)>0:day.rows.some(row=>String(row.cells.D||'').trim()===tableFilter.slice(5))));
+  target.innerHTML=summaryBoxes(tableBody)+(days.length?daTable(tableBody,days):'<p class="has-empty-checklists">No days match.</p>');
  }
  async function loadTable(r){
   const run=version,query='?station='+encodeURIComponent(r.station)+'&account='+encodeURIComponent(r.account)+(r.part?'&part='+encodeURIComponent(r.part):'');
-  try{const body=await request('/fin-report/'+data.month+query);if(run!==version||report!==reportId(r))return;const target=$('fin-da-table');if(target)target.innerHTML=daTable(body);}
+  try{const body=await request('/fin-report/'+data.month+query);if(run!==version||report!==reportId(r))return;tableBody=body;tableFilter='';paintTable();}
   catch(error){const target=$('fin-da-table');if(target)target.innerHTML='<p class="fin-note">'+esc(error.message)+'</p>';}
  }
 
@@ -83,6 +100,7 @@
  }
  function step(delta){const [y,m]=$('fin-month').value.split('-').map(Number),d=new Date(Date.UTC(y,m-1+delta,1));$('fin-month').value=d.toISOString().slice(0,7);report='';void load();}
  document.addEventListener('click',event=>{
+  const filter=event.target.closest('[data-fin-filter]');if(filter){tableFilter=tableFilter===filter.dataset.finFilter?'':filter.dataset.finFilter;paintTable();return;}
   const dl=event.target.closest('[data-fin-download]');if(dl&&data){const r=data.reports.find(x=>reportId(x)===dl.dataset.finDownload);if(r)void download(r,dl);return;}
   const target=event.target.closest('[data-fin-station],[data-fin-account],[data-fin-report],[data-fin-back],[data-open-report],[data-month-step]');if(!target||!data)return;
   if(target.dataset.monthStep){step(Number(target.dataset.monthStep));return;}
