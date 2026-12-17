@@ -91,3 +91,20 @@ test('MVT import marks HAS Delay (M) with one per delayed flight in the day',asy
  const day=model.days.find(d=>d.day===10);
  assert.equal(saved.values['M'+day.start],2);
 });
+
+test('FIN download returns the DA Excel of the chosen report, owner only',async t=>{
+ const express=require('express'),Excel=require('exceljs');
+ const {registerHasReports}=require('../migration-runtime/has/server/hasReports');
+ const mu={station:'LAX',account:'MU'},db=new Database(':memory:'),employee={id:'sup',name:'Supervisor',position:'Supervisor',...mu,reportAdmin:true};
+ let email='lake@mu.com';
+ const app=express(),reports=registerHasReports(app,{employees:{db,get:()=>({accounts:[mu,scope],employees:[employee]})},profiles:{linked:()=>employee},authenticate:async()=>({email}),reportDb:db});
+ reports.financeSource.database();
+ db.prepare('INSERT INTO has_reports VALUES(?,?,?,?)').run(JSON.stringify(['LAX','LHG','LX']),'da','2026-12',JSON.stringify({revision:1,values:{C6:'LX40',F6:'16:40'},formats:{},extraRows:{}}));
+ const server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});
+ t.after(async()=>{reports.close();await new Promise(resolve=>server.close(resolve));db.close();});
+ const url='http://127.0.0.1:'+server.address().port+'/has-report-api/fin-export/2026-12?station=LAX&account=LHG&part=LX';
+ const response=await fetch(url);assert.equal(response.status,200);assert.match(response.headers.get('content-disposition'),/_LX\.xlsx/);
+ const book=new Excel.Workbook();await book.xlsx.load(Buffer.from(await response.arrayBuffer()));
+ assert.equal(book.getWorksheet((await template('da','2026-12',scope)).sheetName).getCell('C6').value,'LX40');
+ email='someone@example.com';assert.equal((await fetch(url)).status,403);
+});

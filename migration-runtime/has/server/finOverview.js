@@ -41,10 +41,17 @@ function table(model){
   return {day:day.day,weekday:shown('B'+day.start),flights:shown('L'+day.start),hasDelays:shown('M'+day.start),rows:used.length?used:rows.slice(0,1)};
  });
 }
-function register(app,{handler,database,read,template,apply,profiles,pbbDb,prepare=async()=>{}}){
+function register(app,{handler,database,read,template,apply,profiles,pbbDb,prepare=async()=>{},exportDa}){
  const fail=(message,status)=>{throw Object.assign(Error(message),{status});};
  const guard=req=>{if(!allowed(req.reportUser,profiles))fail('FIN access denied.',403);};
  app.get('/has-report-api/fin-access',handler(async(req,res)=>{res.json({canAccess:allowed(req.reportUser,profiles)});}));
+ app.get('/has-report-api/fin-export/:month',handler(async(req,res)=>{
+  guard(req);const month=req.params.month;if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))fail('Choose a month.',400);
+  const station=String(req.query.station||'').toUpperCase(),account=String(req.query.account||'').toUpperCase();if(!station||!account)fail('Choose a report.',400);
+  const scope=daSplit.parts({station,account})?daSplit.scopeFor({station,account},req.query.part):{station,account};
+  const {bytes,filename}=await exportDa(scope,month);
+  res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').attachment(filename).send(bytes);
+ }));
  app.get('/has-report-api/fin-report/:month',handler(async(req,res)=>{
   guard(req);const month=req.params.month;if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))fail('Choose a month.',400);
   const station=String(req.query.station||'').toUpperCase(),account=String(req.query.account||'').toUpperCase();if(!station||!account)fail('Choose a report.',400);
