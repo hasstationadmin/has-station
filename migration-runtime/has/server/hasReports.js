@@ -9,6 +9,7 @@ const {flightDelays}=require('./hasReportDelays');
 const recharge=require('./hasRecharge');
 const forms=require('./hasReportForms');
 const wordForms=require('./hasWordReports');
+const daSplit=require('./hasDaSplit');
 const templateDir=path.join(require('node:path').resolve(__dirname,'../..'),"has","resources","has-report-templates");
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const unavailable=()=>fail('Reports are temporarily unavailable. Please retry later.',503);
@@ -68,11 +69,14 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,pbbDb=
  }
  app.use('/has-report-api',async(req,res,next)=>{res.set('Cache-Control','private, no-store');if(/^\/muwch\/\d{4}-\d{2}\/entries$/.test(req.path)&&['GET','POST'].includes(req.method))return next();try{req.reportUser=require('./workspaceScope').attachWorkspace(req,await authenticate(req));next();}catch{res.status(401).json({error:'Sign in required.'});}});
  const context=user=>{const employee=require('./workspaceScope').scopeReportEmployee(profiles.linked(user),user,user.workspaceScope,require('./workspaceScope').knownReportAccounts(employees));if(!employee)fail('Link your employee profile first.',403);return {employee,scope:groups.scope(employee),permissions:{...access(employee),terrific:canReportForm(employee,'terrific'),expense:canReportForm(employee,'expense')}};};
- const authorize=req=>{const ctx=context(req.reportUser);if(!['da','wwh',...forms.kinds].includes(req.params.kind))fail('Unknown report type.',404);if(!ctx.permissions[req.params.kind])fail('Report access denied for this account.',403);return ctx;};
- const key=scope=>JSON.stringify([scope.station,scope.account]);
+ const authorize=req=>{const ctx=context(req.reportUser);if(!['da','wwh',...forms.kinds].includes(req.params.kind))fail('Unknown report type.',404);if(!ctx.permissions[req.params.kind])fail('Report access denied for this account.',403);if(req.params.kind==='da')ctx.scope=daSplit.scopeFor(ctx.scope,req.query?.part);return ctx;};
+ const key=daSplit.storageKey,account=scope=>JSON.stringify([scope.station,scope.account]);
+ const daRevision=(scope,month)=>daSplit.allScopes(scope).reduce((sum,part)=>sum+(read(part,'da',month).revision||0),0);
  const read=(scope,kind,month)=>{const row=database().prepare('SELECT data FROM has_reports WHERE scope=? AND kind=? AND month=?').get(key(scope),kind,month);const data=row?JSON.parse(row.data):{revision:0,values:{}};if(['da','wwh'].includes(kind))delete data.values[kind==='wwh'?'B1':'C4'];if(kind==='wwh')for(const [old,target] of [['A31','A32'],['A38','A39'],['A47','A48'],['A50','A51'],['A53','B54']]){const value=data.values[old];if(typeof value==='string'&&!data.values[target]&&!/^(?:ADDITIONAL\s+)?COMMENTS:\s*(?:NIL)?$/i.test(value.trim()))data.values[target]=value.replace(/^(?:ADDITIONAL\s+)?COMMENTS:\s*/i,'');}return data;};
- const live=require('./hasReportLive').createReportLive({context,read,heartbeatMs:liveHeartbeatMs});
- const ensureConfigFlights=require('./hasReportFlightConfig').createConfigFlightSync({pbbDatabase:pbbDb,database,read,key,template:readTemplate,live});
+ const live=require('./hasReportLive').createReportLive({context,read,heartbeatMs:liveHeartbeatMs,daRevision});
+ const syncConfigFlights=require('./hasReportFlightConfig').createConfigFlightSync({pbbDatabase:pbbDb,database,read,key,template:readTemplate,live}),migrateSplit=daSplit.createSplitMigration({database,read,key,template:readTemplate});
+ // Split accounts (LHG → LH, LX) sync each airline's DA; a scope without a part syncs all of them.
+ const ensureConfigFlights=async(scope,month)=>{if(daSplit.parts(scope)&&await migrateSplit(scope,month))for(const part of daSplit.allScopes(scope))live.publish(part,'da',month);for(const part of scope.part?[scope]:daSplit.allScopes(scope))await syncConfigFlights(part,month);};
  const daListeners=new Set(),publishReport=live.publish.bind(live);
  live.publish=(scope,kind,month)=>{publishReport(scope,kind,month);if(kind==='da')for(const listener of daListeners)Promise.resolve().then(()=>listener(scope,month)).catch(error=>console.error('DA PDF time update:',error.message));};
  const handler=fn=>async(req,res)=>{try{await fn(req,res);}catch(e){const infrastructure=['ENOENT','EACCES','EPERM','ENOTDIR'].includes(e.code)||String(e.code||'').startsWith('SQLITE_');if(infrastructure)console.error('HAS report request:',e);const status=infrastructure?503:e.status||400;if(status===503)res.set('Retry-After','30');res.status(status).json({error:infrastructure?'Reports are temporarily unavailable. Please retry later.':e.message});}};
@@ -81,7 +85,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,pbbDb=
  const wwhZeroCell=(model,address)=>model.kind==='wwh'&&/^[FGHIKLMNTUVWX]([5-9]|10)$/.test(address)&&!model.cells[address]?.formula;
  const {createHoursTemplate,hoursValues}=require('./hasReportHours');
  const scopedTemplate=createHoursTemplate({template:readTemplate,read,apply}),exportTemplate=createHoursTemplate({template,historyTemplate:readTemplate,read,apply});
- app.get('/has-report-api/context',handler(async(req,res)=>{const {employee,scope,permissions}=context(req.reportUser),supervisor=canHrSafety(employee);res.json({scope,permissions:{...permissions,rechargeable:recharge.allowed(employee),...Object.fromEntries(wordForms.kinds.map(kind=>[kind,canHrSafety(employee,kind)]))},canChecklist:require('./hasChecklists').allowed(employee),canEpn:require('./emergencyAccess').canView(employee),canDashboard:canDashboard(employee),canAdmin:require('./stationPbbAccess').enabled(employee)||require('./personalAccess').permitted(employee,'admin.access',['Supervisor','Business Manager'].includes(positions.normalize(employee.position)))||require('./employees').ADMIN_EMAILS.has(String(req.reportUser.email||'').trim().toLowerCase())});}));
+ app.get('/has-report-api/context',handler(async(req,res)=>{const {employee,scope,permissions}=context(req.reportUser),supervisor=canHrSafety(employee);res.json({scope,daParts:daSplit.parts(scope),permissions:{...permissions,rechargeable:recharge.allowed(employee),...Object.fromEntries(wordForms.kinds.map(kind=>[kind,canHrSafety(employee,kind)]))},canChecklist:require('./hasChecklists').allowed(employee),canEpn:require('./emergencyAccess').canView(employee),canDashboard:canDashboard(employee),canAdmin:require('./stationPbbAccess').enabled(employee)||require('./personalAccess').permitted(employee,'admin.access',['Supervisor','Business Manager'].includes(positions.normalize(employee.position)))||require('./employees').ADMIN_EMAILS.has(String(req.reportUser.email||'').trim().toLowerCase())});}));
  wordForms.register(app,{context,database,read,key,handler,allowed:canHrSafety,employees});
  require('./hasChecklists').register(app,{context,handler,supervisor:canChecklistManage,database,read,key,employees});
  const linkDA=async(model,scope)=>{
@@ -90,47 +94,54 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,pbbDb=
   recharge.link(model,read(scope,'rechargeable',model.month));
   if(!dailyActivityApplies(scope))return null;
   await ensureConfigFlights(scope,model.month);
-  const saved=read(scope,'da',model.month),source=await readTemplate('da',model.month,scope,saved.extraRows);apply(source,saved.values,true);const sourceResults=calculate(source.cells);
+  // A split account (LHG → LH, LX) adds both airlines' DA; Excel then gets the totals as values, since only one DA Source sheet exists.
+  const parts=daSplit.allScopes(scope),sources=[];
+  for(const part of parts){const saved=read(part,'da',model.month),source=await readTemplate('da',model.month,part,saved.extraRows);apply(source,saved.values,true);sources.push({saved,source,results:calculate(source.cells)});}
+  const single=sources.length===1;
   for(let r=5;r<=10;r++){
    const range=String(model.cells['B'+r]?.value||'').match(/^(\d+)(?:\s*-\s*(\d+))?/);if(!range)continue;
    const from=+range[1],to=+(range[2]||range[1]);
-   const start=source.days.find(day=>day.day===from)?.start,end=source.days.find(day=>day.day===to)?.end;
-   if(!start)continue;
-   const rangeFor=column=>`'DA Source'!${column}${start}:${column}${end}`;
-   const sumRows=(column,include=()=>true)=>{
-    let total=0;
-    for(let row=start;row<=end;row++){
-     if(!include(row))continue;
-     const address=column+row,cell=source.cells[address],value=cell?.formula?sourceResults[address]:cell?.value;
-     if(isError(value))return value;
-     total+=Number(value)||0;
-    }
-    return total;
-   };
-   const hasTime=(column,row)=>{
-    const cell=source.cells[column+row];
-    return cell?.formula||cell?.value!==undefined&&cell.value!==null&&cell.value!=='';
-   };
-   Object.assign(model.cells['Z'+r],{value:sumRows('L'),editable:false,linked:true,sourceFormula:`SUM(${rangeFor('L')})`});
+   let flights=0,paxTotal=0,linked=false,first;
+   for(const {source,results:sourceResults} of sources){
+    const start=source.days.find(day=>day.day===from)?.start,end=source.days.find(day=>day.day===to)?.end;
+    if(!start)continue;linked=true;first??={start,end};
+    const sumRows=(column,include=()=>true)=>{
+     let total=0;
+     for(let row=start;row<=end;row++){
+      if(!include(row))continue;
+      const address=column+row,cell=source.cells[address],value=cell?.formula?sourceResults[address]:cell?.value;
+      if(isError(value))return value;
+      total+=Number(value)||0;
+     }
+     return total;
+    };
+    const hasTime=(column,row)=>{
+     const cell=source.cells[column+row];
+     return cell?.formula||cell?.value!==undefined&&cell.value!==null&&cell.value!=='';
+    };
+    const add=(total,value)=>isError(total)?total:isError(value)?value:total+value;
+    flights=add(flights,sumRows('L'));paxTotal=add(paxTotal,sumRows('K',row=>hasTime('G',row)||hasTime('H',row)));
+   }
+   if(!linked)continue;
+   const rangeFor=column=>`'DA Source'!${column}${first.start}:${column}${first.end}`;
    const pax=rangeFor('K'), std=rangeFor('G'), atd=rangeFor('H');
-   Object.assign(model.cells['AA'+r],{
-    value:sumRows('K',row=>hasTime('G',row)||hasTime('H',row)),editable:false,linked:true,
-    sourceFormula:`SUMIF(${std},"<>",${pax})+SUMIFS(${pax},${std},"",${atd},"<>")`
-   });
+   Object.assign(model.cells['Z'+r],{value:flights,editable:false,linked:true,sourceFormula:single?`SUM(${rangeFor('L')})`:undefined});
+   Object.assign(model.cells['AA'+r],{value:paxTotal,editable:false,linked:true,sourceFormula:single?`SUMIF(${std},"<>",${pax})+SUMIFS(${pax},${std},"",${atd},"<>")`:undefined});
   }
-  model.daRevision=saved.revision;return source;
+  model.daRevision=sources.reduce((sum,item)=>sum+(item.saved.revision||0),0);Object.defineProperty(model,'daSources',{value:sources.map(item=>item.source),enumerable:false,configurable:true});return sources[0].source;
  };
+ require('./finOverview').register(app,{handler,database,read,template:readTemplate,apply,profiles,pbbDb,prepare:ensureConfigFlights});
  app.get('/has-report-api/dashboard/:year',handler(async(req,res)=>{
   const ctx=context(req.reportUser);if(!canDashboard(ctx.employee))fail('Dashboard access requires Supervisor or above for this account.',403);
   if(!/^\d{4}$/.test(req.params.year)||+req.params.year<2026)fail('Select a year from 2026 onward.');
   const year=+req.params.year,months=[],hoursCache=new Map();
   for(let m=1;m<=12;m++){
-   const month=year+'-'+String(m).padStart(2,'0'),wwh=read(ctx.scope,'wwh',month),da=read(ctx.scope,'da',month);
+   const month=year+'-'+String(m).padStart(2,'0'),wwh=read(ctx.scope,'wwh',month),da=daSplit.allScopes(ctx.scope).map(part=>read(part,'da',month)).reduce((sum,item)=>({revision:sum.revision+(item.revision||0),updatedAt:[sum.updatedAt,item.updatedAt].filter(Boolean).sort().at(-1)}),{revision:0,updatedAt:undefined});
    const row={month,hasDA:dailyActivityApplies(ctx.scope)&&da.revision>0,hasWWH:wwh.revision>0||recharge.isLinked(read(ctx.scope,'rechargeable',month)),updatedAt:[da.updatedAt,wwh.updatedAt].filter(Boolean).sort().at(-1)||null};
    const metrics=['budgetHours','actualHours','rechargeHours','balanceHours','netActualHours','flights','pax'];for(const metric of metrics)row[metric]=null;
    row.rechargeBreakdown=null;row.flightDelays=null;row.state='not-started';row.errors=[];
    if(!row.hasDA&&!row.hasWWH){months.push(row);continue;}
-   const model=await scopedTemplate('wwh',month,ctx.scope,undefined,hoursCache);apply(model,wwh.values,true);const source=await linkDA(model,ctx.scope),calculated=calculate(model.cells);if(row.hasDA)row.flightDelays=flightDelays(source);
+   const model=await scopedTemplate('wwh',month,ctx.scope,undefined,hoursCache);apply(model,wwh.values,true);const source=await linkDA(model,ctx.scope),calculated=calculate(model.cells);if(row.hasDA){const delays=(model.daSources||[source]).map(flightDelays);row.flightDelays=delays.reduce((sum,item)=>{for(const kind of ['arrival','departure'])for(const metric of Object.keys(item[kind]))sum[kind][metric]+=item[kind][metric];return sum;});}
    const numeric=address=>{const cell=model.cells[address],value=cell?.formula?calculated[address]:cell?.value;if(typeof value==='number'&&Number.isFinite(value))return value;row.errors.push(address);return null;};
    if(row.hasDA){row.flights=numeric('Z11');row.pax=numeric('AA11');}
    if(row.hasWWH){
@@ -149,7 +160,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,pbbDb=
  recharge.register(app,{context,database,read,key,handler,template:readTemplate,live,accounts:()=>require("./workspaceScope").knownReportAccounts(employees)});
  app.get('/has-report-api/:kind/:month',handler(async(req,res)=>{const {ctx,model,saved}=await build(req);apply(model,saved.values,true);await linkDA(model,ctx.scope);const latest=authorize(req);if(key(latest.scope)!==key(ctx.scope))fail('Account access changed. Reload the report.',403);const {workbook,...view}=model;res.json({...view,...saved,scope:ctx.scope,...(model.kind==='terrific'?{defaults:{issuedBy:require('./hasReportDefaults').issuedBy(employees.get().employees,ctx.scope),message:'Thank you! Keep up the great work!',recipients:require('./hasReportDefaults').recipients(employees.get().employees,ctx.scope)}}:{}),calculated:calculate(model.cells),...(model.kind==='da'?{completion:require('../public/has-da-guide').assess(model)}:{})});}));
  const write=(ctx,model,user,body,action='Edited')=>{const saved=database().transaction(()=>{
-  const current=context(user);if(key(current.scope)!==key(ctx.scope)||!current.permissions[model.kind])fail('Report access changed. Reload before saving.',403);
+  const current=context(user);if(account(current.scope)!==account(ctx.scope)||!current.permissions[model.kind])fail('Report access changed. Reload before saving.',403);
   const latest=read(ctx.scope,model.kind,model.month);if((body.layoutRevision||0)!==(latest.layoutRevision||0))fail('Daily rows changed. Reload the report before continuing.',409);apply(model,latest.values,true);
   if(model.kind==='wwh')recharge.link(model,read(ctx.scope,'rechargeable',model.month));
   const entries=Object.entries(body.values||{}),formats=require('./hasReportFormatting').validate(body.formats||{},model.cells);if(!entries.length&&!Object.keys(formats).length)fail('No cell changes to save.');if(Object.keys(formats).length&&body.revision!==latest.revision)fail('Report changed. Reload before formatting.',409);
@@ -191,7 +202,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,pbbDb=
    const data={...latest,revision:latest.revision+1,layoutRevision:(latest.layoutRevision||0)+1,extraRows,formats:moveValues(latest.formats||{},block.end+(delta>0?1:0),delta,model),values:moveValues(latest.values,block.end+(delta>0?1:0),delta,model),updatedAt:at,updatedBy:name,history:[...(latest.history||[]),{at,name,action:(delta>0?'Added row to day ':'Removed row from day ')+day,cells:['A'+block.start]}].slice(-30)};database().prepare('INSERT OR REPLACE INTO has_reports VALUES(?,?,?,?)').run(key(ctx.scope),'da',model.month,JSON.stringify(data));return data;
   })();live.publish(ctx.scope,'da',model.month);res.json({revision:saved.revision,layoutRevision:saved.layoutRevision,extraRows:saved.extraRows});
  }));
- app.get('/has-report-api/:kind/:month/updates',handler(async(req,res)=>{const ctx=authorize(req);const saved=read(ctx.scope,req.params.kind,req.params.month);res.json({scope:ctx.scope,revision:saved.revision,updatedBy:saved.updatedBy,daRevision:req.params.kind==='wwh'?read(ctx.scope,'da',req.params.month).revision:0,rechargeRevision:req.params.kind==='wwh'?read(ctx.scope,'rechargeable',req.params.month).revision:0});}));
+ app.get('/has-report-api/:kind/:month/updates',handler(async(req,res)=>{const ctx=authorize(req);const saved=read(ctx.scope,req.params.kind,req.params.month);res.json({scope:ctx.scope,revision:saved.revision,updatedBy:saved.updatedBy,daRevision:req.params.kind==='wwh'?daRevision(ctx.scope,req.params.month):0,rechargeRevision:req.params.kind==='wwh'?read(ctx.scope,'rechargeable',req.params.month).revision:0});}));
  app.get('/has-report-api/:kind/:month/stream',handler(async(req,res)=>{const ctx=authorize(req);reportMonth(req.params.month);live.subscribe(req,res,ctx);}));
  app.post('/has-report-api/:kind/:month/import',handler(async(req,res)=>{
   const {ctx,model}=await build(req);if(forms.kinds.includes(model.kind))fail('Excel import is unavailable for this form.');if(model.kind==='wwh')recharge.link(model,read(ctx.scope,'rechargeable',model.month));if(typeof req.body.file!=='string'||req.body.file.length>14000000)fail('Choose an Excel file up to 10 MB.');
@@ -201,7 +212,7 @@ function registerHasReports(app,{employees,profiles,authenticate,reportDb,pbbDb=
   res.json(write(ctx,model,req.reportUser,{revision:req.body.revision,layoutRevision:req.body.layoutRevision||0,values},'Imported Excel'));
  }));
  app.get('/has-report-api/:kind/:month/export',handler(async(req,res)=>{
-  const {ctx,model}=await build(req,true),year=model.month.slice(0,4),filename=(require('../public/report-filename')(ctx.scope,model.kind,model.month)||`${model.kind.toUpperCase()}_${ctx.scope.station}_${ctx.scope.account}_${model.month}.xlsx`).replace(/\.xlsx$/,'');
+  const {ctx,model}=await build(req,true),year=model.month.slice(0,4),filename=(require('../public/report-filename')(ctx.scope,model.kind,model.month)||`${model.kind.toUpperCase()}_${ctx.scope.station}_${ctx.scope.account}_${model.month}.xlsx`).replace(/\.xlsx$/,'')+(ctx.scope.part?'_'+ctx.scope.part:'');
   if(forms.kinds.includes(model.kind)){apply(model,read(ctx.scope,model.kind,model.month).values,true);model.formats=read(ctx.scope,model.kind,model.month).formats||{};const bytes=await forms.exportForm(model),latest=authorize(req);if(key(latest.scope)!==key(ctx.scope))fail('Account access changed.',403);return res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').attachment(model.kind+'_'+ctx.scope.station+'_'+ctx.scope.account+'_'+model.month+'.xlsx').send(bytes);}
   // The originals are annual workbooks. Populate every monthly tab from this
   // Main Account's shared records, including the selected month's live totals.

@@ -268,6 +268,7 @@ app.get(['/login', '/login.html'], (req, res) => res.redirect('/has-login.html')
 app.get(['/admin', '/admin.html', '/hr', '/hr.html'], (req, res) => res.sendFile(path.join(publicRoot, 'hr.html')));
 app.get(['/employee','/employee.html'], (req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(publicRoot,'employee.html')));
 app.get(['/QA', '/qa'], (req, res) => res.sendFile(path.join(publicRoot, 'qa.html')));
+app.get(['/FIN', '/fin'], (req, res) => res.set('Cache-Control','no-store').sendFile(path.join(publicRoot, 'fin.html')));
 app.get(['/report', '/reports', '/REPORT'], (req, res) => res.redirect('/has-report'));
 app.get(['/request', '/REQUEST'], (req, res) => res.redirect('/has-form'));
 app.get('/checklist', (req, res) => res.redirect('/has-checklist'));

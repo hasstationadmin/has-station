@@ -1,0 +1,22 @@
+/* FIN: DA completion (green arc) and HAS delay (orange card). */
+.fin-form{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:14px}
+.fin-breadcrumb{display:flex;gap:8px;flex-wrap:wrap}
+.fin-breadcrumb button,.fin-link{border:1px solid #c8daf0;background:#fff;color:#205f9e;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit}
+.fin-link{padding:2px 8px}
+.has-coverage-main .fin-card[data-has-delay="true"]{background:#fff4ec;border-color:#f6a979}
+.fin-delay-badge{display:block;margin-top:4px;font-size:11px;white-space:nowrap;font-weight:700;color:#c4501a}
+.fin-delay-badge.is-empty{visibility:hidden}
+.coverage-legend i.fin-green{background:#2fb344}
+.coverage-legend i.fin-orange{background:#fff4ec;border:1px solid #f6a979}
+.fin-delays,.fin-detail{margin-top:16px}
+.fin-note{color:#5b6f86;font-size:13px}
+.fin-num{text-align:center}
+.fin-flight,.fin-missing{display:inline-block;margin:2px 8px 2px 0;white-space:nowrap}
+.fin-flight small,.fin-missing{color:#5b6f86}
+.fin-missing b{color:#205f9e}
+.fin-ok{color:#1f8a36;font-weight:600}
+.fin-detail.is-has-delay{background:#fff9f4;border-color:#f6a979}
+.fin-detail-head{display:flex;gap:18px;align-items:center;margin-bottom:12px}
+.fin-detail-head .has-progress-ring{width:120px;height:auto;flex:none}
+.fin-delay-text{color:#c4501a}
+.fin-detail tr.is-has-delay td{background:#fff4ec}

@@ -313,7 +313,11 @@
     "departure-checklist-model.js",
     "departure-checklists.js",
     "departure-checklists.css",
-    "has-report-alignment.js"
+    "has-report-alignment.js",
+    "fin.html",
+    "fin.js",
+    "fin.css",
+    "has-delay-codes.js"
   ],
   "server": [
     "briefingDefaults.js",
@@ -392,7 +396,9 @@
     "expressModel.js",
     "expressPdf.js",
     "departureChecklists.js",
-    "hasReportFormatting.js"
+    "hasReportFormatting.js",
+    "hasDaSplit.js",
+    "finOverview.js"
   ],
   "resources": [
     "data/has-checklists",
