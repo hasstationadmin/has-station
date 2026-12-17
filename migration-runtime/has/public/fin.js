@@ -21,7 +21,7 @@
  }
  function card(name,summary,attrs,key){
   const label=(summary.completion===null?'No DA rows yet':summary.completion+'% complete ('+summary.complete+'/'+summary.rows+' rows)')+(summary.hasDelays?' · HAS delay '+summary.hasDelays:'');
-  return '<button type="button" class="has-qa-scope fin-card" '+attrs+' data-has-delay="'+Boolean(summary.hasDelays)+'" title="'+esc(name+' · '+label)+'"><strong>'+esc(name)+'</strong>'+ring(summary.completion,key,label)+(summary.hasDelays?'<span class="fin-delay-badge">HAS delay '+summary.hasDelays+'</span>':'<span class="fin-delay-badge is-empty">&nbsp;</span>')+'</button>';
+  return '<button type="button" class="has-qa-scope fin-card" '+attrs+' data-has-delay="'+Boolean(summary.hasDelays)+'" title="'+esc(name+' · '+label)+'"><strong>'+esc(name)+'</strong>'+ring(summary.completion,key,label)+(summary.hasDelays?'<span class="fin-delay-badge">HAS '+summary.hasDelays+'</span>':'<span class="fin-delay-badge is-empty">&nbsp;</span>')+'</button>';
  }
  function group(list,by){const map=new Map();for(const r of list){const k=by(r);if(!map.has(k))map.set(k,[]);map.get(k).push(r);}return map;}
  function delayList(list){
@@ -48,7 +48,7 @@
  const hasCode=day=>day.rows.some(row=>(window.hasDelayCodes?.codesInText(row.cells.J)||[]).length>0||/\bDELAY\b/i.test(row.cells.J||''));
  const hasCount=day=>Math.max(Number(day.hasDelays)||0,day.rows.filter(row=>row.hasDelay).length);
  function summaryBoxes(body){
-  const types=new Map();for(const day of body.days){const seen=new Set(day.rows.map(row=>String(row.cells.D||'').trim()).filter(Boolean));for(const type of seen)types.set(type,(types.get(type)||0)+1);}
+  const types=new Map();for(const day of body.days){const seen=new Set(day.rows.filter(row=>row.cells.F||row.cells.H).map(row=>String(row.cells.D||'').trim()).filter(Boolean));for(const type of seen)types.set(type,(types.get(type)||0)+1);}
   const flights=body.days.reduce((sum,day)=>sum+(Number(day.flights)||0),0),codeDays=body.days.filter(hasCode).length,hasTotal=body.days.reduce((sum,day)=>sum+hasCount(day),0),hasDays=body.days.filter(day=>hasCount(day)>0).length;
   const box=(filter,title,value,sub,extra='')=>'<button type="button" class="fin-stat'+extra+(filter&&tableFilter===filter?' is-active':'')+'" data-fin-filter="'+esc(filter)+'"><span>'+title+'</span><strong>'+value+'</strong><small>'+sub+'</small></button>';
   const typeRows=[...types].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([type,days])=>'<button type="button" class="fin-type'+(tableFilter==='type:'+type?' is-active':'')+'" data-fin-filter="'+esc('type:'+type)+'"><b>'+esc(type)+'</b><span>'+days+' day'+(days===1?'':'s')+'</span></button>').join('')||'<small>No aircraft type yet</small>';
@@ -56,7 +56,7 @@
  }
  function paintTable(){
   const target=$('fin-da-table');if(!target||!tableBody)return;
-  const days=tableBody.days.filter(day=>!tableFilter||(tableFilter==='delay'?hasCode(day):tableFilter==='has'?hasCount(day)>0:day.rows.some(row=>String(row.cells.D||'').trim()===tableFilter.slice(5))));
+  const days=tableBody.days.filter(day=>!tableFilter||(tableFilter==='delay'?hasCode(day):tableFilter==='has'?hasCount(day)>0:day.rows.some(row=>(row.cells.F||row.cells.H)&&String(row.cells.D||'').trim()===tableFilter.slice(5))));
   target.innerHTML=summaryBoxes(tableBody)+(days.length?daTable(tableBody,days):'<p class="has-empty-checklists">No days match.</p>');
  }
  async function loadTable(r){
@@ -76,6 +76,22 @@
   }catch(error){$('fin-status').textContent=error.message;}
   finally{button.disabled=false;button.textContent=label;}
  }
+
+ // Station level: the same boxes over all accounts (days up to today); they filter the account cards.
+ let stationFilter='';
+ const reportMatches=(r,filter)=>!filter||(filter==='delay'?r.days.some(d=>d.delayFlights?.length):filter==='has'?r.hasDelays>0:r.days.some(d=>(d.types||[]).includes(filter.slice(5))));
+ function stationBoxes(list){
+  const types=new Map();for(const r of list)for(const d of r.days)for(const type of d.types||[])types.set(type,(types.get(type)||0)+1);
+  const flights=list.reduce((sum,r)=>sum+(r.flights||0),0),codeDays=list.reduce((sum,r)=>sum+r.days.filter(d=>d.delayFlights?.length).length,0),hasTotal=list.reduce((sum,r)=>sum+r.hasDelays,0),hasDays=list.reduce((sum,r)=>sum+r.days.filter(d=>d.hasDelays).length,0);
+  const box=(filter,title,value,sub,extra='')=>'<button type="button" class="fin-stat'+extra+(filter&&stationFilter===filter?' is-active':'')+'" data-fin-station-filter="'+esc(filter)+'"><span>'+title+'</span><strong>'+value+'</strong><small>'+sub+'</small></button>';
+  const typeRows=[...types].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([type,days])=>'<button type="button" class="fin-type'+(stationFilter==='type:'+type?' is-active':'')+'" data-fin-station-filter="'+esc('type:'+type)+'"><b>'+esc(type)+'</b><span>'+days+' day'+(days===1?'':'s')+'</span></button>').join('')||'<small>No aircraft type yet</small>';
+  return '<div class="fin-stats"><div class="fin-stat fin-types"><span>Aircraft type</span>'+typeRows+'</div>'+box('','Flights',flights,'# flights up to today')+box('delay','Delay code',codeDays,'account-day'+(codeDays===1?'':'s')+' · click to show')+box('has','HAS delay',hasTotal,hasDays+' account-day'+(hasDays===1?'':'s')+' · click to show',hasTotal?' is-has':'')+'</div>'+(stationFilter?'<p class="fin-note fin-filter-note">Showing accounts with '+esc(stationFilter==='delay'?'a delay code':stationFilter==='has'?'HAS delay':stationFilter.slice(5))+' · <button type="button" class="fin-link" data-fin-station-filter="">Show all accounts</button></p>':'');
+ }
+ function delayCodeList(list){
+  const items=list.flatMap(r=>r.days.filter(d=>d.delayFlights?.length).map(d=>({r,d}))).sort((a,b)=>a.d.date.localeCompare(b.d.date)||a.r.label.localeCompare(b.r.label));
+  const rows=items.map(({r,d})=>'<tr><td><button type="button" class="fin-link" data-open-report="'+esc(reportId(r))+'" data-open-station="'+esc(r.station)+'">'+esc(r.label)+'</button></td><td>'+esc(d.date)+'</td><td>'+d.delayFlights.map(f=>'<span class="fin-flight">'+esc(f.flight||'—')+' <small>'+esc(f.delay)+'</small></span>').join('')+'</td></tr>').join('');
+  return '<section class="has-panel fin-delays"><h2>Delay codes</h2>'+(rows?'<div class="has-table-wrap"><table><thead><tr><th>Account</th><th>Date</th><th>Flights · delay</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<p class="has-empty-checklists">No delay code this month.</p>')+'</section>';
+ }
  function render(){
   const results=$('fin-results'),crumbs=[];if(!data)return;
   let reports=data.reports;
@@ -89,9 +105,9 @@
   let html='';
   let open=null;if(report){const r=reports.find(x=>reportId(x)===report);html=r?detail(r):'<p>Report not found.</p>';reports=r?[r]:[];open=r;}
   else if(account){html='<section class="has-panel has-qa-overview"><h2>'+esc(station+' / '+account)+' · reports</h2>'+legend+'<div class="has-chart-grid has-qa-grid">'+reports.map(r=>card(r.part?r.label:r.account+' DA',r,'data-fin-report="'+esc(reportId(r))+'"','report/'+reportId(r))).join('')+'</div></section>';}
-  else if(station){const accounts=group(reports,r=>r.account);html='<section class="has-panel has-qa-overview"><h2>'+esc(station)+' · accounts</h2>'+legend+'<div class="has-chart-grid has-qa-grid">'+[...accounts].map(([name,list])=>card(name,total(list),'data-fin-account="'+esc(name)+'"','account/'+station+'/'+name)).join('')+'</div></section>';}
+  else if(station){const boxes=stationBoxes(reports);reports=reports.filter(r=>reportMatches(r,stationFilter));const accounts=group(reports,r=>r.account);html='<section class="has-panel has-qa-overview"><h2>'+esc(station)+' · accounts</h2>'+boxes+legend+'<div class="has-chart-grid has-qa-grid">'+[...accounts].map(([name,list])=>card(name,total(list),'data-fin-account="'+esc(name)+'"','account/'+station+'/'+name)).join('')+'</div></section>';}
   else{const stations=group(reports,r=>r.station);html='<section class="has-panel has-qa-overview"><h2>Stations</h2>'+legend+'<div class="has-chart-grid has-qa-grid">'+([...stations].map(([name,list])=>card(name,total(list),'data-fin-station="'+esc(name)+'"','station/'+name)).join('')||'<p>No DA reports this month.</p>')+'</div></section>';}
-  results.innerHTML=html+delayList(reports);window.chargeDashboard?.(results);if(open)void loadTable(open);
+  results.innerHTML=html+(station&&!account&&stationFilter==='delay'?delayCodeList(reports):delayList(reports));window.chargeDashboard?.(results);if(open)void loadTable(open);
  }
  async function load(){
   const run=++version,month=$('fin-month').value;$('fin-status').textContent='Loading DA for '+month+'…';
@@ -100,15 +116,16 @@
  }
  function step(delta){const [y,m]=$('fin-month').value.split('-').map(Number),d=new Date(Date.UTC(y,m-1+delta,1));$('fin-month').value=d.toISOString().slice(0,7);report='';void load();}
  document.addEventListener('click',event=>{
+  const sf=event.target.closest('[data-fin-station-filter]');if(sf&&data){stationFilter=stationFilter===sf.dataset.finStationFilter?'':sf.dataset.finStationFilter;render();return;}
   const filter=event.target.closest('[data-fin-filter]');if(filter){tableFilter=tableFilter===filter.dataset.finFilter?'':filter.dataset.finFilter;paintTable();return;}
   const dl=event.target.closest('[data-fin-download]');if(dl&&data){const r=data.reports.find(x=>reportId(x)===dl.dataset.finDownload);if(r)void download(r,dl);return;}
   const target=event.target.closest('[data-fin-station],[data-fin-account],[data-fin-report],[data-fin-back],[data-open-report],[data-month-step]');if(!target||!data)return;
   if(target.dataset.monthStep){step(Number(target.dataset.monthStep));return;}
-  if(target.dataset.finStation){station=target.dataset.finStation;account='';report='';}
+  if(target.dataset.finStation){station=target.dataset.finStation;account='';report='';stationFilter='';}
   else if(target.dataset.finAccount){account=target.dataset.finAccount;report='';const list=data.reports.filter(r=>r.station===station&&r.account===account);if(list.length===1)report=reportId(list[0]);}
   else if(target.dataset.finReport)report=target.dataset.finReport;
   else if(target.dataset.openReport){station=target.dataset.openStation;report=target.dataset.openReport;account=report.split('|')[0];}
-  else if(target.dataset.finBack==='root'){station='';account='';report='';}
+  else if(target.dataset.finBack==='root'){station='';account='';report='';stationFilter='';}
   else if(target.dataset.finBack==='station'){account='';report='';}
   else if(target.dataset.finBack==='account')report='';
   render();window.scrollTo({top:0,behavior:'smooth'});
