@@ -591,3 +591,10 @@ main:has(#dashboard-panel[hidden]) .has-page-intro>#dashboard-form.in-intro{disp
 .is-untimely-text{color:#d92d20;font-weight:600}
 .has-coverage-main .total-completion .completion-legend .is-untimely>i{background:#d92d20}
 .has-coverage-main .total-completion .completion-legend .is-untimely strong{color:#d92d20}
+/* PBB daily account tables fold under the Arrival / Departure header */
+.pbb-matrix-card>.pbb-cal-head{cursor:pointer;user-select:none;border-radius:12px}
+.pbb-matrix-card>.pbb-cal-head:focus-visible{outline:2px solid #258be8;outline-offset:4px}
+.pbb-matrix-toggle{margin-left:6px;width:12px;height:12px;border-right:2.5px solid #5b7a99;border-bottom:2.5px solid #5b7a99;transform:rotate(45deg);transition:transform .2s;flex:none}
+.pbb-matrix-card.is-collapsed .pbb-matrix-toggle{transform:rotate(-45deg)}
+.pbb-matrix-card.is-collapsed>.pbb-cal-head{margin-bottom:0}
+.pbb-matrix-card.is-collapsed>.pbb-cal-head~*{display:none}
