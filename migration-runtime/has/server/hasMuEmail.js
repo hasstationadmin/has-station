@@ -136,7 +136,7 @@ function createImporter({database,read,key,template,live,schedule=()=>[],getClie
    done=results.some(r=>r===true)&&results.every(r=>r!==false);
   }catch(e){console.error('MU email day check:',e.message);}
   if(!done){filled=null;return;}
-  if(filled?.date!==today){filled={date:today,since:now()};log('MU email import: '+today+' DA is filled; Gmail search stops after one more hour.');}
+  if(filled?.date!==today){filled={date:today,since:now()};log('MU email import: '+today+' DA is filled'+(restWhenFilled?'; Gmail search stops after one more hour.':'; Gmail is still checked every 10 minutes.'));}
  }
  async function tick(){if(busy)return;busy=true;try{
   // While resting, re-check the DA (no Gmail) so a cleared actual time resumes the import.
