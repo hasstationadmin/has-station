@@ -74,7 +74,18 @@ async function dayFilled({read,template,schedule,scope,date,empty=false}){
  return rows.every(r=>!FLIGHT.test(normalize(value('C'+r)))||blank(value('G'+r))||!blank(value('H'+r)));
 }
 function createImporter({database,read,key,template,live,schedule=()=>[],getClient=()=>require('./hasPbbGmail').getClient(),now=Date.now,mailbox=process.env.HAS_MU_EMAIL_MAILBOX||require('./hasPbbGmail').sender,log=console.log}){
- let timer,busy=false,filled=null;
+ let timer,busy=false,filled=null,labelsOffUntil=0;
+ // Each imported MVT email gets the STATION/MVT/ACCOUNT Gmail label of the Flight Config account it was matched to,
+ // so labels follow Flight Config without Gmail filters. Needs the gmail.modify scope; without it labelling pauses for 6 h.
+ async function labelMessage(gmail,userId,m,names,cache){
+  if(!names.size||now()<labelsOffUntil)return;
+  try{
+   if(!cache.map){const r=await gmail.users.labels.list({userId},{timeout:15000});cache.map=new Map((r.data.labels||[]).map(l=>[l.name,l.id]));}
+   const ids=[];for(const name of names){let id=cache.map.get(name);if(!id){const r=await gmail.users.labels.create({userId,requestBody:{name,labelListVisibility:'labelShow',messageListVisibility:'show'}},{timeout:15000});id=r.data.id;cache.map.set(name,id);}ids.push(id);}
+   const add=ids.filter(id=>!(m.labelIds||[]).includes(id));if(add.length)await gmail.users.messages.modify({userId,id:m.id,requestBody:{addLabelIds:add}},{timeout:15000});
+  }catch(e){const status=e.code||e.status||e.response?.status;if(status===403||status===401){labelsOffUntil=now()+6*3600000;log('MVT labels: Gmail permission to label mail is missing ('+String(e.message||'').slice(0,120)+'); labelling paused.');}else console.error('MVT labels:',m.id,e.message);}
+ }
+ const labelName=scope=>scope.station+'/MVT/'+scope.account;
  const MU={station:'LAX',account:'MU'};
  // The DA account comes from Flight Config: the pair at the MVT's station whose inbound or outbound flight matches.
  function scopeOf(record){
@@ -135,10 +146,11 @@ function createImporter({database,read,key,template,live,schedule=()=>[],getClie
   do{const r=await gmail.users.messages.list({userId,q:'in:anywhere -in:spam -in:trash newer_than:7d subject:MVT',maxResults:100,...(pageToken?{pageToken}:{})},{timeout:15000});messages.push(...(r.data.messages||[]));pageToken=r.data.nextPageToken;}while(pageToken);
   // A message whose records were all imported is not downloaded again (email content never changes).
   const seen=db.prepare('SELECT 1 FROM has_mu_email_seen2 WHERE id=? AND (parser IS NULL OR parser=?)'),full=[];for(const m of messages){if(seen.get(m.id,PARSER_VERSION))continue;const r=await gmail.users.messages.get({userId,id:m.id,format:'full'},{timeout:15000});full.push(r.data);}
-  full.sort((a,b)=>Number(a.internalDate)-Number(b.internalDate)||a.id.localeCompare(b.id));
+  full.sort((a,b)=>Number(a.internalDate)-Number(b.internalDate)||a.id.localeCompare(b.id));const labelCache={};
   for(const m of full){const subject=m.payload?.headers?.find(h=>h.name.toLowerCase()==='subject')?.value||'';let complete=true;const body=mailBody(m.payload),records=parseEmail(subject,body,m.internalDate);
    // An MVT email the parser cannot read is retried when PARSER_VERSION changes; its first lines are logged once.
    if(!records.length)log('MU email import: no flight read from "'+subject.slice(0,80)+'" '+m.id+' · '+clean(body).replace(/\s+/g,' ').trim().slice(0,160));
+   const names=new Set(records.map(scopeOf).filter(Boolean).map(labelName));await labelMessage(gmail,userId,m,names,labelCache);
    for(const record of records){try{const changed=await apply(record,m.id,Number(m.internalDate));if(changed)live.publish(changed,'da',record.date.slice(0,7));}catch(e){if(e.unmatched){log('MVT import: '+e.message);continue;}complete=false;console.error('MU email flight import:',record.flightNo,record.date,e.message);}}
    if(complete)db.prepare('INSERT OR REPLACE INTO has_mu_email_seen2 VALUES(?,?,?)').run(m.id,now(),records.length?null:PARSER_VERSION);}
   await checkFilled();

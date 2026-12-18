@@ -134,3 +134,18 @@ test('FIN: a flight with neither STA nor STD is not complete; OTP without flight
  const summary=fin.summarize(model,'2026-12','2026-12-17');assert.equal(summary.rows,1);assert.equal(summary.complete,0);
  assert.equal(fin.table(model).totals.otp,'—');
 });
+
+test('imported MVT emails get the STATION/MVT/ACCOUNT Gmail label of their Flight Config account',async()=>{
+ const {createImporter}=require('../migration-runtime/has/server/hasMuEmail');
+ const f=fixture(),pairs=JSON.parse(f.db.prepare('SELECT data FROM has_pbb_schedule').get().data).pairs,received=Date.parse('2026-12-10T23:00:00Z');
+ const created=[],modified=[],logs=[];let denied=false;
+ const message={id:'m1',internalDate:String(received),labelIds:['INBOX'],payload:{mimeType:'text/plain',headers:[{name:'Subject',value:'MVT LX41/10DEC'}],body:{data:Buffer.from('MVT\nLX41/10.HBJHA.LAX\nAD2205/2215\nPX250').toString('base64url')}}};
+ const gmail={users:{getProfile:async()=>({data:{emailAddress:'box@example.test'}}),messages:{list:async()=>({data:{messages:[{id:'m1'}]}}),get:async()=>({data:message}),modify:async req=>{if(denied)throw Object.assign(Error('Insufficient Permission'),{code:403});modified.push(req);return {data:{}};}},labels:{list:async()=>({data:{labels:[{id:'L1',name:'LAX/MVT/MU'}]}}),create:async req=>{created.push(req.requestBody.name);return {data:{id:'L2'}};}}}};
+ const importer=createImporter({database:()=>f.db,read:f.read,key:f.key,template,live:{publish(){}},schedule:()=>pairs,getClient:async()=>({gmail,userId:'me'}),mailbox:'box@example.test',now:()=>received+3600000,log:m=>logs.push(m)});
+ await importer.tick();
+ assert.deepEqual(created,['LAX/MVT/LHG']);assert.deepEqual(modified.map(r=>[r.id,r.requestBody.addLabelIds]),[['m1',['L2']]]);
+ assert.equal(f.read({station:'LAX',account:'LHG',part:'LX'},'da','2026-12').revision>0,true);
+ // Without the Gmail permission the import still works and labelling pauses with one log line.
+ f.db.exec('DELETE FROM has_mu_email_seen2');denied=true;message.labelIds=[];await importer.tick();
+ assert.equal(logs.filter(l=>/MVT labels/.test(l)).length,1);
+});
