@@ -579,3 +579,15 @@ main:has(#dashboard-panel[hidden]) .has-page-intro>#dashboard-form.in-intro{disp
 /* Title buttons stay compact in the right column: Permissions on top, Accounts shown below. */
 .has-coverage-main .has-page-intro>[data-page-permissions]{grid-column:2;grid-row:1;justify-self:end;width:auto}
 .has-coverage-main .has-page-intro>#qa-account-settings{grid-column:2;grid-row:2;justify-self:end;width:auto}
+/* Untimely bars (red) after a divider in the Checklists submitted card. */
+.has-coverage-main #dashboard-results .has-totals .coverage-cols-divider{align-self:stretch;width:1px;margin:4px 2px 20px;background:#d5e2f0}
+.has-coverage-main #dashboard-results .has-totals .coverage-col.is-untimely b{background:linear-gradient(#f0605a,#d92d20);box-shadow:0 4px 10px #d92d2033}
+.has-coverage-main #dashboard-results .has-totals .coverage-col.is-untimely em{color:#d92d20}
+.coverage-legend .is-untimely{background:#d92d20}
+.has-coverage-main #dashboard-results .has-totals > .coverage-leg-card.coverage-submitted{padding-left:250px}
+@media(max-width:700px){.has-coverage-main #dashboard-results .has-totals > .coverage-leg-card.coverage-submitted{padding-left:14px}}
+/* Tutorial sits in the title card's top-right action column, under Permissions. */
+.has-coverage-main .has-page-intro>#pbb-report-tutorial{grid-column:2;grid-row:2;justify-self:end;align-self:start;margin:8px 0 0}
+.is-untimely-text{color:#d92d20;font-weight:600}
+.has-coverage-main .total-completion .completion-legend .is-untimely>i{background:#d92d20}
+.has-coverage-main .total-completion .completion-legend .is-untimely strong{color:#d92d20}
