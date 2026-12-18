@@ -82,7 +82,8 @@ function createImporter({database,read,key,template,live,schedule=()=>[],getClie
   try{
    if(!cache.map){const r=await gmail.users.labels.list({userId},{timeout:15000});cache.map=new Map((r.data.labels||[]).map(l=>[l.name,l.id]));}
    const ids=[];for(const name of names){let id=cache.map.get(name);if(!id){const r=await gmail.users.labels.create({userId,requestBody:{name,labelListVisibility:'labelShow',messageListVisibility:'show'}},{timeout:15000});id=r.data.id;cache.map.set(name,id);}ids.push(id);}
-   const add=ids.filter(id=>!(m.labelIds||[]).includes(id));if(add.length)await gmail.users.messages.modify({userId,id:m.id,requestBody:{addLabelIds:add}},{timeout:15000});
+   // Labelled MVT emails skip the inbox (archived), like a Gmail filter with "Skip the Inbox" (LAKE, 2026-12-18).
+   const add=ids.filter(id=>!(m.labelIds||[]).includes(id)),remove=(m.labelIds||[]).includes('INBOX')?['INBOX']:[];if(add.length||remove.length)await gmail.users.messages.modify({userId,id:m.id,requestBody:{addLabelIds:add,removeLabelIds:remove}},{timeout:15000});
   }catch(e){const status=e.code||e.status||e.response?.status;if(status===403||status===401){labelsOffUntil=now()+6*3600000;log('MVT labels: Gmail permission to label mail is missing ('+String(e.message||'').slice(0,120)+'); labelling paused.');}else console.error('MVT labels:',m.id,e.message);}
  }
  const labelName=scope=>scope.station+'/MVT/'+scope.account;

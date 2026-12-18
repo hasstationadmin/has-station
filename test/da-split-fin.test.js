@@ -143,7 +143,7 @@ test('imported MVT emails get the STATION/MVT/ACCOUNT Gmail label of their Fligh
  const gmail={users:{getProfile:async()=>({data:{emailAddress:'box@example.test'}}),messages:{list:async()=>({data:{messages:[{id:'m1'}]}}),get:async()=>({data:message}),modify:async req=>{if(denied)throw Object.assign(Error('Insufficient Permission'),{code:403});modified.push(req);return {data:{}};}},labels:{list:async()=>({data:{labels:[{id:'L1',name:'LAX/MVT/MU'}]}}),create:async req=>{created.push(req.requestBody.name);return {data:{id:'L2'}};}}}};
  const importer=createImporter({database:()=>f.db,read:f.read,key:f.key,template,live:{publish(){}},schedule:()=>pairs,getClient:async()=>({gmail,userId:'me'}),mailbox:'box@example.test',now:()=>received+3600000,log:m=>logs.push(m)});
  await importer.tick();
- assert.deepEqual(created,['LAX/MVT/LHG']);assert.deepEqual(modified.map(r=>[r.id,r.requestBody.addLabelIds]),[['m1',['L2']]]);
+ assert.deepEqual(created,['LAX/MVT/LHG']);assert.deepEqual(modified.map(r=>[r.id,r.requestBody.addLabelIds,r.requestBody.removeLabelIds]),[['m1',['L2'],['INBOX']]]);
  assert.equal(f.read({station:'LAX',account:'LHG',part:'LX'},'da','2026-12').revision>0,true);
  // Without the Gmail permission the import still works and labelling pauses with one log line.
  f.db.exec('DELETE FROM has_mu_email_seen2');denied=true;message.labelIds=[];await importer.tick();
