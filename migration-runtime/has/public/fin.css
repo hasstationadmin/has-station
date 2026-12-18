@@ -72,5 +72,6 @@ table.fin-da tr.fin-da-total th{text-align:right;background:#eef4fc}
 table.fin-da tr.fin-da-total td.fin-num{font-weight:700;background:#fff}
 
 /* Title card and month card merged into one box. */
-.has-page-intro>.fin-form.in-intro{margin:18px 0 0;padding:18px 0 0;background:none;border:0;border-top:1px solid #dfe9f5;border-radius:0;box-shadow:none}
+.has-page-intro>.fin-form.in-intro{grid-column:2;grid-row:1/span 2;align-self:center;margin:0;padding:0;background:none;border:0;border-radius:0;box-shadow:none;flex-wrap:nowrap}
+@media(max-width:760px){.has-page-intro>.fin-form.in-intro{grid-column:1/-1;grid-row:auto;margin-top:14px;flex-wrap:wrap}}
 main:has(#fin-panel[hidden]) .has-page-intro>.fin-form.in-intro{display:none}

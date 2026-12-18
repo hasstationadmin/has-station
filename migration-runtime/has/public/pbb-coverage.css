@@ -576,3 +576,6 @@ main:has(#dashboard-panel[hidden]) .has-page-intro>#dashboard-form.in-intro{disp
 /* Late: completed over 1 hour after the scheduled time. */
 .pbb-cal-ring .is-late{stroke:#d92d20}
 .pbb-cal-legend .is-late,.pbb-cal-legend--bars .is-late{background:#d92d20}
+/* Title buttons stay compact in the right column: Permissions on top, Accounts shown below. */
+.has-coverage-main .has-page-intro>[data-page-permissions]{grid-column:2;grid-row:1;justify-self:end;width:auto}
+.has-coverage-main .has-page-intro>#qa-account-settings{grid-column:2;grid-row:2;justify-self:end;width:auto}
