@@ -69,7 +69,7 @@ test('FIN summary: completion up to today and HAS delay per day',async()=>{
  const f=fixture();const lx=split.scopeFor(scope,'LX');
  await f.sync(lx,'2026-12');const saved=f.read(lx,'da','2026-12');
  const model=await template('da','2026-12',lx,saved.extraRows);
- for(const [a,v] of Object.entries({...saved.values,F6:'16:40',H7:'19:45',I7:'20:00',K7:'210',J7:'DELAY 15 ON 11 LATE PAX',D6:'B777',D7:'B777'}))setInput(model.cells[a],v);
+ for(const [a,v] of Object.entries({...saved.values,E6:'16:30',F6:'16:40',G7:'19:30',H7:'19:45',I7:'20:00',K7:'210',J7:'DELAY 15 ON 11 LATE PAX',D6:'B777',D7:'B777'}))setInput(model.cells[a],v);
  const summary=summarize(model,'2026-12','2026-12-02');
  assert.equal(summary.days.length,2);
  assert.equal(summary.days[0].complete,2);assert.equal(summary.days[0].hasDelays,1);assert.equal(summary.days[0].hasDelayFlights[0].flight,'LX41');
@@ -126,4 +126,11 @@ test('MVT for any airline goes to the Flight Config account of its flight (LH â†
  assert.ok(row);assert.equal(lhSaved.values['K'+row],402);assert.equal(lhSaved.values['M'+day.start],1);
  const [other]=parseEmail('MVT AA12/10DEC','MVT\nAA12/10.N123AA.LAX\nAD2205/2215',received);
  await assert.rejects(importer.apply(other,'x3',received),/No Flight Config account/);
+});
+
+test('FIN: a flight with neither STA nor STD is not complete; OTP without flights shows a dash',async()=>{
+ const fin=require('../migration-runtime/has/server/finOverview'),{template}=require('../migration-runtime/has/server/hasReports'),{setInput}=require('../migration-runtime/has/public/has-report-math');
+ const model=await template('da','2026-12',{station:'LAX',account:'BF'});setInput(model.cells.C11,'BF730');setInput(model.cells.D11,'A350-900');
+ const summary=fin.summarize(model,'2026-12','2026-12-17');assert.equal(summary.rows,1);assert.equal(summary.complete,0);
+ assert.equal(fin.table(model).totals.otp,'â€”');
 });

@@ -46,7 +46,8 @@ function table(model){
  // The sheet's month totals: the row above "OTP" holds # Flights / HAS Delays, the OTP row holds on-time flights and OTP %.
  const otp=Object.keys(model.cells).map(a=>/^K(\d+)$/.exec(a)).find(m=>m&&String(model.cells[m[0]]?.value||'').trim().toUpperCase()==='OTP');
  const row=otp?Number(otp[1]):0;
- const totals=row?{flights:shown('L'+(row-1)),hasDelays:shown('M'+(row-1)),otpFlights:shown('L'+row),otp:shown('M'+row)}:null;
+ const total=address=>{const text=shown(address);return /^#/.test(text)?'—':text;};// e.g. OTP is #DIV/0! with no flights
+ const totals=row?{flights:total('L'+(row-1)),hasDelays:total('M'+(row-1)),otpFlights:total('L'+row),otp:total('M'+row)}:null;
  return {days,totals};
 }
 function register(app,{handler,database,read,template,apply,profiles,pbbDb,prepare=async()=>{},exportDa}){
