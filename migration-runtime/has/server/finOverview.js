@@ -37,12 +37,17 @@ function table(model){
  const calculated=calculate(model.cells),raw=address=>model.cells[address]?.formula?calculated[address]:model.cells[address]?.value;
  const shown=address=>{const value=raw(address);if(value==null||value==='')return '';try{return String(format(value,model.cells[address]||{}));}catch{return String(value);}};
  const missing=new Set();const result=assess(model,calculated);for(const row of result.rows)if(flightRow(raw,row.row))for(const item of row.missing)missing.add(item.address);for(const item of result.sharedMissing||[])missing.add(item.address);
- return model.days.map(day=>{
+ const days=model.days.map(day=>{
   const rows=[];for(let r=day.start;r<=day.end;r++){const cells={};for(const c of 'CDEFGHIJK')cells[c]=shown(c+r);rows.push({row:r,cells,missing:[...'CDEFGHIJK'].filter(c=>missing.has(c+r)),hasDelay:delayCodes.hasDelayIn(raw('J'+r))});}
   // Empty rows are left out; a day without flights still shows one blank row.
   const used=rows.filter(row=>flightRow(raw,row.row));
   return {day:day.day,weekday:shown('B'+day.start),flights:shown('L'+day.start),hasDelays:shown('M'+day.start),rows:used.length?used:rows.slice(0,1)};
  });
+ // The sheet's month totals: the row above "OTP" holds # Flights / HAS Delays, the OTP row holds on-time flights and OTP %.
+ const otp=Object.keys(model.cells).map(a=>/^K(\d+)$/.exec(a)).find(m=>m&&String(model.cells[m[0]]?.value||'').trim().toUpperCase()==='OTP');
+ const row=otp?Number(otp[1]):0;
+ const totals=row?{flights:shown('L'+(row-1)),hasDelays:shown('M'+(row-1)),otpFlights:shown('L'+row),otp:shown('M'+row)}:null;
+ return {days,totals};
 }
 function register(app,{handler,database,read,template,apply,profiles,pbbDb,prepare=async()=>{},exportDa}){
  const fail=(message,status)=>{throw Object.assign(Error(message),{status});};
@@ -64,9 +69,9 @@ function register(app,{handler,database,read,template,apply,profiles,pbbDb,prepa
   const station=String(req.query.station||'').toUpperCase(),account=String(req.query.account||'').toUpperCase();if(!station||!account)fail('Choose a report.',400);
   const scope=daSplit.parts({station,account})?daSplit.scopeFor({station,account},req.query.part):{station,account};
   const saved=read(scope,'da',month),id=daSplit.storageKey(scope)+'|'+month,hit=tables.get(id);
-  if(hit&&hit.revision===saved.revision)return res.json({month,station,account,part:scope.part||null,label:daSplit.label(scope),updatedAt:saved.updatedAt||null,updatedBy:saved.updatedBy||'',days:hit.days});
+  if(hit&&hit.revision===saved.revision)return res.json({month,station,account,part:scope.part||null,label:daSplit.label(scope),updatedAt:saved.updatedAt||null,updatedBy:saved.updatedBy||'',days:hit.days,totals:hit.totals});
   const model=await daTemplate(month,scope,saved.extraRows);apply(model,saved.values,true);
-  res.json({month,station,account,part:scope.part||null,label:daSplit.label(scope),updatedAt:saved.updatedAt||null,updatedBy:saved.updatedBy||'',days:(()=>{const days=table(model);tables.set(id,{revision:saved.revision,days});if(tables.size>100)tables.delete(tables.keys().next().value);return days;})()});
+  res.json({month,station,account,part:scope.part||null,label:daSplit.label(scope),updatedAt:saved.updatedAt||null,updatedBy:saved.updatedBy||'',...(()=>{const {days,totals}=table(model);tables.set(id,{revision:saved.revision,days,totals});if(tables.size>100)tables.delete(tables.keys().next().value);return {days,totals};})()});
  }));
  app.get('/has-report-api/fin-overview/:month',handler(async(req,res)=>{
   guard(req);const month=req.params.month;if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month))fail('Choose a month.',400);

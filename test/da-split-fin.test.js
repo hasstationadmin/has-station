@@ -74,6 +74,7 @@ test('FIN summary: completion up to today and HAS delay per day',async()=>{
  assert.equal(summary.days.length,2);
  assert.equal(summary.days[0].complete,2);assert.equal(summary.days[0].hasDelays,1);assert.equal(summary.days[0].hasDelayFlights[0].flight,'LX41');
  assert.equal(summary.rows,4);assert.equal(summary.complete,2);assert.equal(summary.completion,50);assert.equal(summary.hasDelays,1);
+ const {totals}=require('../migration-runtime/has/server/finOverview').table(model);assert.ok(totals&&totals.flights!==''&&totals.otp!=='');
 });
 
 test('MVT import marks HAS Delay (M) with one per delayed flight in the day',async()=>{
