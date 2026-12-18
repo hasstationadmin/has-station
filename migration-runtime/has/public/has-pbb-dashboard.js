@@ -146,13 +146,6 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
  const cells=r=>`<td>${r.expectedFlights}</td><td>${r.submittedFlights}</td><td>${r.submittedChecklists}</td><td>${r.pending}</td>`;
  const dailyHeadings='<th>Expected arrivals</th><th>Submitted arrivals</th><th>Expected departures</th><th>Submitted departures</th><th>Submitted checklists</th><th>In progress</th>';
  const dailyCells=r=>`<td>${r.expectedArrivals??'—'}</td><td>${r.submittedArrivals??'—'}</td><td>${r.expectedDepartures??'—'}</td><td>${r.submittedDepartures??'—'}</td><td>${r.submittedChecklists}</td><td>${r.pending}</td>`;
- // Spotter / Driver share as a pie: one color per person (top 10), the rest as "Others"; shown percentages add up to 100%.
- function leaderPanel(role,info,showAccounts){
-  const label=role==='spotter'?'Spotter':'Driver',total=info?.checklists||0,top=info?.top||[],pct=n=>total?Math.round(n/total*100):0,max=Math.max(1,...top.map(p=>p.count));
-  // Bar length is relative to the most frequent person, so the leader fills the track; the % stays the true share.
-  const rows=top.map((p,i)=>{const w=Math.round(p.count/max*100);return `<li><span class="leader-rank">${i+1}</span><span class="leader-name">${esc(p.name)}<small>${p.count} checklist${p.count===1?'':'s'} · Arr ${p.arrivals} · Dep ${p.departures}${showAccounts&&p.accounts.length?' · '+esc(p.accounts.join(', ')):''}</small></span><span class="leader-bar"><b style="width:${w}%" data-charge-width="${w}" data-charge-key="leader-${role}-${i}"></b></span><strong data-charge-number="${pct(p.count)}" data-charge-suffix="%" data-charge-key="leader-pct-${role}-${i}">${pct(p.count)}%</strong></li>`;}).join('');
-  return `<section class="has-panel coverage-leaders is-${role}"><h2>${label}</h2>${rows?`<ol>${rows}</ol>`:`<p class="has-empty-checklists">No ${label} signatures in this date range.</p>`}</section>`;
- }
  const legName={Arrivals:'Arrival',Departures:'Departure'};
  // One card per leg: Account × Date matrix for the whole month of the start date (rows = accounts, grouped by station when all stations are shown).
  // Cell: blue square = every scheduled flight that day completed, orange square = some flights have only the Spotter part, dash = not covered.
@@ -332,7 +325,6 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
   else coverage.append(scopeTable);
   detail.append(arrivalChart,departureChart);
   const sections=[heading,...[overview.querySelector('.pbb-account-flights')].filter(Boolean),totals,coverage,detail];
-  if(d.drivers?.leaders){const people=document.createElement('div');people.className='coverage-detail-grid coverage-people-grid';people.innerHTML=leaderPanel('spotter',d.drivers.leaders.spotter,d.account==='ALL')+leaderPanel('driver',d.drivers.leaders.driver,d.account==='ALL');sections.push(people);}
   // QA page: the daily audit table is dropped; the Arrival/Departure charts show the same per-day numbers.
   results.replaceChildren(...sections,...(qaLayout?[]:[audit]));
   if(qaLayout&&d.account!=='ALL'){
