@@ -64,7 +64,7 @@ test('MU import stops searching Gmail one hour after today is filled, and resume
  const db=new Database(':memory:');
  const day=Date.parse('2026-12-09T20:00:00Z');let at=day,values={C10:'MU583',F10:'10:02',C11:'MU586',G11:'12:30',H11:'12:41'},calls=0;
  const gmail={users:{getProfile:async()=>{calls++;return {data:{emailAddress:require('../migration-runtime/has/server/hasPbbGmail').sender}};},messages:{list:async()=>{calls++;return {data:{messages:[]}};},get:async()=>{calls++;throw Error('unexpected');}}}};
- const importer=createImporter({database:()=>db,read:()=>({values,extraRows:{}}),key:()=>'LAX/MU',template:async()=>model,live:{publish(){}},schedule:()=>pairs,getClient:()=>({gmail,userId:'me'}),now:()=>at,log:()=>{}});
+ const importer=createImporter({database:()=>db,read:()=>({values,extraRows:{}}),key:()=>'LAX/MU',template:async()=>model,live:{publish(){}},schedule:()=>pairs,getClient:()=>({gmail,userId:'me'}),now:()=>at,log:()=>{},restWhenFilled:true});
  await importer.tick();assert.equal(calls,2,'first scan runs');
  at+=30*60000;await importer.tick();assert.equal(calls,4,'still searching within the hour');
  at+=31*60000;await importer.tick();assert.equal(calls,4,'resting after one hour');assert.equal(importer.resting(),true);

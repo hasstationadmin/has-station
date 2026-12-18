@@ -73,7 +73,7 @@ async function dayFilled({read,template,schedule,scope,date,empty=false}){
  for(const [column,leg] of legs){const matches=rows.filter(r=>flightKey(value('C'+r))===flightKey(leg.flightNo));if(matches.length!==1||blank(value(column+matches[0])))return false;}
  return rows.every(r=>!FLIGHT.test(normalize(value('C'+r)))||blank(value('G'+r))||!blank(value('H'+r)));
 }
-function createImporter({database,read,key,template,live,schedule=()=>[],getClient=()=>require('./hasPbbGmail').getClient(),now=Date.now,mailbox=process.env.HAS_MU_EMAIL_MAILBOX||require('./hasPbbGmail').sender,log=console.log}){
+function createImporter({database,read,key,template,live,schedule=()=>[],getClient=()=>require('./hasPbbGmail').getClient(),now=Date.now,mailbox=process.env.HAS_MU_EMAIL_MAILBOX||require('./hasPbbGmail').sender,log=console.log,restWhenFilled=false}){
  let timer,busy=false,filled=null,labelsOffUntil=0;
  // Each imported MVT email gets the STATION/MVT/ACCOUNT Gmail label of the Flight Config account it was matched to,
  // so labels follow Flight Config without Gmail filters. Needs the gmail.modify scope; without it labelling pauses for 6 h.
@@ -125,7 +125,8 @@ function createImporter({database,read,key,template,live,schedule=()=>[],getClie
   })();
  }
  // Gmail is not searched again for the rest of the day once today's DA has been filled for an hour.
- function resting(){const today=localDate(now());return filled?.date===today&&now()-filled.since>=DONE_GRACE_MS;}
+ // Resting once the day's DA is full is off by default: the import also labels and archives MVT mail, which must keep up all day (LAKE, 2026-12-18).
+ function resting(){if(!restWhenFilled)return false;const today=localDate(now());return filled?.date===today&&now()-filled.since>=DONE_GRACE_MS;}
  async function checkFilled(){
   const today=localDate(now());
   // Every account that received an MVT import in the last 3 days (and LAX/MU) must have today's DA filled.

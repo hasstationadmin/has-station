@@ -149,3 +149,8 @@ test('imported MVT emails get the STATION/MVT/ACCOUNT Gmail label of their Fligh
  f.db.exec('DELETE FROM has_mu_email_seen2');denied=true;message.labelIds=[];await importer.tick();
  assert.equal(logs.filter(l=>/MVT labels/.test(l)).length,1);
 });
+
+test('MVT import does not rest by default (keeps labelling all day)',()=>{
+ const {createImporter}=require('../migration-runtime/has/server/hasMuEmail');
+ assert.equal(createImporter({database:()=>null,read:()=>({}),key:()=>'',template:async()=>null,live:{publish(){}}}).resting(),false);
+});
