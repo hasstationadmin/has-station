@@ -20,5 +20,8 @@
  const same=(left,right)=>normalize(left)===normalize(right);
  const finalApprover=valid;
  const maxWorkflowStages=20;
- return {groups,positions,selectablePositions,choices,readSignPublishers,canPublishReadSign,normalize,permissionRole,valid,same,finalApprover,maxWorkflowStages};
+ // Lead and every higher station title may edit their own PBB ID and valid-through date (LAKE, 2026-12-17).
+ const stationLadder=groups[0].positions;
+ const canEditOwnPbb=position=>{const index=stationLadder.indexOf(normalize(position));return index>=0&&index<=stationLadder.indexOf('Lead');};
+ return {canEditOwnPbb,groups,positions,selectablePositions,choices,readSignPublishers,canPublishReadSign,normalize,permissionRole,valid,same,finalApprover,maxWorkflowStages};
 });
