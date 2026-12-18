@@ -115,7 +115,7 @@ function createImporter({database,read,key,template,live,schedule=()=>[],getClie
     if(current!=null&&current!==''&&(!old||String(current)!==old.value))continue;
     put(column+row,v);db.prepare('INSERT OR REPLACE INTO has_mu_email_sources VALUES(?,?,?,?,?)').run(sourceKey,received,id,record.kind,String(v));
    }
-   let departures=0;for(let r=day.start;r<=day.end;r++)if(FLIGHT.test(String(value('C'+r)||'').replace(/\s/g,'').toUpperCase())&&['G','H'].some(c=>value(c+r)!=null&&value(c+r)!==''))departures++;
+   let departures=0;for(let r=day.start;r<=day.end;r++)if(FLIGHT.test(String(value('C'+r)||'').replace(/\s/g,'').toUpperCase())&&['H','I','K'].every(c=>value(c+r)!=null&&value(c+r)!==''))departures++;
    if(departures)put('L'+day.start,departures);
    // HAS Delay (M): one per flight in the day whose delay code is a HAS code (11–19, 31). Never lowered here, so a manual count stays.
    let hasDelays=0;for(let r=day.start;r<=day.end;r++)if(delayCodes.hasDelayIn(value('J'+r)))hasDelays++;
@@ -136,7 +136,7 @@ function createImporter({database,read,key,template,live,schedule=()=>[],getClie
    done=results.some(r=>r===true)&&results.every(r=>r!==false);
   }catch(e){console.error('MU email day check:',e.message);}
   if(!done){filled=null;return;}
-  if(filled?.date!==today){filled={date:today,since:now()};log('MU email import: '+today+' DA is filled; Gmail search stops after one more hour.');}
+  if(filled?.date!==today){filled={date:today,since:now()};log('MU email import: '+today+' DA is filled'+(restWhenFilled?'; Gmail search stops after one more hour.':'; Gmail is still checked every 10 minutes.'));}
  }
  async function tick(){if(busy)return;busy=true;try{
   // While resting, re-check the DA (no Gmail) so a cleared actual time resumes the import.
