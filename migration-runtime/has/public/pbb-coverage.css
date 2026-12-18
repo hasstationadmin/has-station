@@ -197,7 +197,7 @@
 .leg-part-bar { position: relative; overflow: visible; height: 7px; }
 .leg-part-bar b { position: relative; }
 .leg-part-bar b u { position: absolute; right: -6px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: inherit; background: #2f7de1; box-shadow: 0 0 0 3px #fff, 0 1px 4px #0f1b2b33; }
-.leg-parts li.is-spotter .leg-part-bar b, .leg-parts li.is-spotter .leg-part-bar b u { background: #f47230; }
+.leg-parts li.is-spotter .leg-part-bar b, .leg-parts li.is-spotter .leg-part-bar b u { background: #f5a524; }
 .leg-parts li.is-driver .leg-part-bar b, .leg-parts li.is-driver .leg-part-bar b u { background: #6a4ce2; }
 .has-coverage-main #dashboard-results .leg-card .leg-part-count { text-align: right; color: #163d68; font-weight: 600; }
 .leg-card { container-type: inline-size; }
@@ -257,7 +257,7 @@
 .leader-name { min-width: 0; font-weight: 600; color: #163d68; overflow-wrap: anywhere; }
 .leader-name small { display: block; font-weight: 400; font-size: 11px; color: #61809e; }
 .leader-bar { height: 8px; border-radius: 99px; background: #e8eef7; overflow: hidden; }
-.leader-bar b { display: block; height: 100%; border-radius: inherit; background: #f47230; }
+.leader-bar b { display: block; height: 100%; border-radius: inherit; background: #f5a524; }
 .coverage-leaders.is-driver .leader-bar b { background: #6a4ce2; }
 .coverage-leaders.is-driver .leader-rank { background: #f1edff; color: #4c34b0; }
 .coverage-leaders.is-spotter .leader-rank { background: #fff1e8; color: #b4501d; }
@@ -324,7 +324,7 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 .coverage-legend { display: flex; gap: 16px; flex-wrap: wrap; margin: 4px 0 10px; font-size: 12px; color: #375f8c; }
 .coverage-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; vertical-align: -1px; }
 .coverage-legend .is-done { background: #258be8; }
-.coverage-legend .is-partial { background: #f47230; }
+.coverage-legend .is-partial { background: #f5a524; }
 .coverage-legend .is-driver { background: #6a4ce2; }
 .has-coverage-main .has-qa-scope[data-partial="spotter"] { background: #fff4ec; border-color: #f6a979; }
 .has-coverage-main .has-qa-scope[data-partial="driver"] { background: #f3f0fd; border-color: #b3a5f0; }
@@ -346,7 +346,7 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 /* Status marks shared by the leg calendars and the Account × Date matrix: blue square = completed, orange square = Spotter only, dash = not covered. */
 .pbb-cal-legend i { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; }
 .pbb-cal-legend .is-done { background: #258be8; }
-.pbb-cal-legend .is-spotter { background: #f47230; }
+.pbb-cal-legend .is-spotter { background: #f5a524; }
 .pbb-cal-legend .is-missing { height: 3px; width: 14px; border-radius: 2px; background: #b7c2cf; vertical-align: 3px; }
 .pbb-cal-legend .is-notdone { background: #d5dde7; }
 /* Day cell: small date top-left, big completed / scheduled count, one pill per flight (completed / Spotter only / not done). */
@@ -356,13 +356,13 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 .pbb-cal-ring .is-track { stroke: #d5dde7; }
 .pbb-cal-day.is-today .pbb-cal-ring .is-track { stroke: #c9d3df; stroke-dasharray: 2.6 1.6; }
 .pbb-cal-ring .is-done { stroke: #258be8; }
-.pbb-cal-ring .is-spotter { stroke: #f4923f; }
+.pbb-cal-ring .is-spotter { stroke: #f7b23b; }
 .pbb-cal-count { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #8a98aa; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pbb-cal-count strong { font-size: 21px; font-weight: 700; color: #0f1b2b; }
 /* Calendar legend: pills matching the day bars. */
 .pbb-cal-legend--bars { justify-content: center; font-size: 13px; }
 .pbb-cal-legend--bars i { width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; }
-.pbb-cal-legend--bars .is-spotter { background: #f4923f; }
+.pbb-cal-legend--bars .is-spotter { background: #f7b23b; }
 .pbb-cal-legend--bars .is-notdone { background: #d5dde7; }
 /* Arrival / Departure monthly calendars */
 .has-coverage-main #dashboard-results .pbb-cal-card { text-align: left; }
@@ -429,7 +429,7 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 .coverage-detail-grid > .pbb-matrix-card { grid-column: 1 / -1; }
 .pbb-matrix td i { display: block; width: 14px; height: 14px; margin: auto; border-radius: 3px; }
 .pbb-matrix td.is-done i { background: #258be8; box-shadow: 0 2px 6px #258be833; }
-.pbb-matrix td.is-spotter i { background: #f47230; box-shadow: 0 2px 6px #f4723033; }
+.pbb-matrix td.is-spotter i { background: #f5a524; box-shadow: 0 2px 6px #f5a52433; }
 .pbb-matrix td.is-missing i { width: 12px; height: 3px; border-radius: 2px; background: #b7c2cf; }
 .pbb-matrix td.is-none i { visibility: hidden; }
 .pbb-matrix thead th.is-dim { color: #a4b0bd; }
@@ -443,7 +443,7 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 .leg-bar-track { grid-column: 1 / -1; display: flex; height: 12px; border-radius: 99px; background: #e0e6ee; overflow: hidden; }
 .leg-bar-track b { height: 100%; }
 .leg-bar-track .is-done { background: #258be8; }
-.leg-bar-track .is-spotter { background: #f4923f; }
+.leg-bar-track .is-spotter { background: #f7b23b; }
 .leg-bar-track .is-driver { background: #7b55d6; }
 .has-coverage-main #dashboard-results .leg-bars-legend { margin-top: 16px; }
 /* Checklists submitted card: Arrivals / Departures columns in the ring slot. */
@@ -462,8 +462,8 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 .has-coverage-main #dashboard-results .has-totals .coverage-cols { left: 40px; top: 12px; gap: 16px; }
 .has-coverage-main #dashboard-results .has-totals > .coverage-leg-card.coverage-submitted { padding-left: 140px; }
 .has-coverage-main #dashboard-results .has-totals .coverage-col b { display: flex; flex-direction: column; overflow: hidden; }
-.has-coverage-main #dashboard-results .has-totals .coverage-col u { display: block; flex: none; background: linear-gradient(#f99a55, #f47230); }
-.has-coverage-main #dashboard-results .has-totals .coverage-col em { height: 14px; font-style: normal; font-size: 11px; font-weight: 700; line-height: 14px; color: #e0621f; }
+.has-coverage-main #dashboard-results .has-totals .coverage-col u { display: block; flex: none; background: linear-gradient(#fcc35a, #f5a524); }
+.has-coverage-main #dashboard-results .has-totals .coverage-col em { height: 14px; font-style: normal; font-size: 11px; font-weight: 700; line-height: 14px; color: #c98208; }
 @media(max-width: 700px) { .has-coverage-main #dashboard-results .has-totals > .coverage-leg-card.coverage-submitted { padding-left: 14px; } .has-coverage-main #dashboard-results .has-totals .coverage-cols { left: 14px; } }
 /* Matrix Rate column: red below 50%, amber 50–79%, green 80% and up. */
 .pbb-matrix-rate span { display: inline-block; min-width: 46px; padding: 3px 8px; border-radius: 99px; font-weight: 700; text-align: center; }
@@ -478,12 +478,12 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 .has-coverage-main .total-completion .completion-legend li { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 6px; font-size: 13px; color: #4b5a6b; }
 .has-coverage-main .total-completion .completion-legend li > i { width: 10px; height: 10px; border-radius: 3px; }
 .has-coverage-main .total-completion .completion-legend .is-done > i { background: #258be8; }
-.has-coverage-main .total-completion .completion-legend .is-spotter > i { background: #f47230; }
+.has-coverage-main .total-completion .completion-legend .is-spotter > i { background: #f5a524; }
 .has-coverage-main .total-completion .completion-legend .is-missing > i { background: #c3ccd7; }
 .has-coverage-main .total-completion .completion-legend li > p { grid-column: 1 / -1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 5px; margin: 3px 0 0; }
 .has-coverage-main .total-completion .completion-legend strong { font-size: 22px; line-height: 1.1; font-weight: 700; }
 .has-coverage-main .total-completion .completion-legend .is-done strong { color: #258be8; }
-.has-coverage-main .total-completion .completion-legend .is-spotter strong { color: #e0621f; }
+.has-coverage-main .total-completion .completion-legend .is-spotter strong { color: #c98208; }
 .has-coverage-main .total-completion .completion-legend .is-missing strong { color: #5b6b7d; }
 .has-coverage-main .total-completion .completion-legend small { font-size: 12px; font-weight: 600; color: #8593a3; white-space: nowrap; }
 /* Total Completion: ring on the left, Completed / Spotter only / Not done stacked on the right; block centered vertically. */
