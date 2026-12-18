@@ -213,10 +213,29 @@ function submittedTime(value){const date=new Date(value);if(Number.isNaN(date.ge
   const arc=(cls,from,len)=>len>0?`<circle class="${cls}" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="${len} ${100-len}" stroke-dashoffset="${-from}" transform="rotate(-90 22 22)"/>`:'';
   for(const day of days){let ring='';if(day.expected){const c=day.covered/day.expected*100,sp=day.spotterOnly/day.expected*100;
    ring=`<span class="pbb-cal-ring" role="img" aria-label="${esc(day.label)}"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="is-track" cx="22" cy="22" r="18" pathLength="100"/>${arc('is-done',0,c)}${arc('is-spotter',c,sp)}</svg><span class="pbb-cal-count"><strong>${day.covered}</strong>/${day.expected}</span></span>`;}
-   cells.push(`<span class="pbb-cal-day is-${day.status}" title="${esc(day.date+' · '+day.label)}"><b>${Number(day.date.slice(8))}</b>${ring}</span>`);}
+   cells.push(`<span class="pbb-cal-day is-${day.status}${day.expected?' is-pickable':''}${calPick&&calPick.date===day.date&&calPick.leg===leg?' is-picked':''}" title="${esc(day.date+' · '+day.label)}"${day.expected?` role="button" tabindex="0" data-cal-day="${day.date}" data-cal-leg="${leg}"`:''}><b>${Number(day.date.slice(8))}</b>${ring}</span>`);}
   while(cells.length%7)cells.push('<span class="pbb-cal-day is-blank" aria-hidden="true"></span>');
   const weekdays=['Fri','Sat','Sun','Mon','Tue','Wed','Thu'].map(w=>`<span>${w}</span>`).join('');
   return `<section class="has-chart-card leg-card pbb-cal-card leg-card--${noun}"><header class="pbb-cal-head"><span class="leg-card-icon" aria-hidden="true"></span><div class="pbb-cal-title"><h2>${legName[leg]}</h2><p>Monthly PBB coverage</p></div><div class="pbb-cal-rate" title="${done} / ${scheduledDays} days fully completed"><strong ${charge(rate,'cal-rate')}>${fmt(rate)}</strong><span>${flightsDone} / ${flightsDue} flights</span></div><div class="pbb-cal-incomplete"><span>Incomplete rate</span><strong ${charge(incomplete,'cal-incomplete')}>${fmt(incomplete)}</strong><small>${flightsOpen} / ${flightsDue} flights</small></div></header><div class="pbb-cal" role="grid" aria-label="${legName[leg]} daily PBB coverage"><div class="pbb-cal-week">${weekdays}</div><div class="pbb-cal-grid">${cells.join('')}</div></div><div class="pbb-cal-legend pbb-cal-legend--bars"><span><i class="is-done"></i><b>Completed</b> Driver and Spotter signed</span><span><i class="is-spotter"></i><b>Partial</b> Spotter signed only</span><span><i class="is-notdone"></i><b>Missing</b> not done</span><span><i class="is-today"></i><b>Today</b> in progress, not counted yet</span></div></section>`;
+ }
+ // Calendar day picked in the account view: Checklist details shows only that day and direction until it is clicked again.
+ let calPick=null;
+ const legOperations={Arrivals:['Arrival','Tow In'],Departures:['Departure','Tow Off']};
+ function applyCalPick(){
+  const results=$('dashboard-results'),table=results.querySelector('.has-checklist-details table');if(!table)return;
+  if(calPick&&!results.querySelector(`[data-cal-day="${calPick.date}"][data-cal-leg="${calPick.leg}"]`))calPick=null;
+  for(const cell of results.querySelectorAll('[data-cal-day]'))cell.classList.toggle('is-picked',!!calPick&&cell.dataset.calDay===calPick.date&&cell.dataset.calLeg===calPick.leg);
+  let shown=0;for(const row of table.tBodies[0]?.rows||[]){const keep=!calPick||row.cells[1]?.textContent===calPick.date&&legOperations[calPick.leg].includes(row.cells[3]?.textContent);row.hidden=!keep;if(keep)shown++;}
+  let note=results.querySelector('.pbb-cal-filter');const wrap=table.closest('.has-table-wrap');
+  if(!calPick){note?.remove();return;}
+  if(!note){note=document.createElement('p');note.className='pbb-cal-filter';wrap.before(note);}
+  const day=new Date(calPick.date+'T12:00:00Z').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
+  note.innerHTML=`Showing <b>${esc(day)}</b> · ${calPick.leg==='Arrivals'?'Arrivals':'Departures'} · ${shown} checklist${shown===1?'':'s'} <button type="button" data-cal-clear>Show all dates</button>`;
+ }
+ function pickCalDay(cell){
+  const next={date:cell.dataset.calDay,leg:cell.dataset.calLeg};
+  calPick=calPick&&calPick.date===next.date&&calPick.leg===next.leg?null:next;applyCalPick();
+  if(calPick)$('dashboard-results').querySelector('.has-checklist-details')?.scrollIntoView({behavior:'smooth',block:'start'});
  }
  function charts(d,plotWidth=550,k=countable(d)){
   // Total Completion: scheduled flights (both legs) through today, split Completed / Not completed (every flight not completed), then inside Not completed: Spotter only, and Not covered (nothing signed at all). Today's flights not started yet are left out (countable).
@@ -301,6 +320,7 @@ function submittedTime(value){const date=new Date(value);if(Number.isNaN(date.ge
   }else if(!qaLayout)results.append(recordTable);
   // Account view: Flight schedule (Arrivals / Departures) sits right above Checklist details.
   {const flights=results.querySelector('.pbb-account-flights'),target=qaLayout&&d.account!=='ALL'?detail:recordTable;if(flights&&target.isConnected)target.before(flights);}
+  applyCalPick();
   applyCoverageFilter();
   results.querySelectorAll('.has-totals strong,.has-chart-summary strong').forEach((number,index)=>{
    if(number.dataset.chargeNumber!==undefined)return;
@@ -375,6 +395,8 @@ function submittedTime(value){const date=new Date(value);if(Number.isNaN(date.ge
   }catch(e){$('has-status').textContent=e.message;}finally{button.disabled=false;}
  };
  for(const element of [$('dashboard-results'),scopeNav]){element.addEventListener('change',onStationPick);element.addEventListener('click',onResultsClick);}
+ $('dashboard-results').addEventListener('click',event=>{const cell=event.target.closest('[data-cal-day]');if(cell){pickCalDay(cell);return;}if(event.target.closest('[data-cal-clear]')){calPick=null;applyCalPick();}});
+ $('dashboard-results').addEventListener('keydown',event=>{const cell=event.target.closest('[data-cal-day]');if(cell&&(event.key==='Enter'||event.key===' ')){event.preventDefault();pickCalDay(cell);}});
  async function refreshScheduleTotals(){const filters=Object.fromEntries(['station','account','start','end'].map(key=>[key,$('dashboard-'+key).value]));await load(true);for(const [key,value] of Object.entries(filters))if(key==='start'||key==='end'||[...$('dashboard-'+key).options].some(option=>option.value===value))$('dashboard-'+key).value=value;await load();}
  window.addEventListener('storage',event=>{if(event.key==='has-pbb-schedule-revision'&&!$('dashboard-panel').hidden)refreshScheduleTotals();});
  window.addEventListener('focus',()=>{if(!$('dashboard-panel').hidden)load();});
