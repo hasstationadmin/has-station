@@ -193,7 +193,7 @@ function submittedTime(value){const date=new Date(value);if(Number.isNaN(date.ge
   const today=d.drivers?.today||new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10),byDate=new Map(d.daily.map(r=>[r.date,r]));
   const [year,month]=d.start.split('-').map(Number),monthDays=new Date(Date.UTC(year,month,0)).getUTCDate();
   // Late (red): flights whose completed checklist was submitted more than SUBMIT_LATE_MINUTES after the scheduled time.
-  const lateFlights=new Map();for(const r of d.records||[]){const legOf=({arrival:'Arrivals','tow-in':'Arrivals',departure:'Departures','tow-off':'Departures'})[r.movement||r.type]||'Arrivals';
+  const lateFlights=new Map();for(const r of d.records||[]){const legOf=({arrival:'Arrivals','tow-off':'Arrivals',departure:'Departures','tow-in':'Departures'})[r.movement||r.type]||'Arrivals';
    if(legOf!==leg||!r.completedAt||!(Number(r.submitTiming?.delayMinutes)>SUBMIT_LATE_MINUTES))continue;if(!lateFlights.has(r.date))lateFlights.set(r.date,new Set());lateFlights.get(r.date).add(String(r.flightNo||r.id));}
   const days=Array.from({length:monthDays},(_,i)=>{const date=d.start.slice(0,8)+String(i+1).padStart(2,'0'),r=byDate.get(date);
    if(!r||date>today)return {date,status:'none',label:!r?'Outside the selected dates':'Upcoming'};
@@ -224,7 +224,7 @@ function submittedTime(value){const date=new Date(value);if(Number.isNaN(date.ge
  }
  // Calendar day picked in the account view: Checklist details shows only that day and direction until it is clicked again.
  let calPick=null;
- const legOperations={Arrivals:['Arrival','Tow In'],Departures:['Departure','Tow Off']};
+ const legOperations={Arrivals:['Arrival','Tow Off'],Departures:['Departure','Tow In']};
  function applyCalPick(){
   const results=$('dashboard-results'),table=results.querySelector('.has-checklist-details table');if(!table)return;
   if(calPick&&!results.querySelector(`[data-cal-day="${calPick.date}"][data-cal-leg="${calPick.leg}"]`))calPick=null;
