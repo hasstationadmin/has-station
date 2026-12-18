@@ -9,6 +9,7 @@ function createPbbIdAccess({employees}){
  function allows(user,actor,target,selected){
   if(user?.previewEmployeeId||!actor||!target||actor.accountDisabled||actor.accountStatusPending||target.accountDisabled||target.accountStatusPending||target.mergedInto)return false;
   if(owners.isOwner(user))return true;
+  if(actor.id===target.id&&require('../public/employee-positions').canEditOwnPbb(actor.position))return true;
   if(owners.isOwner(target.loginId)||require('./employees').ADMIN_EMAILS.has(String(target.loginId||'').toLowerCase()))return false;
   if(require('./stationPbbAccess').enabled(actor))return require('./stationPbbAccess').editable(actor,target,user)&&(!selected||require('./stationPbbAccess').sameStation(actor,selected)&&groups.belongs(target,selected));
   return scopes(actor).some(scope=>(!selected||groups.same(scope,selected))&&groups.belongs(target,scope)&&(
