@@ -560,3 +560,6 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 #dashboard-form.has-month-in-form>.qa-scope-nav[hidden]{display:none}
 #dashboard-form.has-month-in-form>.qa-scope-nav select{height:42px;box-sizing:border-box}
 #dashboard-form.has-month-in-form>.qa-scope-nav button{min-height:42px}
+.coverage-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.coverage-panel-head h2{margin-right:auto}
+.coverage-panel-head .coverage-station-picker select{height:40px;box-sizing:border-box;padding:0 12px;border:1px solid #c8daf0;border-radius:10px;background:#fff;color:#1761a1;font:inherit;font-weight:600;cursor:pointer}

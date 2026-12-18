@@ -110,12 +110,14 @@
    `<option value="${esc(value)}" ${d.station===value?'selected':''}>${value==='ALL'?'All stations':esc(value)}</option>`).join('');
   // Back button and Station picker sit in the date form row (right side), not inside this panel.
   const canUp=key=>$('dashboard-'+key).options[0]?.value==='ALL';
-  scopeNav.innerHTML=(account&&canUp('account')?`<button type="button" data-qa-back>← All accounts in ${esc(d.station)}</button>`:'')+(station&&canUp('station')?`<label class="coverage-station-picker"><select data-qa-station aria-label="Station">${stationOptions}</select></label>`:'');
+  const picker=station&&canUp('station')?`<label class="coverage-station-picker"><select data-qa-station aria-label="Station">${stationOptions}</select></label>`:'';
+  // Station picker sits at the top right of the accounts panel; the account view keeps it beside the back button in the date card.
+  scopeNav.innerHTML=(account&&canUp('account')?`<button type="button" data-qa-back>← All accounts in ${esc(d.station)}</button>`:'')+(account?picker:'');
   scopeNav.hidden=!scopeNav.innerHTML;
   const legend=account?'':'<div class="coverage-legend"><span><i class="is-done"></i>Completed</span><span><i class="is-partial"></i>Spotter only</span></div>';
   const filters=account?'':'<div class="coverage-filters" aria-label="Coverage filter"><button type="button" data-coverage-filter="all">All</button><button type="button" data-coverage-filter="covered">With coverage</button><button type="button" data-coverage-filter="uncovered">No coverage</button></div>';
   // Account view: this panel holds Checklist details (moved in by load()); the driver list goes to the bottom panel.
-  return account?'<section class="has-panel has-qa-overview has-checklist-details"><h2>Checklist details</h2></section>':`<section class="has-panel has-qa-overview"><h2>${esc(title)}</h2><div class="coverage-toolbar">${filters}</div>${legend}<div class="has-chart-grid has-qa-grid">${cards||'<p>No PBB scopes available.</p>'}</div></section>`;
+  return account?'<section class="has-panel has-qa-overview has-checklist-details"><h2>Checklist details</h2></section>':`<section class="has-panel has-qa-overview"><div class="coverage-panel-head"><h2>${esc(title)}</h2>${picker}</div><div class="coverage-toolbar">${filters}</div>${legend}<div class="has-chart-grid has-qa-grid">${cards||'<p>No PBB scopes available.</p>'}</div></section>`;
  }
  const daysLeft=(expiry,today)=>Math.round((Date.parse(expiry+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/864e5);
  // Account view: employees of this account with a PBB license that has not expired (Pacific time), soonest expiry first.
