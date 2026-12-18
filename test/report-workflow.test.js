@@ -12,11 +12,10 @@ test('DA arrival requires ATA and aircraft without per-row flight count checks; 
  let m=model({C6:'MU583',E6:'10:05'});assert.deepEqual(assess(m).rows[0].missing.map(c=>c.address),['F6','D6']);
  Object.assign(m.cells,{F6:{value:0},L6:{value:1},D6:{value:'777-300'}});assert.equal(assess(m).complete,1);assert.equal(assess(m).rows.length,1);delete m.cells.L6;assert.equal(assess(m).complete,1);
 });
-test('DA departure requires ATD, Airborne and PAX; delayed departure requires reason',()=>{
+test('DA departure requires ATD, Airborne and PAX; Delay Time / Code / Reason is never required',()=>{
  const m=model({C6:'MU586',G6:'11:30',D6:'777',L6:1});assert.deepEqual(assess(m).rows[0].missing.map(c=>c.address),['H6','I6','K6']);
- Object.assign(m.cells,{H6:{value:'11:31'},I6:{value:'11:45'},K6:{value:0}});assert.deepEqual(assess(m).rows[0].missing.map(c=>c.address),['J6']);m.cells.J6={value:'93 / Late arrival'};assert.equal(assess(m).complete,1);
- m.cells.H6.value='11:29';delete m.cells.J6;assert.equal(assess(m).complete,1);
- m.cells.G6.value='23:55';m.cells.H6.value='00:10';assert.equal(assess(m).incomplete,1);
+ Object.assign(m.cells,{H6:{value:'11:31'},I6:{value:'11:45'},K6:{value:0}});assert.equal(assess(m).complete,1);
+ m.cells.G6.value='23:55';m.cells.H6.value='00:10';assert.equal(assess(m).complete,1);
  m.cells.J6={value:'Delay'};m.cells.K6.value='';assert.equal(assess(m).incomplete,1);
 });
 test('PDF fallback uses scoped matching DA row, handles Excel times and overrides incorrect supplied times',async()=>{
