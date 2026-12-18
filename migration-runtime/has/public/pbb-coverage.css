@@ -553,3 +553,10 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 #dashboard-form.has-month-in-form>.has-month-navigation input{height:42px;box-sizing:border-box;padding:0 12px;width:auto}
 #dashboard-form.has-month-in-form>.has-month-navigation>span{white-space:nowrap}
 @media(max-width:760px){#dashboard-form.has-month-in-form>label{flex:1 1 140px}#dashboard-form.has-month-in-form>div{flex:1 1 100%}#dashboard-form.has-month-in-form>.has-month-navigation{margin:0;flex-wrap:wrap;width:100%}}
+/* Station picker sits at the right end of the date card, after the month control; the range text is not repeated. */
+#dashboard-form.has-month-in-form>.has-month-navigation{order:9}
+#dashboard-form.has-month-in-form>.has-month-navigation>span{display:none}
+#dashboard-form.has-month-in-form>.qa-scope-nav{order:10;flex:0 0 auto;margin:0;align-self:flex-end;display:flex;align-items:center;gap:10px}
+#dashboard-form.has-month-in-form>.qa-scope-nav[hidden]{display:none}
+#dashboard-form.has-month-in-form>.qa-scope-nav select{height:42px;box-sizing:border-box}
+#dashboard-form.has-month-in-form>.qa-scope-nav button{min-height:42px}
