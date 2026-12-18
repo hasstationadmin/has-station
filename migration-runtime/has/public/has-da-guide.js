@@ -18,8 +18,7 @@
    if(present(value('G'+row)))required.push('H','I','K');
    // A flight with neither STA nor STD (e.g. Flight Config without times) is not complete: one of them is needed first.
    if(present(value('C'+row))&&!present(value('E'+row))&&!present(value('G'+row)))required.push('E','G');
-   const std=minutes(value('G'+row)),atd=minutes(value('H'+row));let delay=std===null||atd===null?0:atd-std;if(delay< -720)delay+=1440;
-   if(delay>0)required.push('J');required.push('D');
+   required.push('D');
    const missing=required.filter(c=>{const v=value(c+row);return !present(v)||['F','H','I'].includes(c)&&minutes(v)===null||c==='K'&&(!Number.isSafeInteger(Number(v))||Number(v)<0);}).map(c=>({address:c+row,label:labels[c]}));
    rows.push({row,day:day.day,flight:String(value('C'+row)||'Flight'),missing,complete:missing.length===0});
   }

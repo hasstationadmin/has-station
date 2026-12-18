@@ -115,7 +115,7 @@ function createImporter({database,read,key,template,live,schedule=()=>[],getClie
     if(current!=null&&current!==''&&(!old||String(current)!==old.value))continue;
     put(column+row,v);db.prepare('INSERT OR REPLACE INTO has_mu_email_sources VALUES(?,?,?,?,?)').run(sourceKey,received,id,record.kind,String(v));
    }
-   let departures=0;for(let r=day.start;r<=day.end;r++)if(FLIGHT.test(String(value('C'+r)||'').replace(/\s/g,'').toUpperCase())&&['G','H'].some(c=>value(c+r)!=null&&value(c+r)!==''))departures++;
+   let departures=0;for(let r=day.start;r<=day.end;r++)if(FLIGHT.test(String(value('C'+r)||'').replace(/\s/g,'').toUpperCase())&&['H','I','K'].every(c=>value(c+r)!=null&&value(c+r)!==''))departures++;
    if(departures)put('L'+day.start,departures);
    // HAS Delay (M): one per flight in the day whose delay code is a HAS code (11–19, 31). Never lowered here, so a manual count stays.
    let hasDelays=0;for(let r=day.start;r<=day.end;r++)if(delayCodes.hasDelayIn(value('J'+r)))hasDelays++;
