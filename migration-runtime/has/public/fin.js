@@ -57,12 +57,13 @@
  }
  function statCards(s,attr,active,key){
   const pct=(n,d)=>d?Math.round(n/d*100):null,plural=(n,w)=>n+' '+w+(n===1?'':'s');
-  const card=(filter,ring,number,label,metricLabel,metric,note,extra='')=>(filter!==null?'<button type="button" '+attr+'="'+esc(filter)+'"':'<div')+' class="fin-card-stat'+extra+(filter&&active===filter?' is-active':'')+'">'+ring+'<div class="fin-card-body"><strong>'+number+'</strong><span class="fin-card-label">'+label+'</span></div>'+(filter!==null?'</button>':'</div>');
+  const card=(filter,ring,number,label,metricLabel,metric,note,extra='')=>(filter!==null?'<button type="button" '+attr+'="'+esc(filter)+'"':'<div')+' class="fin-card-stat'+extra+(filter!==null&&(active||'')===filter?' is-active':'')+'">'+ring+'<div class="fin-card-body"><strong>'+number+'</strong><span class="fin-card-label">'+label+'</span></div>'+(filter!==null?'</button>':'</div>');
   const maxType=Math.max(1,...s.types.map(([,n])=>n));
   const types='<div class="fin-card-stat fin-card-types"><div class="fin-card-body"><span class="fin-card-label">Aircraft type</span>'+(s.types.map(([type,n])=>'<button type="button" class="fin-type'+(active==='type:'+type?' is-active':'')+'" '+attr+'="'+esc('type:'+type)+'"><b>'+esc(type)+'</b><i><em style="width:'+Math.round(n/maxType*100)+'%"></em></i><span>'+n+' flt</span></button>').join('')||'<small>No flights yet</small>')+'</div></div>';
   return '<div class="fin-card-grid">'
-   +card(null,miniRing(s.completion,'#2fb344',key+'/done'),s.flights,'Flights','DA rows complete',s.complete+' / '+s.rows,'Ring: DA completion')
-   +card('delay',miniRing(pct(s.codeDays,s.dayCount),'#258be8',key+'/code'),s.codeDays,'Delay code '+s.dayWord,'Flights',s.codeFlights,'Click to filter')
+   // Flights shows every day/account again, so any card switches straight to its own view.
+   +card('',miniRing(s.completion,'#2fb344',key+'/done'),s.flights,'Flights','DA rows complete',s.complete+' / '+s.rows,'Ring: DA completion')
+   +card('delay',miniRing(pct(s.codeFlights,s.flights),'#258be8',key+'/code'),s.codeFlights,'Delay code flights','Flights',s.codeFlights,'Click to filter')
    +card('has',miniRing(pct(s.hasTotal,s.flights),'#f47230',key+'/has'),s.hasTotal,'HAS delay flights',s.dayWord==='days'?'Days':'Account-days',s.hasDays,'Codes 11–19, 31 · click to filter',s.hasTotal?' is-has':'')
    +types+'</div>';
  }
