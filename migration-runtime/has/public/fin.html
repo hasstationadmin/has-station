@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/home.css?v=20261109-role-account-scope">
   <link rel="stylesheet" href="/has-pbb.css?v=20261208-training-dashboard">
   <link rel="stylesheet" href="/has/pbb-coverage.css?v=20261218-untimely-all">
-  <link rel="stylesheet" href="/has/fin.css?v=20261218-one-row">
+  <link rel="stylesheet" href="/has/fin.css?v=20261218-no-sidebar">
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script defer src="/__/firebase/init.js"></script>
@@ -22,17 +22,10 @@
 <body class="home-page qa-workspace fin-workspace">
 <div class="app-frame">
   <header class="home-topbar profile-topbar">
-    <button class="menu-toggle" aria-label="Open FIN navigation" aria-expanded="false" aria-controls="fin-sidebar">☰</button>
     <a class="home-brand" href="/home" aria-label="Hallmark Home"><img src="/assets/home-hallmark-transparent-v1.png" alt="Hallmark Aviation Services"></a>
     <nav class="top-nav" aria-label="Main navigation"><a href="/home">Home</a><a data-department="hr" data-department-href="/admin" aria-disabled="true" tabindex="-1">Admin</a><a data-department="qa" aria-disabled="true" tabindex="-1">QA</a></nav>
     <div id="flight-account" class="flight-account"><span role="status">Checking session…</span></div>
   </header>
-  <button class="sidebar-scrim" aria-label="Close FIN navigation" hidden></button>
-  <aside class="home-sidebar" id="fin-sidebar" aria-label="FIN navigation">
-    <p class="sidebar-caption">FINANCE</p>
-    <nav><a href="/fin" class="is-active" aria-current="page"><span class="art-icon icon-report" aria-hidden="true"></span><span>DA</span></a></nav>
-    <div class="sidebar-footer"><span class="footer-mark">HALLMARK</span><p>People. Operations. Together.</p><span class="footer-line"></span><small>Providing Peace of Mind.</small></div>
-  </aside>
   <main class="home-main has-coverage-main">
     <header class="has-page-intro"><span class="eyebrow">FIN</span><h1>Daily Flight Activity</h1><form id="fin-form" class="has-form fin-form in-intro" onsubmit="return false">
         <nav class="has-month-navigation" aria-label="DA month"><button type="button" data-month-step="-1" aria-label="Previous month">‹</button><label><input type="month" id="fin-month" aria-label="DA month"></label><button type="button" data-month-step="1" aria-label="Next month">›</button></nav>
