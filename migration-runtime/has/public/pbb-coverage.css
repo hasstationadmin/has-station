@@ -543,3 +543,13 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 .has-coverage-main .total-completion .completion-legend .is-none strong { color: #5b6b7d; }
 /* Total Completion: keep each label on one line. */
 .has-coverage-main .total-completion .completion-legend li > span { white-space: nowrap; }
+
+/* Month control sits inside the date card, on its right. */
+#dashboard-form.has-month-in-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px}
+#dashboard-form.has-month-in-form>label{flex:0 1 165px;min-width:140px}
+#dashboard-form.has-month-in-form>.has-month-navigation{flex:0 0 auto;width:auto;margin:0 0 0 auto;gap:10px;flex-wrap:nowrap}
+#dashboard-form.has-month-in-form>.has-month-navigation label{display:flex;flex-direction:row;align-items:center;gap:10px;font-size:12px;font-weight:600;color:#476787}
+#dashboard-form.has-month-in-form>.has-month-navigation button{border:1px solid #c8daf0;background:#edf6ff;color:#1761a1;min-width:42px;min-height:42px;border-radius:10px;font-size:25px;padding:0;box-shadow:none}
+#dashboard-form.has-month-in-form>.has-month-navigation input{height:42px;box-sizing:border-box;padding:0 12px;width:auto}
+#dashboard-form.has-month-in-form>.has-month-navigation>span{white-space:nowrap}
+@media(max-width:760px){#dashboard-form.has-month-in-form>label{flex:1 1 140px}#dashboard-form.has-month-in-form>div{flex:1 1 100%}#dashboard-form.has-month-in-form>.has-month-navigation{margin:0;flex-wrap:wrap;width:100%}}

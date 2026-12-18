@@ -1,7 +1,11 @@
 /* FIN: DA completion (green arc) and HAS delay (orange card). */
-.fin-form{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:14px}
-.fin-breadcrumb{display:flex;gap:8px;flex-wrap:wrap}
-.fin-breadcrumb button,.fin-link{border:1px solid #c8daf0;background:#fff;color:#205f9e;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit}
+.fin-form{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 16px;padding:22px;background:linear-gradient(130deg,#ffffffb3,#f4f8ff5e);border:1px solid #ffffffda;border-radius:23px;box-shadow:0 10px 24px #4776bb10,inset 0 1px 0 #fff}
+.fin-form .has-month-navigation{margin:0 0 0 auto;gap:10px;order:2}
+.fin-form .has-month-navigation input{height:42px;box-sizing:border-box;padding:0 12px;font-size:14px;font-weight:600}
+.fin-breadcrumb{display:flex;gap:8px;flex-wrap:wrap;order:1}
+.fin-breadcrumb button{height:42px;box-sizing:border-box;border:1px solid #c8daf0;background:#edf6ff;color:#1761a1;border-radius:10px;padding:0 16px;cursor:pointer;font:inherit;font-size:14px;font-weight:600}
+.fin-breadcrumb button:hover{background:#dcedff}
+.fin-link{border:1px solid #c8daf0;background:#fff;color:#205f9e;border-radius:10px;padding:6px 12px;cursor:pointer;font:inherit}
 .fin-link{padding:2px 8px}
 .has-coverage-main .fin-card[data-has-delay="true"]{background:#fff4ec;border-color:#f6a979}
 .fin-delay-badge{display:block;margin-top:4px;font-size:11px;white-space:nowrap;font-weight:700;color:#c4501a}

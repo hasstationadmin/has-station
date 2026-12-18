@@ -14,9 +14,9 @@
   <script defer src="/flight-account.js?v=20261112-employee-revisions"></script>
   <script defer src="/department-access.js?v=20261217-nav-ready"></script>
   <script defer src="/download-filename.js"></script>
-  <script defer src="/has/dashboard-charge.js?v=20261206-partial-arc"></script><script defer src="/has/has-pbb-dashboard.js?v=20261218-flights-above-details"></script>
+  <script defer src="/has/dashboard-charge.js?v=20261206-partial-arc"></script><script defer src="/has/date-range-picker.js?v=20261218-range"></script><script defer src="/has/has-pbb-dashboard.js?v=20261218-range-flights"></script>
 <link rel="stylesheet" href="/has/page-permissions.css?v=workspace"><script defer src="/has/page-permissions.js?v=20261126-multiple-buttons"></script>
-<link rel="stylesheet" href="/has/pbb-coverage.css?v=20261210-incomplete">
+<link rel="stylesheet" href="/has/pbb-coverage.css?v=20261218-month-in-card"><link rel="stylesheet" href="/has/date-range-picker.css?v=20261218-range">
 <meta name="apple-mobile-web-app-title" content="HAS-Station"><link rel="icon" type="image/png" sizes="32x32" href="/assets/station-icons/has-station-fullbleed-v3-32.png"><link rel="apple-touch-icon" sizes="180x180" href="/assets/station-icons/has-station-fullbleed-v3-180.png"><link rel="stylesheet" href="/qa-flight-schedule.css?v=20261202-controls"><script defer src="/qa-flight-schedule.js?v=20261202-auto-refresh"></script></head>
 <body class="home-page qa-workspace">
 <div class="app-frame">
@@ -34,7 +34,7 @@
   </aside>
   <main class="home-main has-coverage-main"><section id="qa-pbb-view">
     <header class="has-page-intro"><span class="eyebrow">QUALITY ASSURANCE</span><h1>PBB coverage</h1><p>Company → Station → Account</p><button type="button" id="qa-account-settings" hidden>Accounts shown</button><button type="button" data-page-permissions="/has-pbb-api/dashboard/qa-permissions" hidden>Permissions</button></header>
-    <p id="has-status" role="status" aria-live="polite">Checking access…</p><section id="dashboard-panel" hidden><form id="dashboard-form" class="has-form"><label>Station<select id="dashboard-station"></select></label><label>Account<select id="dashboard-account"></select></label><label>Start date<input type="date" id="dashboard-start" required></label><label>End date<input type="date" id="dashboard-end" required></label><div><button class="primary">Refresh statistics</button></div></form><div id="dashboard-results"></div></section>
+    <p id="has-status" role="status" aria-live="polite">Checking access…</p><section id="dashboard-panel" hidden><form id="dashboard-form" class="has-form"><label>Station<select id="dashboard-station"></select></label><label>Account<select id="dashboard-account"></select></label><label>Start date<input type="date" id="dashboard-start" required></label><label>End date<input type="date" id="dashboard-end" required></label><div><button class="primary">Refresh</button></div></form><div id="dashboard-results"></div></section>
   </section><section id="qa-flight-view" hidden aria-labelledby="qa-flight-title">
     <header class="has-page-intro"><span class="eyebrow">QUALITY ASSURANCE</span><h1 id="qa-flight-title">Flight Schedule</h1><button type="button" data-page-permissions="/has-pbb-api/dashboard/qa-flight-schedule-permissions" hidden>Permissions</button></header>
     <p id="qa-flight-status" role="status" aria-live="polite">Checking access…</p>
