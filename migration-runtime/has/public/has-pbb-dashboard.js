@@ -295,6 +295,8 @@ function submittedTime(value){const date=new Date(value);if(Number.isNaN(date.ge
    panel.classList.add('is-below');panel.replaceWith(pair);detail.replaceChildren(panel);
    const holder=document.createElement('div');holder.innerHTML=driverList(d);if(holder.firstElementChild)results.append(holder.firstElementChild);
   }else if(!qaLayout)results.append(recordTable);
+  // Account view: Flight schedule (Arrivals / Departures) sits right above Checklist details.
+  {const flights=results.querySelector('.pbb-account-flights'),target=qaLayout&&d.account!=='ALL'?detail:recordTable;if(flights&&target.isConnected)target.before(flights);}
   applyCoverageFilter();
   results.querySelectorAll('.has-totals strong,.has-chart-summary strong').forEach((number,index)=>{
    if(number.dataset.chargeNumber!==undefined)return;
