@@ -1,4 +1,10 @@
 (() => {
+// PBB daily account tables (Arrival / Departure): folded by default, header toggles them.
+const pbbMatrixOpen=new Set();
+{const toggle=head=>{const card=head.closest('.pbb-matrix-card');if(!card)return;const open=card.classList.toggle('is-collapsed')===false;head.setAttribute('aria-expanded',String(open));const leg=card.dataset.matrixLeg;if(open)pbbMatrixOpen.add(leg);else pbbMatrixOpen.delete(leg);};
+ document.addEventListener('click',event=>{const head=event.target.closest?.('.pbb-matrix-card>.pbb-cal-head');if(head)toggle(head);});
+ document.addEventListener('keydown',event=>{if(event.key!=='Enter'&&event.key!==' ')return;const head=event.target.closest?.('.pbb-matrix-card>.pbb-cal-head');if(head){event.preventDefault();toggle(head);}});}
+
  // IAH, ATL, DFW and AUS have no PBB ID: confirmed training is stored with the same marker as /pbb-terminal-license.js.
  const PBB_TRAINING_ID='TRAINING-CONFIRMED',PBB_TRAINING_EXPIRY='9999-12-31',PBB_TRAINING_LABEL='Training completion confirmed.',pbbTrainingStation=station=>['IAH','ATL','DFW','AUS'].includes(String(station||'').trim().toUpperCase());
  const $=id=>document.getElementById(id),esc=escapeHtml;let timer,chartObserver,requestVersion=0,dashboardRecords=[];
@@ -174,7 +180,9 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
   const rate=flightsDue?Math.round(flightsDone/flightsDue*1000)/10:null,incomplete=rate===null?null:Math.round((100-rate)*10)/10,fmt=v=>v===null?'—':v.toFixed(1)+'%';
   const charge=(v,k)=>v===null?'':`data-charge-number="${v}" data-charge-digits="1" data-charge-suffix="%" data-charge-key="${k}-${key}"`;
   const head=dates.map(date=>{const day=new Date(date+'T12:00:00Z'),dim=!index.has(date)||date>today;return `<th scope="col" class="${[5].includes(day.getUTCDay())?'is-week-start ':''}${dim?'is-dim':''}"><small>${'SMTWTFS'[day.getUTCDay()]}</small>${day.getUTCDate()}</th>`;}).join('');
-  return `<section class="has-chart-card leg-card pbb-cal-card pbb-matrix-card leg-card--${noun}"><header class="pbb-cal-head"><span class="leg-card-icon" aria-hidden="true"></span><div class="pbb-cal-title"><h2>${legName[leg]}</h2><p>Monthly PBB coverage</p></div><div class="pbb-cal-rate" title="${done} / ${scheduled} account-days fully completed"><strong ${charge(rate,'cal-rate')}>${fmt(rate)}</strong><span>${flightsDone} / ${flightsDue} flights</span></div><div class="pbb-cal-incomplete"><span>Incomplete rate</span><strong ${charge(incomplete,'cal-incomplete')}>${fmt(incomplete)}</strong><small>${Math.max(0,flightsDue-flightsDone)} / ${flightsDue} flights</small></div></header>${body?`<div class="pbb-matrix-wrap"><table class="pbb-matrix"><thead><tr><th scope="col">Account</th>${head}<th scope="col">Rate</th></tr></thead><tbody>${body}</tbody></table></div>`:'<p class="has-empty-checklists">No scheduled flights.</p>'}<div class="pbb-cal-legend"><span><i class="is-done"></i>Completed</span><span><i class="is-spotter"></i>Spotter only</span><span><i class="is-missing"></i>Not covered</span></div></section>`;
+  // The daily account table starts folded; clicking the card header opens / closes it (remembered while the page stays open).
+  const open=pbbMatrixOpen.has(leg);
+  return `<section class="has-chart-card leg-card pbb-cal-card pbb-matrix-card leg-card--${noun}${open?'':' is-collapsed'}" data-matrix-leg="${leg}"><header class="pbb-cal-head" role="button" tabindex="0" aria-expanded="${open}" title="Show / hide daily table"><span class="leg-card-icon" aria-hidden="true"></span><div class="pbb-cal-title"><h2>${legName[leg]}</h2><p>Monthly PBB coverage</p></div><div class="pbb-cal-rate" title="${done} / ${scheduled} account-days fully completed"><strong ${charge(rate,'cal-rate')}>${fmt(rate)}</strong><span>${flightsDone} / ${flightsDue} flights</span></div><div class="pbb-cal-incomplete"><span>Incomplete rate</span><strong ${charge(incomplete,'cal-incomplete')}>${fmt(incomplete)}</strong><small>${Math.max(0,flightsDue-flightsDone)} / ${flightsDue} flights</small></div><span class="pbb-matrix-toggle" aria-hidden="true"></span></header>${body?`<div class="pbb-matrix-wrap"><table class="pbb-matrix"><thead><tr><th scope="col">Account</th>${head}<th scope="col">Rate</th></tr></thead><tbody>${body}</tbody></table></div>`:'<p class="has-empty-checklists">No scheduled flights.</p>'}<div class="pbb-cal-legend"><span><i class="is-done"></i>Completed</span><span><i class="is-spotter"></i>Spotter only</span><span><i class="is-missing"></i>Not covered</span></div></section>`;
  }
  // Company view: per station, a stacked bar of the leg's scheduled flights: blue = completed, orange = Spotter part only.
  function legBars(d,leg){
@@ -419,3 +427,4 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
  $('dashboard-form').onsubmit=e=>{e.preventDefault();replayCharge=true;load();};$('dashboard-station').onchange=$('dashboard-account').onchange=()=>{replayCharge=true;load();};
  requireServiceLogin(async()=>{await load(true);timer=setInterval(()=>load($('dashboard-panel').hidden),30000);});window.addEventListener('pagehide',()=>{clearInterval(timer);chartObserver?.disconnect();});
 })();
+
