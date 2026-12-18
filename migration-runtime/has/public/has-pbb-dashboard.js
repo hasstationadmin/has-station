@@ -6,6 +6,8 @@
  const qaLayout=document.body.classList.contains('qa-workspace'),qa=qaLayout&&document.body.dataset.pbbMode!=='dashboard';
  const scopeNav=document.createElement('div');scopeNav.className='qa-scope-nav';scopeNav.hidden=true;if(qaLayout)$('dashboard-form').append(scopeNav);
  const monthNav=document.createElement('nav');monthNav.className='has-month-navigation';monthNav.setAttribute('aria-label','Checklist month');monthNav.innerHTML='<button type="button" data-month-step="-1" aria-label="Previous month">‹</button><label><input type="month" id="dashboard-month" aria-label="Checklist month"></label><button type="button" data-month-step="1" aria-label="Next month">›</button><span id="dashboard-month-label" aria-live="polite"></span>';$('dashboard-form').classList.add('has-month-in-form');$('dashboard-form').append(monthNav);window.hasDateRange?.attach($('dashboard-start'),$('dashboard-end'),()=>$('dashboard-form').requestSubmit());
+ // The date card is part of the page title card (one box), shown together with the dashboard.
+ {const intro=$('dashboard-panel').parentElement.querySelector('.has-page-intro');if(intro){intro.append($('dashboard-form'));$('dashboard-form').classList.add('in-intro');}}
  function setMonth(value){if(!/^\d{4}-\d{2}$/.test(value))return;const [year,month]=value.split('-').map(Number);if(year<1900||year>9998||month<1||month>12)return;$('dashboard-start').value=value+'-01';$('dashboard-end').value=value+'-'+new Date(Date.UTC(year,month,0)).getUTCDate();replayCharge=true;load();}
  monthNav.querySelectorAll('[data-month-step]').forEach(button=>button.onclick=()=>{const value=$('dashboard-start').value||new Date().toISOString().slice(0,10);const date=new Date(value+'T12:00:00Z');date.setUTCDate(1);date.setUTCMonth(date.getUTCMonth()+Number(button.dataset.monthStep));setMonth(date.toISOString().slice(0,7));});$('dashboard-month').onchange=event=>setMonth(event.target.value);
 
@@ -110,12 +112,14 @@
    `<option value="${esc(value)}" ${d.station===value?'selected':''}>${value==='ALL'?'All stations':esc(value)}</option>`).join('');
   // Back button and Station picker sit in the date form row (right side), not inside this panel.
   const canUp=key=>$('dashboard-'+key).options[0]?.value==='ALL';
-  scopeNav.innerHTML=(account&&canUp('account')?`<button type="button" data-qa-back>← All accounts in ${esc(d.station)}</button>`:'')+(station&&canUp('station')?`<label class="coverage-station-picker"><select data-qa-station aria-label="Station">${stationOptions}</select></label>`:'');
+  const picker=station&&canUp('station')?`<label class="coverage-station-picker"><select data-qa-station aria-label="Station">${stationOptions}</select></label>`:'';
+  // Station picker sits at the top right of the accounts panel; the account view keeps it beside the back button in the date card.
+  scopeNav.innerHTML=(account&&canUp('account')?`<button type="button" data-qa-back>← All accounts in ${esc(d.station)}</button>`:'')+(account?picker:'');
   scopeNav.hidden=!scopeNav.innerHTML;
   const legend=account?'':'<div class="coverage-legend"><span><i class="is-done"></i>Completed</span><span><i class="is-partial"></i>Spotter only</span></div>';
   const filters=account?'':'<div class="coverage-filters" aria-label="Coverage filter"><button type="button" data-coverage-filter="all">All</button><button type="button" data-coverage-filter="covered">With coverage</button><button type="button" data-coverage-filter="uncovered">No coverage</button></div>';
   // Account view: this panel holds Checklist details (moved in by load()); the driver list goes to the bottom panel.
-  return account?'<section class="has-panel has-qa-overview has-checklist-details"><h2>Checklist details</h2></section>':`<section class="has-panel has-qa-overview"><h2>${esc(title)}</h2><div class="coverage-toolbar">${filters}</div>${legend}<div class="has-chart-grid has-qa-grid">${cards||'<p>No PBB scopes available.</p>'}</div></section>`;
+  return account?'<section class="has-panel has-qa-overview has-checklist-details"><h2>Checklist details</h2></section>':`<section class="has-panel has-qa-overview"><div class="coverage-panel-head"><h2>${esc(title)}</h2>${picker}</div><div class="coverage-toolbar">${filters}</div>${legend}<div class="has-chart-grid has-qa-grid">${cards||'<p>No PBB scopes available.</p>'}</div></section>`;
  }
  const daysLeft=(expiry,today)=>Math.round((Date.parse(expiry+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/864e5);
  // Account view: employees of this account with a PBB license that has not expired (Pacific time), soonest expiry first.

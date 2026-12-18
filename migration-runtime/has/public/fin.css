@@ -70,3 +70,7 @@ button.fin-card-stat:hover,.fin-card-stat.is-active{border-color:#77b4f3;box-sha
 table.fin-da tr.fin-da-total td:first-child{border:0;background:transparent}
 table.fin-da tr.fin-da-total th{text-align:right;background:#eef4fc}
 table.fin-da tr.fin-da-total td.fin-num{font-weight:700;background:#fff}
+
+/* Title card and month card merged into one box. */
+.has-page-intro>.fin-form.in-intro{margin:18px 0 0;padding:18px 0 0;background:none;border:0;border-top:1px solid #dfe9f5;border-radius:0;box-shadow:none}
+main:has(#fin-panel[hidden]) .has-page-intro>.fin-form.in-intro{display:none}

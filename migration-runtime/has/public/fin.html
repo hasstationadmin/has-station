@@ -6,8 +6,8 @@
   <title>FIN · Daily Flight Activity</title>
   <link rel="stylesheet" href="/home.css?v=20261109-role-account-scope">
   <link rel="stylesheet" href="/has-pbb.css?v=20261208-training-dashboard">
-  <link rel="stylesheet" href="/has/pbb-coverage.css?v=20261218-station-right">
-  <link rel="stylesheet" href="/has/fin.css?v=20261218-no-month-label">
+  <link rel="stylesheet" href="/has/pbb-coverage.css?v=20261218-merged">
+  <link rel="stylesheet" href="/has/fin.css?v=20261218-merged">
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script defer src="/__/firebase/init.js"></script>
@@ -34,13 +34,12 @@
     <div class="sidebar-footer"><span class="footer-mark">HALLMARK</span><p>People. Operations. Together.</p><span class="footer-line"></span><small>Providing Peace of Mind.</small></div>
   </aside>
   <main class="home-main has-coverage-main">
-    <header class="has-page-intro"><span class="eyebrow">FIN</span><h1>Daily Flight Activity</h1><p>Station → Account → Report</p></header>
-    <p id="fin-status" role="status" aria-live="polite">Checking access…</p>
-    <section id="fin-panel" hidden>
-      <form id="fin-form" class="has-form fin-form" onsubmit="return false">
+    <header class="has-page-intro"><span class="eyebrow">FIN</span><h1>Daily Flight Activity</h1><form id="fin-form" class="has-form fin-form in-intro" onsubmit="return false">
         <nav class="has-month-navigation" aria-label="DA month"><button type="button" data-month-step="-1" aria-label="Previous month">‹</button><label><input type="month" id="fin-month" aria-label="DA month"></label><button type="button" data-month-step="1" aria-label="Next month">›</button></nav>
         <div id="fin-breadcrumb" class="fin-breadcrumb"></div>
-      </form>
+      </form></header>
+    <p id="fin-status" role="status" aria-live="polite">Checking access…</p>
+    <section id="fin-panel" hidden>
       <div id="fin-results"></div>
     </section>
   </main>
