@@ -40,7 +40,9 @@
  const DA_HEAD=['DATE','DAY','FLT#','A/C TYPE','STA','ATA','STD','ATD','Airborne','Delay Time / Code / Reason','PAX CNT','# flights','HAS Delay'];
  function daTable(body,days=body.days){
   const html=days.map((day,i)=>day.rows.map((row,j)=>'<tr class="'+(i%2?'is-band':'')+(row.hasDelay?' is-has-delay':'')+'">'+(j?'':'<td rowspan="'+day.rows.length+'" class="fin-num"><b>'+day.day+'</b></td><td rowspan="'+day.rows.length+'" class="fin-num"><b>'+esc(day.weekday)+'</b></td>')+[...'CDEFGHIJK'].map(c=>'<td class="'+(c==='J'?'fin-da-delay':'fin-num')+(row.missing.includes(c)?' is-missing':'')+'">'+esc(row.cells[c])+'</td>').join('')+(j?'':'<td rowspan="'+day.rows.length+'" class="fin-num">'+esc(day.flights)+'</td><td rowspan="'+day.rows.length+'" class="fin-num'+(Number(day.hasDelays)>0?' fin-delay-cell':'')+'">'+esc(day.hasDelays)+'</td>')+'</tr>').join('')).join('');
-  return '<div class="has-table-wrap"><table class="fin-da"><thead><tr>'+DA_HEAD.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+html+'</tbody></table></div><p class="fin-note"><span class="fin-key is-missing"></span> required but empty · <span class="fin-key is-has"></span> HAS delay</p>';
+  // Month totals as on the DA sheet (# flights, HAS delays, OTP), shown above the header and below the last day.
+  const t=body.totals,totals=t?'<tr class="fin-da-total"><td colspan="10"></td><th>Total</th><td class="fin-num">'+esc(t.flights)+'</td><td class="fin-num">'+esc(t.hasDelays)+'</td></tr><tr class="fin-da-total"><td colspan="10"></td><th>OTP</th><td class="fin-num">'+esc(t.otpFlights)+'</td><td class="fin-num">'+esc(t.otp)+'</td></tr>':'';
+  return '<div class="has-table-wrap"><table class="fin-da"><thead>'+totals+'<tr>'+DA_HEAD.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+html+'</tbody>'+(totals?'<tfoot>'+totals+'</tfoot>':'')+'</table></div><p class="fin-note"><span class="fin-key is-missing"></span> required but empty · <span class="fin-key is-has"></span> HAS delay</p>';
  }
 
  // Summary boxes above the DA: aircraft types (days flown), total flights, days with a delay code, HAS delays. Boxes filter the days.
