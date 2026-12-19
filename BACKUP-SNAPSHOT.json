@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261219T053243143916Z",
+  "capturedAtUTC": "20261219T054118719775Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -909,6 +909,7 @@
     "test/identity-flight.test.js": "142a11a77b32409bb51e116a5cc59d62e2b67a50b4146fae63681033fd95b9f6",
     "test/login-email-sync.test.js": "c143e67ec081f632129172a5984bbeb8be3593d7fa6a788aba38bf4b50f97b0d",
     "test/main-account-scope.test.js": "3298f96e872c77a5193a04bfc13669b68461a58c9f54243e04245d1296fce9c9",
+    "test/mu-email-mvt.test.cjs": "5dcb90bc06da3ffb7bbe53836d5e309c8ac538078af75c65c8df17ef00ff8b7a",
     "test/mu-submission-pilot.test.js": "0644fb982a321d8672bdd412bf3e36f85c57dee179e76a3b0fed9152c7eea939",
     "test/mufc-sso-session.test.js": "922c2ce9b9f0b38a13351eedb38915d312a4868b6144cd5d29842fb7432b3fd2",
     "test/ops-cbs-report-scope.test.js": "699a612a62c2e5ac279cd35d3587f67185ea7f45ac16042e5a352a10bb64ff5e",

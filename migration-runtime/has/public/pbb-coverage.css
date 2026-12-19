@@ -658,7 +658,3 @@ main:has(#dashboard-panel[hidden]) .has-page-intro>#dashboard-form.in-intro{disp
 .pbb-cal-head .pbb-cal-title{flex:none;padding-right:0}.pbb-cal-head .pbb-cal-title h2{white-space:nowrap}@container (max-width: 330px){.pbb-cal-head{flex-wrap:wrap;row-gap:12px}.pbb-cal-head .pbb-cal-incomplete{margin-left:0;flex:1 1 100%}}
 @container (max-width: 400px){.pbb-cal-head{gap:6px}.pbb-cal-head .pbb-cal-incomplete{padding:8px 8px}}
 @container (max-width: 330px){.pbb-cal-head{gap:12px 14px}}
-/* Completion rate sits in a box beside Incomplete rate, same style */
-.pbb-cal-head .pbb-cal-complete+.pbb-cal-incomplete{margin-left:0}
-.has-coverage-main #dashboard-results .pbb-cal-complete strong,.pbb-cal-complete strong{color:#258be8}
-@container (max-width: 330px){.pbb-cal-head .pbb-cal-complete,.pbb-cal-head .pbb-cal-complete+.pbb-cal-incomplete{flex:1 1 0}}
