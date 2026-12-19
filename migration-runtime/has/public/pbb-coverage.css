@@ -357,14 +357,14 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 .pbb-cal-day.is-today .pbb-cal-ring .is-track { stroke: #c9d3df; stroke-dasharray: 2.6 1.6; }
 .pbb-cal-ring .is-done { stroke: #258be8; }
 .pbb-cal-ring .is-spotter { stroke: #f7b23b; }
-.pbb-cal-ring .is-driver { stroke: #8b5cf6; }
+.pbb-cal-ring .is-driver { stroke: #2fb67c; }
 .pbb-cal-count { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #8a98aa; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pbb-cal-count strong { font-size: 21px; font-weight: 700; color: #0f1b2b; }
 /* Calendar legend: pills matching the day bars. */
 .pbb-cal-legend--bars { justify-content: center; font-size: 13px; }
 .pbb-cal-legend--bars i { width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; }
 .pbb-cal-legend--bars .is-spotter { background: #f7b23b; }
-.pbb-cal-legend .is-driver, .pbb-cal-legend--bars .is-driver { background: #8b5cf6; }
+.pbb-cal-legend .is-driver, .pbb-cal-legend--bars .is-driver { background: #2fb67c; }
 .pbb-cal-legend--bars .is-notdone { background: #d5dde7; }
 /* Arrival / Departure monthly calendars */
 .has-coverage-main #dashboard-results .pbb-cal-card { text-align: left; }
@@ -481,13 +481,13 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 .has-coverage-main .total-completion .completion-legend li > i { width: 10px; height: 10px; border-radius: 3px; }
 .has-coverage-main .total-completion .completion-legend .is-done > i { background: #258be8; }
 .has-coverage-main .total-completion .completion-legend .is-spotter > i { background: #f5a524; }
-.has-coverage-main .total-completion .completion-legend .is-driver > i { background: #8b5cf6; }
+.has-coverage-main .total-completion .completion-legend .is-driver > i { background: #2fb67c; }
 .has-coverage-main .total-completion .completion-legend .is-missing > i { background: #c3ccd7; }
 .has-coverage-main .total-completion .completion-legend li > p { grid-column: 1 / -1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 5px; margin: 3px 0 0; }
 .has-coverage-main .total-completion .completion-legend strong { font-size: 22px; line-height: 1.1; font-weight: 700; }
 .has-coverage-main .total-completion .completion-legend .is-done strong { color: #258be8; }
 .has-coverage-main .total-completion .completion-legend .is-spotter strong { color: #c98208; }
-.has-coverage-main .total-completion .completion-legend .is-driver strong { color: #7c3aed; }
+.has-coverage-main .total-completion .completion-legend .is-driver strong { color: #1e9a63; }
 .has-coverage-main .total-completion .completion-legend .is-missing strong { color: #5b6b7d; }
 .has-coverage-main .total-completion .completion-legend small { font-size: 12px; font-weight: 600; color: #8593a3; white-space: nowrap; }
 /* Total Completion: ring on the left, Completed / Spotter only / Not done stacked on the right; block centered vertically. */
