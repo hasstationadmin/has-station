@@ -648,3 +648,4 @@ main:has(#dashboard-panel[hidden]) .has-page-intro>#dashboard-form.in-intro{disp
 .has-coverage-main #dashboard-results .has-totals .coverage-col.is-timely em { color: #d92d20; }
 .has-coverage-main #dashboard-results .has-totals > .coverage-timely > strong { color: #d92d20; }
 .has-coverage-main #dashboard-results .has-totals > .coverage-timely small span { white-space: nowrap; }
+.pbb-cal-count{font-size:11px}.pbb-cal-count strong{font-size:18px}@container (max-width: 470px){.pbb-cal-count{font-size:8px}.pbb-cal-count strong{font-size:12px}}
