@@ -602,7 +602,7 @@ main:has(#dashboard-panel[hidden]) .has-page-intro>#dashboard-form.in-intro{disp
 .pbb-matrix-card.is-collapsed .pbb-matrix-toggle{transform:rotate(-45deg)}
 .pbb-matrix-card.is-collapsed>.pbb-cal-head{margin-bottom:0}
 .pbb-matrix-card.is-collapsed>.pbb-cal-head~*{display:none}
-/* Total Completion legend, tidy: two groups (Completed > Untimely, Incomplete > Spotter / Driver / Not covered), one divider between them. */
+/* Total Completion legend, tidy: Completed > Untimely, then Incomplete > Spotter / Driver Only, then Not Covered at the same level as Incomplete. */
 .has-coverage-main .total-completion .completion-legend { gap: 0; }
 .has-coverage-main .total-completion .completion-legend li, .has-coverage-main .total-completion .completion-legend li + li { padding: 0; border-top: 0; }
 .has-coverage-main .total-completion .completion-legend li.is-sub { padding: 7px 0 0 18px; font-size: 12px; }
@@ -610,3 +610,4 @@ main:has(#dashboard-panel[hidden]) .has-page-intro>#dashboard-form.in-intro{disp
 .has-coverage-main .total-completion .completion-legend li.is-sub strong { font-size: 15px; }
 .has-coverage-main .total-completion .completion-legend li.is-sub small { font-size: 11px; }
 .has-coverage-main .total-completion .completion-legend li.is-group { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e3ebf4; }
+.has-coverage-main .total-completion .completion-legend li.is-top { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e3ebf4; }
