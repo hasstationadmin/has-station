@@ -649,3 +649,8 @@ main:has(#dashboard-panel[hidden]) .has-page-intro>#dashboard-form.in-intro{disp
 .has-coverage-main #dashboard-results .has-totals > .coverage-timely > strong { color: #d92d20; }
 .has-coverage-main #dashboard-results .has-totals > .coverage-timely small span { white-space: nowrap; }
 .pbb-cal-count{font-size:11px}.pbb-cal-count strong{font-size:18px}@container (max-width: 470px){.pbb-cal-count{font-size:8px}.pbb-cal-count strong{font-size:12px}}
+.has-coverage-main .coverage-overview-grid:has(.pbb-cal-card) > .has-chart-card.total-completion { display: flex; flex-direction: column; }
+.has-coverage-main .coverage-overview-grid:has(.pbb-cal-card) > .has-chart-card.total-completion .completion-body { flex-direction: column; flex-wrap: nowrap; gap: 26px; margin: auto 0; }
+.has-coverage-main .coverage-overview-grid:has(.pbb-cal-card) > .has-chart-card.total-completion .has-progress-ring { width: clamp(180px, 72%, 280px); max-width: none; height: auto; margin: 0 auto; }
+.has-coverage-main .coverage-overview-grid:has(.pbb-cal-card) > .has-chart-card.total-completion .completion-legend { flex: none; width: 100%; max-width: 340px; }
+.has-coverage-main .coverage-overview-grid:has(.pbb-cal-card) > .has-chart-card.total-completion > p { margin: 18px 0 auto; text-align: center; }
