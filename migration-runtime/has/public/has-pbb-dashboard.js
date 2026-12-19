@@ -336,7 +336,7 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
   else coverage.append(scopeTable);
   detail.append(arrivalChart,departureChart);
   // QA account view: "STATION / ACCOUNT" sits at the right, and the account can be switched here among the station's accounts.
-  if(qaLayout&&d.station!=='ALL'&&d.account!=='ALL'){const accounts=[...new Set((d.scopes||[]).filter(sc=>sc.station===d.station).map(sc=>sc.account))].sort();heading.classList.add('coverage-scope-head');heading.innerHTML=esc(d.station)+' / '+(accounts.length>1?`<select data-qa-account aria-label="Account">${accounts.map(a=>`<option value="${esc(a)}" ${a===d.account?'selected':''}>${esc(a)}</option>`).join('')}</select>`:esc(d.account));}
+  if(qaLayout&&d.station!=='ALL'){const accounts=[...new Set((d.scopes||[]).filter(sc=>sc.station===d.station).map(sc=>sc.account))].sort(),choices=[...($('dashboard-account').options[0]?.value==='ALL'?[['ALL','All accounts']]:[]),...accounts.map(a=>[a,a])];heading.classList.add('coverage-scope-head');heading.innerHTML='<span class="scope-station">'+esc(d.station)+'</span><i class="scope-sep" aria-hidden="true"></i>'+(choices.length>1?`<select data-qa-account aria-label="Account">${choices.map(([v,t])=>`<option value="${esc(v)}" ${v===d.account?'selected':''}>${esc(t)}</option>`).join('')}</select>`:'<span class="scope-account">'+esc(d.account==='ALL'?'All accounts':d.account)+'</span>');}
   const sections=[heading,...[overview.querySelector('.pbb-account-flights')].filter(Boolean),totals,coverage,detail];
   // QA page: the daily audit table is dropped; the Arrival/Departure charts show the same per-day numbers.
   results.replaceChildren(...sections,...(qaLayout?[]:[audit]));
