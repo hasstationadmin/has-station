@@ -335,7 +335,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   if(r.completedAt||r.signatures[role]||r.owners[role]===e.id||Object.entries(r.owners).some(([k,v])=>k!==role&&v===e.id))return r;
   if(r.date!==today()&&r.date!==operationDate(r))return r;
   const from=r.owners[role];
-  if(from){(r.takeovers||=[]).push({role,from,to:e.id,toName:e.name,at:stamp()});if(!r.movingAt)r.ready[role]=null;}
+  if(from){(r.takeovers||=[]).push({role,from,to:e.id,toName:e.name,at:stamp()});if(!r.movingAt||role==='spotter')r.ready[role]=null;}
   r.owners[role]=e.id;r.updatedAt=stamp();r.revision++;return put(r);
  });
  app.post('/has-pbb-api/records',route((req,res)=>{
@@ -376,19 +376,20 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   if(r.signatures[role]&&b.action!=='ready')fail('Your signed section is locked.',409);
   if(b.action==='answer'){
    const item=items.find(x=>items.applies(x,r)&&x.id===b.itemId&&x.role===role&&(x.type||'arrival')===r.type);if(!item||typeof b.value!=='boolean'&&!(b.value==='na'&&item.na))fail('Invalid checklist answer');
-   if(item.phase==='after'&&!r.dockedAt||item.phase==='pre'&&r.movingAt||item.phase==='movement'&&(!r.movingAt||r.dockedAt))fail('This checklist phase is locked.',409);
+   if(item.phase==='after'&&!r.dockedAt||item.phase==='pre'&&r.movingAt&&role==='driver'||item.phase==='movement'&&(!r.movingAt||r.dockedAt))fail('This checklist phase is locked.',409);
    if(!b.value){if(!b.evidence||typeof b.evidence.reason!=='string'||!b.evidence.reason.trim()||b.evidence.reason.length>2000||!b.evidence.photo)fail('Photo and reason are required for a NO answer.');r.evidence||={};r.evidence[role]||={};if(b.evidence.reportId!==undefined&&!/^[a-zA-Z0-9-]{1,80}$/.test(b.evidence.reportId))fail('Invalid problem report.');r.evidence[role][item.id]={reportId:b.evidence.reportId||crypto.randomUUID(),reason:b.evidence.reason.trim(),photo:b.evidence.photo,employeeId:e.id,name:e.name,at:stamp()};}
    else if(r.evidence?.[role]?.[item.id])r.evidence[role][item.id].resolvedAt=stamp();
    for(const id of [item.id,...(item.linkedAnswers||[])])r.answers[role][id]=b.value;
    if(!b.value)problemMail.enqueue(r,role,item.id);
    if(item.phase==='pre'){r.ready[role]=null;delete r.signatures[role];}
   }else if(b.action==='ready'){
-   if(r.movingAt)fail('Movement has started. Ready state is locked.',409);
+   if(r.movingAt&&role==='driver')fail('Movement has started. Ready state is locked.',409);
    if(typeof b.value!=='boolean')fail('Select Ready or Not ready');
    if(b.value&&items.some(x=>items.applies(x,r)&&(x.type||'arrival')===r.type&&x.role===role&&x.phase==='pre'&&!r.answers[role][x.id]))fail('Complete pre-movement checks first.');
    r.ready[role]=b.value;delete r.signatures[role];
   }else if(b.action==='move'){
-   if(role!=='driver'||r.movingAt||r.ready.driver!==true||r.ready.spotter!==true)fail('Wait for both Ready confirmations.',409);
+   // Driver and Spotter work independently: the Driver does not wait for the Spotter's Ready.
+   if(role!=='driver'||r.movingAt||r.ready.driver!==true)fail('Confirm Driver readiness first.',409);
    r.movingAt=stamp();r.driverQualification=terminalLicense.forGate(e,r.gate);
   }else if(b.action==='dock'){
    if(role!=='driver'||!r.movingAt||r.dockedAt)fail('Start movement first.',409);
