@@ -335,6 +335,8 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
   if(qaLayout)coverage.insertAdjacentHTML('beforeend',qaOverview(k));
   else coverage.append(scopeTable);
   detail.append(arrivalChart,departureChart);
+  // QA account view: "STATION / ACCOUNT" sits at the right, and the account can be switched here among the station's accounts.
+  if(qaLayout&&d.station!=='ALL'&&d.account!=='ALL'){const accounts=[...new Set((d.scopes||[]).filter(sc=>sc.station===d.station).map(sc=>sc.account))].sort();heading.classList.add('coverage-scope-head');heading.innerHTML=esc(d.station)+' / '+(accounts.length>1?`<select data-qa-account aria-label="Account">${accounts.map(a=>`<option value="${esc(a)}" ${a===d.account?'selected':''}>${esc(a)}</option>`).join('')}</select>`:esc(d.account));}
   const sections=[heading,...[overview.querySelector('.pbb-account-flights')].filter(Boolean),totals,coverage,detail];
   // QA page: the daily audit table is dropped; the Arrival/Departure charts show the same per-day numbers.
   results.replaceChildren(...sections,...(qaLayout?[]:[audit]));
@@ -368,6 +370,7 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
   for(const card of document.querySelectorAll('[data-qa-scope]'))card.hidden=coverageFilter!=='all'&&(card.dataset.covered==='true')!==(coverageFilter==='covered');
  }
  const onStationPick=async event=>{
+  if(event.target.matches('[data-qa-account]')){$('dashboard-account').value=event.target.value;coverageFilter='all';replayCharge=true;await load();$('dashboard-results').querySelector('[data-qa-account]')?.focus();return;}
   if(!event.target.matches('[data-qa-station]'))return;
   $('dashboard-station').value=event.target.value;
   $('dashboard-account').value='ALL';
