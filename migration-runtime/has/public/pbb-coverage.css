@@ -578,22 +578,22 @@ main:has(#dashboard-panel[hidden]) .has-page-intro>#dashboard-form.in-intro{disp
 .pbb-cal-filter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 12px;font-size:13px;color:#33506e}
 .pbb-cal-filter button{border:1px solid #c8daf0;background:#edf6ff;color:#1761a1;border-radius:9px;padding:6px 12px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
 /* Late: completed over 1 hour after the scheduled time. */
-.pbb-cal-ring .is-late{stroke:#d92d20}
-.pbb-cal-legend .is-late,.pbb-cal-legend--bars .is-late{background:#d92d20}
+.pbb-cal-ring .is-late{stroke:#ec5b52;stroke-width:2.4;stroke-linecap:round}.pbb-cal-ring .is-late-track{stroke:#fde3e1;stroke-width:2.4}
+.pbb-cal-legend .is-late,.pbb-cal-legend--bars .is-late{background:#ec5b52}
 /* Title buttons stay compact in the right column: Permissions on top, Accounts shown below. */
 .has-coverage-main .has-page-intro>[data-page-permissions]{grid-column:2;grid-row:1;justify-self:end;width:auto}
 .has-coverage-main .has-page-intro>#qa-account-settings{grid-column:2;grid-row:2;justify-self:end;width:auto}
 /* Untimely bars (red) after a divider in the Checklists submitted card. */
 .has-coverage-main #dashboard-results .has-totals .coverage-cols-divider{align-self:stretch;width:1px;margin:4px 2px 20px;background:#d5e2f0}
-.has-coverage-main #dashboard-results .has-totals .coverage-col.is-untimely b{background:linear-gradient(#f0605a,#d92d20);box-shadow:0 4px 10px #d92d2033}
+.has-coverage-main #dashboard-results .has-totals .coverage-col.is-untimely b{background:linear-gradient(#f37a72,#ec5b52);box-shadow:0 4px 10px #ec5b5233}
 .has-coverage-main #dashboard-results .has-totals .coverage-col.is-untimely em{color:#d92d20}
-.coverage-legend .is-untimely{background:#d92d20}
+.coverage-legend .is-untimely{background:#ec5b52}
 .has-coverage-main #dashboard-results .has-totals > .coverage-leg-card.coverage-submitted{padding-left:250px}
 @media(max-width:700px){.has-coverage-main #dashboard-results .has-totals > .coverage-leg-card.coverage-submitted{padding-left:14px}}
 /* Tutorial sits in the title card's top-right action column, under Permissions. */
 .has-coverage-main .has-page-intro>#pbb-report-tutorial{grid-column:2;grid-row:2;justify-self:end;align-self:start;margin:8px 0 0}
 .is-untimely-text{color:#d92d20;font-weight:600}
-.has-coverage-main .total-completion .completion-legend .is-untimely>i{background:#d92d20}
+.has-coverage-main .total-completion .completion-legend .is-untimely>i{background:#ec5b52}
 .has-coverage-main .total-completion .completion-legend .is-untimely strong{color:#d92d20}
 /* PBB daily account tables fold under the Arrival / Departure header */
 .pbb-matrix-card>.pbb-cal-head{cursor:pointer;user-select:none;border-radius:12px}
@@ -644,7 +644,7 @@ main:has(#dashboard-panel[hidden]) .has-page-intro>#dashboard-form.in-intro{disp
 @media(min-width:1500px){.has-coverage-main .has-totals{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .has-coverage-main #dashboard-results .has-totals > .coverage-leg-card.coverage-submitted, .has-coverage-main #dashboard-results .has-totals > .coverage-leg-card.coverage-timely { padding-left: 140px; }
 @media(max-width:700px){.has-coverage-main #dashboard-results .has-totals > .coverage-leg-card.coverage-submitted, .has-coverage-main #dashboard-results .has-totals > .coverage-leg-card.coverage-timely{padding-left:14px}}
-.has-coverage-main #dashboard-results .has-totals .coverage-col.is-timely u { background: linear-gradient(#f0605a, #d92d20); }
+.has-coverage-main #dashboard-results .has-totals .coverage-col.is-timely u { background: linear-gradient(#f37a72, #ec5b52); }
 .has-coverage-main #dashboard-results .has-totals .coverage-col.is-timely em { color: #d92d20; }
 .has-coverage-main #dashboard-results .has-totals > .coverage-timely > strong { color: #d92d20; }
 .has-coverage-main #dashboard-results .has-totals > .coverage-timely small span { white-space: nowrap; }
