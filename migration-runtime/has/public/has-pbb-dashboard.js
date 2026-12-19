@@ -310,11 +310,18 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
    const untimely=l=>({n:total('timedChecklists'+l),late:total('untimelyChecklists'+l)});
    const ua=untimely('Arrivals'),ud=untimely('Departures'),allN=ua.n+ud.n,allLate=ua.late+ud.late,allPct=allN?Math.round(allLate/allN*1000)/10:null;
    const sep='<i aria-hidden="true">|</i>';
+   // Columns at the right of the two small cards (web): Checklists = blue submitted, orange top = Spotter only share;
+   // Untimely = full column per leg, red top = untimely share.
+   const legC=l=>{const done=total('checklists'+l),sp=legSum([l],(x,c,r)=>Math.max(0,Math.min(x,Number(r['spotter'+l])||0)-c));return {done,sp,all:done+sp};};
+   const ca=legC('Arrivals'),cdp=legC('Departures'),cmax=Math.max(1,ca.all,cdp.all),anim=!columnsShown||replayCharge?' is-animated':'';
+   const col=(v,label,name,cls)=>{const share=v.all?Math.round(v.sp/v.all*100):0;return `<span class="coverage-col ${cls}" title="${name}: ${v.done} submitted · ${v.sp} Spotter only (${share}%)"><em>${v.sp?share+'%':''}</em><i><b style="height:${Math.round(v.all/cmax*1000)/10}%"><u style="height:${v.all?Math.round(v.sp/v.all*1000)/10:0}%"></u></b></i><small>${label}</small></span>`;};
+   const timeCol=(v,label,name,cls)=>{const pct=v.n?Math.round(v.late/v.n*100):null;return `<span class="coverage-col is-timely ${cls}" title="${name}: ${v.n?(v.n-v.late)+' timely · '+v.late+' untimely ('+pct+'%)':'no checklists'}"><em>${pct===null?'—':pct+'%'}</em><i><b style="height:${v.n?100:0}%"><u style="height:${pct||0}%"></u></b></i><small>${label}</small></span>`;};
+   const cols=(html,label)=>`<span class="coverage-cols${anim}" role="img" aria-label="${label}">${html}</span>`;
    const leg=(v,flights,name)=>`<div class="kpi-leg"><h3>${name} Flights</h3><strong>${flights}</strong><small><span>${v.c} covered</span>${sep}<span class="${v.late?'is-untimely-text':''}">${v.late} untimely</span></small>${v.svg}</div>`;
    totals.className='coverage-kpis';
    totals.innerHTML=`<div class="kpi-legs">${leg(arr,total('expectedArrivals'),'Arrival')}${leg(dep,total('expectedDepartures'),'Departure')}</div>`
-    +`<div class="kpi-mini"><strong>${total('submittedChecklists')}</strong><span>Checklists Submitted</span><small><span>Arr ${total('checklistsArrivals')}</span>${sep}<span>Dep ${total('checklistsDepartures')}</span></small></div>`
-    +`<div class="kpi-mini is-untimely"><strong ${allPct===null?'':`data-charge-number="${allPct}" data-charge-digits="1" data-charge-suffix="%" data-charge-key="timely-${esc(d.station)}-${esc(d.account)}"`}>${allPct===null?'—':allPct.toFixed(1)+'%'}</strong><span>Untimely Rate</span><small><span>Timely ${allN-allLate}</span>${sep}<span>Untimely ${allLate}</span></small></div>`;}
+    +`<div class="kpi-mini"><strong>${total('submittedChecklists')}</strong><span>Checklists Submitted</span><small><span>Arr ${total('checklistsArrivals')}</span>${sep}<span>Dep ${total('checklistsDepartures')}</span></small>${cols(col(ca,'Arr','Arrivals','is-arrivals')+col(cdp,'Dep','Departures','is-departures'),`Arrivals ${ca.done} submitted, ${ca.sp} Spotter only; Departures ${cdp.done} submitted, ${cdp.sp} Spotter only`)}</div>`
+    +`<div class="kpi-mini is-untimely"><strong ${allPct===null?'':`data-charge-number="${allPct}" data-charge-digits="1" data-charge-suffix="%" data-charge-key="timely-${esc(d.station)}-${esc(d.account)}"`}>${allPct===null?'—':allPct.toFixed(1)+'%'}</strong><span>Untimely Rate</span><small><span>Timely ${allN-allLate}</span>${sep}<span>Untimely ${allLate}</span></small>${cols(timeCol(ua,'Arr','Arrivals','is-arrivals')+timeCol(ud,'Dep','Departures','is-departures'),'Untimely arrivals and departures')}</div>`;}
   const [heading,,method,,,auditTable]=overview.children;
   const audit=document.createElement('section');
   audit.className='has-panel coverage-audit';
