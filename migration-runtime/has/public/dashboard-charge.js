@@ -24,7 +24,8 @@
     const value=Math.min(100,Math.max(0,target))*progress;
     if(arc){arc.setAttribute('stroke-dasharray',value+' 100');arc.style.opacity=value>0?'':'0';}
     for(const extra of extras){const length=Math.min(100,Math.max(0,extra.target))*progress;extra.element.setAttribute('stroke-dasharray',length+' 100');extra.element.style.opacity=length>0?'':'0';}
-    if(text)text.textContent=Math.round(value)+'%';
+    // data-charge-text: the label counts up to its own value with data-charge-digits decimals (e.g. 44.1%), separate from the arc.
+    if(text){const label=Number(svg.dataset.chargeText);text.textContent=svg.dataset.chargeText!==undefined&&Number.isFinite(label)?(label*progress).toFixed(Number(svg.dataset.chargeDigits)||0)+'%':Math.round(value)+'%';}
    });
   });
   root.querySelectorAll('[data-charge-number]').forEach((element,index)=>{

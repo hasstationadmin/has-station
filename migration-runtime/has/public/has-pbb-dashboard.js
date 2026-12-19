@@ -289,37 +289,32 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
   // KPI row: Expected arrivals / departures with that leg's PBB coverage, then Checklists submitted.
   // Rings use the station-ring style: blue = completed, then orange = Spotter part only (scheduled, not complete).
   const legSum=(legs,f)=>legs.reduce((n,leg)=>n+k.daily.reduce((m,r)=>{const x=Number(r['expected'+leg])||0,done=Math.min(x,Number(r['covered'+leg])||0);return m+f(x,done,r,leg);},0),0);
-  const ringCard=(card,legs,name)=>{
+  // KPI leg: ring (blue completed, orange Spotter only, red untimely) with the coverage % inside, and its counts.
+  const legKpi=(legs,name)=>{
    const e=legSum(legs,x=>x),c=legSum(legs,(x,done)=>done),sp=legSum(legs,(x,done,r,leg)=>Math.max(0,Math.min(x,Number(r['spotter'+leg])||0)-done)),p=e?Math.round(c/e*1000)/10:null,k=legs.join('-')+'-'+esc(d.station)+'-'+esc(d.account);
    const rate=e?Math.min(100,Math.round(c/e*100)):0,spotter=Math.min(100-rate,e&&sp?Math.max(1,Math.round(sp/e*100)):0);
    // Untimely (red) inside the ring: completed or Spotter-signed over 2 h after or 30 min before STA / STD.
    const lateC=legSum(legs,(x,done,r,leg)=>Math.min(done,Number(r['untimelyCovered'+leg])||0)),lateS=legSum(legs,(x,done,r,leg)=>Number(r['untimelySpotter'+leg])||0);
    const onTime=e?Math.max(0,Math.round((c-lateC)/e*100)):0,lateEnd=lateC+lateS?Math.min(rate+spotter,Math.max(onTime+1,Math.round((c-lateC+lateC+lateS)/e*100))):onTime;
-   card.classList.add('coverage-leg-card');
-   card.insertAdjacentHTML('afterbegin',`<svg class="has-progress-ring coverage-leg-ring" data-charge-percent="${e?rate:''}" data-charge-key="kpi-ring-${k}" viewBox="0 0 160 160" role="img" aria-label="${esc(name+' '+(e?rate+'%':'—'))}">${segOpen(80,58,13,20)}<circle cx="80" cy="80" r="58" fill="none" stroke="#dbe8f5" stroke-width="13"/>${spotter?`<circle cx="80" cy="80" r="58" fill="none" stroke="#f5a524" stroke-width="13" pathLength="100" data-charge-arc="${rate+spotter}" stroke-dasharray="${rate+spotter} 100" transform="rotate(-90 80 80)"/>`:''}${rate?`<circle cx="80" cy="80" r="58" fill="none" stroke="#258be8" stroke-width="13" pathLength="100" data-charge-arc="${rate}" stroke-dasharray="${rate} 100" transform="rotate(-90 80 80)"/>`:''}</g>${lateRing(lateC+lateS&&e?Math.max(1,Math.round((lateC+lateS)/e*100)):0)}<text x="80" y="89" text-anchor="middle" font-size="30" font-weight="700" fill="#205f9e">${e?rate+'%':'—'}</text></svg>`);
-   card.insertAdjacentHTML('beforeend',`<span class="coverage-leg-kpi"><span>Coverage</span><b ${p===null?'':`data-charge-number="${p}" data-charge-digits="1" data-charge-suffix="%" data-charge-key="kpi-${k}"`}>${p===null?'—':p.toFixed(1)+'%'}</b><small>${c} / ${e} flights covered${lateC+lateS?`<span class="is-untimely-text"><i aria-hidden="true"> · </i>${lateC+lateS} untimely</span>`:''}</small></span>`);};
+   const svg=`<svg class="has-progress-ring coverage-leg-ring" data-charge-percent="${e?rate:''}" ${p===null?'':`data-charge-text="${p}" data-charge-digits="1"`} data-charge-key="kpi-ring-${k}" viewBox="0 0 160 160" role="img" aria-label="${esc(name+' '+(e?rate+'%':'—'))}">${segOpen(80,58,13,20)}<circle cx="80" cy="80" r="58" fill="none" stroke="#dbe8f5" stroke-width="13"/>${spotter?`<circle cx="80" cy="80" r="58" fill="none" stroke="#f5a524" stroke-width="13" pathLength="100" data-charge-arc="${rate+spotter}" stroke-dasharray="${rate+spotter} 100" transform="rotate(-90 80 80)"/>`:''}${rate?`<circle cx="80" cy="80" r="58" fill="none" stroke="#258be8" stroke-width="13" pathLength="100" data-charge-arc="${rate}" stroke-dasharray="${rate} 100" transform="rotate(-90 80 80)"/>`:''}</g>${lateRing(lateC+lateS&&e?Math.max(1,Math.round((lateC+lateS)/e*100)):0)}<text x="80" y="88" text-anchor="middle" font-size="25" font-weight="700" fill="#205f9e">${p===null?'—':p.toFixed(1)+'%'}</text></svg>`;
+   return {svg,e,c,late:lateC+lateS,p};};
   // Account view: that account's Arrivals (STA) / Departures (STD) above the KPI cards, same rows as Flight Schedule.
   if(Array.isArray(d.accountFlights)&&d.account!=='ALL'){const DAYS=['M','T','W','TH','F','SA','SU'],FULL=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
    const card=f=>{const on=i=>(f.days||[]).includes(i+1);return `<article class="qa-flight-card" data-has-time="${Boolean(f.time)}"><time class="qa-flight-time">${esc(f.time||'—')}</time><div class="qa-flight-info"><span class="qa-flight-mini ${f.type}" aria-hidden="true"></span><strong>${esc(f.flightNo)}</strong></div><span class="qa-flight-airline"><span class="qa-flight-account">${esc(f.account)}</span></span><span class="qa-flight-type" title="${esc(f.aircraftType||'Aircraft type not configured')}">${esc(f.aircraftType||'—')}</span><div class="qa-flight-days" aria-label="Operating days">${DAYS.map((x,i)=>`<span class="${on(i)?'is-on':''}" title="${FULL[i]+(on(i)?' · Operates':' · No flight')}">${x}</span>`).join('')}</div></article>`;};
    const col=(type,name,head)=>{const rows=d.accountFlights.filter(f=>f.type===type).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')||a.flightNo.localeCompare(b.flightNo));return `<section class="qa-flight-column ${type}"><h2>${name}${d.canEditFlights?`<button type="button" class="pbb-flight-edit" data-flight-edit="${type}">Edit</button>`:''}</h2><div class="qa-flight-table-head" aria-hidden="true"><span>${head}</span><span>FLIGHT</span><span>AIRLINE</span><span>AIRCRAFT TYPE</span><span>DAYS</span></div>${rows.map(card).join('')||`<p class="qa-flight-empty">No ${type} flights configured.</p>`}</section>`;};
    totals.insertAdjacentHTML('beforebegin',`<div class="qa-flight-columns pbb-account-flights">${col('arrival','Arrivals (STA)','TIME (STA)')}${col('departure','Departures (STD)','TIME (STD)')}</div>`);}
   overview.querySelectorAll('[data-flight-edit]').forEach(button=>button.onclick=()=>editFlights(d.station,d.account,button.dataset.flightEdit));
-  const [arrivalCard,departureCard]=totals.children;
-  ringCard(arrivalCard,['Arrivals'],'Arrival PBB coverage');ringCard(departureCard,['Departures'],'Departure PBB coverage');
-  totals.insertAdjacentHTML('beforeend',`<div class="coverage-submitted"><strong>${total('submittedChecklists')}</strong>Checklists submitted<small>Arrivals ${total('checklistsArrivals')} · Departures ${total('checklistsDepartures')}</small></div>`);
-  // Checklists submitted: two columns, Arrivals and Departures. Blue = submitted checklists, orange on top = Spotter report only
-  // (scheduled flights with the Spotter part signed, not complete); the orange % is the Spotter-only share of the column.
-  {const leg=l=>{const done=total('checklists'+l),sp=legSum([l],(x,c,r)=>Math.max(0,Math.min(x,Number(r['spotter'+l])||0)-c));return {done,sp,all:done+sp};};
-   const arr=leg('Arrivals'),dep=leg('Departures'),max=Math.max(1,arr.all,dep.all),h=n=>Math.round(n/max*1000)/10;
-   const col=(v,label,name,cls)=>{const share=v.all?Math.round(v.sp/v.all*100):0;return `<span class="coverage-col ${cls}" title="${name}: ${v.done} submitted · ${v.sp} Spotter only (${share}%)"><em>${v.sp?share+'%':''}</em><i><b style="height:${h(v.all)}%"><u style="height:${v.all?Math.round(v.sp/v.all*1000)/10:0}%"></u></b></i><small>${label}</small></span>`;};
-   const card=totals.children[2];card.classList.add('coverage-leg-card');
-   card.insertAdjacentHTML('afterbegin',`<span class="coverage-cols${!columnsShown||replayCharge?' is-animated':''}" role="img" aria-label="Arrivals ${arr.done} submitted, ${arr.sp} Spotter only; Departures ${dep.done} submitted, ${dep.sp} Spotter only">${col(arr,'Arr','Arrivals','is-arrivals')}${col(dep,'Dep','Departures','is-departures')}</span>`);
-   // Fourth card, Timeliness: submitted arrival / departure checklists (not Tow), blue = timely, red on top = untimely
-   // (signed over SUBMIT_LATE_MINUTES after or more than SUBMIT_EARLY_MINUTES before STA / STD).
-   const untimely=l=>{const n=total('timedChecklists'+l),late=total('untimelyChecklists'+l);return {n,late,pct:n?Math.round(late/n*100):null};};
+  // KPI cards (2026-12-19): Arrival and Departure (count, covered / untimely, coverage ring), Checklists Submitted, Untimely Rate.
+  // Web: one card each, in a row (2 x 2 below 1500 px). Phone: Arrival and Departure share one card above the two small cards.
+  {const arr=legKpi(['Arrivals'],'Arrival PBB coverage'),dep=legKpi(['Departures'],'Departure PBB coverage');
+   const untimely=l=>({n:total('timedChecklists'+l),late:total('untimelyChecklists'+l)});
    const ua=untimely('Arrivals'),ud=untimely('Departures'),allN=ua.n+ud.n,allLate=ua.late+ud.late,allPct=allN?Math.round(allLate/allN*1000)/10:null;
-   const timeCol=(v,label,name,cls)=>`<span class="coverage-col is-timely ${cls}" title="${name}: ${v.n?(v.n-v.late)+' timely · '+v.late+' untimely ('+v.pct+'%)':'no checklists'}"><em>${v.pct===null?'—':v.pct+'%'}</em><i><b style="height:${v.n?100:0}%"><u style="height:${v.pct||0}%"></u></b></i><small>${label}</small></span>`;
-   totals.insertAdjacentHTML('beforeend',`<div class="coverage-leg-card coverage-timely"><span class="coverage-cols${!columnsShown||replayCharge?' is-animated':''}" role="img" aria-label="Untimely arrivals ${ua.pct??'—'}%, departures ${ud.pct??'—'}%">${timeCol(ua,'Arr','Arrivals','is-arrivals')}${timeCol(ud,'Dep','Departures','is-departures')}</span><strong ${allPct===null?'':`data-charge-number="${allPct}" data-charge-digits="1" data-charge-suffix="%" data-charge-key="timely-${esc(d.station)}-${esc(d.account)}"`}>${allPct===null?'—':allPct.toFixed(1)+'%'}</strong><small><span>Timely ${allN-allLate}</span> · <span>Untimely ${allLate}</span></small></div>`);}
+   const sep='<i aria-hidden="true">|</i>';
+   const leg=(v,flights,name)=>`<div class="kpi-leg"><h3>${name} Flights</h3><strong>${flights}</strong><small><span>${v.c} covered</span>${sep}<span class="${v.late?'is-untimely-text':''}">${v.late} untimely</span></small>${v.svg}</div>`;
+   totals.className='coverage-kpis';
+   totals.innerHTML=`<div class="kpi-legs">${leg(arr,total('expectedArrivals'),'Arrival')}${leg(dep,total('expectedDepartures'),'Departure')}</div>`
+    +`<div class="kpi-mini"><strong>${total('submittedChecklists')}</strong><span>Checklists Submitted</span><small><span>Arr ${total('checklistsArrivals')}</span>${sep}<span>Dep ${total('checklistsDepartures')}</span></small></div>`
+    +`<div class="kpi-mini is-untimely"><strong ${allPct===null?'':`data-charge-number="${allPct}" data-charge-digits="1" data-charge-suffix="%" data-charge-key="timely-${esc(d.station)}-${esc(d.account)}"`}>${allPct===null?'—':allPct.toFixed(1)+'%'}</strong><span>Untimely Rate</span><small><span>Timely ${allN-allLate}</span>${sep}<span>Untimely ${allLate}</span></small></div>`;}
   const [heading,,method,,,auditTable]=overview.children;
   const audit=document.createElement('section');
   audit.className='has-panel coverage-audit';
@@ -351,7 +346,7 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
   {const flights=results.querySelector('.pbb-account-flights'),target=qaLayout&&d.account!=='ALL'?detail:recordTable;if(flights&&target.isConnected)target.before(flights);}
   applyCalPick();
   applyCoverageFilter();
-  results.querySelectorAll('.has-totals strong,.has-chart-summary strong').forEach((number,index)=>{
+  results.querySelectorAll('.has-totals strong,.coverage-kpis strong,.has-chart-summary strong').forEach((number,index)=>{
    if(number.dataset.chargeNumber!==undefined)return;
    const value=Number(number.textContent.replaceAll(',','').trim());
    if(!Number.isFinite(value))return;

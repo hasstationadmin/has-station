@@ -668,3 +668,38 @@ main:has(#dashboard-panel[hidden]) .has-page-intro>#dashboard-form.in-intro{disp
 .has-coverage-main:has(h2.coverage-scope-head) #has-status{float:left;margin:11px 0 0;line-height:18px}
 /* Phone: title on one line with its buttons in a row under it; date range and Refresh share one row (2026-12-19). */
 @media(max-width:760px){.has-coverage-main .has-page-intro{grid-template-columns:auto auto minmax(0,1fr);row-gap:0;column-gap:8px}.has-coverage-main .has-page-intro>:not(button){grid-column:1/-1}.has-coverage-main .has-page-intro>.eyebrow{grid-row:1}.has-coverage-main .has-page-intro>h1{grid-row:2;margin:6px 0 0}.has-coverage-main .has-page-intro>#qa-account-settings,.has-coverage-main .has-page-intro>[data-page-permissions],.has-coverage-main .has-page-intro>#pbb-report-tutorial{grid-row:3;justify-self:start;align-self:center;margin:12px 0 0;padding:6px 12px;font-size:13px}.has-coverage-main .has-page-intro>#qa-account-settings{grid-column:1}.has-coverage-main .has-page-intro>[data-page-permissions]{grid-column:2}.has-coverage-main .has-page-intro>#pbb-report-tutorial{grid-column:3}.has-page-intro>#dashboard-form.in-intro{margin-top:14px;padding-top:14px}#dashboard-form.has-month-in-form{gap:10px}#dashboard-form.has-month-in-form>.drp{flex:1 1 0;min-width:0}#dashboard-form.has-month-in-form>div:not(.drp):not(.qa-scope-nav){flex:0 0 auto}#dashboard-form.has-month-in-form>div:not(.drp):not(.qa-scope-nav)>button{height:42px;padding:0 16px}#dashboard-form.has-month-in-form .drp .drp-trigger{min-width:0;overflow:hidden;text-overflow:ellipsis}}
+/* KPI cards (2026-12-19). Web: Arrival, Departure, Checklists Submitted, Untimely Rate in a row (2 x 2 below 1500 px);
+   each leg card has its title, count and covered / untimely at the left and the coverage ring at the right.
+   Phone: Arrival and Departure share one card (ring on top), the two small cards sit side by side under it. */
+.has-coverage-main .coverage-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0 0 20px}
+@media(min-width:1500px){.has-coverage-main .coverage-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.has-coverage-main .coverage-kpis .kpi-legs{display:contents}
+.has-coverage-main .coverage-kpis .kpi-leg,.has-coverage-main .coverage-kpis .kpi-mini{box-sizing:border-box;min-width:0;padding:22px 24px;background:var(--coverage-glass);border:1px solid var(--coverage-edge);border-radius:23px;box-shadow:var(--coverage-shadow)}
+.has-coverage-main .coverage-kpis .kpi-leg{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title ring" "num ring" "meta ring";column-gap:22px;align-items:center}
+.has-coverage-main .coverage-kpis .kpi-leg h3{grid-area:title;margin:0 0 6px;font-size:17px;font-weight:600;color:#163a6b}
+.has-coverage-main .coverage-kpis .kpi-leg>strong{grid-area:num;padding-bottom:10px;border-bottom:1px solid #e1e9f2;font-size:46px;line-height:1.05;font-weight:800;color:#163a6b}
+.has-coverage-main .coverage-kpis .kpi-leg>small{grid-area:meta;display:flex;flex-direction:column;gap:2px;padding-top:10px;font-size:15px;color:#33465c}
+.has-coverage-main .coverage-kpis .kpi-leg>small i{display:none}
+.has-coverage-main .coverage-kpis .is-untimely-text{color:#d92d20;font-weight:700}
+.has-coverage-main .coverage-kpis .kpi-leg>svg{grid-area:ring;width:132px;max-width:none;height:auto;margin:0;padding-left:22px;border-left:1px solid #e1e9f2}
+.has-coverage-main .coverage-kpis .kpi-mini{display:flex;flex-direction:column;justify-content:center}
+.has-coverage-main .coverage-kpis .kpi-mini>strong{font-size:44px;line-height:1.05;font-weight:800;color:#163a6b}
+.has-coverage-main .coverage-kpis .kpi-mini.is-untimely>strong{color:#d92d20}
+.has-coverage-main .coverage-kpis .kpi-mini>span{margin-top:6px;font-size:17px;font-weight:600;color:#163a6b}
+.has-coverage-main .coverage-kpis .kpi-mini>small{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:8px;font-size:15px;color:#33465c}
+.has-coverage-main .coverage-kpis small i{font-style:normal;color:#a9b8c8}
+@media(max-width:760px){
+ .has-coverage-main .coverage-kpis{gap:12px}
+ .has-coverage-main .coverage-kpis .kpi-legs{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:18px 6px;background:var(--coverage-glass);border:1px solid var(--coverage-edge);border-radius:23px;box-shadow:var(--coverage-shadow)}
+ .has-coverage-main .coverage-kpis .kpi-leg{display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 6px;background:none;border:0;border-radius:0;box-shadow:none}
+ .has-coverage-main .coverage-kpis .kpi-leg+.kpi-leg{border-left:1px solid #e1e9f2}
+ .has-coverage-main .coverage-kpis .kpi-leg>svg{order:1;width:min(150px,92%);padding:0;border:0}
+ .has-coverage-main .coverage-kpis .kpi-leg>strong{order:2;padding:8px 0 0;border:0;font-size:36px}
+ .has-coverage-main .coverage-kpis .kpi-leg h3{order:3;margin:2px 0 0;font-size:15px;font-weight:500}
+ .has-coverage-main .coverage-kpis .kpi-leg>small{order:4;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 6px;width:100%;margin-top:10px;padding-top:10px;border-top:1px solid #e1e9f2;font-size:12px;white-space:nowrap}
+ .has-coverage-main .coverage-kpis .kpi-leg>small i{display:inline}
+ .has-coverage-main .coverage-kpis .kpi-mini{padding:14px 14px}
+ .has-coverage-main .coverage-kpis .kpi-mini>strong{font-size:32px}
+ .has-coverage-main .coverage-kpis .kpi-mini>span{font-size:13px;white-space:nowrap;letter-spacing:-.1px}
+ .has-coverage-main .coverage-kpis .kpi-mini>small{flex-wrap:nowrap;gap:5px;font-size:12px;white-space:nowrap}
+}
