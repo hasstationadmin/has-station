@@ -674,7 +674,7 @@ main:has(#dashboard-panel[hidden]) .has-page-intro>#dashboard-form.in-intro{disp
 .has-coverage-main .coverage-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0 0 20px}
 @media(min-width:1500px){.has-coverage-main .coverage-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .has-coverage-main .coverage-kpis .kpi-legs{display:contents}
-.has-coverage-main .coverage-kpis .kpi-leg,.has-coverage-main .coverage-kpis .kpi-mini{box-sizing:border-box;min-width:0;padding:22px 24px;background:var(--coverage-glass);border:1px solid var(--coverage-edge);border-radius:23px;box-shadow:var(--coverage-shadow)}
+.has-coverage-main .coverage-kpis .kpi-leg,.has-coverage-main .coverage-kpis .kpi-mini{box-sizing:border-box;min-width:0;padding:22px 24px 22px 36px;background:var(--coverage-glass);border:1px solid var(--coverage-edge);border-radius:23px;box-shadow:var(--coverage-shadow)}
 .has-coverage-main .coverage-kpis .kpi-leg{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title ring" "num ring" "meta ring";column-gap:22px;align-items:center}
 .has-coverage-main .coverage-kpis .kpi-leg h3{grid-area:title;margin:0 0 6px;font-size:17px;font-weight:600;color:#163a6b}
 .has-coverage-main .coverage-kpis .kpi-leg>strong{grid-area:num;padding-bottom:10px;border-bottom:1px solid #e1e9f2;font-size:46px;line-height:1.05;font-weight:800;color:#163a6b}
