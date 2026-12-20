@@ -235,6 +235,21 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
   const weekdays=['Fri','Sat','Sun','Mon','Tue','Wed','Thu'].map(w=>`<span>${w}</span>`).join('');
   return `<section class="has-chart-card leg-card pbb-cal-card leg-card--${noun}"><header class="pbb-cal-head"><span class="leg-card-icon" aria-hidden="true"></span><div class="pbb-cal-title"><h2>${legName[leg]}</h2><p>Monthly PBB coverage</p></div><div class="pbb-cal-incomplete pbb-cal-complete" title="${done} / ${scheduledDays} days fully completed"><span>Completion rate</span><strong ${charge(rate,'cal-rate')}>${fmt(rate)}</strong><small>${flightsDone} / ${flightsDue} flights</small></div><div class="pbb-cal-incomplete"><span>Incomplete rate</span><strong ${charge(incomplete,'cal-incomplete')}>${fmt(incomplete)}</strong><small>${flightsOpen} / ${flightsDue} flights</small></div></header><div class="pbb-cal" role="grid" aria-label="${legName[leg]} daily PBB coverage"><div class="pbb-cal-week">${weekdays}</div><div class="pbb-cal-grid">${cells.join('')}</div></div><div class="pbb-cal-legend pbb-cal-legend--bars"><span><i class="is-done"></i><b>Completed</b></span><span><i class="is-late"></i><b>Untimely</b></span><span><i class="is-spotter"></i><b>Spotter Only</b></span><span><i class="is-driver"></i><b>Driver Only</b></span><span><i class="is-notdone"></i><b>Not done</b></span><span><i class="is-today"></i><b>In progress</b></span></div></section>`;
  }
+ // Account view: completion of each scheduled flight over the selected dates (through today; today only once the flight has started).
+ // Bar = blue completed, orange Spotter only, green Driver only, grey not done. Days not done are not listed.
+ function flightCompletion(d){
+  if(!Array.isArray(d.accountFlights)||d.account==='ALL'||!d.accountFlights.length)return '';
+  const today=ptToday(d),dates=d.daily.map(r=>r.date).filter(date=>date<=today),byKey=new Map();
+  for(const r of d.records||[]){const move=r.movement||r.type||'arrival';if(move!=='arrival'&&move!=='departure')continue;const key=r.date+'|'+move+'|'+r.flightNo,s=byKey.get(key)||{done:false,spotter:false,driver:false};
+   if(r.completedAt)s.done=true;if(r.spotterSubmittedAt)s.spotter=true;if(r.driverSubmittedAt||r.signedAt?.driver)s.driver=true;byKey.set(key,s);}
+  const row=f=>{let e=0,c=0,sp=0,dr=0;for(const date of dates){const weekday=new Date(date+'T12:00:00Z').getUTCDay()||7;if(!(f.days||[]).includes(weekday))continue;const s=byKey.get(date+'|'+f.type+'|'+f.flightNo);
+    if(date===today&&!(s&&(s.done||s.spotter||s.driver)))continue;e++;if(!s)continue;if(s.done)c++;else if(s.spotter)sp++;else if(s.driver)dr++;}
+   const pct=n=>e?n/e*100:0,rate=e?Math.round(pct(c))+'%':'—',label=`${f.flightNo} · ${c} / ${e} completed`+(sp?` · ${sp} Spotter only`:'')+(dr?` · ${dr} Driver only`:'')+(e-c-sp-dr?` · ${e-c-sp-dr} not done`:'');
+   return `<li title="${esc(label)}"><span class="leg-bar-name">${esc(f.flightNo)}${f.time?`<small>${esc(f.time)}</small>`:''}</span><span class="leg-bar-rate">${rate}</span><span class="leg-bar-track" role="img" aria-label="${esc(label)}"><b class="is-done" style="width:${pct(c)}%"></b><b class="is-spotter" style="width:${pct(sp)}%"></b><b class="is-driver" style="width:${pct(dr)}%"></b></span><span class="flight-done-counts"><span>${c} / ${e} completed</span>${sp?`<span class="is-spotter">${sp} Spotter only</span>`:''}${dr?`<span class="is-driver">${dr} Driver only</span>`:''}${e-c-sp-dr?`<span class="is-notdone">${e-c-sp-dr} not done</span>`:''}</span></li>`;};
+  const col=(type,name)=>{const rows=d.accountFlights.filter(f=>f.type===type).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')||a.flightNo.localeCompare(b.flightNo));
+   return `<section class="has-chart-card flight-done-card leg-card--${type==='arrival'?'arrivals':'departures'}"><h2>${name}</h2>${rows.length?`<ul class="leg-bars flight-done-bars">${rows.map(row).join('')}</ul>`:`<p class="has-empty-checklists">No ${type} flights configured.</p>`}</section>`;};
+  return `<section class="flight-done"><header class="flight-done-head"><h2>Flight completion</h2><div class="pbb-cal-legend pbb-cal-legend--bars"><span><i class="is-done"></i><b>Completed</b></span><span><i class="is-spotter"></i><b>Spotter Only</b></span><span><i class="is-driver"></i><b>Driver Only</b></span><span><i class="is-notdone"></i><b>Not done</b></span></div></header><div class="flight-done-grid">${col('arrival','Arrivals')}${col('departure','Departures')}</div></section>`;
+ }
  // Calendar day picked in the account view: Checklist details shows only that day and direction until it is clicked again.
  let calPick=null;
  const legOperations={Arrivals:['Arrival','Tow Off'],Departures:['Departure','Tow In']};
@@ -351,6 +366,8 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
   }else if(!qaLayout)results.append(recordTable);
   // Account view: Flight schedule (Arrivals / Departures) sits right above Checklist details.
   {const flights=results.querySelector('.pbb-account-flights'),target=qaLayout&&d.account!=='ALL'?detail:recordTable;if(flights&&target.isConnected)target.before(flights);}
+  // Account view: each flight's completion sits above the flight schedule.
+  {const html=qaLayout?flightCompletion(k):'',flights=results.querySelector('.pbb-account-flights');if(html&&flights){const holder=document.createElement('div');holder.innerHTML=html;flights.before(holder.firstElementChild);}}
   applyCalPick();
   applyCoverageFilter();
   results.querySelectorAll('.has-totals strong,.coverage-kpis strong,.has-chart-summary strong').forEach((number,index)=>{
