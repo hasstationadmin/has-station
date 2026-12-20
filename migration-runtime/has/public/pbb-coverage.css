@@ -720,3 +720,31 @@ main:has(#dashboard-panel[hidden]) .has-page-intro>#dashboard-form.in-intro{disp
 @media(prefers-reduced-motion:reduce){.has-coverage-main .coverage-kpis .coverage-cols.is-animated .coverage-col b{animation:none}}
 @media(max-width:760px){.has-coverage-main .coverage-kpis .kpi-mini{grid-template-columns:minmax(0,1fr);column-gap:0}.has-coverage-main .coverage-kpis .kpi-mini>.coverage-cols{display:none}}
 .has-coverage-main .coverage-kpis .kpi-mini>.coverage-cols{grid-area:cols;margin:0;font-weight:400}
+
+/* Account view: Flight completion — one bar per configured flight (Completed / Spotter only / Driver only / Not done). */
+.pbb-flight-progress{margin:6px 0 18px}
+.pbb-flight-progress .flight-progress-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:12px}
+.pbb-flight-progress .flight-progress-head h2{margin:0;font-size:18px}
+.pbb-flight-progress .flight-progress-head .pbb-cal-legend{margin:0}
+.flight-progress-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 28px}
+.flight-progress-column h2{margin:0 0 8px;font-size:15px;color:#1f5f99}
+.flight-progress-column.arrival h2{color:#2c8a3e}
+.flight-progress-list{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.flight-progress-list li{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;padding:4px 2px}
+.flight-progress-name{font-size:17px;font-weight:700;color:#0f1b2b}
+.flight-progress-name small{margin-left:8px;font-size:12px;font-weight:500;color:#7c91a5}
+.flight-progress-rate{font-size:17px;color:#258be8;text-align:right}
+.flight-progress-rate small{margin-left:6px;font-size:12px;color:#7c91a5}
+.flight-progress-rate.is-empty{color:#7c91a5}
+.flight-progress-track{grid-column:1/-1;display:flex;height:12px;border-radius:99px;background:#e0e6ee;overflow:hidden}
+.flight-progress-track b{height:100%}
+.flight-progress-track .is-done{background:#258be8}
+.flight-progress-track .is-spotter{background:#f7b23b}
+.flight-progress-track .is-driver{background:#2fb67c}
+.flight-progress-parts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:#5d7186}
+.flight-progress-parts .is-done{color:#1f6fbf}
+.flight-progress-parts .is-spotter{color:#b07a10}
+.flight-progress-parts .is-driver{color:#1f8a5b}
+.flight-progress-parts .is-none{color:#c0392b}
+.flight-progress-open{grid-column:1/-1;font-size:12px;color:#8a5a5a}
+@media(max-width:700px){.flight-progress-columns{grid-template-columns:1fr}}

@@ -235,6 +235,24 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
   const weekdays=['Fri','Sat','Sun','Mon','Tue','Wed','Thu'].map(w=>`<span>${w}</span>`).join('');
   return `<section class="has-chart-card leg-card pbb-cal-card leg-card--${noun}"><header class="pbb-cal-head"><span class="leg-card-icon" aria-hidden="true"></span><div class="pbb-cal-title"><h2>${legName[leg]}</h2><p>Monthly PBB coverage</p></div><div class="pbb-cal-incomplete pbb-cal-complete" title="${done} / ${scheduledDays} days fully completed"><span>Completion rate</span><strong ${charge(rate,'cal-rate')}>${fmt(rate)}</strong><small>${flightsDone} / ${flightsDue} flights</small></div><div class="pbb-cal-incomplete"><span>Incomplete rate</span><strong ${charge(incomplete,'cal-incomplete')}>${fmt(incomplete)}</strong><small>${flightsOpen} / ${flightsDue} flights</small></div></header><div class="pbb-cal" role="grid" aria-label="${legName[leg]} daily PBB coverage"><div class="pbb-cal-week">${weekdays}</div><div class="pbb-cal-grid">${cells.join('')}</div></div><div class="pbb-cal-legend pbb-cal-legend--bars"><span><i class="is-done"></i><b>Completed</b></span><span><i class="is-late"></i><b>Untimely</b></span><span><i class="is-spotter"></i><b>Spotter Only</b></span><span><i class="is-driver"></i><b>Driver Only</b></span><span><i class="is-notdone"></i><b>Not done</b></span><span><i class="is-today"></i><b>In progress</b></span></div></section>`;
  }
+ // Account view: per configured flight, its scheduled days through today split Completed / Spotter only / Driver only / Not done.
+ // Today counts only when that flight has a checklist started. A day with any Spotter part counts as Spotter only (same rule as the server).
+ function flightProgress(d){
+  if(!Array.isArray(d.accountFlights)||d.account==='ALL')return '';
+  const today=ptToday(d),byKey=new Map();
+  for(const r of d.records||[]){const move=r.movement||r.type||'arrival';if(move!=='arrival'&&move!=='departure')continue;const key=move+'|'+r.flightNo+'|'+r.date,s=byKey.get(key)||{done:false,spotter:false,driver:false};
+   if(r.completedAt)s.done=true;else{if(r.spotterSubmittedAt)s.spotter=true;if(r.driverSubmittedAt)s.driver=true;}byKey.set(key,s);}
+  const short=date=>new Date(date+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+  const row=f=>{let e=0,c=0,sp=0,dr=0;const open=[];
+   for(const {date} of d.daily){if(date>today)continue;const weekday=new Date(date+'T12:00:00Z').getUTCDay()||7;if(!(f.days||[]).includes(weekday))continue;const s=byKey.get(f.type+'|'+f.flightNo+'|'+date);
+    if(date===today&&!s)continue;e++;if(s?.done)c++;else if(s?.spotter)sp++;else if(s?.driver)dr++;else open.push(short(date));}
+   const pct=n=>e?n/e*100:0,rate=e?Math.round(c/e*100)+'%':'—',none=e-c-sp-dr;
+   const label=`${f.flightNo} · ${c} / ${e} completed`+(sp?` · ${sp} Spotter only`:'')+(dr?` · ${dr} Driver only`:'')+(none?` · ${none} not done`:'');
+   const parts=[[c,'Done','is-done'],[sp,'Spotter only','is-spotter'],[dr,'Driver only','is-driver'],[none,'Not done','is-none']].filter(([n])=>n).map(([n,t,cls])=>`<span class="${cls}">${n} ${t}</span>`).join('');
+   return `<li title="${esc(label+(open.length?'\nNot done: '+open.join(', '):''))}"><span class="flight-progress-name">${esc(f.flightNo)}<small>${esc(f.time||'')}</small></span><span class="flight-progress-rate${!e?' is-empty':''}">${rate}${e?`<small>${c} / ${e}</small>`:''}</span><span class="flight-progress-track" role="img" aria-label="${esc(label)}"><b class="is-done" style="width:${pct(c)}%"></b><b class="is-spotter" style="width:${pct(sp)}%"></b><b class="is-driver" style="width:${pct(dr)}%"></b></span><span class="flight-progress-parts">${parts||'<span>No scheduled days yet</span>'}</span>${open.length?`<span class="flight-progress-open">Not done: ${esc(open.join(', '))}</span>`:''}</li>`;};
+  const col=(type,name)=>{const rows=d.accountFlights.filter(f=>f.type===type).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')||a.flightNo.localeCompare(b.flightNo));return `<section class="flight-progress-column ${type}"><h2>${name}</h2>${rows.length?`<ul class="flight-progress-list">${rows.map(row).join('')}</ul>`:`<p class="qa-flight-empty">No ${type} flights configured.</p>`}</section>`;};
+  return `<section class="has-panel pbb-flight-progress"><div class="flight-progress-head"><h2>Flight completion</h2><div class="pbb-cal-legend pbb-cal-legend--bars"><span><i class="is-done"></i><b>Completed</b></span><span><i class="is-spotter"></i><b>Spotter Only</b></span><span><i class="is-driver"></i><b>Driver Only</b></span><span><i class="is-notdone"></i><b>Not done</b></span></div></div><div class="flight-progress-columns">${col('arrival','Arrivals')}${col('departure','Departures')}</div></section>`;
+ }
  // Calendar day picked in the account view: Checklist details shows only that day and direction until it is clicked again.
  let calPick=null;
  const legOperations={Arrivals:['Arrival','Tow Off'],Departures:['Departure','Tow In']};
@@ -350,7 +368,8 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
    const holder=document.createElement('div');holder.innerHTML=driverList(d);if(holder.firstElementChild)results.append(holder.firstElementChild);
   }else if(!qaLayout)results.append(recordTable);
   // Account view: Flight schedule (Arrivals / Departures) sits right above Checklist details.
-  {const flights=results.querySelector('.pbb-account-flights'),target=qaLayout&&d.account!=='ALL'?detail:recordTable;if(flights&&target.isConnected)target.before(flights);}
+  {const flights=results.querySelector('.pbb-account-flights'),target=qaLayout&&d.account!=='ALL'?detail:recordTable;if(flights&&target.isConnected)target.before(flights);
+   const progress=document.createElement('div');progress.innerHTML=flightProgress(d);if(progress.firstElementChild&&(flights||target).isConnected)(flights||target).before(progress.firstElementChild);}
   applyCalPick();
   applyCoverageFilter();
   results.querySelectorAll('.has-totals strong,.coverage-kpis strong,.has-chart-summary strong').forEach((number,index)=>{
