@@ -720,3 +720,22 @@ main:has(#dashboard-panel[hidden]) .has-page-intro>#dashboard-form.in-intro{disp
 @media(prefers-reduced-motion:reduce){.has-coverage-main .coverage-kpis .coverage-cols.is-animated .coverage-col b{animation:none}}
 @media(max-width:760px){.has-coverage-main .coverage-kpis .kpi-mini{grid-template-columns:minmax(0,1fr);column-gap:0}.has-coverage-main .coverage-kpis .kpi-mini>.coverage-cols{display:none}}
 .has-coverage-main .coverage-kpis .kpi-mini>.coverage-cols{grid-area:cols;margin:0;font-weight:400}
+/* QA account view: completion of each flight (2026-12-20). */
+.flight-done{margin:4px 0 18px}
+.flight-done-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 18px;margin:0 2px 12px}
+.flight-done-head h2{margin:0;font-size:18px;color:#0f1b2b}
+.flight-done-head .pbb-cal-legend--bars{margin:0;padding:8px 14px}
+.flight-done-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.flight-done-card h2{margin:0 0 10px;font-size:16px}
+.flight-done-bars li{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;padding:4px}
+.flight-done-bars .leg-bar-name{font-size:16px}
+.flight-done-bars .leg-bar-name small{margin-left:8px;font-size:12px;font-weight:500;color:#7c91a5}
+.flight-done-bars .leg-bar-rate{font-size:16px}
+.flight-done-bars .leg-bar-track{height:10px}
+.flight-done-bars .leg-bar-track .is-spotter{background:#f7b23b}
+.flight-done-bars .leg-bar-track .is-driver{background:#2fb67c}
+.flight-done-counts{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:#5d6d7e}
+.flight-done-counts .is-spotter{color:#c98208}
+.flight-done-counts .is-driver{color:#1e9a63}
+@media(max-width:700px){.flight-done-grid{grid-template-columns:1fr}}
+.flight-done-counts .is-notdone{color:#8a97a6}
