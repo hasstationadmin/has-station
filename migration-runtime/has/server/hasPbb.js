@@ -140,9 +140,9 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
    r.daTimeSync=get(id).daTimeSync;r.revision++;put(r);publish(r);
   })().finally(()=>jobs.delete(jobKey));jobs.set(jobKey,job);return job;
  }
- // Expiry is measured from this checklist generation, never extended by answers.
+ // Expiry is measured from this checklist generation, never extended by answers. A checklist signed by either the Driver or the Spotter is kept.
  function pruneIncomplete(){
-  const cutoff=store.now().getTime()-2*60*60*1000,expired=db.prepare('SELECT id,data FROM has_pbb_records').all().filter(row=>{const r=JSON.parse(row.data);return !r.completedAt&&!spotterSubmittedAt(r)&&Date.parse(r.resetAt||r.createdAt)<=cutoff;});
+  const cutoff=store.now().getTime()-2*60*60*1000,expired=db.prepare('SELECT id,data FROM has_pbb_records').all().filter(row=>{const r=JSON.parse(row.data);return !r.completedAt&&!spotterSubmittedAt(r)&&!driverSubmittedAt(r)&&Date.parse(r.resetAt||r.createdAt)<=cutoff;});
   for(const row of expired){
    db.prepare('DELETE FROM has_pbb_records WHERE id=?').run(row.id);
    for(const sub of streams)if(sub.id===row.id){sub.res.write(`event: expired\ndata: ${JSON.stringify({id:row.id})}\n\n`);sub.res.end();streams.delete(sub);}
