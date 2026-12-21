@@ -325,9 +325,9 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 .coverage-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; vertical-align: -1px; }
 .coverage-legend .is-done { background: #258be8; }
 .coverage-legend .is-partial { background: #f5a524; }
-.coverage-legend .is-driver { background: #6a4ce2; }
+.coverage-legend .is-driver { background: #2fb67c; }
 .has-coverage-main .has-qa-scope[data-partial="spotter"] { background: #fff4ec; border-color: #f6a979; }
-.has-coverage-main .has-qa-scope[data-partial="driver"] { background: #f3f0fd; border-color: #b3a5f0; }
+.has-coverage-main .has-qa-scope[data-partial="driver"] { background: #eefaf4; border-color: #8fd6b6; }
 
 /* QA completion ring beside the primary completion value. */
 .leg-summary-completion { display:flex; align-items:center; gap:12px; min-width:0; }
@@ -432,6 +432,7 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 .pbb-matrix td i { display: block; width: 14px; height: 14px; margin: auto; border-radius: 3px; }
 .pbb-matrix td.is-done i { background: #258be8; box-shadow: 0 2px 6px #258be833; }
 .pbb-matrix td.is-spotter i { background: #f5a524; box-shadow: 0 2px 6px #f5a52433; }
+.pbb-matrix td.is-driver i { background: #2fb67c; box-shadow: 0 2px 6px #2fb67c33; }
 .pbb-matrix td.is-missing i { width: 12px; height: 3px; border-radius: 2px; background: #b7c2cf; }
 .pbb-matrix td.is-none i { visibility: hidden; }
 .pbb-matrix thead th.is-dim { color: #a4b0bd; }
@@ -446,7 +447,7 @@ body.qa-workspace .home-topbar > #flight-account { margin-left: auto; }
 .leg-bar-track b { height: 100%; }
 .leg-bar-track .is-done { background: #258be8; }
 .leg-bar-track .is-spotter { background: #f7b23b; }
-.leg-bar-track .is-driver { background: #7b55d6; }
+.leg-bar-track .is-driver { background: #2fb67c; }
 .has-coverage-main #dashboard-results .leg-bars-legend { margin-top: 16px; }
 /* Checklists submitted card: Arrivals / Departures columns in the ring slot. */
 .has-coverage-main #dashboard-results .has-totals .coverage-cols { position: absolute; left: 22px; top: 16px; bottom: 16px; display: flex; align-items: flex-end; gap: 14px; }
