@@ -184,7 +184,7 @@
    html+=`<section id="has-bridges" class="has-panel"><div class="has-operation-tabs ${movementOptions().length===4?'has-operation-tabs-tow':''}" role="tablist" aria-label="Operation">${movementOptions().map(move=>`<button type="button" id="${move}-tab" role="tab" aria-controls="operation-panel" aria-selected="${operation===move}" data-operation="${move}">${movementLabel[move]}</button>`).join('')}</div><div id="operation-panel" ${!lock?'hidden':''} role="tabpanel" aria-labelledby="${operation}-tab"><h2>Select jet bridge</h2><div class="has-grid">${['L1','L2','L3'].map(bridgeChoice).join('')}</div></div></section>`;
 
   }else{
-   html=`<button id="back">← Today's bridges</button>`;if(role!=='driver'&&!(atEnd('pre')&&complete('pre')))html+=`<section class="has-panel"><h2>${esc(record.flightNo)} (${movementLeg(record.movement||record.type)==='inbound'?'A':'D'}) · Gate ${esc(record.gate)} · ${record.bridge}</h2><p>${esc(record.date)} · ${esc(record.station)} / ${esc(record.account)} · ${role==='driver'?'Driver':'Spotter'}</p>${licenseMarkup()}</section>`;
+   html=`<button id="back">← Today's bridges</button>`;
    if(record.completedAt){html=hasChecklistComplete(record);}
    else if(role==='spotter'&&record.signatures.spotter){html=spotterComplete();}
    else if(role==='driver'&&record.signatures.driver){html=driverComplete();}
