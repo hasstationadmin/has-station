@@ -35,13 +35,12 @@ test('rejected checklist saves are recorded with their reason; reads are not',as
  assert.equal(db.prepare('SELECT count(*) n FROM has_pbb_rejections').get().n,2);
 });
 
-test('an unfinished checklist is kept for 2 hours',async t=>{
+test('an unsigned checklist is never deleted',async t=>{
  const {clock,call}=await setup(t);
  const created=await call('POST','/records',{role:'spotter',flightNo:'NH105',movement:'departure',gate:'134',bridge:'L2'});
- clock.now=new Date(clock.now.getTime()+90*60000);
- assert.equal((await call('GET','/records/'+created.body.id)).status,200);
- clock.now=new Date(clock.now.getTime()+31*60000);
- assert.equal((await call('GET','/records/'+created.body.id)).status,404);
+ clock.now=new Date(clock.now.getTime()+3*86400000);
+ const kept=await call('GET','/records/'+created.body.id);
+ assert.equal(kept.status,200);assert.deepEqual(kept.body.signatures,{});
 });
 
 test('a backfilled flight has no checklist PDF',async t=>{
