@@ -272,7 +272,12 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
   note.innerHTML=`Showing <b>${esc(day)}</b> · ${calPick.leg==='Arrivals'?'Arrivals':'Departures'} · ${shown} checklist${shown===1?'':'s'} <button type="button" data-cal-clear>Show all dates</button>`;
  }
  function pickCalDay(cell){
-  if(flightsOn(dashboardData||{},cell.dataset.calDay,cell.dataset.calLeg).length)return openDayFlights(cell.dataset.calDay,cell.dataset.calLeg);
+  const d=dashboardData||{},date=cell.dataset.calDay,leg=cell.dataset.calLeg;
+  if(flightsOn(d,date,leg).length){
+   // Whoever can mark flights gets the day's checklists filtered at once behind the flight box; others use its View checklists button.
+   if(d.canMarkFlights){calPick=date<=ptToday(d)&&d.daily.some(r=>r.date===date)?{date,leg}:null;applyCalPick();}
+   return openDayFlights(date,leg);
+  }
   const next={date:cell.dataset.calDay,leg:cell.dataset.calLeg};
   calPick=calPick&&calPick.date===next.date&&calPick.leg===next.leg?null:next;applyCalPick();
   if(calPick)$('dashboard-results').querySelector('.has-checklist-details')?.scrollIntoView({behavior:'smooth',block:'start'});
@@ -287,7 +292,7 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
   const state=f=>{const own=records().filter(r=>r.flightNo===f.flightNo&&(r.movement||r.type||'arrival')===type);return own.some(r=>r.completedAt)?['done','Completed']:own.some(r=>r.spotterSubmittedAt)?['spotter','Spotter Only']:own.some(r=>r.driverSubmittedAt||r.signedAt?.driver)?['driver','Driver Only']:date>ptToday(d)?['upcoming','Upcoming']:['notdone','Not done'];};
   const draw=()=>{const focus=dialog.contains(document.activeElement)?document.activeElement.dataset.focus:'';
    dialog.innerHTML=`<header><div><h2 id="pbb-day-title">${esc(title)} · ${legName[leg]}</h2><p>${esc(station+' / '+account)}${d.canMarkFlights?' · Untick a flight that did not operate':''}</p></div><button type="button" data-close data-focus="close" aria-label="Close">×</button></header><ul>${list.map(f=>{const off=offMark(d,date,f),ask=asking===f.flightNo,[cls,text]=state(f);
-    return `<li class="${off?'is-off':ask?'is-asking':''}"><label><input type="checkbox" data-flight="${esc(f.flightNo)}" data-focus="${esc(f.flightNo)}" ${off||ask?'':'checked'} ${d.canMarkFlights&&!saving?'':'disabled'}><strong>${esc(f.flightNo)}</strong><time>${esc(f.time||'—')}</time><span class="pbb-day-state is-${off?'off':cls}">${off?esc(OFF_REASONS[off.reason]||'Not counted'):text}</span></label>${ask?`<div class="pbb-day-reasons" role="group" aria-label="Why did ${esc(f.flightNo)} not operate?">${Object.entries(OFF_REASONS).map(([k,v])=>`<button type="button" data-reason="${k}" data-focus="${k}" ${saving?'disabled':''}>${v}</button>`).join('')}</div>`:''}${off?`<small>Not counted · ${esc(off.by)}</small>`:''}</li>`;}).join('')}</ul><p class="pbb-flight-error" role="alert">${esc(error)}</p>${records().length?'<button type="button" class="pbb-day-view" data-view data-focus="view">View checklists</button>':''}`;
+    return `<li class="${off?'is-off':ask?'is-asking':''}"><label><input type="checkbox" data-flight="${esc(f.flightNo)}" data-focus="${esc(f.flightNo)}" ${off||ask?'':'checked'} ${d.canMarkFlights&&!saving?'':'disabled'}><strong>${esc(f.flightNo)}</strong><time>${esc(f.time||'—')}</time><span class="pbb-day-state is-${off?'off':cls}">${off?esc(OFF_REASONS[off.reason]||'Not counted'):text}</span></label>${ask?`<div class="pbb-day-reasons" role="group" aria-label="Why did ${esc(f.flightNo)} not operate?">${Object.entries(OFF_REASONS).map(([k,v])=>`<button type="button" data-reason="${k}" data-focus="${k}" ${saving?'disabled':''}>${v}</button>`).join('')}</div>`:''}${off?`<small>Not counted · ${esc(off.by)}</small>`:''}</li>`;}).join('')}</ul><p class="pbb-flight-error" role="alert">${esc(error)}</p>${!d.canMarkFlights&&records().length?'<button type="button" class="pbb-day-view" data-view data-focus="view">View checklists</button>':''}`;
    if(focus)dialog.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus();};
   const save=async(flightNo,reason)=>{saving=true;error='';draw();
    try{const saved=await apiJson('/has-pbb-api/dashboard/flight-off',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({station,account,date,type,flightNo,reason})});
