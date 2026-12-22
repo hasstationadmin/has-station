@@ -740,6 +740,3 @@ main:has(#dashboard-panel[hidden]) .has-page-intro>#dashboard-form.in-intro{disp
 .flight-done-counts .is-driver{color:#1e9a63}
 @media(max-width:700px){.flight-done-grid{grid-template-columns:1fr}}
 .flight-done-counts .is-notdone{color:#8a97a6}
-/* Untimely switched off (SHOW_UNTIMELY in has-pbb-dashboard.js): three KPI cards; below 1500 px Checklists Submitted takes the whole second row. */
-.has-coverage-main .coverage-kpis.is-no-untimely .kpi-mini{grid-column:1/-1}
-@media(min-width:1500px){.has-coverage-main .coverage-kpis.is-no-untimely{grid-template-columns:repeat(3,minmax(0,1fr))}.has-coverage-main .coverage-kpis.is-no-untimely .kpi-mini{grid-column:auto}}
