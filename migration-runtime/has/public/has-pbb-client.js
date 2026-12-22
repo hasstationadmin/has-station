@@ -91,7 +91,7 @@
    if(body.action==='answer'&&savedAnswer(body,before)&&role===requestRole){const q=HAS_PBB_ITEMS.find(q=>q.id===body.itemId);cursors.set(cursorKey(q.phase),getItems(q.phase).findIndex(item=>item.id===q.id)+1);}
    feedback(sameRun(record,before)?'Saved · Shared live':'Gate changed. Restart the checks.');
   }catch(error){failure=error;if(record)feedback(error.message,true);}
-  finally{busy=false;if(!failure&&body.action==='answer')saveFeedback='';render();if(!failure&&body.action==='ready'&&body.value===true&&record.type==='departure')view.querySelector('.has-movement-experience')?.scrollIntoView({block:'start'});if(!failure&&body.action==='ready'&&body.value===true&&requestRole==='spotter'&&record?.type!=='departure')view.querySelector('.has-sign-panel')?.scrollIntoView({block:'start'});if(!failure&&body.action==='answer')view.querySelector('.has-question-progress,.has-question-summary')?.scrollIntoView({block:'start'});}
+  finally{busy=false;if(!failure&&body.action==='answer')saveFeedback='';render();if(!failure&&body.action==='ready'&&body.value===true&&requestRole==='spotter')view.querySelector('.has-sign-panel')?.scrollIntoView({block:'start'});else if(!failure&&body.action==='ready'&&body.value===true&&record.type==='departure')view.querySelector('.has-movement-experience')?.scrollIntoView({block:'start'});if(!failure&&body.action==='answer')view.querySelector('.has-question-progress,.has-question-summary')?.scrollIntoView({block:'start'});}
   return !failure;
  }
  const movementReferences=[['floor-level-lax-v2.webp','Bridge floor height'],['fuselage-gap-lax-v2.webp','Maintain distance from the fuselage']];
@@ -140,14 +140,7 @@
  }
  // The signed-in employee has started this role (ready, or bridge movement for the Driver) but has not signed it.
  const needsSignature=()=>!!record&&!record.completedAt&&!record.signatures?.[role]&&record.owners?.[role]===context.employee.id&&(role==='driver'?!!record.movingAt:record.ready?.spotter===true);
- let jumpObserver;
- function bindSignJump(){
-  jumpObserver?.disconnect();const button=$('has-sign-jump'),panel=view.querySelector('.has-sign-panel');if(!button||!panel)return;
-  button.onclick=()=>panel.scrollIntoView({block:'start',behavior:'smooth'});
-  if(window.IntersectionObserver){jumpObserver=new IntersectionObserver(([entry])=>{button.hidden=entry.isIntersecting;},{threshold:.35});jumpObserver.observe(panel);}
- }
  function drawSignature(){
-  bindSignJump();
   if($('has-final-confirm'))$('has-final-confirm').onchange=event=>{const state=driverConfirmations.get(signatureKey());state.finalChecked=state.finalConfirmed=event.target.checked;$('sign').disabled=!event.target.checked;};
   const canvas=$('has-signature');if(!canvas)return;const c=canvas.getContext('2d');const draw=()=>{canvas.closest('.has-sign-panel').classList.toggle('is-drawn',strokes.length>0);c.clearRect(0,0,canvas.width,canvas.height);c.strokeStyle='#173b62';c.lineWidth=2;for(const stroke of strokes){c.beginPath();stroke.forEach(([x,y],i)=>i?c.lineTo(x*canvas.width,y*canvas.height):c.moveTo(x*canvas.width,y*canvas.height));c.stroke();}};draw();let active;
   const point=e=>{const r=canvas.getBoundingClientRect();return [Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))];};
@@ -194,7 +187,7 @@
     if(!atEnd('pre')||!complete('pre'))html+=`<section class="has-panel"><h2>Pre-movement · ${role==='driver'?'Driver':'Spotter'}</h2>${questions('pre')}</section>`;
     if(atEnd('pre')&&role==='spotter'&&!(record.type==='departure'&&record.ready.spotter===true))html+=(record.type!=='departure'&&record.ready.spotter===true?signature():'')+`<section class="has-panel has-spotter-ready"><div class="has-spotter-thumb" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M17 23c5-5 8-10 8-16 0-4 7-2 7 4l-2 11h9c5 0 5 6 2 8 2 3 0 6-2 7 1 3-1 5-3 6H17zM7 23h10v20H7z"/><path d="m37 9 3-4m0 11h5"/></svg></div><h2>Ready to go</h2><p>All safety conditions have been confirmed.</p><button data-ready="true" class="has-spotter-ready-button" ${!complete('pre')||busy||record.ready.spotter===true?'disabled':''}><span aria-hidden="true">${record.ready.spotter===true?'✓':'▶'}</span> ${record.ready.spotter===true?'Ready confirmed':'Ready to go'}</button>${record.ready.spotter===true?'<button data-ready="false" class="has-withdraw-ready">Not ready · Withdraw readiness</button>':''}<p id="has-question-status" class="has-save-feedback ${saveError?'has-save-error':''}" role="status" ${!saveFeedback?'hidden':''}>${esc(saveFeedback)}</p></section>`;
 
-    if(atEnd('pre')&&role==='spotter'&&record.ready.spotter===true){if(record.type==='departure')html+=spotterPosition()+signature()+'<button type="button" id="has-sign-jump" class="has-sign-jump">✍ Your signature is still needed <span aria-hidden="true">↓</span></button>';}
+    if(atEnd('pre')&&role==='spotter'&&record.ready.spotter===true){if(record.type==='departure')html+=signature()+spotterPosition();}
     if(atEnd('pre')&&role==='driver')html+=driverMovementCard();
    }
    else if(role==='driver'){
