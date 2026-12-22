@@ -30,6 +30,8 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   db.prepare('INSERT INTO has_pbb_qa_accounts VALUES(1,?,?) ON CONFLICT(singleton) DO UPDATE SET revision=excluded.revision,hidden=excluded.hidden').run(current.revision+1,JSON.stringify(hidden));
   return {...qaAccountPolicy(),hidden:qaAccountPolicy().hidden.filter(allowed),accounts:qaAccountOptions().filter(allowed)};
  });
+ // One confirmed gate serves everyone on that flight for the day; the same flight number is back about 24 hours later.
+ const GATE_LOCK_HOURS=12;
  // G09 and G9 are the same gate.
  const gateKey=gate=>String(gate||'').replace(/(^|[A-Z-])0+(?=\d)/g,'$1'),sameGate=(a,b)=>gateKey(a)===gateKey(b);
  const gateLocks=e=>{db.prepare('DELETE FROM has_pbb_gates WHERE expires<=?').run(store.now().toISOString());return db.prepare('SELECT data FROM has_pbb_gates WHERE station=? AND account=?').all(e.station,e.account).map(row=>JSON.parse(row.data));};
@@ -291,7 +293,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   if(!/^[A-Z0-9]{2,3}\d{1,4}$/.test(flightNo)||! /^[A-Z0-9-]{1,20}$/.test(gate))fail('Confirm flight and gate number.');
   roleCheck(e,req.body.role,today(),gate);
   const existing=gateLocks(e).find(g=>g.flightNo===flightNo);if(existing&&!sameGate(existing.gate,gate))fail('Gate number is locked. Clear gate number before changing it.',409);
-  const lock=existing||{flightNo,gate,confirmedAt:stamp(),expiresAt:new Date(store.now().getTime()+2*60*60*1000).toISOString()};
+  const lock=existing||{flightNo,gate,confirmedAt:stamp(),expiresAt:new Date(store.now().getTime()+GATE_LOCK_HOURS*60*60*1000).toISOString()};
   if(!existing)db.prepare('INSERT INTO has_pbb_gates(station,account,flight,data,expires) VALUES(?,?,?,?,?)').run(e.station,e.account,flightNo,JSON.stringify(lock),lock.expiresAt);
   res.json(publishGates(e));
  }));

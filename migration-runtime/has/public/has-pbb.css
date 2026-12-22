@@ -533,3 +533,6 @@ dialog.has-schedule-dialog{width:min(1100px,calc(100vw - 32px));max-height:90svh
 .has-unfinished small{display:block;margin-top:4px;font-size:13px;font-weight:500}
 /* The page scrolls to these; keep them clear of the sticky progress bar. */
 .has-page .has-shell .has-sign-panel,.has-question-progress,.has-question-summary,.has-page .has-movement-experience{scroll-margin-top:136px}
+/* The Moving photo is the first thing in its card, so it fills the top. */
+.has-movement-hero[aria-label]:first-child{margin-top:-22px}
+@media(max-width:760px){.has-movement-hero[aria-label]:first-child{margin-top:-12px}}
