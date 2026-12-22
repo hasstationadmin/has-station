@@ -93,7 +93,7 @@ function createEmployeeStore(db,{seed,importCatalog=seed===undefined}={}){
   });
   const aliases=new Set();
   for(const row of employees){const value=row.username;if(!value)continue;if(value.length>254||! /^[a-z0-9][a-z0-9._+@-]*$/.test(value)||aliases.has(value)||employees.some(other=>other.id!==row.id&&[normalizeLoginId(other.loginId),normalizeLoginId(other.email),normalizeLoginId(other.companyEmail)].includes(value)))throw Error('Choose a unique username using letters, numbers, dots, @, +, - or underscores.');aliases.add(value);const old=current.employees.find(other=>other.id===row.id);if(value!==normalizeLoginId(old?.username??(old?.loginId?.endsWith('@hm.com')?old.loginId:''))&&!canEditLoginId)loginIdForbidden();}
-  const next={revision:current.revision+1,employees,updatedAt:new Date().toISOString(),updatedBy:user.email};db.prepare('UPDATE pbb_employees SET data=? WHERE singleton=1').run(JSON.stringify(next));syncAccounts(employees);return {...next,accounts:accounts()};
+  const next={revision:current.revision+1,employees,updatedAt:new Date().toISOString(),updatedBy:user.email};db.prepare('UPDATE pbb_employees SET data=? WHERE singleton=1').run(JSON.stringify(next));require('./personalAccess').updatePositions(current.employees,employees,user);syncAccounts(employees);return {...next,accounts:accounts()};
  });
  const changeAccount=db.transaction((body,user,remove=false)=>{
   const current=getAll();if(body.revision!==current.revision)throw Object.assign(Error('Employee list changed. Reload before changing accounts.'),{status:409});
