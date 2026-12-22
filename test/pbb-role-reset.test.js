@@ -60,9 +60,25 @@ test('G09 and G9 are the same gate for the gate lock and the checklist',async t=
  await assert.rejects(open('c','driver','G90'),/Gate number is locked/);
 });
 
-test('a different gate still clears both signatures, even when completed',async t=>{
- const {open,spotter,driver}=await setup(t);
- await spotter('a','G09');const done=await driver('b','G9');assert(done.completedAt);
- const next=await open('c','driver','G10');assert.equal(next.id,done.id);assert.equal(next.completedAt,undefined);
- assert.deepEqual([next.gate,next.signatures,next.answers,next.owners],['G10',{},{driver:{},spotter:{}},{driver:'c'}]);
+test('another gate keeps the other role\'s signature and restarts only the opener',async t=>{
+ const {spotter,driver,history}=await setup(t);
+ const signed=await spotter('a','G09'),done=await driver('b','G10');
+ assert.equal(done.gate,'G10');assert(done.completedAt);assert.equal(done.signatures.spotter.at,signed.signatures.spotter.at);
+ assert.deepEqual(done.gateChanges.map(g=>[g.from,g.to,g.by]),[['G09','G10','b']]);assert.deepEqual(history(),['spotter:a','driver:b']);
+});
+
+test('another gate never clears a completed checklist, a section the opener signed, or a bridge movement in progress',async t=>{
+ const {open,act,spotter,driver,service}=await setup(t);
+ const {id}=await spotter('a','G09');const same=await open('a','spotter','G11');assert.equal(same.gate,'G09');assert(same.signatures.spotter);
+ await act('a','spotter',id,{action:'reset'});
+ const signed=await driver('b','G09');assert.equal(signed.completedAt,undefined);
+ const moved=await open('a','spotter','G12');assert.equal(moved.gate,'G12');assert.equal(moved.movingAt,signed.movingAt);assert(moved.signatures.driver);
+ const done=await spotter('a','G12');assert(done.completedAt);
+ await open('c','driver','G13');assert.equal(service.get(id).gate,'G12');assert.deepEqual(service.get(id).signatures,done.signatures);
+});
+
+test('unsigned checks still restart at another gate',async t=>{
+ const {open,act}=await setup(t);
+ const first=await open('a','spotter','G09');await act('a','spotter',first.id,{action:'answer',itemId:'cables',value:true});
+ const next=await open('b','driver','G10');assert.deepEqual([next.answers,next.owners,next.gate],[{driver:{},spotter:{}},{driver:'b'},'G10']);
 });

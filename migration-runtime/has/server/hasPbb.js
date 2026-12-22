@@ -340,7 +340,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   if(from){(r.takeovers||=[]).push({role,from,to:e.id,toName:e.name,at:stamp()});if(!r.movingAt||role==='spotter')r.ready[role]=null;}
   r.owners[role]=e.id;r.updatedAt=stamp();r.revision++;return put(r);
  });
- // Carries one role's work into a reset checklist. The kept role stays on its earlier run token, so its history entry is not written twice.
+ // Carries one role's work into a restarted checklist. The kept role stays on its earlier run token, so its history entry is not written twice.
  function keepRole(r,previous,kept,token){
   r.roleTokens={driver:token,spotter:token,[kept]:roleToken(previous,kept)};
   for(const field of ['answers','ready','owners','signatures'])if(previous[field]?.[kept]!==undefined)r[field][kept]=previous[field][kept];
@@ -361,8 +361,13 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   if(movement==='tow-off'&&(!pair||pair.inbound.flightNo!==flightNo)||movement==='tow-in'&&(!pair||pair.outbound.flightNo!==flightNo))fail('Select the scheduled arrival flight for Tow Off or departure flight for Tow In.',403);
   const heldGate=gateLocks(e).find(g=>g.flightNo===flightNo);if(heldGate&&!sameGate(heldGate.gate,gate))fail('Gate number is locked. Clear gate number before changing it.',409);
   const create=db.transaction(()=>{const old=db.prepare('SELECT id FROM has_pbb_records WHERE station=? AND account=? AND date=? AND flight=? AND bridge=?').get(e.station,e.account,date,flightKey,bridge);if(old){const previous=get(old.id);if(sameGate(previous.gate,gate)){if(heldGate&&!previous.completedAt&&previous.gateConfirmedAt!==heldGate.confirmedAt){previous.gateConfirmedAt=heldGate.confirmedAt;previous.revision++;previous.updatedAt=stamp();put(previous);}if(!previous.completedAt&&opsArrival(previous)&&previous.signatures.spotter?.source!=='configured-ops-arrival'){applyOpsArrival(previous);previous.revision++;previous.updatedAt=stamp();put(previous);}return previous;}
-    const r={id:previous.id,station:e.station,account:e.account,date,flightNo,gate,bridge,type,movement,gateConfirmedAt:heldGate?.confirmedAt||null,revision:previous.revision+1,createdAt:stamp(),updatedAt:stamp(),createdBy:e.id,resetAt:stamp(),resetToken:crypto.randomUUID(),answers:{driver:{},spotter:{}},ready:{driver:null,spotter:null},owners:{},signatures:{},delivery:{status:'pending'}};
-    applyOpsArrival(r);db.prepare('UPDATE has_pbb_records SET data=?,pdf=NULL WHERE id=?').run(JSON.stringify(r),r.id);return r;}
+    // Another gate restarts the checks, but never signed work: a completed or already signed section stays until it is reset.
+    const role=req.body.role,other=role==='driver'?'spotter':'driver';
+    if(previous.completedAt||previous.signatures[role])return previous;
+    const keep=previous.signatures[other]&&previous.signatures[other].source!=='configured-ops-arrival'||other==='driver'&&previous.movingAt,token=crypto.randomUUID();
+    const r={id:previous.id,station:e.station,account:e.account,date,flightNo,gate,bridge,type,movement,gateConfirmedAt:heldGate?.confirmedAt||null,revision:previous.revision+1,createdAt:keep?previous.createdAt:stamp(),updatedAt:stamp(),createdBy:keep?previous.createdBy:e.id,resetAt:stamp(),resetToken:token,answers:{driver:{},spotter:{}},ready:{driver:null,spotter:null},owners:{},signatures:{},delivery:{status:'pending'}};
+    if(keep){keepRole(r,previous,other,token);r.gateChanges=[...(previous.gateChanges||[]),{from:previous.gate,to:gate,by:e.id,at:stamp()}];}
+    if(!r.signatures.spotter)applyOpsArrival(r);db.prepare('UPDATE has_pbb_records SET data=?,pdf=NULL WHERE id=?').run(JSON.stringify(r),r.id);return r;}
    const r={id:crypto.randomUUID(),station:e.station,account:e.account,date,flightNo,gate,bridge,type,movement,gateConfirmedAt:heldGate?.confirmedAt||null,revision:1,createdAt:stamp(),updatedAt:stamp(),createdBy:e.id,answers:{driver:{},spotter:{}},ready:{driver:null,spotter:null},owners:{},signatures:{},delivery:{status:'pending'}};
    applyOpsArrival(r);db.prepare('INSERT INTO has_pbb_records(id,station,account,date,flight,bridge,data) VALUES(?,?,?,?,?,?,?)').run(r.id,e.station,e.account,date,flightKey,bridge,JSON.stringify(r));return r;
   });let r=create();r=claimRole(r.id,e,req.body.role);publish(r);res.status(201).json(r);
