@@ -12,8 +12,11 @@ imported or activated. No employee receives a new grant during deployment.
 Configured employees inherit feature defaults only in their actual account memberships.
 Added accounts start without feature access. A personal deny overrides a role default.
 Registered dependencies must also be allowed in the same account. New feature keys are
-excluded from existing configurations until explicitly selected. Role or affiliation
-changes suspend individual access until an administrator reviews the current identity.
+excluded from existing configurations until explicitly selected. A title change
+saved through the employee store keeps individual access active: a promotion keeps every
+personal rule, while any other move drops personal grants and keeps personal denies.
+Other affiliation changes, and titles changed outside the store, suspend individual
+access until an administrator reviews the current identity.
 Disabled and pending accounts are denied; administrator identities are protected.
 
 Only the existing system administrators can use `/personal-access-api`. Writes also
