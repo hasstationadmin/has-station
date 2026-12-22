@@ -142,17 +142,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
    r.daTimeSync=get(id).daTimeSync;r.revision++;put(r);publish(r);
   })().finally(()=>jobs.delete(jobKey));jobs.set(jobKey,job);return job;
  }
- // Expiry is measured from this checklist generation, never extended by answers. A checklist signed by either the Driver or the Spotter is kept.
- function pruneIncomplete(){
-  const cutoff=store.now().getTime()-2*60*60*1000,expired=db.prepare('SELECT id,data FROM has_pbb_records').all().filter(row=>{const r=JSON.parse(row.data);return !r.completedAt&&!spotterSubmittedAt(r)&&!driverSubmittedAt(r)&&Date.parse(r.resetAt||r.createdAt)<=cutoff;});
-  for(const row of expired){
-   db.prepare('DELETE FROM has_pbb_records WHERE id=?').run(row.id);
-   for(const sub of streams)if(sub.id===row.id){sub.res.write(`event: expired\ndata: ${JSON.stringify({id:row.id})}\n\n`);sub.res.end();streams.delete(sub);}
-  }
-  const scopes=new Map(expired.map(row=>{const r=JSON.parse(row.data);return [JSON.stringify([r.station,r.account]),r];}));
-  for(const r of scopes.values())publish(r);
-  return expired.length;
- }
+ // Checklists are never deleted automatically, signed or not (2026-12-21): an unsigned one stays listed as "Not signed" and can still be signed that day.
  // Rejected PBB write requests and their reasons, so a failed save can be traced afterwards. Kept 180 days; no photos or signatures.
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_rejections(id INTEGER PRIMARY KEY,at TEXT NOT NULL,method TEXT NOT NULL,path TEXT NOT NULL,record_id TEXT,station TEXT,account TEXT,flight TEXT,employee_id TEXT,employee_name TEXT,role TEXT,action TEXT,item_id TEXT,status INTEGER NOT NULL,error TEXT NOT NULL)');
  db.exec('CREATE INDEX IF NOT EXISTS has_pbb_rejections_at ON has_pbb_rejections(at)');
@@ -169,10 +159,9 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
    console.warn('PBB rejected:',status,req.method,url,clip(message,200));
   }catch(error){console.error('PBB rejection log:',error.message);}
  }
- pruneIncomplete();
  pruneExpiredPdfs(db,store.now());
  let cleanupTicks=0;const prunePdfFiles=()=>{try{pdfFiles.prune(r=>!!(r.completedAt||spotterSubmittedAt(r))&&pdfAvailable(r,store.now()));}catch(error){console.error('PBB PDF file cleanup:',error.message);}};prunePdfFiles();
- const cleanupTimer=setInterval(()=>{pruneIncomplete();pruneExpiredPdfs(db,store.now());if(++cleanupTicks%20===0)prunePdfFiles();},30000);cleanupTimer.unref();
+ const cleanupTimer=setInterval(()=>{pruneExpiredPdfs(db,store.now());if(++cleanupTicks%20===0)prunePdfFiles();},30000);cleanupTimer.unref();
  app.use('/has-pbb-api',async(req,res,next)=>{
   res.set('Cache-Control','private, no-store');
   try{
@@ -191,7 +180,6 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
     if(!pbbAccess(req.hasEmployee))fail('PBB access denied.',403);
     if(req.method==='POST'&&isOps(profiles.linked(user)||{})&&(!explicitScope||isOps(req.hasEmployee)))fail('Select the account receiving this Jet Bridge report before continuing.',400);
    }
-   pruneIncomplete();
    next();
   }catch(e){logRejection(req,e.status||401,e.message);res.status(e.status||401).json({error:e.message});}
  });
@@ -563,6 +551,6 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  const retryTimes=()=>{for(const row of db.prepare('SELECT id,data FROM has_pbb_records').all()){const r=JSON.parse(row.data);if(r.blockTime&&r.signatures?.driver&&r.daTimeSync&&!['saved','superseded'].includes(r.daTimeSync.status))void syncTime(row.id);}};
  const timeTimer=setInterval(retryTimes,30000);timeTimer.unref();retryTimes();
  for(const row of db.prepare('SELECT id,data FROM has_pbb_records').all()){const r=JSON.parse(row.data);if(r.completedAt&&(r.delivery.status!=='ready'||r.station==='LAX'&&r.account==='MU'&&['pending','failed'].includes(r.discordDelivery?.status)))void deliver(row.id);}
- return {deliver,get,backfillPdfTimes,pruneIncomplete,flushProblemMail:problemMail.tick,close(){closed=true;clearInterval(timeTimer);problemMail.close();clearInterval(cleanupTimer);for(const s of streams)s.res.end();for(const sub of flightStreams)sub.res.end();}};
+ return {deliver,get,backfillPdfTimes,flushProblemMail:problemMail.tick,close(){closed=true;clearInterval(timeTimer);problemMail.close();clearInterval(cleanupTimer);for(const s of streams)s.res.end();for(const sub of flightStreams)sub.res.end();}};
 }
 module.exports={registerHasPbb};

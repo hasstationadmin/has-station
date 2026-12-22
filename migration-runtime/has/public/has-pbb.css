@@ -512,3 +512,12 @@ dialog.has-schedule-dialog{width:min(1100px,calc(100vw - 32px));max-height:90svh
 #pbb-certificate-fields .pbb-training-check{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid #c9d9ea;border-radius:10px;background:#fff;color:#244969;font-weight:600;cursor:pointer}#pbb-certificate-fields .pbb-training-check[hidden],#pbb-standard-fields[hidden]{display:none}#pbb-settings-form #pbb-certificate-fields .pbb-training-check input[type=checkbox]{box-sizing:border-box;min-width:0;border:0;width:20px;height:20px;min-height:0;margin:0;padding:0;flex:none;accent-color:#1b6fd1}
 .has-pbb-certificate.has-pbb-training{grid-template-columns:1fr}.has-pbb-certificate.has-pbb-training b{white-space:nowrap;overflow-wrap:normal}
 .coverage-pbb-editor .coverage-pbb-training{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;padding:12px 14px;border:1px solid #c9d9ea;border-radius:10px;background:#fff;color:#244969;font-weight:600;cursor:pointer}.coverage-pbb-editor .coverage-pbb-training input[type=checkbox]{box-sizing:border-box;width:20px!important;height:20px!important;min-width:0;min-height:0;margin:0;padding:0;border:0;flex:none;accent-color:#1b6fd1}
+/* Signature panel (2026-12-21): amber with "Sign here" until the employee draws, then blue. */
+.has-page .has-shell .has-sign-panel{border:2px solid #f59e0b;box-shadow:0 0 0 5px #f59e0b26;scroll-margin-top:12px}
+.has-sign-badge{display:inline-block;padding:6px 14px;border-radius:30px;background:#b45309;color:#fff;font-size:14px;font-weight:700}
+.has-sign-box{position:relative}
+.has-page .has-sign-box #has-signature{background:#fff7e0;border:3px dashed #d97706}
+.has-sign-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#b45309;font-size:26px;font-weight:700;pointer-events:none}
+.has-page .has-shell .has-sign-panel.is-drawn{border-color:#0b74de;box-shadow:0 0 0 5px #0b74de1f}
+.has-sign-panel.is-drawn .has-sign-badge,.has-sign-panel.is-drawn .has-sign-hint{display:none}
+.has-page .has-sign-panel.is-drawn #has-signature{background:#fff;border:3px solid #0b74de}
