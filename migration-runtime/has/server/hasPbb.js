@@ -30,6 +30,8 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   db.prepare('INSERT INTO has_pbb_qa_accounts VALUES(1,?,?) ON CONFLICT(singleton) DO UPDATE SET revision=excluded.revision,hidden=excluded.hidden').run(current.revision+1,JSON.stringify(hidden));
   return {...qaAccountPolicy(),hidden:qaAccountPolicy().hidden.filter(allowed),accounts:qaAccountOptions().filter(allowed)};
  });
+ // G09 and G9 are the same gate.
+ const gateKey=gate=>String(gate||'').replace(/(^|[A-Z-])0+(?=\d)/g,'$1'),sameGate=(a,b)=>gateKey(a)===gateKey(b);
  const gateLocks=e=>{db.prepare('DELETE FROM has_pbb_gates WHERE expires<=?').run(store.now().toISOString());return db.prepare('SELECT data FROM has_pbb_gates WHERE station=? AND account=?').all(e.station,e.account).map(row=>JSON.parse(row.data));};
  const defaultFlights=e=>db.prepare('SELECT flight FROM has_pbb_flights WHERE station=? AND account=? ORDER BY flight').all(e.station,e.account).map(r=>r.flight);
  const scopedSchedule=e=>schedule().pairs.filter(pair=>pair.station===e.station&&pair.account===e.account);
@@ -37,7 +39,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(store.now());
  // Schedule day of a checklist: a departure scheduled before 02:00 (e.g. NH105 00:10) belongs to the previous day (see pbbOperationDate).
  const opDates=require('./pbbOperationDate'),operationDate=(r,pairs=schedule().pairs)=>opDates.operationDate({pairs,station:r.station,account:r.account,flightNo:r.flightNo,movement:r.movement||r.type||'arrival',now:store.now()});
- const history=require('./pbbHistory').createPbbHistory(db);
+ const {createPbbHistory,roleToken}=require('./pbbHistory'),history=createPbbHistory(db);
  const delegation=require('./permissionDelegation').createDelegation({employees,profiles});
  app.get('/pbb-history-api',async(req,res)=>{res.set('Cache-Control','private, no-store');try{const user=await authenticate(req);profiles.status(user);const me=profiles.linked(user);if(!me||me.accountDisabled||me.accountStatusPending)fail('Employee access required.',403);const id=typeof req.query.employeeId==='string'?req.query.employeeId:me.id,target=((employees.getAll||employees.get).call(employees).employees||[]).find(row=>row.id===id&&!row.mergedInto);if(!target)fail('Employee not found.',404);const scopes=delegation.isAdmin(user)||id===me.id?null:delegation.scopes(user,target);if(scopes!==null&&!scopes.length)fail('This employee history is outside your management scope.',403);res.json(history.list(id,{role:req.query.role||'',limit:req.query.limit,cursor:req.query.cursor||'',scopes}));}catch(error){res.status(error.status||401).json({error:error.status?error.message:'Sign in required.'});}});
  const get=id=>{const row=db.prepare('SELECT data FROM has_pbb_records WHERE id=?').get(id);if(!row)fail('Checklist not found',404);return JSON.parse(row.data);};
@@ -300,7 +302,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const e=req.hasEmployee;roleCheck(e,req.body.role);const flightNo=String(req.body.flightNo||'').trim().toUpperCase(),gate=String(req.body.gate||'').trim().toUpperCase();
   if(!/^[A-Z0-9]{2,3}\d{1,4}$/.test(flightNo)||! /^[A-Z0-9-]{1,20}$/.test(gate))fail('Confirm flight and gate number.');
   roleCheck(e,req.body.role,today(),gate);
-  const existing=gateLocks(e).find(g=>g.flightNo===flightNo);if(existing&&existing.gate!==gate)fail('Gate number is locked. Clear gate number before changing it.',409);
+  const existing=gateLocks(e).find(g=>g.flightNo===flightNo);if(existing&&!sameGate(existing.gate,gate))fail('Gate number is locked. Clear gate number before changing it.',409);
   const lock=existing||{flightNo,gate,confirmedAt:stamp(),expiresAt:new Date(store.now().getTime()+2*60*60*1000).toISOString()};
   if(!existing)db.prepare('INSERT INTO has_pbb_gates(station,account,flight,data,expires) VALUES(?,?,?,?,?)').run(e.station,e.account,flightNo,JSON.stringify(lock),lock.expiresAt);
   res.json(publishGates(e));
@@ -338,6 +340,14 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   if(from){(r.takeovers||=[]).push({role,from,to:e.id,toName:e.name,at:stamp()});if(!r.movingAt||role==='spotter')r.ready[role]=null;}
   r.owners[role]=e.id;r.updatedAt=stamp();r.revision++;return put(r);
  });
+ // Carries one role's work into a reset checklist. The kept role stays on its earlier run token, so its history entry is not written twice.
+ function keepRole(r,previous,kept,token){
+  r.roleTokens={driver:token,spotter:token,[kept]:roleToken(previous,kept)};
+  for(const field of ['answers','ready','owners','signatures'])if(previous[field]?.[kept]!==undefined)r[field][kept]=previous[field][kept];
+  if(previous.evidence?.[kept])r.evidence={[kept]:previous.evidence[kept]};
+  const takeovers=(previous.takeovers||[]).filter(t=>t.role===kept);if(takeovers.length)r.takeovers=takeovers;
+  if(kept==='driver')for(const field of ['movingAt','dockedAt','driverQualification','finalConfirmation','blockTime','daTimeSync','pdfDaTime'])if(previous[field]!==undefined)r[field]=previous[field];
+ }
  app.post('/has-pbb-api/records',route((req,res)=>{
   const e=req.hasEmployee;roleCheck(e,req.body.role);
   const movement=req.body.movement||req.body.type||'arrival';if(!['arrival','tow-off','tow-in','departure'].includes(movement))fail('Invalid operation');const type=movement==='tow-off'||movement==='departure'?'departure':'arrival',flightNo=String(req.body.flightNo||'').trim().toUpperCase(),flightKey=movement==='arrival'?flightNo:flightNo+'|'+movement,gate=String(req.body.gate||'').trim().toUpperCase(),bridge=req.body.bridge;let date=today();
@@ -349,8 +359,8 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   requireManualRole({station:e.station,account:e.account,flightNo,type},req.body.role);
   const pair=schedule().pairs.find(p=>same(p,e)&&(p.inbound.flightNo===flightNo||p.outbound.flightNo===flightNo));
   if(movement==='tow-off'&&(!pair||pair.inbound.flightNo!==flightNo)||movement==='tow-in'&&(!pair||pair.outbound.flightNo!==flightNo))fail('Select the scheduled arrival flight for Tow Off or departure flight for Tow In.',403);
-  const heldGate=gateLocks(e).find(g=>g.flightNo===flightNo);if(heldGate&&heldGate.gate!==gate)fail('Gate number is locked. Clear gate number before changing it.',409);
-  const create=db.transaction(()=>{const old=db.prepare('SELECT id FROM has_pbb_records WHERE station=? AND account=? AND date=? AND flight=? AND bridge=?').get(e.station,e.account,date,flightKey,bridge);if(old){const previous=get(old.id);if(previous.gate===gate){if(heldGate&&!previous.completedAt&&previous.gateConfirmedAt!==heldGate.confirmedAt){previous.gateConfirmedAt=heldGate.confirmedAt;previous.revision++;previous.updatedAt=stamp();put(previous);}if(!previous.completedAt&&opsArrival(previous)&&previous.signatures.spotter?.source!=='configured-ops-arrival'){applyOpsArrival(previous);previous.revision++;previous.updatedAt=stamp();put(previous);}return previous;}
+  const heldGate=gateLocks(e).find(g=>g.flightNo===flightNo);if(heldGate&&!sameGate(heldGate.gate,gate))fail('Gate number is locked. Clear gate number before changing it.',409);
+  const create=db.transaction(()=>{const old=db.prepare('SELECT id FROM has_pbb_records WHERE station=? AND account=? AND date=? AND flight=? AND bridge=?').get(e.station,e.account,date,flightKey,bridge);if(old){const previous=get(old.id);if(sameGate(previous.gate,gate)){if(heldGate&&!previous.completedAt&&previous.gateConfirmedAt!==heldGate.confirmedAt){previous.gateConfirmedAt=heldGate.confirmedAt;previous.revision++;previous.updatedAt=stamp();put(previous);}if(!previous.completedAt&&opsArrival(previous)&&previous.signatures.spotter?.source!=='configured-ops-arrival'){applyOpsArrival(previous);previous.revision++;previous.updatedAt=stamp();put(previous);}return previous;}
     const r={id:previous.id,station:e.station,account:e.account,date,flightNo,gate,bridge,type,movement,gateConfirmedAt:heldGate?.confirmedAt||null,revision:previous.revision+1,createdAt:stamp(),updatedAt:stamp(),createdBy:e.id,resetAt:stamp(),resetToken:crypto.randomUUID(),answers:{driver:{},spotter:{}},ready:{driver:null,spotter:null},owners:{},signatures:{},delivery:{status:'pending'}};
     applyOpsArrival(r);db.prepare('UPDATE has_pbb_records SET data=?,pdf=NULL WHERE id=?').run(JSON.stringify(r),r.id);return r;}
    const r={id:crypto.randomUUID(),station:e.station,account:e.account,date,flightNo,gate,bridge,type,movement,gateConfirmedAt:heldGate?.confirmedAt||null,revision:1,createdAt:stamp(),updatedAt:stamp(),createdBy:e.id,answers:{driver:{},spotter:{}},ready:{driver:null,spotter:null},owners:{},signatures:{},delivery:{status:'pending'}};
@@ -358,12 +368,14 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   });let r=create();r=claimRole(r.id,e,req.body.role);publish(r);res.status(201).json(r);
  }));
  app.get('/has-pbb-api/records/:id',route((req,res)=>res.json(authorized(req,req.params.id))));
+ // A role's reset clears only that role.
  const resetRecord=db.transaction(req=>{
-  const previous=authorized(req,req.params.id),e=req.hasEmployee;roleCheck(e,req.body.role);requireManualRole(previous,req.body.role);
+  const previous=authorized(req,req.params.id),e=req.hasEmployee,role=req.body.role,kept=role==='driver'?'spotter':'driver';roleCheck(e,role);requireManualRole(previous,role);
   if(previous.date!==today()&&previous.date!==operationDate(previous))fail('This checklist is from a previous day.',409);
   if(req.body.revision!==previous.revision)fail('Checklist changed. Review the latest shared state before resetting.',409);
-  const r={id:previous.id,station:previous.station,account:previous.account,date:previous.date,flightNo:previous.flightNo,gate:previous.gate,bridge:previous.bridge,type:previous.type,movement:previous.movement||previous.type,gateConfirmedAt:previous.gateConfirmedAt||null,revision:previous.revision+1,createdAt:previous.createdAt,createdBy:previous.createdBy,updatedAt:stamp(),resetAt:stamp(),resetBy:e.id,resetToken:crypto.randomUUID(),answers:{driver:{},spotter:{}},ready:{driver:null,spotter:null},owners:{},signatures:{},delivery:{status:'pending'}};
-  applyOpsArrival(r);db.prepare('UPDATE has_pbb_records SET data=?,pdf=NULL WHERE id=?').run(JSON.stringify(r),r.id);return r;
+  const token=crypto.randomUUID(),r={id:previous.id,station:previous.station,account:previous.account,date:previous.date,flightNo:previous.flightNo,gate:previous.gate,bridge:previous.bridge,type:previous.type,movement:previous.movement||previous.type,gateConfirmedAt:previous.gateConfirmedAt||null,revision:previous.revision+1,createdAt:previous.createdAt,createdBy:previous.createdBy,updatedAt:stamp(),resetAt:stamp(),resetBy:e.id,resetToken:token,answers:{driver:{},spotter:{}},ready:{driver:null,spotter:null},owners:{},signatures:{},delivery:{status:'pending'}};
+  keepRole(r,previous,kept,token);
+  if(!r.signatures.spotter)applyOpsArrival(r);db.prepare('UPDATE has_pbb_records SET data=?,pdf=NULL WHERE id=?').run(JSON.stringify(r),r.id);return r;
  });
  app.post('/has-pbb-api/records/:id/reset',route((req,res)=>{const r=resetRecord(req);publish(r);res.json(r);}));
  const mutate=db.transaction((req)=>{
