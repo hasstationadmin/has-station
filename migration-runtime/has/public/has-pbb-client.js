@@ -13,9 +13,9 @@
  function unfinishedMine(){const me=context.employee.id;return contextRecords.flatMap(r=>['driver','spotter'].filter(x=>context.employee[x]&&!r.completedAt&&r.owners?.[x]===me&&!r.signatures?.[x]&&(Object.keys(r.answers?.[x]||{}).length||x==='driver'&&r.movingAt)).map(x=>({record:r,role:x}))).sort((a,b)=>Date.parse(b.record.updatedAt)-Date.parse(a.record.updatedAt));}
  function resume(item){role=item.role;bridge=item.record.bridge;strokes=[];selectFlight(item.record.flightNo);apply(item.record);connect(item.record.id);}
  function unfinishedBanner(){return unfinishedMine().map(({record:r,role:x})=>`<button type="button" class="has-unfinished" data-resume="${esc(r.id)}" data-resume-role="${x}"><span><strong>Not finished: ${esc(r.flightNo)} · ${esc(r.bridge)}</strong><small>${esc(movementLabel[r.movement||r.type])} · ${x==='driver'?'Driver':'Spotter'} · signature missing</small></span><span>Continue →</span></button>`).join('');}
- // Driver progress, shown until the signature is saved.
- function driverSteps(){
-  const departure=record.type==='departure',steps=[['Checks',atEnd('pre')&&complete('pre')||!!record.movingAt],['Move',!!record.movingAt&&!!record.dockedAt],[departure?'In box':'Docked',!!record.dockedAt&&complete('after')],['Sign',false]],current=steps.findIndex(([,done])=>!done),left=steps.length-current;
+ // Progress of the signed-in role, shown until its signature is saved. Signing also confirms the Spotter's Ready, so the Spotter has two steps.
+ function roleSteps(){
+  const departure=record.type==='departure',checked=atEnd('pre')&&complete('pre'),steps=role==='spotter'?[['Checks',checked],['Sign',false]]:[['Checks',checked||!!record.movingAt],['Move',!!record.movingAt&&!!record.dockedAt],[departure?'In box':'Docked',!!record.dockedAt&&complete('after')],['Sign',false]],current=steps.findIndex(([,done])=>!done),left=steps.length-current;
   return `<section class="has-steps" aria-label="Checklist progress"><p><strong>Not finished</strong> · ${left} step${left===1?'':'s'} left</p><ol>${steps.map(([label,done],i)=>`<li class="${done?'is-done':i===current?'is-current':''}" ${i===current?'aria-current="step"':''}><i aria-hidden="true">${done?'✓':i+1}</i>${label}</li>`).join('')}</ol></section>`;
  }
  async function switchAccount(scope){if(busy||scopeKey(scope)===scopeKey(selectedScope))return;if(record&&strokes.length&&!confirm('Switch account and discard the unsigned signature?'))return;busy=true;switchingAccount=true;$('has-config-button').hidden=true;document.getElementById('schedule-dialog')?.close();render();try{await loadAccount(scope);}catch(error){status.textContent=error.message;}finally{busy=false;switchingAccount=false;showContext();render();}}
@@ -208,7 +208,7 @@
   }
   if(record?.daTimeSync&&record.signatures?.driver)html+=`<p class="has-da-time-status ${record.daTimeSync.status==='failed'?'is-failed':''}" role="status">${esc(record.type==='departure'?'Push Back Time':'Block Time')}: ${esc(record.blockTime)} · DA ${record.type==='departure'?'ATD':'ATA'} ${record.daTimeSync.status==='saved'?'saved':record.daTimeSync.status==='failed'?'pending: '+record.daTimeSync.error+' (automatic retry)':'saving…'}</p>`;
   if(!record)html=unfinishedBanner()+html;
-  else if(role==='driver'&&!record.completedAt&&!record.signatures.driver&&e.driver&&(!record.owners.driver||record.owners.driver===e.id))html=html.replace(`<button id="back">← Today's bridges</button>`,back=>back+driverSteps());
+  else if(!record.completedAt&&!record.signatures[role]&&e[role]&&(!record.owners[role]||record.owners[role]===e.id))html=html.replace(`<button id="back">← Today's bridges</button>`,back=>back+roleSteps());
   view.innerHTML=html;updateGateAvatar();document.body.classList.toggle('has-is-moving',!!view.querySelector('.has-movement-experience'));view.dataset.revision=record?.revision||'';view.dataset.gate=record?.gate||'';
   if(!record){
    view.querySelectorAll('[data-resume]').forEach(b=>b.onclick=()=>{if(busy)return;const item=unfinishedMine().find(m=>m.record.id===b.dataset.resume&&m.role===b.dataset.resumeRole);if(item)resume(item);});

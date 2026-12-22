@@ -521,13 +521,15 @@ dialog.has-schedule-dialog{width:min(1100px,calc(100vw - 32px));max-height:90svh
 .has-page .has-shell .has-sign-panel.is-drawn{border-color:#0b74de;box-shadow:0 0 0 5px #0b74de1f}
 .has-sign-panel.is-drawn .has-sign-badge,.has-sign-panel.is-drawn .has-sign-hint{display:none}
 .has-page .has-sign-panel.is-drawn #has-signature{background:#fff;border:3px solid #0b74de}
-/* Driver progress and unfinished checklists (2026-12-21). */
+/* Role progress and unfinished checklists (2026-12-21). */
 .has-steps{position:sticky;top:0;z-index:20;margin:12px 0;padding:12px 14px;border:2px solid #f59e0b;border-radius:16px;background:#fff7e0;color:#7c3a06}
 .has-steps p{margin:0 0 10px;font-size:15px}
-.has-steps ol{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0;padding:0;list-style:none}
+.has-steps ol{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin:0;padding:0;list-style:none}
 .has-steps li{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;font-weight:600;color:#75695a}
 .has-steps i{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#eadfc8;color:#5f5445;font-style:normal;font-weight:700}
 .has-steps .is-done i{background:#0b8a5c;color:#fff}.has-steps .is-done{color:#0a6b48}
 .has-steps .is-current i{background:#b45309;color:#fff}.has-steps .is-current{color:#7c3a06;font-weight:800}
 .has-page .has-shell .has-unfinished{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;margin:0 0 14px;padding:14px 16px;border:2px solid #f59e0b;border-radius:16px;background:#fff7e0;color:#7c3a06;text-align:left;font-size:16px;font-weight:700}
 .has-unfinished small{display:block;margin-top:4px;font-size:13px;font-weight:500}
+/* The page scrolls to these; keep them clear of the sticky progress bar. */
+.has-page .has-shell .has-sign-panel,.has-question-progress,.has-question-summary,.has-page .has-movement-experience{scroll-margin-top:136px}
