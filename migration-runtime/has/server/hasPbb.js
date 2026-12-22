@@ -489,10 +489,10 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   // spotter/driver<Leg>: scheduled flights in the leg whose Spotter / Driver part is signed (completed flights included).
   // Arrival side = arrival + tow-off (inbound leg); departure side = departure + tow-in (outbound leg), matching isScheduled.
   const legOf=r=>{const move=r.movement||r.type||'arrival';return move==='tow-in'||move==='departure'?'Departures':'Arrivals';};
-  // Untimely: an arrival / departure checklist (not Tow) completed, or Spotter-signed, over 120 minutes (2 h) after STA / STD, or more than 30 minutes before it.
+  // Untimely: an arrival / departure checklist (not Tow) completed, or Spotter-signed, more than 180 minutes (3 h) after STA / STD, or more than 3 h before it.
   const lateMemo=new WeakMap(),spotterSigned=r=>!!r.signatures?.spotter&&r.signatures.spotter.source!=='configured-ops-arrival';
   const isLate=r=>{if(lateMemo.has(r))return lateMemo.get(r);let late=false;const move=r.movement||r.type||'arrival';if(move==='arrival'||move==='departure'){// Untimely when the checklist, or either operator's own signature, falls outside the window.
-   for(const at of [r.completedAt,r.signatures?.driver?.at,spotterSigned(r)?spotterSubmittedAt({signatures:r.signatures}):null]){const t=at&&require('./pbbSubmitDelay').submitDelay(r,at,configured);if(t&&(t.delayMinutes>120||t.delayMinutes< -30)){late=true;break;}}}lateMemo.set(r,late);return late;};
+   for(const at of [r.completedAt,r.signatures?.driver?.at,spotterSigned(r)?spotterSubmittedAt({signatures:r.signatures}):null]){const t=at&&require('./pbbSubmitDelay').submitDelay(r,at,configured);if(t&&(t.delayMinutes>180||t.delayMinutes< -180)){late=true;break;}}}lateMemo.set(r,late);return late;};
   const legCounts=all=>{const out={};for(const leg of ['Arrivals','Departures']){const done=all.filter(r=>r.completedAt&&legOf(r)===leg);out['submitted'+leg]=new Set(done.map(flightIdentity)).size;const coveredSet=new Set(done.filter(isScheduled).map(flightIdentity));out['covered'+leg]=coveredSet.size;out['checklists'+leg]=done.length;for(const role of ['spotter','driver'])out[role+leg]=new Set(all.filter(r=>legOf(r)===leg&&isScheduled(r)&&r.signatures?.[role]).map(flightIdentity)).size;
    out['untimelyCovered'+leg]=new Set(done.filter(r=>isScheduled(r)&&isLate(r)).map(flightIdentity)).size;
    out['untimelySpotter'+leg]=new Set(all.filter(r=>legOf(r)===leg&&!r.completedAt&&isScheduled(r)&&spotterSigned(r)&&!coveredSet.has(flightIdentity(r))&&isLate(r)).map(flightIdentity)).size;
