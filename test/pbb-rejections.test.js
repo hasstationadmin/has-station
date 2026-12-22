@@ -51,10 +51,10 @@ test('a backfilled flight has no checklist PDF',async t=>{
  assert.equal(pdf.status,404);assert.match(pdf.body.error,/recorded by an administrator/);
 });
 
-test('a confirmed gate stays locked for everyone on that flight for 12 hours',async t=>{
+test('a confirmed gate stays locked for everyone on that flight for 8 hours',async t=>{
  const {clock,call}=await setup(t),start=clock.now.getTime(),locks=async()=>(await call('GET','/context')).body.gateLocks.map(g=>g.flightNo+' '+g.gate);
  assert.equal((await call('POST','/gate',{role:'spotter',flightNo:'NH106',gate:'134'})).status,200);
- clock.now=new Date(start+11*3600000);
+ clock.now=new Date(start+7*3600000);
  assert.deepEqual(await locks(),['NH106 134']);
  assert.equal((await call('POST','/gate',{role:'spotter',flightNo:'NH106',gate:'150'})).status,409);
  // The departure can leave from another gate, so it is confirmed on its own.
@@ -63,6 +63,6 @@ test('a confirmed gate stays locked for everyone on that flight for 12 hours',as
  // Clear still allows a gate change.
  await call('POST','/gate/clear',{flightNo:'NH105'});
  assert.equal((await call('POST','/gate',{role:'spotter',flightNo:'NH105',gate:'152'})).status,200);
- clock.now=new Date(start+12*3600000+1000);
+ clock.now=new Date(start+8*3600000+1000);
  assert.deepEqual(await locks(),['NH105 152']);
 });
