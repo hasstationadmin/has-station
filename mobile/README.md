@@ -59,7 +59,6 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Admin 权限 | Permission：按员工或按职位设置，含修改记录 | ✅ |
 | Admin 其他 | Single Login、Re-Create、导出 Excel、创建记录和统计、通知开关规则 | ✅ |
 | 账号安全 | Passkeys 管理、发送修改密码的邮件 | ✅ |
-
 | Report：Week & Month | DA（按天填写、缺的资料提示、加减行、LH / LX）、WWH（每周工时、备注、说明）、Rechargeable Hours（每日收费、航班号、打印 PDF）、工时统计图表 | ⏳ |
 | Report：General | Terrific Ten：名单、搜索员工、加减行、清空 | ⏳ |
 | Report：Safety 和 HR | Incident Investigation、COS、PAF（含公司政策选择）、Record of Discussion，下载 Word | ⏳ |
