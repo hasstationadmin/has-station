@@ -5,7 +5,16 @@
  const preview=['127.0.0.1','localhost','[::1]'].includes(window.location?.hostname)&&new URLSearchParams(window.location.search).get('preview')==='1';
  let generation=0,context=window.hasReportContext,loadedKey=null,loadingKey=null;
  const contextKey=()=>JSON.stringify([window.firebase?.auth?.().currentUser?.uid||null,context?.scope||null,window.workspaceHeaders?.()||{}]);
- const edit=document.createElement('button');edit.type='button';edit.className='home-emergency-edit';edit.textContent='EDIT';edit.hidden=true;panel.querySelector('.panel-heading').append(edit);
+ const edit=document.createElement('button');edit.type='button';edit.className='home-emergency-edit';edit.textContent='EDIT';edit.hidden=true;
+ const download=document.createElement('button');download.type='button';download.className='home-emergency-download';download.textContent='DOWNLOAD';download.setAttribute('aria-label','Download Emergency Notification Procedure PDF');download.hidden=true;panel.querySelector('.panel-heading').append(download,edit);
+ download.onclick=async()=>{
+  const key=contextKey(),label=scope.textContent;download.disabled=true;download.textContent='PREPARING…';
+  try{
+   const blob=await window.hasReportRequest('/checklist/emergency-notification/export');if(key!==contextKey())throw Error('Account changed. Please download again.');
+   const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=['Emergency_Notification_Procedure',...label.split('/').map(part=>part.trim()).filter(Boolean)].join('_')+'.pdf';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+   if(!contact.hidden)status.hidden=true;
+  }catch(error){status.hidden=false;status.textContent=error.message;}finally{download.disabled=false;download.textContent='DOWNLOAD';}
+ };
  const editDialog=document.createElement('dialog');editDialog.className='home-emergency-editor';editDialog.setAttribute('aria-label','Edit Emergency Notification Procedure');document.body.append(editDialog);
  let editingDirty=false,savingEmergency=false;
  const closeEmergency=()=>{if(savingEmergency)return;if(editingDirty&&!confirm('Discard unsaved emergency contact changes?'))return;editingDirty=false;editDialog.close();};
@@ -27,7 +36,7 @@
   }catch(error){status.hidden=false;status.textContent=error.message;}finally{edit.disabled=false;}
  };
 
- function clear(message){edit.hidden=true;if(setup)setup.hidden=true;contact.hidden=true;list.replaceChildren();scope.textContent='';status.hidden=false;status.textContent=message;}
+ function clear(message){edit.hidden=true;download.hidden=true;if(setup)setup.hidden=true;contact.hidden=true;list.replaceChildren();scope.textContent='';status.hidden=false;status.textContent=message;}
  async function refresh(force=false){
   const key=contextKey();
   panel.hidden=!context?.canEpn||!!context.error;
@@ -57,7 +66,7 @@
     }else row.append(phone);
     list.append(row);
    }
-   scope.textContent=data.scope.station+' / '+data.scope.account;status.hidden=true;contact.hidden=false;loadedKey=key;
+   scope.textContent=data.scope.station+' / '+data.scope.account;status.hidden=true;contact.hidden=false;download.hidden=preview;loadedKey=key;
   }catch(error){if(current===generation){loadedKey=null;if(error.status===403)panel.hidden=true;clear('Unable to load the emergency contact. Please retry.');}}
   finally{if(current===generation)loadingKey=null;}
  }

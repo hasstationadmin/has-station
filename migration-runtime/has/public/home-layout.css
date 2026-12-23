@@ -65,3 +65,7 @@
  .home-page.mobile-home-emergency-open .home-emergency-contact-actions .home-emergency-name-call[aria-disabled=true]{color:#8298b2}
  .home-page.mobile-home-emergency-open .home-emergency-contact-actions .home-emergency-phone{display:none!important}
 }
+
+.home-emergency-download{margin-left:auto;padding:7px 13px;border:1px solid #cad6ff;border-radius:9px;background:#f6f8ff;color:#5146e6;font:600 12px 'Segoe UI',sans-serif;cursor:pointer;flex:none}
+.home-emergency-download[hidden]{display:none!important}
+.home-emergency-download:disabled{opacity:.6;cursor:default}
