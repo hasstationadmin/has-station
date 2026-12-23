@@ -5,8 +5,17 @@
  const preview=['127.0.0.1','localhost','[::1]'].includes(window.location?.hostname)&&new URLSearchParams(window.location.search).get('preview')==='1';
  let generation=0,context=window.hasReportContext,loadedKey=null,loadingKey=null;
  const contextKey=()=>JSON.stringify([window.firebase?.auth?.().currentUser?.uid||null,context?.scope||null,window.workspaceHeaders?.()||{}]);
- const edit=document.createElement('button');edit.type='button';edit.className='home-emergency-edit';edit.textContent='EDIT';edit.hidden=true;panel.querySelector('.panel-heading').append(edit);
- const editDialog=document.createElement('dialog');editDialog.className='home-emergency-editor';editDialog.setAttribute('aria-label','Edit Emergency Procedure Notification');document.body.append(editDialog);
+ const edit=document.createElement('button');edit.type='button';edit.className='home-emergency-edit';edit.textContent='EDIT';edit.hidden=true;
+ const download=document.createElement('button');download.type='button';download.className='home-emergency-download';download.textContent='DOWNLOAD';download.setAttribute('aria-label','Download Emergency Notification Procedure PDF');download.hidden=true;panel.querySelector('.panel-heading').append(download,edit);
+ download.onclick=async()=>{
+  const key=contextKey(),label=scope.textContent;download.disabled=true;download.textContent='PREPARING…';
+  try{
+   const blob=await window.hasReportRequest('/checklist/emergency-notification/export');if(key!==contextKey())throw Error('Account changed. Please download again.');
+   const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=['Emergency_Notification_Procedure',...label.split('/').map(part=>part.trim()).filter(Boolean)].join('_')+'.pdf';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+   if(!contact.hidden)status.hidden=true;
+  }catch(error){status.hidden=false;status.textContent=error.message;}finally{download.disabled=false;download.textContent='DOWNLOAD';}
+ };
+ const editDialog=document.createElement('dialog');editDialog.className='home-emergency-editor';editDialog.setAttribute('aria-label','Edit Emergency Notification Procedure');document.body.append(editDialog);
  let editingDirty=false,savingEmergency=false;
  const closeEmergency=()=>{if(savingEmergency)return;if(editingDirty&&!confirm('Discard unsaved emergency contact changes?'))return;editingDirty=false;editDialog.close();};
  editDialog.addEventListener('cancel',event=>{event.preventDefault();closeEmergency();});editDialog.addEventListener('click',event=>{if(event.target===editDialog){const rect=editDialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeEmergency();}});
@@ -15,7 +24,7 @@
   try{
    const account=window.workspaceHeaders?.()['X-Workspace-Account']||'',data=await window.hasReportRequest('/checklist/emergency-notification/content');if(account!==(window.workspaceHeaders?.()['X-Workspace-Account']||''))throw Error('Account changed. Please reopen the editor.');if(!data.canEdit)throw Error('You do not have permission to edit these contacts.');
    const model=window.emergencyNotification,contacts=model.normalize({...data.values,...data.contacts},data.directory),fields=[];
-   editDialog.replaceChildren();const heading=document.createElement('h2');heading.textContent='Emergency Procedure Notification';const sub=document.createElement('p');sub.textContent=data.scope.station+' / '+data.scope.account;const form=document.createElement('form');form.className='home-emergency-edit-form';form.method='dialog';
+   editDialog.replaceChildren();const heading=document.createElement('h2');heading.textContent='Emergency Notification Procedure';const sub=document.createElement('p');sub.textContent=data.scope.station+' / '+data.scope.account;const form=document.createElement('form');form.className='home-emergency-edit-form';form.method='dialog';
    for(const call of model.calls){const group=document.createElement('fieldset'),legend=document.createElement('legend');legend.textContent=call.ordinal+' CALL · '+model.titleFor(call,contacts,data.directory);group.append(legend);
     for(const [key,label,options] of [...(call.titleKey?[[call.titleKey,'Title',call.titleOptions]]:[]),...(call.name?[[call.name,'Name',call.select?[...new Set([contacts[call.name],...(data.directory||[]).map(r=>r.name)].filter(Boolean))]:null]]:[]),[call.phone,'Phone',null]]){
      const holder=document.createElement('label');holder.textContent=label;const input=document.createElement(options?'select':'input');if(options)for(const text of options){const option=document.createElement('option');option.value=text;option.textContent=text;input.append(option);}else{input.type=label==='Phone'?'tel':'text';input.maxLength=label==='Phone'?80:160;}input.value=contacts[key]||'';input.required=true;input.name=key;holder.append(input);group.append(holder);fields.push([key,input]);
@@ -27,7 +36,7 @@
   }catch(error){status.hidden=false;status.textContent=error.message;}finally{edit.disabled=false;}
  };
 
- function clear(message){edit.hidden=true;if(setup)setup.hidden=true;contact.hidden=true;list.replaceChildren();scope.textContent='';status.hidden=false;status.textContent=message;}
+ function clear(message){edit.hidden=true;download.hidden=true;if(setup)setup.hidden=true;contact.hidden=true;list.replaceChildren();scope.textContent='';status.hidden=false;status.textContent=message;}
  async function refresh(force=false){
   const key=contextKey();
   panel.hidden=!context?.canEpn||!!context.error;
@@ -57,7 +66,7 @@
     }else row.append(phone);
     list.append(row);
    }
-   scope.textContent=data.scope.station+' / '+data.scope.account;status.hidden=true;contact.hidden=false;loadedKey=key;
+   scope.textContent=data.scope.station+' / '+data.scope.account;status.hidden=true;contact.hidden=false;download.hidden=preview;loadedKey=key;
   }catch(error){if(current===generation){loadedKey=null;if(error.status===403)panel.hidden=true;clear('Unable to load the emergency contact. Please retry.');}}
   finally{if(current===generation)loadingKey=null;}
  }

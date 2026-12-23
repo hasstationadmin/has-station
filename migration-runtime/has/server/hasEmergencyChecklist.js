@@ -34,7 +34,7 @@ function register(app,{context,handler,allowed,supervisor,database,read,key,empl
  }));
  app.get('/has-report-api/checklist/emergency-notification/export',handler(async(req,res)=>{
   const ctx=auth(req),buffer=await exportPdf(model.normalize(get(ctx).values,directory()),ctx.scope),latest=auth(req);if(key(ctx.scope)!==key(latest.scope))fail('Your Main Account changed. Reload the page.',403);
-  res.type('application/pdf').attachment('Emergency_Procedure_Notification.pdf').send(buffer);
+  res.type('application/pdf').attachment('Emergency_Notification_Procedure.pdf').send(buffer);
  }));
 }
 module.exports={fields,validate,exportWord,exportPdf,register};
