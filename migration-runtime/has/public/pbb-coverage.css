@@ -741,27 +741,24 @@ main:has(#dashboard-panel[hidden]) .has-page-intro>#dashboard-form.in-intro{disp
 @media(max-width:700px){.flight-done-grid{grid-template-columns:1fr}}
 .flight-done-counts .is-notdone{color:#8a97a6}
 
-/* Calendar day box (2026-12-22): flights of one day; an unticked flight did not operate and is not counted. */
+/* Calendar day: number of cancelled and added flights. */
 .pbb-cal-off{position:absolute;top:8px;right:9px;font-size:11px;font-style:normal;font-weight:600;color:#8a99a9}
-.pbb-day-dialog{width:min(420px,92vw);max-height:86vh;padding:20px 22px;border:0;border-radius:18px;box-shadow:0 24px 60px #0d2f5233;color:#163a5c;box-sizing:border-box}
-.pbb-day-dialog::backdrop{background:#0d2f5240}
-.pbb-day-dialog header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-.pbb-day-dialog h2{margin:0;font-size:19px}
-.pbb-day-dialog header p{margin:4px 0 0;color:#5f7590;font-size:13px}
-.pbb-day-dialog [data-close]{width:36px;height:36px;border:0;border-radius:10px;background:#eef4fb;color:#33506e;font-size:20px;line-height:1;cursor:pointer}
-.pbb-day-dialog ul{display:grid;gap:10px;margin:16px 0 0;padding:0;list-style:none}
-.pbb-day-dialog li{padding:12px 14px;border:1px solid #9cc4ee;border-radius:12px;background:#e8f1fd;transition:background .15s,border-color .15s}
-.pbb-day-dialog li label{display:flex;align-items:center;gap:12px;min-height:24px;cursor:pointer}
-.pbb-day-dialog li input{width:20px;height:20px;margin:0;accent-color:#1f6fd1;cursor:pointer}
-.pbb-day-dialog li input:disabled,.pbb-day-dialog li label:has(input:disabled){cursor:default}
-.pbb-day-dialog li strong{font-size:16px}
-.pbb-day-dialog li time{color:#5f7590;font-size:14px}
-.pbb-day-state{margin-left:auto;font-size:13px;font-weight:600;color:#5f7590}
-.pbb-day-state.is-done{color:#1f6fd1}.pbb-day-state.is-spotter{color:#a86400}.pbb-day-state.is-driver{color:#1d8455}
-.pbb-day-dialog li.is-off{border-color:#dfe5ec;background:#f1f3f6}
-.pbb-day-dialog li.is-off strong{color:#6d7b8a;text-decoration:line-through}
-.pbb-day-dialog li.is-off time,.pbb-day-dialog li.is-off .pbb-day-state,.pbb-day-dialog li small{color:#6d7b8a}
-.pbb-day-dialog li small{display:block;margin:4px 0 0 32px;font-size:12px}
-.pbb-day-reasons{display:flex;gap:8px;margin:12px 0 0 32px}
-.pbb-day-reasons button,.pbb-day-view{padding:10px 16px;border:1px solid #c8daf0;border-radius:10px;background:#fff;color:#1761a1;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
-.pbb-day-reasons button:hover,.pbb-day-view:hover{border-color:#1f6fd1}
+/* LAX/OPS: its box among the accounts, and the dialog that sets which PBB roles it does (2026-12-23). */
+.has-coverage-main .has-qa-grid .has-qa-scope.is-ops{border:2px solid #1f4e86;box-shadow:0 0 0 3px #1f4e861f}
+.coverage-panel-head .ops-duty-open{margin-inline-start:auto;padding:8px 14px;border:1px solid #b9d4f0;border-radius:10px;background:#f7fbff;color:#164376;font:inherit;font-weight:600;cursor:pointer}
+.coverage-panel-head .ops-duty-open+.coverage-station-picker{margin-inline-start:0}
+.pbb-other-role{display:block;color:#5f7590;font-size:12px}
+.pbb-ops-note{margin:10px 0 0;color:#5f7590;font-size:13px}
+.ops-duty-accounts{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0}
+.qa-account-dialog .ops-duty-accounts button{min-width:52px;padding:8px 10px;background:#fff}
+.qa-account-dialog .ops-duty-accounts button.has-duty{border-color:#1f4e86;background:#e8f1fd;font-weight:700}
+.qa-account-dialog .ops-duty-accounts button[aria-pressed=true]{border-color:#1f4e86;background:#1f4e86;color:#fff}
+.ops-duty-flights{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.ops-duty-flights h3{margin:0 0 8px;font-size:15px}
+.ops-duty-flights ul{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.ops-duty-flights li{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:12px;padding:8px 12px;border:1px solid #dce7f3;border-radius:9px;background:#fff}
+.ops-duty-flights li.is-all{background:#f3f8fe}
+.ops-duty-flights time{color:#5f7590;font-size:13px}
+.ops-duty-check{display:flex;align-items:center;gap:6px;min-height:28px;font-size:13px;cursor:pointer}
+.ops-duty-check input{width:17px;height:17px;margin:0;accent-color:#087bed}
+@media(max-width:700px){.ops-duty-flights{grid-template-columns:1fr}.ops-duty-flights li{gap:10px;padding:10px}}
