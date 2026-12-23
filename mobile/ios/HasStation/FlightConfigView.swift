@@ -45,6 +45,12 @@ struct FlightConfigView: View {
     @State private var message = ""
     @State private var busy = false
     @State private var askDiscard = false
+    @State private var byDay = Self.opensByDay
+    #if DEBUG
+    private static let opensByDay = Demo.step == "modify"
+    #else
+    private static let opensByDay = false
+    #endif
     private static let dayNames = ["M", "T", "W", "TH", "F", "SA", "SU"]
     private static let dayTitles = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -53,21 +59,8 @@ struct FlightConfigView: View {
 
     var body: some View {
         Form {
-            if reply == nil, problem.isEmpty { ProgressView() }
-            ForEach($pairs) { $pair in
-                Section {
-                    leg("Arrival", "STA", $pair.inbound)
-                    leg("Departure", "STD", $pair.outbound)
-                    if editable { Button("Remove these flights", role: .destructive) { pairs.removeAll { $0.id == pair.id } } }
-                }
-            }
-            if reply != nil, pairs.isEmpty { Text("No schedules configured. Add a flight schedule to begin.").foregroundColor(.muted) }
-            if editable {
-                Button { pairs.append(FlightPair()) } label: { Label("Add flight schedule", systemImage: "plus") }
-                if let season = reply?.season, season.exists, season.days.int <= 7 { Button("Save & confirm next season") { Task { await save(season: season.id) } } }
-            }
-            if !problem.isEmpty { Notice(text: problem, error: true) }
-            if !message.isEmpty { Notice(text: message) }
+            Picker("View", selection: $byDay) { Text("Flight Config").tag(false); Text("Modify Flights").tag(true) }.pickerStyle(.segmented).listRowBackground(Color.clear)
+            if byDay { ModifyFlightsSection(scope: scope) } else { weekly }
         }
         .disabled(busy)
         .navigationTitle("Flights · \(scope.label)").navigationBarTitleDisplayMode(.inline)
@@ -78,6 +71,24 @@ struct FlightConfigView: View {
         }
         .confirmationDialog("Discard unsaved schedule changes?", isPresented: $askDiscard, titleVisibility: .visible) { Button("Discard", role: .destructive) { dismiss() } }
         .task(id: scope) { await load() }
+    }
+
+    @ViewBuilder private var weekly: some View {
+        if reply == nil, problem.isEmpty { ProgressView() }
+        ForEach($pairs) { $pair in
+            Section {
+                leg("Arrival", "STA", $pair.inbound)
+                leg("Departure", "STD", $pair.outbound)
+                if editable { Button("Remove these flights", role: .destructive) { pairs.removeAll { $0.id == pair.id } } }
+            }
+        }
+        if reply != nil, pairs.isEmpty { Text("No schedules configured. Add a flight schedule to begin.").foregroundColor(.muted) }
+        if editable {
+            Button { pairs.append(FlightPair()) } label: { Label("Add flight schedule", systemImage: "plus") }
+            if let season = reply?.season, season.exists, season.days.int <= 7 { Button("Save & confirm next season") { Task { await save(season: season.id) } } }
+        }
+        if !problem.isEmpty { Notice(text: problem, error: true) }
+        if !message.isEmpty { Notice(text: message) }
     }
 
     @ViewBuilder private func leg(_ title: String, _ clock: String, _ leg: Binding<FlightLeg>) -> some View {

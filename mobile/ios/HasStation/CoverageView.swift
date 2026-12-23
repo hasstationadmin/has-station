@@ -24,6 +24,7 @@ struct CoverageView: View {
     @State private var document: URL?
     @State private var opening = ""
     @State private var marking: JSON?
+    @State private var day: PickedDay?
     @State private var editingFlights = false
     @State private var canOperate = false
     @State private var choosingAccounts = false
@@ -72,6 +73,9 @@ struct CoverageView: View {
         .confirmationDialog("Why did this flight not operate?", isPresented: Binding(get: { marking != nil }, set: { if !$0 { marking = nil } }), titleVisibility: .visible, presenting: marking) { flight in
             Button("No flight") { Task { await mark(flight, "none") } }
             Button("Cancelled") { Task { await mark(flight, "cancelled") } }
+        }
+        .sheet(item: $day) { picked in
+            if let reply { NavigationStack { DayFlightsView(station: reply.station.text, account: reply.account.text, date: picked.date, data: reply) { await load(); return self.reply } } }
         }
         .sheet(isPresented: $editingFlights) { NavigationStack { FlightConfigView(scope: Workspace(station: station, account: account)) { await load() } } }
     }
@@ -195,18 +199,11 @@ struct CoverageView: View {
             }
             .card()
         }
-        if !reply.offFlights.list.isEmpty {
+        if reply.offFlights.exists {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Did not operate").font(.headline).foregroundColor(.navy)
-                ForEach(Array(reply.offFlights.list.enumerated()), id: \.offset) { _, flight in
-                    HStack {
-                        Text("\(flight.date.text)  \(flight.flightNo.text)")
-                        Text(flight.reason.text == "cancelled" ? "Cancelled" : "No flight").foregroundColor(.muted)
-                        Spacer()
-                        if reply.canMarkFlights.bool { Button("Count again") { Task { await mark(flight, nil) } }.font(.footnote) }
-                    }
-                    .font(.subheadline).foregroundColor(.navy)
-                }
+                Text("Flights by day").font(.headline).foregroundColor(.navy)
+                DayFlightsCalendar(data: reply, month: String(reply.start.text.prefix(7)), today: today) { day = PickedDay(date: $0) }
+                Text("Arrivals / departures each day." + (reply.canMarkFlights.bool ? " Tap a day to cancel or add a flight or change its aircraft." : "")).font(.footnote).foregroundColor(.muted)
             }
             .card()
         }

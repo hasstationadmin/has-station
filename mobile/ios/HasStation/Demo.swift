@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Debug builds only: `-demo <screen>` answers every request with made-up data, so the cloud Mac can take
 /// screenshots without an account. Screens: login, home, pbb, gate, question, move, moving, sign, done, epn, workspace, checklist, request, organization, employee, coverage, flights, qa, schedule, admin, profile,
-/// help, setup, password, privacy, permissions, account, statistics, rules, report, da, wwh, rechargeable, terrific, discussion, hours.
+/// help, setup, password, privacy, permissions, account, statistics, rules, report, da, wwh, rechargeable, terrific, discussion, hours, modify, day.
 enum Demo {
     static let argument: String? = {
         let list = ProcessInfo.processInfo.arguments
@@ -82,6 +82,12 @@ enum Demo {
             let record: [String: Any] = ["id": "r1", "date": "2026-12-22", "flightNo": "SQ12", "movement": "arrival", "gate": "152", "bridge": "L1", "completedAt": now, "pdfAvailable": true, "operators": ["driver": "Demo Employee", "spotter": "Alex Sample"], "signedAt": ["driver": now, "spotter": now]]
             return argument == "qa" ? ["station": "ALL", "account": "ALL", "byScope": [one, one.merging(["station": "SFO", "coveredFlights": 38, "untimelyCovered": 0]) { $1 }]]
                 : ["station": "LAX", "account": "SQ", "byScope": [one], "canEditFlights": true, "records": [record], "accountFlights": [["type": "arrival", "flightNo": "SQ12", "time": "19:10", "aircraftType": "A350-900", "days": [1, 2, 3, 4, 5, 6, 7]]]]
+        case "/has-pbb-api/dashboard/flight-days":
+            let month = ReportStore.thisMonth, daily: [String: Any] = ["type": "arrival", "flightNo": "SQ12", "time": "19:10", "aircraftType": "A350-900", "days": [1, 2, 3, 4, 5, 6, 7]]
+            return ["today": AccountStatistics.today, "canMarkFlights": true, "accountFlights": [daily, daily.merging(["type": "departure", "flightNo": "SQ11", "time": "21:45"]) { $1 }], "aircraftTypes": ["A350-900", "B777-300ER"],
+                    "offFlights": [["date": month + "-02", "type": "departure", "flightNo": "SQ11", "reason": "cancelled", "by": "Demo Employee"]],
+                    "extraFlights": [["date": month + "-02", "type": "arrival", "flightNo": "SQ14", "time": "07:30", "by": "Demo Employee"]],
+                    "dayAircraft": [["date": month + "-02", "type": "arrival", "flightNo": "SQ12", "aircraftType": "B777-300ER", "by": "Demo Employee"]]]
         case "/has-pbb-api/dashboard/config":
             return ["revision": 1, "pairs": [["id": "p1", "station": "LAX", "account": "SQ", "inbound": ["flightNo": "SQ12", "time": "19:10", "aircraftType": "A350-900", "days": [1, 2, 3, 4, 5, 6, 7]], "outbound": ["flightNo": "SQ11", "time": "21:45", "aircraftType": "A350-900", "days": [1, 3, 5]]]]]
         case "/has-pbb-api/dashboard/qa-flight-schedule":
@@ -122,11 +128,13 @@ extension PBBQuestions {
 
 /// Pages that sit deeper than one tap, opened directly for their screenshot.
 struct DemoPage: View {
-    static let names = ["permissions", "account", "statistics", "rules", "hours"] + ReportKind.allCases.map(\.rawValue)
+    static let names = ["permissions", "account", "statistics", "rules", "hours", "modify", "day"] + ReportKind.allCases.map(\.rawValue)
     var body: some View {
         NavigationStack {
             if let kind = ReportKind(rawValue: Demo.step) { ReportPage(kind: kind, context: JSON()) } else { switch Demo.step {
             case "hours": ReportStatisticsView()
+            case "modify": FlightConfigView(scope: Workspace(station: "LAX", account: "SQ"))
+            case "day": DayFlightsView(station: "LAX", account: "SQ", date: ReportStore.thisMonth + "-02", data: JSON(Demo.reply("/has-pbb-api/dashboard/flight-days"))) { nil }
             case "permissions": PermissionEditor(catalog: JSON(Demo.reply("/personal-access-api")), path: "/employee/", id: "E5")
             case "account": AccountDetail(account: JSON(Demo.accounts[0]))
             case "statistics": StatisticsView(rows: Demo.accounts.map { JSON($0) })
