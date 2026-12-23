@@ -20,7 +20,7 @@ final class ReportStore: ObservableObject {
         month = Self.thisMonth
     }
 
-    static var thisMonth: String { max("2026-01", String(AccountStatistics.today.prefix(7))) }
+    nonisolated static var thisMonth: String { max("2026-01", String(AccountStatistics.today.prefix(7))) }
     var key: String { month + "|" + (part ?? "") }
 
     private func path(_ suffix: String = "") -> String { "/has-report-api/\(kind)/\(month)\(suffix)" + (part.map { "?part=" + $0 } ?? "") }
