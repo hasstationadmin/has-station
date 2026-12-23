@@ -67,3 +67,11 @@ test('daylight time uses the summer schedule',()=>{
  assert.equal(operationDate({pairs,station:'LAX',account:'NH',flightNo:'NH105',movement:'departure',now:after}),'2026-07-01');
  assert.equal(shiftDate('2026-12-31',1),'2027-01-01');assert.equal(shiftDate('2026-03-01',-1),'2026-02-28');
 });
+test('a cancelled night flight that leaves the next day belongs to the day it was added to',()=>{
+ const late={station:'LAX',account:'QF',inbound:{flightNo:'',days:[]},outbound:{flightNo:'QF94',days:daily,standardTime:'22:50',daylightTime:'23:50',off:['2026-12-02']}};
+ const extra=time=>({station:'LAX',account:'QF',inbound:{flightNo:'',days:[]},outbound:{flightNo:'QF94',days:[],dates:['2026-12-03'],standardTime:time,daylightTime:time}});
+ const on=(pairs,local)=>operationDate({pairs,station:'LAX',account:'QF',flightNo:'QF94',movement:'departure',now:at(local)});
+ assert.equal(on([{...late,outbound:{...late.outbound,off:[]}}],'2026-12-03T00:40'),'2026-12-02');
+ assert.equal(on([late,extra('00:40')],'2026-12-03T00:40'),'2026-12-03');
+ assert.equal(on([late,extra('00:40')],'2026-12-02T23:50'),'2026-12-03');
+});

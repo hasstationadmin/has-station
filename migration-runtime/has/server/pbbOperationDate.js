@@ -18,8 +18,9 @@ function operationDate({pairs=[],station,account,flightNo,movement='arrival',now
  if(!matches.length)return date;
  const clock=wallClock(now,times.zones[station]||'America/Los_Angeles');
  const gap=day=>{const weekday=new Date(day+'T12:00:00Z').getUTCDay()||7;return Math.min(...matches.map(p=>{
-  const l=p[leg],t=times.scheduledTime(l,day,station);if(!t||!Array.isArray(l.days)||!l.days.includes(weekday))return Infinity;
-  const overnight=leg==='outbound'&&t<OVERNIGHT_BEFORE;
+  // dates: a flight added for one date only, which is its real date. off: dates it does not operate.
+  const l=p[leg],t=times.scheduledTime(l,day,station);if(!t||!(l.dates?l.dates.includes(day):Array.isArray(l.days)&&l.days.includes(weekday)&&!l.off?.includes(day)))return Infinity;
+  const overnight=leg==='outbound'&&t<OVERNIGHT_BEFORE&&!l.dates;
   return Math.abs(Date.parse(day+'T'+t+':00Z')+(overnight?DAY:0)-clock);
  }));};
  let best=date,bestGap=gap(date);

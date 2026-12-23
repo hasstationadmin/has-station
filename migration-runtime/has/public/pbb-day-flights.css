@@ -1,0 +1,72 @@
+/* Box with one day's flights (pbb-day-flights.js) and the month calendar in Jet Bridge Config. */
+.pbb-day-dialog{width:min(420px,92vw);max-height:86vh;padding:20px 22px;border:0;border-radius:18px;box-shadow:0 24px 60px #0d2f5233;color:#163a5c;box-sizing:border-box}
+.pbb-day-dialog::backdrop{background:#0d2f5240}
+.pbb-day-dialog header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.pbb-day-dialog h2{margin:0;font-size:19px}
+.pbb-day-dialog header p{margin:4px 0 0;color:#5f7590;font-size:13px}
+.pbb-day-dialog [data-close]{width:36px;height:36px;border:0;border-radius:10px;background:#eef4fb;color:#33506e;font-size:20px;line-height:1;cursor:pointer}
+.pbb-day-dialog ul{display:grid;gap:10px;margin:16px 0 0;padding:0;list-style:none}
+.pbb-day-dialog li{padding:12px 14px;border:1px solid #9cc4ee;border-radius:12px;background:#e8f1fd;transition:background .15s,border-color .15s}
+.pbb-day-dialog li label{display:flex;align-items:center;gap:12px;min-height:24px;cursor:pointer}
+.pbb-day-dialog li input{width:20px;height:20px;margin:0;accent-color:#1f6fd1;cursor:pointer}
+.pbb-day-dialog li input:disabled,.pbb-day-dialog li label:has(input:disabled){cursor:default}
+.pbb-day-dialog li strong{font-size:16px}
+.pbb-day-dialog li time{color:#5f7590;font-size:14px}
+.pbb-day-state{margin-left:auto;font-size:13px;font-weight:600;color:#5f7590}
+.pbb-day-state.is-done{color:#1f6fd1}.pbb-day-state.is-spotter{color:#a86400}.pbb-day-state.is-driver{color:#1d8455}
+.pbb-day-dialog li.is-off{border-color:#dfe5ec;background:#f1f3f6}
+.pbb-day-dialog li.is-off strong{color:#6d7b8a;text-decoration:line-through}
+.pbb-day-dialog li.is-off time,.pbb-day-dialog li.is-off .pbb-day-state,.pbb-day-dialog li small{color:#6d7b8a}
+.pbb-day-dialog li small{display:block;margin:4px 0 0 32px;font-size:12px}
+.pbb-day-reasons{display:flex;gap:8px;margin:12px 0 0 32px}
+.pbb-day-dialog{font-family:'Segoe UI',Inter,Arial,sans-serif}
+.pbb-day-dialog h3{margin:18px 0 -6px;font-size:14px;color:#1f6fd1}
+.pbb-day-dialog h3.is-arrival{color:#1d8455}
+.pbb-day-dialog li.is-empty{border-color:#dfe5ec;background:#f6f8fa;color:#5f7590;font-size:14px}
+.pbb-day-dialog li small button{margin-left:6px;padding:4px 6px;border:0;background:none;color:#1761a1;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+.pbb-day-error{margin:10px 0 0;color:#c2462a;font-size:13px}
+.pbb-day-error:empty{display:none}
+.pbb-day-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pbb-day-buttons:empty{display:none}
+.pbb-day-buttons button,.pbb-day-reasons button,.pbb-day-types button{padding:10px 16px;border:1px solid #c8daf0;border-radius:10px;background:#fff;color:#1761a1;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.pbb-day-buttons button:hover,.pbb-day-reasons button:hover,.pbb-day-types button:hover{border-color:#1f6fd1}
+.pbb-day-buttons button[type=submit]{border-color:#1f6fbf;background:#1f6fbf;color:#fff}
+.pbb-day-dialog button:disabled{opacity:.6;cursor:wait}
+.pbb-day-add{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid #dfe5ec}
+.pbb-day-add label{display:grid;gap:5px;min-width:0;color:#5f7590;font-size:13px}
+.pbb-day-add input{width:100%;height:42px;padding:0 10px;border:1px solid #c8daf0;border-radius:10px;background:#fff;color:#163a5c;font:inherit;font-size:16px;box-sizing:border-box}
+.pbb-day-add .pbb-day-buttons,.pbb-day-types{grid-column:1/-1;margin:0}
+.pbb-day-types{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pbb-day-types button[aria-pressed=true]{border-color:#1f6fd1;background:#e8f1fd}
+
+.flight-month-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 12px}
+.flight-month-head h3{margin:0;font-size:18px;color:#244969}
+.flight-month-head div{display:flex;gap:8px}
+.has-config-main .flight-month-head button{min-width:42px;height:42px;font-size:18px}
+.flight-month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.flight-month>span{padding:4px 0;text-align:center;color:#617e99;font-size:12px;font-weight:600}
+.has-config-main .flight-month button{display:flex;flex-direction:column;gap:6px;min-height:92px;padding:8px;border:1px solid #dce7f3;border-radius:10px;background:#fff;text-align:left;font-size:12px;cursor:pointer}
+.has-config-main .flight-month button:hover{border-color:#1f6fd1;background:#f5f9ff}
+.has-config-main .flight-month button.is-today{border-color:#1f6fd1;box-shadow:inset 0 0 0 1px #1f6fd1}
+.has-config-main .flight-month button.is-changed{background:#fff8ea;border-color:#efcf8d}
+.flight-month b{display:flex;justify-content:space-between;font-size:13px;color:#244969}
+.flight-month b em{font-style:normal;color:#8a5a00}
+.flight-month-list{display:grid;grid-template-columns:repeat(2,minmax(0,max-content));justify-content:space-between;gap:3px 5px;align-content:start;font-size:11px}
+.flight-month-list>span{display:grid;gap:3px;align-content:start;min-width:0}
+.flight-month-list i{overflow:hidden;font-style:normal;font-weight:600;color:#1761a1;text-overflow:ellipsis;white-space:nowrap}
+.flight-month-list .is-arrival i{color:#1a7449}
+.flight-month-list i.is-off{color:#6d7b8a;font-weight:500;text-decoration:line-through}
+.flight-month-count,.flight-month-legend .is-count{display:none}
+.flight-month-legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:14px 0 0;color:#617e99;font-size:13px}
+.flight-month-legend i{font-style:normal;font-weight:600;color:#1761a1}
+.flight-month-legend i.is-arrival{color:#1a7449}
+.flight-month-legend i.is-off{color:#6d7b8a;text-decoration:line-through}
+@media(max-width:1000px){
+ .flight-month{gap:4px}
+ .has-config-main .flight-month button{min-height:64px;padding:6px;gap:2px}
+ .flight-month-list{display:none}
+ .flight-month-count{display:block;color:#617e99}
+ .flight-month-legend .is-count{display:block}
+ .flight-month-legend>:not(.is-count){display:none}
+ .flight-month b{flex-direction:column}
+}
