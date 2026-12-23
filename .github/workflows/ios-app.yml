@@ -47,6 +47,7 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/build" \
             CODE_SIGNING_ALLOWED=NO | grep -E "error:|warning:|BUILD" | sort -u
       - name: Screenshots
+        timeout-minutes: 12
         run: |
           DEVICE=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for l in json.load(sys.stdin)['devices'].values() for d in l if d['name'].startswith('iPhone')))")
           xcrun simctl boot "$DEVICE"
@@ -54,11 +55,13 @@ jobs:
           xcrun simctl install "$DEVICE" "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/HasStation.app"
           mkdir -p "$RUNNER_TEMP/shots"
           for screen in login home pbb gate question move moving sign done epn workspace checklist request organization employee profile; do
+            date; echo "$screen"
             xcrun simctl launch --terminate-running-process "$DEVICE" com.has-station.app -demo $screen
             sleep 4
             xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/shots/$screen.png"
           done
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: screenshots
           path: ${{ runner.temp }}/shots
