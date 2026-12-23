@@ -43,11 +43,11 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | EPN | 紧急联系人、一键拨号、编辑、PDF | 代码已写，待编译 |
 | Checklist | Emergency / Bomb Threat / Incident 文件预览和分享 | 代码已写，待编译 |
 | Profile | 个人资料、头像、PBB 证件有效期、退出 | 代码已写，待编译 |
-| Request | Uniform、New Access 申请，进度，My requests & approvals，审批 | 未开始 |
-| 通知 | 铃铛消息列表、已读；手机推送（服务器现在只有网页推送，要加 iPhone 推送） | 未开始 |
-| Organization | 组织架构查看 | 未开始 |
+| Request | New Access 申请、Account Recovery、To review / Mine / Approved / All、审批、退回、转交（has-station.com 现在只开放这两种；Uniform、Incident、Expense、Terrific Ten 没有开放，所以不做） | 代码已写，待编译；审批时创建账号要等 Admin 做完 |
+| 通知 | 铃铛消息列表、已读 | 代码已写，待编译；手机推送未做（服务器现在只有网页推送，要加 iPhone 推送） |
+| Organization | 组织架构查看、搜索 | 代码已写，待编译 |
 | Jet Bridge 管理 | Flight Configuration、PBB Dashboard | 未开始 |
-| Employee | 员工列表、资料和账号修改 | 未开始 |
+| Employee | 员工列表、资料、PBB 设置和账号修改 | 代码已写，待编译 |
 | QA | PBB coverage、Flight Schedule | 未开始 |
 | Admin | People & Access、Create account、Pending accounts、Permission、Notification、PBB settings / history | 未开始 |
 | 账号安全 | Passkeys 管理、修改密码 | 未开始 |
@@ -73,7 +73,7 @@ Briefing、Read & Sign、Schedule、Attendance、旧 Finance：这些页面在 h
 | `HASApp.swift` | 入口和底部标签 |
 | `API.swift` | 所有网络请求、登录令牌（存在 Keychain） |
 | `Session.swift` / `Passkey.swift` / `LoginView.swift` | 登录、自动退出、账号切换 |
-| `HomeView.swift` `EPNView.swift` `ChecklistView.swift` `ProfileView.swift` | 各页面 |
+| `HomeView.swift`（含 Workspace）`EPNView.swift` `ChecklistView.swift` `RequestView.swift` `NotificationsView.swift` `OrganizationView.swift` `EmployeeView.swift` `ProfileView.swift` | 各页面 |
 | `PBBLogic.swift` | Jet Bridge 的全部规则，对应网站 `has-pbb-client.js` |
 | `PBBStore.swift` / `PBBViews.swift` | Jet Bridge 的保存、实时同步和画面 |
 | `Demo.swift` | 只在 Debug 版里：截图用的假数据 |

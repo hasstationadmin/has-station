@@ -3,6 +3,8 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject private var session: Session
     @Binding var tab: AppTab
+    @StateObject private var inbox = Inbox()
+    @State private var showInbox = false
 
     private var greeting: String {
         var calendar = Calendar(identifier: .gregorian)
@@ -18,6 +20,7 @@ struct HomeView: View {
                     Image("Logo").resizable().scaledToFit().frame(width: 92).accessibilityLabel("Hallmark Aviation Services")
                     Spacer()
                     WorkspaceMenu()
+                    if session.profileReply?.state == "ready" { bell }
                     Button { tab = .profile } label: { Avatar(profile: session.profile, size: 46) }.accessibilityLabel("Open profile")
                 }
                 VStack(alignment: .leading, spacing: 4) {
@@ -29,18 +32,31 @@ struct HomeView: View {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible())], spacing: 14) {
                     if session.canUsePBB { tile("Jet Bridge", "airplane.arrival", .pbb, primary: true) }
                     if session.report?.canEpn == true { tile("Emergency contacts", "light.beacon.max.fill", .epn, tint: .bad) }
-                    if session.report?.canChecklist == true { tile("Checklist", "checklist", .checklist) }
+                    if session.profileReply?.state == "ready" { tile("Workspace", "square.grid.2x2.fill", .workspace) }
                     tile("Profile", "person.crop.circle", .profile)
                 }
             }
             .padding(20)
         }
-        .refreshable { await session.loadProfile() }
+        .refreshable { await session.loadProfile(); await inbox.load() }
+        .task(id: session.profileReply?.state) { if session.profileReply?.state == "ready" { await inbox.load() } }
+        .sheet(isPresented: $showInbox) { NotificationsView(inbox: inbox) { session.openPage = .request; tab = .workspace } }
         .background(alignment: .bottom) {
             SiteImage(name: "hero-globe-north-america-mobile-v1.webp", folder: "/assets/").frame(maxWidth: .infinity).opacity(0.9)
                 .mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .center)).accessibilityHidden(true)
         }
         .background(PageBackground())
+    }
+
+    private var bell: some View {
+        let count = inbox.unread + inbox.waiting
+        return Button { showInbox = true } label: {
+            Image(systemName: "bell.fill").font(.title3).foregroundColor(.navy).frame(width: 44, height: 44)
+                .overlay(alignment: .topTrailing) {
+                    if count > 0 { Text(count > 99 ? "99+" : "\(count)").font(.caption2.bold()).foregroundColor(.white).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18).background(Color.bad, in: Capsule()) }
+                }
+        }
+        .accessibilityLabel(count > 0 ? "Notifications, \(count) new" : "Notifications")
     }
 
     private func tile(_ title: String, _ icon: String, _ target: AppTab, primary: Bool = false, tint: Color = .brand) -> some View {
@@ -77,5 +93,69 @@ struct WorkspaceMenu: View {
                 .accessibilityLabel("Switch account, \(current.label)")
             } else { Text(current.label).font(.subheadline).foregroundColor(.navy) }
         }
+    }
+}
+
+enum WorkspacePage: String, Hashable { case checklist, request, organization, employee }
+
+/// Everything that is not used many times a day, one tap further away.
+struct WorkspaceView: View {
+    @EnvironmentObject private var session: Session
+    @Binding var tab: AppTab
+    @State private var path: [WorkspacePage] = []
+    /// Which pages this person may open, as the website's menu asks it.
+    @State private var access = JSON()
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(spacing: 14) {
+                    if session.report?.canChecklist == true { link(.checklist, "Checklist", "Safety essentials and employee forms", "checklist") }
+                    if session.profileReply?.state == "ready", session.profile?.canViewForm != false { link(.request, "Request", "New access, account recovery and approvals", "tray.full.fill") }
+                    if access.organization.body.canAccess.bool { link(.organization, "Organization", "Reporting lines by account", "person.3.fill") }
+                    if access.employee.body.canAccess.bool { link(.employee, "Employee", "Profiles, PBB settings and accounts", "person.text.rectangle.fill") }
+                }
+                .padding(16)
+            }
+            .background(PageBackground())
+            .navigationTitle("Workspace")
+            .toolbar { WorkspaceMenu() }
+            .navigationDestination(for: WorkspacePage.self) { page in
+                switch page {
+                case .checklist: ChecklistView(tab: $tab)
+                case .request: RequestView()
+                case .organization: OrganizationView()
+                case .employee: EmployeeView()
+                }
+            }
+        }
+        .task(id: session.profileReply?.state) { if let reply = try? await API.shared.load("/navigation-api/access?qa=1") { access = reply } }
+        .onAppear(perform: openRequested)
+        .onChange(of: session.openPage) { _ in openRequested() }
+        #if DEBUG
+        .onAppear { if let page = Demo.argument.flatMap(WorkspacePage.init) { path = [page] } }
+        #endif
+    }
+
+    private func openRequested() {
+        guard let page = session.openPage else { return }
+        path = [page]
+        session.openPage = nil
+    }
+
+    private func link(_ page: WorkspacePage, _ title: String, _ text: String, _ icon: String) -> some View {
+        NavigationLink(value: page) {
+            HStack(spacing: 16) {
+                Image(systemName: icon).font(.title2).foregroundColor(.brand).frame(width: 36)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.headline).foregroundColor(.navy)
+                    Text(text).font(.footnote).foregroundColor(.muted).multilineTextAlignment(.leading)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundColor(.muted)
+            }
+            .card(16)
+        }
+        .buttonStyle(.plain)
     }
 }

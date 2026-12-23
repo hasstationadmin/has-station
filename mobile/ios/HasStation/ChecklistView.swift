@@ -18,7 +18,6 @@ struct ChecklistView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                HStack { Text("Checklist").font(.title.bold()).foregroundColor(.navy); Spacer(); WorkspaceMenu() }
                 Text("Safety essentials and employee forms, ready when you need them.").font(.subheadline).foregroundColor(.muted)
                 if let reply {
                     ForEach(reply.categories, id: \.name) { category in
@@ -32,6 +31,7 @@ struct ChecklistView: View {
         }
         .refreshable { await load() }
         .background(PageBackground())
+        .navigationTitle("Checklist")
         .task(id: session.workspace) { reply = nil; await load() }
         .quickLookPreview($document)
     }

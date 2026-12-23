@@ -7,6 +7,8 @@ OUT="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Site"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 cp "$SITE/has-pbb-data.js" "$OUT/"
+# The reporting-line rules behind the Organization page.
+cp "$SITE/employee-positions.js" "$SITE/employee-account-groups.js" "$SITE/organization-model.js" "$OUT/"
 cp "$SITE/assets/fonts/has-gate-poppins-extrabold.ttf" "$OUT/"
 for name in login-hallmark-network-v2.webp hero-globe-north-america-mobile-v1.webp checklist-resource-icon-v1.webp; do
   cp "$SITE/assets/$name" "$OUT/"

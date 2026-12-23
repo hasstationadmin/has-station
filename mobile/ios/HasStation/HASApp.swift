@@ -27,7 +27,7 @@ struct RootView: View {
     }
 }
 
-enum AppTab: String { case home, pbb, epn, checklist, profile }
+enum AppTab: String { case home, pbb, epn, workspace, profile }
 
 struct MainTabs: View {
     @EnvironmentObject private var session: Session
@@ -44,7 +44,7 @@ struct MainTabs: View {
                 HomeView(tab: $tab).tabItem { Label("Home", systemImage: "house.fill") }.tag(AppTab.home)
                 if session.canUsePBB { PBBView().tabItem { Label("Jet Bridge", systemImage: "airplane.arrival") }.tag(AppTab.pbb) }
                 if session.report?.canEpn == true { EPNView().tabItem { Label("EPN", systemImage: "light.beacon.max.fill") }.tag(AppTab.epn) }
-                if session.report?.canChecklist == true { ChecklistView(tab: $tab).tabItem { Label("Checklist", systemImage: "checklist") }.tag(AppTab.checklist) }
+                WorkspaceView(tab: $tab).tabItem { Label("Workspace", systemImage: "square.grid.2x2.fill") }.tag(AppTab.workspace)
                 ProfileView().tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(AppTab.profile)
             }
             #if DEBUG

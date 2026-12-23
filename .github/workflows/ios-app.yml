@@ -53,9 +53,9 @@ jobs:
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl install "$DEVICE" "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/HasStation.app"
           mkdir -p "$RUNNER_TEMP/shots"
-          for screen in login home pbb gate question move moving sign done epn checklist profile; do
+          for screen in login home pbb gate question move moving sign done epn workspace checklist request organization employee profile; do
             xcrun simctl launch --terminate-running-process "$DEVICE" com.has-station.app -demo $screen
-            sleep 6
+            sleep 4
             xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/shots/$screen.png"
           done
       - uses: actions/upload-artifact@v4

@@ -2,7 +2,7 @@
 import Foundation
 
 /// Debug builds only: `-demo <screen>` answers every request with made-up data, so the cloud Mac can take
-/// screenshots without an account. Screens: login, home, pbb, gate, question, move, moving, sign, done, epn, checklist, profile.
+/// screenshots without an account. Screens: login, home, pbb, gate, question, move, moving, sign, done, epn, workspace, checklist, request, organization, employee, profile.
 enum Demo {
     static let argument: String? = {
         let list = ProcessInfo.processInfo.arguments
@@ -10,7 +10,7 @@ enum Demo {
         return list[index + 1]
     }()
     /// The tab to open; every Jet Bridge step lives on the same tab.
-    static let screen: String? = argument.map { ["login", "home", "epn", "checklist", "profile"].contains($0) ? $0 : "pbb" }
+    static let screen: String? = argument.map { WorkspacePage(rawValue: $0) != nil ? "workspace" : ["login", "home", "epn", "workspace", "profile"].contains($0) ? $0 : "pbb" }
 
     static let now = ISO8601DateFormatter().string(from: Date())
     static let scope: [String: Any] = ["station": "LAX", "account": "SQ"]
@@ -57,6 +57,19 @@ enum Demo {
             return ["revision": 1, "canEdit": true, "scope": scope, "values": [String: String](), "directory": [["name": "Demo Regional", "position": "Regional Manager"]],
                     "contacts": ["call1Phone": "310-555-0100", "call2Name": "Demo Manager", "call2Phone": "310-555-0101", "call3Name": "Demo Client", "call3Phone": "310-555-0102", "call4Name": "Demo Regional", "call4Phone": "310-555-0103",
                                  "call5Name": "Demo Safety", "call5Phone": "310-555-0104", "call6Name": "Demo Operations", "call6Phone": "310-555-0105", "call7Name": "Demo HR", "call7Phone": "310-555-0106"]]
+        case "/navigation-api/access": return ["organization": ["status": 200, "body": ["canAccess": true]], "employee": ["status": 200, "body": ["canAccess": true]]]
+        case "/notification-api/messages": return ["messages": [["id": "m1", "title": "Demo reminder", "body": "Weekly report is due today.", "at": now]]]
+        case "/organization-api":
+            let team = [("E9", "Morgan Manager", "Business Manager"), ("E8", "Dana Duty", "Duty Manager"), ("E7", "Sky Supervisor", "Supervisor"), ("E6", "Sam Supervisor", "Supervisor"), ("E1", "Demo Employee", "Agent"), ("E5", "Alex Sample", "Agent")]
+            return ["accounts": [scope], "access": ["employeeId": "E1"], "employees": team.map { ["id": $0.0, "name": $0.1, "position": $0.2, "station": "LAX", "account": "SQ", "reportsTo": ""] }]
+        case "/employee-api/people":
+            return ["people": [["id": "E5", "name": "Alex Sample", "position": "Agent", "station": "LAX", "account": "SQ"], ["id": "E7", "name": "Sky Supervisor", "position": "Supervisor", "station": "LAX", "account": "SQ"]]]
+        case "/new-access-api":
+            let fields = ["name": "Alex Sample", "position": "Agent", "eid": "0002", "email": "alex@example.com", "station": "LAX", "account": "SQ"]
+            return ["canCreate": true, "canManageRequests": true, "employee": employee, "requests": [
+                ["id": "n1", "title": "LAX/SQ Request New Access", "status": "pending", "revision": 1, "canReview": true, "employee": employee, "fields": fields, "updatedAt": now, "history": [Any](), "approvals": [Any]()],
+                ["id": "n2", "title": "LAX/SQ Request New Access", "status": "completed", "revision": 3, "employee": employee, "fields": fields, "updatedAt": now, "history": [Any](), "approvals": [["employeeId": "E1", "action": "approve"]]]]]
+        case "/account-recovery-api": return ["requests": [["id": "a1", "reference": "HAS-DEMO", "status": "pending", "revision": 1, "canReview": true, "employee": ["name": "Sam Sample", "station": "LAX", "account": "SQ"], "fields": ["name": "Sam Sample", "issue": "Lost passkey"], "updatedAt": now]]]
         case "/has-pbb-api/context": return context
         case "/has-pbb-api/records": return ["pbb", "gate"].contains(step) ? [Any]() : [record]
         case "/has-pbb-api/records/r1": return record

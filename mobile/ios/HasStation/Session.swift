@@ -15,6 +15,7 @@ struct Profile: Codable, Equatable {
     var pbbMscId: String?
     var pbbMscExpiry: String?
     var homeModules: [String: Bool]?
+    var canViewForm: Bool?
 
     var shortName: String { [nickname, name].compactMap { $0 }.first { !$0.isEmpty } ?? "" }
     var initials: String { shortName.split(separator: " ").prefix(2).compactMap { $0.first.map(String.init) }.joined().uppercased() }
@@ -53,6 +54,7 @@ struct SignInState: Codable, Equatable {
 final class Session: ObservableObject {
     enum Stage: Equatable { case starting, signIn, verify(SignInState), signedIn }
 
+    @Published var openPage: WorkspacePage?
     @Published var stage = Stage.starting
     @Published var busy = false
     @Published var message = ""
@@ -173,12 +175,19 @@ final class Session: ObservableObject {
         if let token = reply["customToken"] as? String { try await api.signIn(customToken: token) }
     }
 
+    /// Also used before sensitive steps, when the server asks for Face ID again.
+    func confirmPasskey() async throws {
+        let request = try await api.json("/auth-api/authenticate/options", body: [:])
+        let response: [String: Any]
+        do { response = try await Passkey.signIn(request["options"] as? [String: Any] ?? [:]) }
+        catch is Passkey.Cancelled where stage == .signedIn { throw APIError(message: "Face ID was cancelled. Please try again.") }
+        try await verifyStep("/authenticate/verify", ["requestId": request["requestId"] ?? "", "response": response])
+        passkeySaved = true
+    }
+
     func usePasskey() async {
         await perform {
-            let request = try await api.json("/auth-api/authenticate/options", body: [:])
-            let response = try await Passkey.signIn(request["options"] as? [String: Any] ?? [:])
-            try await verifyStep("/authenticate/verify", ["requestId": request["requestId"] ?? "", "response": response])
-            passkeySaved = true
+            try await confirmPasskey()
             await enter()
         }
     }
