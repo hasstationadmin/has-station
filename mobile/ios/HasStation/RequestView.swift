@@ -115,7 +115,7 @@ struct RequestView: View {
             }
             Text(entry.kind.title).font(.headline)
             Text([entry.scope, entry.record.fields.name.text].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundColor(.muted)
-            Text(JSON(entry.changed).time).font(.footnote).foregroundColor(.muted)
+            Text(JSON(entry.changed).pacificTime).font(.footnote).foregroundColor(.muted)
         }
         .foregroundColor(.navy).card(16)
     }
@@ -162,7 +162,7 @@ private struct HistoryCard: View {
                     Circle().fill(event.action.text == "reject" ? Color.bad : Color.good).frame(width: 9, height: 9).padding(.top, 5)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(event.label.text.isEmpty ? Self.names[event.action.text] ?? event.action.text : event.label.text).font(.subheadline.bold()).foregroundColor(.navy)
-                        Text([JSON.first(event.nickname, event.name), event.at.time].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundColor(.muted)
+                        Text([JSON.first(event.nickname, event.name), event.at.pacificTime].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundColor(.muted)
                         if !event.note.text.isEmpty { Text(event.note.text).font(.footnote).foregroundColor(.navy) }
                     }
                 }
@@ -490,7 +490,7 @@ struct AccessForm: View {
         guard identifier.count >= 3, (try? await Task.sleep(nanoseconds: 500_000_000)) != nil else { return }
         guard let result = try? await API.shared.load("/new-access-api/check-account", body: ["identifier": identifier, "requestId": reference]), !Task.isCancelled else { return }
         taken = result.exists_.bool
-        let created = result.createdAt.time
+        let created = result.createdAt.pacificTime
         check = !taken ? "No existing sign-in account found."
             : result.disabled.bool ? "This sign-in account already exists and is disabled. Contact an administrator."
             : "This sign-in account already exists" + (created.isEmpty ? "." : " (created \(created)).") + " No new account request is needed."

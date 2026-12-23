@@ -27,7 +27,7 @@ struct JSON: Identifiable {
     static func joined(_ values: JSON..., by separator: String = " / ") -> String { values.map(\.text).filter { !$0.isEmpty }.joined(separator: separator) }
 
     /// A server time in Los Angeles, as the website shows it.
-    var time: String {
+    var pacificTime: String {
         guard let date = ServerDate.parse(text) else { return "" }
         return Self.format.string(from: date) + " PT"
     }

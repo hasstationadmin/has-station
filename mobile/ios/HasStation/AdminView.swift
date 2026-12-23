@@ -112,7 +112,7 @@ private struct AccountDetail: View {
         var rows = [("Title", account.position.text), ("Main account", JSON.joined(account.station, account.account)), ("Other accounts", account.additionalAccounts.list.map { JSON.joined($0.station, $0.account) }.joined(separator: ", ")), ("Login email", account.email.text)]
         if account.showAudit.bool {
             rows += [("Status", account.disabled.bool ? "Disabled" : "Enabled"), ("Password set", account.passwordSet.bool ? "Yes" : "No"), ("Email", account.emailVerified.bool ? "Verified" : "Unverified"), ("Passkeys", "\(account.passkeyCount.int)"),
-                     ("Last sign-in", account.lastHasLogin.time), ("Created", account.createdAt.time), ("Requested by", account.requestedBy.text), ("PBB checklists", "\(account.pbbChecklistCount.int)")]
+                     ("Last sign-in", account.lastHasLogin.pacificTime), ("Created", account.createdAt.pacificTime), ("Requested by", account.requestedBy.text), ("PBB checklists", "\(account.pbbChecklistCount.int)")]
         }
         return rows
     }
@@ -156,7 +156,7 @@ private struct AccountDetail: View {
     }
 
     private func when(_ value: JSON) -> String {
-        value.raw is NSNumber ? JSON(ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: Double(value.int) / 1000))).time : value.time
+        value.raw is NSNumber ? JSON(ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: Double(value.int) / 1000))).pacificTime : value.pacificTime
     }
 
     private func load() async {
@@ -242,7 +242,7 @@ struct PendingView: View {
                         NavigationLink { AccountForm(data: reply, user: user) { await load() } } label: {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(user.email.text).foregroundColor(.navy)
-                                Text(JSON.joined(user.displayName, JSON(user.createdAt.time), by: " · ")).font(.footnote).foregroundColor(.muted)
+                                Text(JSON.joined(user.displayName, JSON(user.createdAt.pacificTime), by: " · ")).font(.footnote).foregroundColor(.muted)
                             }
                         }
                     }
@@ -390,7 +390,7 @@ struct RemindersView: View {
                         Button { editing = reminder } label: {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(reminder.title.text).foregroundColor(.navy)
-                                Text(JSON.joined(JSON(reminder.schedule.frequency.text.capitalized), reminder.schedule.time, by: " · ") + (reminder.nextAt.exists ? " · Next \(reminder.nextAt.time)" : "")).font(.footnote).foregroundColor(.muted)
+                                Text(JSON.joined(JSON(reminder.schedule.frequency.text.capitalized), reminder.schedule.time, by: " · ") + (reminder.nextAt.exists ? " · Next \(reminder.nextAt.pacificTime)" : "")).font(.footnote).foregroundColor(.muted)
                             }
                         }
                         Spacer()

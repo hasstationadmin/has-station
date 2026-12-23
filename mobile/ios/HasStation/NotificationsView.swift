@@ -60,7 +60,7 @@ struct NotificationsView: View {
                                 if !message.readAt.exists { Circle().fill(Color.brand).frame(width: 9, height: 9).accessibilityLabel("New") }
                             }
                             Text(message.body.text).font(.subheadline)
-                            Text(message.at.time).font(.footnote).foregroundColor(.muted)
+                            Text(message.at.pacificTime).font(.footnote).foregroundColor(.muted)
                         }
                         .foregroundColor(.navy).card(16)
                     }

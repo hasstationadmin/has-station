@@ -205,10 +205,10 @@ struct CoverageView: View {
         Text("Checklist details").font(.headline).foregroundColor(.navy)
         if reply.records.list.isEmpty { Text("No checklists this month.").foregroundColor(.muted) }
         ForEach(reply.records.list.reversed()) { record in recordCard(record) }
-        if !reply.drivers.list.list.isEmpty {
+        if !reply.drivers["list"].list.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Valid PBB drivers").font(.headline).foregroundColor(.navy)
-                ForEach(reply.drivers.list.list) { driver in
+                ForEach(reply.drivers["list"].list) { driver in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(driver.name.text).font(.subheadline.bold()).foregroundColor(.navy)
                         Text(driver.licenses.list.map { license in
@@ -238,7 +238,7 @@ struct CoverageView: View {
                 HStack {
                     Text(role.capitalized).foregroundColor(.muted)
                     Spacer()
-                    Text(!name.isEmpty ? JSON.joined(record.operators[role], JSON(record.signedAt[role].time), by: " · ") : waiting.isEmpty ? "—" : waiting + " — not signed").foregroundColor(.navy).multilineTextAlignment(.trailing)
+                    Text(!name.isEmpty ? JSON.joined(record.operators[role], JSON(record.signedAt[role].pacificTime), by: " · ") : waiting.isEmpty ? "—" : waiting + " — not signed").foregroundColor(.navy).multilineTextAlignment(.trailing)
                 }
                 .font(.footnote)
             }
