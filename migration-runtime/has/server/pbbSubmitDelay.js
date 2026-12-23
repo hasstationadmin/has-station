@@ -13,7 +13,7 @@ function submitDelay(record,at,pairs=[]){
  const pair=pairs.find(p=>p.station===record.station&&p.account===record.account&&p[leg]?.flightNo===record.flightNo);
  const time=pair&&times.scheduledTime(pair[leg],record.date,record.station);
  if(!time)return null;
- const scheduled=Date.parse(record.date+'T'+time+':00Z')+(leg==='outbound'&&time<OVERNIGHT_BEFORE?DAY:0);
+ const scheduled=Date.parse(record.date+'T'+time+':00Z')+(leg==='outbound'&&time<OVERNIGHT_BEFORE&&!pair[leg].dates?DAY:0);
  if(!Number.isFinite(scheduled))return null;
  return {scheduledTime:time,delayMinutes:Math.round((wallClock(new Date(at),times.zones[record.station]||'America/Los_Angeles')-scheduled)/60000)};
 }

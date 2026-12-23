@@ -1,6 +1,7 @@
 const {isMobileDevice}=require('./pushDevice');
 const crypto=require('node:crypto');
 const {createWebPushTransport,validateSubscription}=require('./webPushTransport');
+const {createApnsTransport,validToken:validApnsToken,PREFIX:APNS}=require('./apnsTransport');
 const services=new WeakMap();
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 function createPushService({db,env=process.env,send}){
@@ -9,9 +10,10 @@ function createPushService({db,env=process.env,send}){
  CREATE TABLE IF NOT EXISTS approval_push_delivery(event_key TEXT NOT NULL,token_id TEXT NOT NULL,status TEXT NOT NULL,error TEXT,PRIMARY KEY(event_key,token_id));`);
  for(const device of db.prepare('SELECT token_id,platform,user_agent FROM notification_tokens WHERE enabled=1').all())if(!isMobileDevice(device))db.prepare('UPDATE notification_tokens SET enabled=0 WHERE token_id=?').run(device.token_id);
  const resolvers=new Map(),filters=new Map();let running=false,client;
- const webPush=createWebPushTransport({env});
- const configured=()=>webPush.configured()||Boolean(env.FCM_VAPID_PUBLIC_KEY&&env.FCM_VAPID_PUBLIC_KEY!=='PASTE_YOUR_FIREBASE_WEB_PUSH_PUBLIC_KEY_HERE');
+ const webPush=createWebPushTransport({env}),apns=createApnsTransport({env});
+ const configured=()=>webPush.configured()||apns.configured()||Boolean(env.FCM_VAPID_PUBLIC_KEY&&env.FCM_VAPID_PUBLIC_KEY!=='PASTE_YOUR_FIREBASE_WEB_PUSH_PUBLIC_KEY_HERE');
  const transmit=send|| (async(token,data)=>{
+  if(token.startsWith(APNS))return apns.send(token,data);
   if(token.startsWith('webpush:'))return webPush.send(token,data);
   if(!client){const {google}=require('googleapis');client=await new google.auth.GoogleAuth({...(env.GOOGLE_CLIENT_EMAIL?{credentials:{client_email:env.GOOGLE_CLIENT_EMAIL,private_key:env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g,'\n')}}:{}),scopes:['https://www.googleapis.com/auth/firebase.messaging']}).getClient();}
   return client.request({url:'https://fcm.googleapis.com/v1/projects/'+encodeURIComponent(env.FIREBASE_PROJECT_ID||'china-eastern')+'/messages:send',method:'POST',data:{message:require('./pushMessage').messageForDevice(token,data)},timeout:15000,retry:false});
@@ -50,6 +52,8 @@ function registerPush(app,{employees,profiles,authenticate,env=process.env}){
  });
  app.post('/notification-api/device',(req,res)=>{
   const {deviceId,enabled=true,platform,userAgent}=req.body||{};let token=req.body?.token;
+  // The iPhone app sends its Apple device token in its own field; the prefix is never accepted from outside.
+  if(enabled!==false&&(req.body?.apnsToken!==undefined||String(token||'').startsWith(APNS))){if(!validApnsToken(req.body?.apnsToken))return res.status(400).json({error:'Invalid notification device.'});token=APNS+req.body.apnsToken.toLowerCase();}
   if(enabled!==false&&req.body?.subscription){try{token='webpush:'+JSON.stringify(validateSubscription(req.body.subscription));}catch{return res.status(400).json({error:'Invalid push subscription.'});}}const agent=String(req.get('user-agent')||userAgent||'').slice(0,500);
   if(typeof deviceId!=='string'||!/^[a-f0-9-]{36}$/i.test(deviceId)||(enabled!==false&&(typeof token!=='string'||token.length<20||token.length>4096)))return res.status(400).json({error:'Invalid notification device.'});
   if(enabled===false){db.prepare('UPDATE notification_tokens SET enabled=0,updated_at=? WHERE uid=? AND device_id=?').run(new Date().toISOString(),req.pushUser.uid,deviceId);return res.json({ok:true});}
