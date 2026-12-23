@@ -22,7 +22,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 ### 只需要做一次的准备
 
 - [x] Apple Developer 建好 Bundle ID
-- [ ] Bundle ID 勾上 **Associated Domains**（Face ID 登录）和 **Push Notifications**（以后做推送）
+- [ ] Bundle ID 勾上 **Associated Domains**（Face ID 登录）和 **Push Notifications**（手机推送）
 - [x] GitHub → Settings → Secrets → Actions 加 4 个 secret：`APPLE_TEAM_ID`、`APP_STORE_CONNECT_KEY_ID`、`APP_STORE_CONNECT_ISSUER_ID`、`APP_STORE_CONNECT_KEY_P8`
 - [ ] App Store Connect → Apps → **+** → New App，选 `com.has-station.app`（没有这一步，上传会失败）
 - [x] 网站上线 `/.well-known/apple-app-site-association`（2026-12-23，代码在 `server/station.js`）
@@ -30,42 +30,65 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 
 仓库是私有的，云端 Mac 会消耗 GitHub Actions 的分钟数，所以改动攒在一起再编译。
 
-## 要做什么
+## 哪些已经原生，哪些不是
 
-范围由 LAKE 在 2026-12-23 决定：把网站现有功能都做成原生；**Report 放第二阶段；FIN 暂停（standby）**。
+更新：2026-12-23。范围由 LAKE 决定：网站现有功能都做成原生；**Report 放第二阶段；FIN 暂停（standby）**。
 
-### 第一阶段
+“已原生”指画面和操作都用 SwiftUI 写好了，app 里没有任何内嵌网页。**所有页面都还没有在真机上用真账号试过。**编译一栏：✅ 云端 Mac 编译通过；⏳ 写好了，等云端编译。每次编译后更新这张表。
 
-| 模块 | 内容 | 状态 |
+### ✅ 已原生
+
+| 模块 | 已经原生的功能 | 编译 |
 | --- | --- | --- |
-| 登录 | Face ID、密码、邮箱验证码、首次设置 Face ID、选主账号 | 代码已写，待编译 |
-| Home | 问候、快捷入口、切换账号 | 代码已写，待编译 |
-| Jet Bridge | Gate、L1–L3、检查题、NO 拍照说明、移动、停靠、签名、PDF、多人实时同步、未完成自动继续 | 代码已写，待编译 |
-| EPN | 紧急联系人、一键拨号、编辑、PDF | 代码已写，待编译 |
-| Checklist | Emergency / Bomb Threat / Incident 文件预览和分享 | 代码已写，待编译 |
-| Profile | 个人资料、头像、PBB 证件有效期、退出 | 代码已写，待编译 |
-| Request | New Access 申请、Account Recovery、To review / Mine / Approved / All、审批、退回、转交（has-station.com 现在只开放这两种；Uniform、Incident、Expense、Terrific Ten 没有开放，所以不做） | 代码已写，待编译；审批时创建账号要等 Admin 做完 |
-| 通知 | 铃铛消息列表、已读；iPhone 推送（服务器 `apnsTransport.js` 直接发给 Apple，app 里是 `Push.swift`） | 代码已写，待编译；推送还差服务器上的 APNs 密钥 |
-| Organization | 组织架构查看、搜索 | 代码已写，待编译 |
-| Jet Bridge 管理 | Flight Configuration、PBB Dashboard | 代码已写，待编译 |
-| Employee | 员工列表、资料、PBB 设置和账号修改 | 代码已写，待编译 |
-| QA | PBB coverage、Flight Schedule（只看） | 代码已写，待编译；“Accounts shown in QA” 设置和更新航班按钮未做 |
-| Admin | 账号列表、登录问题处理（重发欢迎邮件、重设密码、重设 Passkey）、创建账号、待分配账号、定时提醒 | 代码已写，待编译；Permission、Single Login、Re-Create、导出 Excel、操作记录、通知开关规则未做 |
-| 账号安全 | Passkeys 管理、发邮件修改密码 | 代码已写，待编译 |
+| 登录 | Face ID、密码、邮箱验证码、首次设置 Face ID、选主账号 | ✅ |
+| Home | 问候、快捷入口、切换账号 | ✅ 第一版；⏳ 加了铃铛和 Workspace |
+| Jet Bridge | Gate、L1–L3、检查题、NO 拍照说明、移动、停靠、签名、PDF、多人实时同步、未完成自动继续 | ✅ |
+| EPN | 紧急联系人、一键拨号、编辑、PDF | ✅ |
+| Checklist | Emergency / Bomb Threat / Incident 文件预览和分享 | ✅ 第一版；⏳ 之后的小改动 |
+| Profile | 个人资料、头像、PBB 证件有效期、退出 | ✅ 第一版；⏳ 加了账号安全和推送开关 |
+| Request | New Access 申请、Account Recovery、To review / Mine / Approved / All、审批、退回、转交 | ⏳ |
+| 通知 | 铃铛消息列表、已读、iPhone 推送 | ⏳ 推送还差服务器上的 APNs 密钥 |
+| Organization | 组织架构查看、搜索 | ⏳ |
+| Flight Configuration | 航班设置 | ⏳ |
+| PBB Dashboard | 完成率、记录、PDF | ⏳ |
+| Employee | 员工列表、资料、PBB 设置和账号修改 | ⏳ |
+| QA | PBB coverage、Flight Schedule（只看） | ⏳ |
+| Admin | 账号列表、登录问题处理（重发欢迎邮件、重设密码、重设 Passkey）、创建账号、待分配账号、定时提醒 | ⏳ |
+| 账号安全 | Passkeys 管理、发送修改密码的邮件 | ⏳ |
 
-顺序：先把已写好的 6 块编译、上 TestFlight 试用，再按上表从上到下做。
+### ❌ 还不是原生：第一阶段要补
 
-### 第二阶段：Report
+| 模块 | 还没做的功能 | 现在怎么用 |
+| --- | --- | --- |
+| Admin | Permission（权限设置） | 只能在网站 |
+| Admin | Single Login | 只能在网站 |
+| Admin | Re-Create（重建账号） | 只能在网站 |
+| Admin | 导出 Excel | 只能在网站 |
+| Admin | 操作记录 | 只能在网站 |
+| Admin | 通知开关规则 | 只能在网站 |
+| QA | “Accounts shown in QA” 设置 | 只能在网站 |
+| QA | 更新航班按钮 | 只能在网站 |
+| PBB Dashboard / QA | 页面权限设置 | 只能在网站 |
+| Home | 以其他职位或员工的身份预览（管理员用） | 只能在网站 |
+| 登录 | Can't sign in（登录求助） | app 里点了会打开 Safari 网页 |
 
-网站 Report 菜单下的 Week & Month、General、Safety、HR。
+### 🌐 会保留网页
 
-### 暂停：FIN
+- **从邮件链接打开的页面**：设置新密码、新员工第一次设置账号。链接在邮件里，从浏览器打开。
+- **Privacy Notice**：app 里点了会打开 Safari。
+
+### 🕒 第二阶段：Report（全部还不是原生）
+
+Week & Month、General、Safety、HR。
+
+### ⏸ 暂停：FIN（不是原生）
 
 Daily Flight Activity（FIN 页）。等 LAKE 通知再做。
 
-### 不做
+### 🚫 不做
 
-Briefing、Read & Sign、Schedule、Attendance、旧 Finance：这些页面在 has-station.com 上已经停用（见 `server/retired-modules.js` 和 `server/station.js`）。
+- Briefing、Read & Sign、Schedule、Attendance、旧 Finance：在 has-station.com 上已经停用（见 `server/retired-modules.js` 和 `server/station.js`）。
+- Uniform、Incident、Expense、Terrific Ten 申请：has-station.com 现在没有开放。
 
 ## 代码在哪
 
