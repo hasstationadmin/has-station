@@ -743,3 +743,22 @@ main:has(#dashboard-panel[hidden]) .has-page-intro>#dashboard-form.in-intro{disp
 
 /* Calendar day: number of cancelled and added flights. */
 .pbb-cal-off{position:absolute;top:8px;right:9px;font-size:11px;font-style:normal;font-weight:600;color:#8a99a9}
+/* LAX/OPS: its box among the accounts, and the dialog that sets which PBB roles it does (2026-12-23). */
+.has-coverage-main .has-qa-grid .has-qa-scope.is-ops{border:2px solid #1f4e86;box-shadow:0 0 0 3px #1f4e861f}
+.coverage-panel-head .ops-duty-open{margin-inline-start:auto;padding:8px 14px;border:1px solid #b9d4f0;border-radius:10px;background:#f7fbff;color:#164376;font:inherit;font-weight:600;cursor:pointer}
+.coverage-panel-head .ops-duty-open+.coverage-station-picker{margin-inline-start:0}
+.pbb-other-role{display:block;color:#5f7590;font-size:12px}
+.pbb-ops-note{margin:10px 0 0;color:#5f7590;font-size:13px}
+.ops-duty-accounts{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0}
+.qa-account-dialog .ops-duty-accounts button{min-width:52px;padding:8px 10px;background:#fff}
+.qa-account-dialog .ops-duty-accounts button.has-duty{border-color:#1f4e86;background:#e8f1fd;font-weight:700}
+.qa-account-dialog .ops-duty-accounts button[aria-pressed=true]{border-color:#1f4e86;background:#1f4e86;color:#fff}
+.ops-duty-flights{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.ops-duty-flights h3{margin:0 0 8px;font-size:15px}
+.ops-duty-flights ul{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.ops-duty-flights li{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:12px;padding:8px 12px;border:1px solid #dce7f3;border-radius:9px;background:#fff}
+.ops-duty-flights li.is-all{background:#f3f8fe}
+.ops-duty-flights time{color:#5f7590;font-size:13px}
+.ops-duty-check{display:flex;align-items:center;gap:6px;min-height:28px;font-size:13px;cursor:pointer}
+.ops-duty-check input{width:17px;height:17px;margin:0;accent-color:#087bed}
+@media(max-width:700px){.ops-duty-flights{grid-template-columns:1fr}.ops-duty-flights li{gap:10px;padding:10px}}
