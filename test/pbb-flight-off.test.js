@@ -127,3 +127,24 @@ test('the month calendar in Config returns the same marks, read-only for a Super
  assert.equal((await month('agent')).status,403);assert.equal((await month('other')).status,403);
  assert.equal((await call('bm','GET','/dashboard/flight-days?station=LAX&account=NH&month=2026-99')).status,400);
 });
+
+test('the aircraft of one flight can be changed for one day and goes back to the usual type',async t=>{
+ const {call,board,db}=await setup(t);
+ const s=JSON.parse(db.prepare('SELECT data FROM has_pbb_schedule').get().data);for(const p of s.pairs)if(p.inbound.flightNo==='NH106')p.inbound.aircraftType='B787-9';db.prepare('UPDATE has_pbb_schedule SET data=?').run(JSON.stringify(s));
+ const change=(user,aircraftType,more={})=>call(user,'POST','/dashboard/flight-aircraft',{station:'LAX',account:'NH',date:'2026-12-02',type:'arrival',flightNo:'NH106',aircraftType,...more});
+ const before=await board(),types=async()=>(await board()).dayAircraft.map(f=>[f.date,f.flightNo,f.aircraftType]);
+ assert.equal((await change('bm','b777-300er')).status,200);assert.deepEqual(await types(),[['2026-12-02','NH106','B777-300ER']]);
+ const after=await board();assert.deepEqual(after.daily,before.daily);assert.deepEqual(after.accountFlights,before.accountFlights);
+ assert.equal((await change('bm','B787-9')).body.aircraftType,null);assert.deepEqual(await types(),[]);
+ await change('bm','A380-800');await change('bm','');assert.deepEqual(await types(),[]);
+ for(const user of ['other','senior','sup','agent'])assert.equal((await change(user,'A380-800')).status,403,user);
+ assert.equal((await change('bm','A380-800',{flightNo:'NH999'})).status,404);assert.equal((await change('bm','<b>')).status,400);
+});
+
+test('an added flight keeps the chosen aircraft until it is removed',async t=>{
+ const {call,board}=await setup(t);
+ assert.equal((await add(call,'bm',{aircraftType:'B787-9'})).body.aircraftType,'B787-9');
+ const month=(await call('bm','GET','/dashboard/flight-days?station=LAX&account=NH&month=2026-12')).body;
+ assert.deepEqual(month.dayAircraft.map(f=>f.aircraftType),['B787-9']);assert.ok(month.aircraftTypes.includes('A350-900'));
+ await add(call,'bm',{remove:true});assert.deepEqual((await board()).dayAircraft,[]);
+});

@@ -24,6 +24,11 @@
 .pbb-day-dialog h3.is-arrival{color:#1d8455}
 .pbb-day-dialog li.is-empty{border-color:#dfe5ec;background:#f6f8fa;color:#5f7590;font-size:14px}
 .pbb-day-dialog li small button{margin-left:6px;padding:4px 6px;border:0;background:none;color:#1761a1;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+.pbb-day-aircraft{display:flex;align-items:center;gap:8px;margin:8px 0 0 32px;color:#5f7590;font-size:13px}
+.pbb-day-aircraft b{color:#163a5c;font-weight:600}
+.pbb-day-dialog li .pbb-day-aircraft :is(select,input){flex:0 1 190px;width:auto;min-width:0;height:34px;margin:0;padding:0 8px;border:1px solid #c8daf0;border-radius:8px;background:#fff;color:#163a5c;font:inherit;font-size:14px;cursor:pointer}
+.pbb-day-dialog li .pbb-day-aircraft input{cursor:text}
+.pbb-day-add .pbb-day-wide{grid-column:1/-1}
 .pbb-day-error{margin:10px 0 0;color:#c2462a;font-size:13px}
 .pbb-day-error:empty{display:none}
 .pbb-day-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
@@ -34,7 +39,7 @@
 .pbb-day-dialog button:disabled{opacity:.6;cursor:wait}
 .pbb-day-add{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid #dfe5ec}
 .pbb-day-add label{display:grid;gap:5px;min-width:0;color:#5f7590;font-size:13px}
-.pbb-day-add input{width:100%;height:42px;padding:0 10px;border:1px solid #c8daf0;border-radius:10px;background:#fff;color:#163a5c;font:inherit;font-size:16px;box-sizing:border-box}
+.pbb-day-add :is(input,select){width:100%;height:42px;padding:0 10px;border:1px solid #c8daf0;border-radius:10px;background:#fff;color:#163a5c;font:inherit;font-size:16px;box-sizing:border-box}
 .pbb-day-add .pbb-day-buttons,.pbb-day-types{grid-column:1/-1;margin:0}
 .pbb-day-types{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pbb-day-types button[aria-pressed=true]{border-color:#1f6fd1;background:#e8f1fd}
@@ -62,6 +67,7 @@
 .flight-month-legend i.is-arrival{color:#1a7449}
 .flight-month-legend i.is-off{color:#6d7b8a;text-decoration:line-through}
 @media(max-width:1000px){
+ .pbb-day-dialog li .pbb-day-aircraft :is(select,input){font-size:16px}
  .flight-month{gap:4px}
  .has-config-main .flight-month button{min-height:64px;padding:6px;gap:2px}
  .flight-month-list{display:none}

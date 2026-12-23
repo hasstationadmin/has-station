@@ -56,25 +56,25 @@ dialog.querySelectorAll('[data-remove-pair]').forEach(b=>b.onclick=()=>{b.closes
  function setTab(tab){
   if(scheduleSaving||pbbSaving)return;
   $('config-flights').hidden=tab!=='flights';$('config-pbb').hidden=tab!=='pbb';$('config-days').hidden=tab!=='days';
-  $('schedule-title').textContent={flights:'Flight Configuration',pbb:'Employees',days:'Cancel / Add Flights'}[tab];
+  $('schedule-title').textContent={flights:'Flight Configuration',pbb:'Employees',days:'Modify Flights'}[tab];
   dialog.querySelectorAll('[data-config-tab]').forEach(button=>{if(button.dataset.configTab===tab)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
  }
  dialog.querySelectorAll('[data-config-tab]').forEach(button=>button.onclick=async()=>{setTab(button.dataset.configTab);if(button.dataset.configTab==='pbb'&&!pbbData)await loadPbb();if(button.dataset.configTab==='days')await loadMonth();});
- // Cancel / Add Flights: one month of this account; a click on a day opens the same box as the PBB coverage calendar.
+ // Modify Flights: one month of this account; a click on a day opens the same box as the PBB coverage calendar.
  let monthData=null,monthShown='',monthLoad=0;
  const monthScope=()=>{const query=new URLSearchParams(configPath.split('?')[1]||'');return {station:query.get('station')||currentScope.station||'',account:query.get('account')||currentScope.account||''};};
  async function loadMonth(){
   const generation=++monthLoad,scope=monthScope();$('config-days-account').textContent=scope.station+' / '+scope.account;$('flight-month-status').textContent=monthData?'':'Loading flights…';
-  try{const data=await apiJson('/has-pbb-api/dashboard/flight-days?'+new URLSearchParams({...scope,...(monthShown?{month:monthShown}:{})}));if(generation!==monthLoad)return;monthData=data;monthShown=data.month;drawMonth();$('flight-month-status').textContent=data.canMarkFlights?'Click a day to cancel or add a flight. Changes also show in QA · PBB.':'Only the Business Manager of this account or an administrator can change flights.';}
+  try{const data=await apiJson('/has-pbb-api/dashboard/flight-days?'+new URLSearchParams({...scope,...(monthShown?{month:monthShown}:{})}));if(generation!==monthLoad)return;monthData=data;monthShown=data.month;drawMonth();$('flight-month-status').textContent=data.canMarkFlights?'Click a day to cancel or add a flight or change its aircraft. Changes also show in QA · PBB.':'Only the Business Manager of this account or an administrator can change flights.';}
   catch(error){if(generation!==monthLoad)return;monthData=null;$('flight-month').replaceChildren();$('flight-month-status').textContent=error.message;}
  }
  function drawMonth(){
   const [year,month]=monthShown.split('-').map(Number),first=new Date(Date.UTC(year,month-1,1)),total=new Date(Date.UTC(year,month,0)).getUTCDate();
   $('flight-month-title').textContent=first.toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
-  const cells=Array.from({length:total},(_,i)=>{const date=monthShown+'-'+String(i+1).padStart(2,'0');let off=0,added=0;
-   const lists=['arrival','departure'].map(type=>{const flights=pbbDayFlights.flightsOn(monthData,date,type).map(f=>({...f,off:!!pbbDayFlights.offMark(monthData,date,f)}));off+=flights.filter(f=>f.off).length;added+=flights.filter(f=>f.extra&&!f.off).length;
+  const cells=Array.from({length:total},(_,i)=>{const date=monthShown+'-'+String(i+1).padStart(2,'0');let off=0,added=0,aircraft=0;
+   const lists=['arrival','departure'].map(type=>{const flights=pbbDayFlights.flightsOn(monthData,date,type).map(f=>({...f,off:!!pbbDayFlights.offMark(monthData,date,f)}));off+=flights.filter(f=>f.off).length;added+=flights.filter(f=>f.extra&&!f.off).length;aircraft+=flights.filter(f=>!f.extra&&!f.off&&pbbDayFlights.aircraftMark(monthData,date,f)).length;
     return {active:flights.filter(f=>!f.off).length,html:`<span class="is-${type}">${flights.map(f=>`<i class="${f.off?'is-off':''}">${f.extra?'+':''}${esc(f.flightNo)}</i>`).join('')}</span>`};});
-   const change=[off?'−'+off:'',added?'+'+added:''].filter(Boolean).join(' '),label=new Date(date+'T12:00:00Z').toLocaleDateString('en-US',{month:'long',day:'numeric',timeZone:'UTC'})+', '+lists[0].active+' arrivals, '+lists[1].active+' departures'+(off?', '+off+' not operating':'')+(added?', '+added+' added':'');
+   const change=[off?'−'+off:'',added?'+'+added:'',aircraft?'A/C':''].filter(Boolean).join(' '),label=new Date(date+'T12:00:00Z').toLocaleDateString('en-US',{month:'long',day:'numeric',timeZone:'UTC'})+', '+lists[0].active+' arrivals, '+lists[1].active+' departures'+(off?', '+off+' not operating':'')+(added?', '+added+' added':'')+(aircraft?', aircraft changed on '+aircraft:'');
    return `<button type="button" data-flight-day="${date}" class="${date===monthData.today?'is-today':''}${change?' is-changed':''}" aria-label="${esc(label)}"><b>${i+1}${change?`<em>${change}</em>`:''}</b><span class="flight-month-list">${lists.map(x=>x.html).join('')}</span><span class="flight-month-count">${lists[0].active}/${lists[1].active}</span></button>`;});
   // Weeks start on Friday, like the PBB coverage calendar.
   $('flight-month').innerHTML=['Fri','Sat','Sun','Mon','Tue','Wed','Thu'].map(day=>`<span>${day}</span>`).join('')+'<span></span>'.repeat((first.getUTCDay()+2)%7)+cells.join('');
