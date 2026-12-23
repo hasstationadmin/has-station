@@ -54,7 +54,7 @@ jobs:
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl install "$DEVICE" "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/HasStation.app"
           mkdir -p "$RUNNER_TEMP/shots"
-          for screen in login home pbb gate question move moving sign done epn workspace checklist request organization employee coverage flights qa schedule admin profile help setup password privacy permissions account statistics rules; do
+          for screen in login home pbb gate question move moving sign done epn workspace checklist request organization employee coverage flights qa schedule admin profile help setup password privacy permissions account statistics rules report da wwh rechargeable terrific discussion hours; do
             date; echo "$screen"
             xcrun simctl launch --terminate-running-process "$DEVICE" com.has-station.app -demo $screen
             sleep 4

@@ -97,7 +97,7 @@ struct WorkspaceMenu: View {
     }
 }
 
-enum WorkspacePage: String, Hashable { case checklist, request, organization, employee, coverage, flights, qa, schedule, admin }
+enum WorkspacePage: String, Hashable { case checklist, report, request, organization, employee, coverage, flights, qa, schedule, admin }
 
 /// Everything that is not used many times a day, one tap further away.
 struct WorkspaceView: View {
@@ -114,6 +114,7 @@ struct WorkspaceView: View {
                 VStack(spacing: 14) {
                     let role = session.previewRole
                     if session.report?.canChecklist == true, role?.checklist(session.workspace) != false { link(.checklist, "Checklist", "Safety essentials and employee forms", "checklist") }
+                    if session.report?.canReport == true, role?.report(nil, session.workspace) != false { link(.report, "Report", "Weekly & monthly, general, safety and HR", "doc.text.fill") }
                     if session.profileReply?.state == "ready", session.profile?.canViewForm != false, role?.request(session.workspace) != false { link(.request, "Request", "New access, account recovery and approvals", "tray.full.fill") }
                     if access.organization.body.canAccess.bool { link(.organization, "Organization", "Reporting lines by account", "person.3.fill") }
                     if access.employee.body.canAccess.bool, role == nil { link(.employee, "Employee", "Profiles, PBB settings and accounts", "person.text.rectangle.fill") }
@@ -131,6 +132,7 @@ struct WorkspaceView: View {
             .navigationDestination(for: WorkspacePage.self) { page in
                 switch page {
                 case .checklist: ChecklistView(tab: $tab)
+                case .report: ReportView()
                 case .request: RequestView()
                 case .organization: OrganizationView()
                 case .employee: EmployeeView()

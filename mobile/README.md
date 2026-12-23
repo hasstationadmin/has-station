@@ -32,7 +32,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 
 ## 哪些已经原生，哪些不是
 
-更新：2026-12-23。范围由 LAKE 决定：网站现有功能都做成原生；**Report 放第二阶段；FIN 暂停（standby）**。
+更新：2026-12-23。范围由 LAKE 决定：网站现有功能都做成原生；**包括 Report（2026-12-23 起从第二阶段提前）；FIN 暂停（standby）**。
 
 “已原生”指画面和操作都用 SwiftUI 写好了，app 里没有任何内嵌网页。**所有页面都还没有在真机上用真账号试过。**编译一栏：✅ 云端 Mac 编译通过；⏳ 写好了，等云端编译。每次编译后更新这张表。
 
@@ -60,15 +60,15 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Admin 其他 | Single Login、Re-Create、导出 Excel、创建记录和统计、通知开关规则 | ⏳ |
 | 账号安全 | Passkeys 管理、发送修改密码的邮件 | ⏳ |
 
-### ❌ 还不是原生：第一阶段
+| Report：Week & Month | DA（按天填写、缺的资料提示、加减行、LH / LX）、WWH（每周工时、备注、说明）、Rechargeable Hours（每日收费、航班号、打印 PDF）、工时统计图表 | ⏳ |
+| Report：General | Terrific Ten：名单、搜索员工、加减行、清空 | ⏳ |
+| Report：Safety 和 HR | Incident Investigation、COS、PAF（含公司政策选择）、Record of Discussion，下载 Word | ⏳ |
 
-没有了。网站第一阶段的功能都已经写成原生。
+### ❌ 还不是原生
+
+只剩 FIN（暂停）。Report 里 Finance 发来的修改要求属于 FIN，也一起等。Expense 不在网站的 Report 菜单里，所以没有做。
 
 邮件里的链接（设置密码、验证邮箱、重设 Passkey）会直接用 app 打开：网站的 `/.well-known/apple-app-site-association` 已加上 `applinks`（2026-12-23 上线，代码在 `server/station.js`）。没装 app 的人照旧打开网页。还没有在真机上试过。
-
-### 🕒 第二阶段：Report（全部还不是原生）
-
-Week & Month、General、Safety、HR。
 
 ### ⏸ 暂停：FIN（不是原生）
 
@@ -87,10 +87,12 @@ Daily Flight Activity（FIN 页）。等 LAKE 通知再做。
 | `API.swift` | 所有网络请求、登录令牌（存在 Keychain） |
 | `Session.swift` / `Passkey.swift` / `LoginView.swift` | 登录、自动退出、账号切换 |
 | `HomeView.swift`（含 Workspace）`EPNView.swift` `ChecklistView.swift` `RequestView.swift` `NotificationsView.swift` `Push.swift` `OrganizationView.swift` `EmployeeView.swift` `FlightConfigView.swift` `CoverageView.swift`（PBB Dashboard 和 QA）`SecurityView.swift` `AdminView.swift` `AdminTools.swift`（Single Login 和统计）`PermissionView.swift` `PreviewView.swift` `SignInHelpView.swift` `ProfileView.swift` | 各页面 |
+| `ReportView.swift`（DA、WWH、Terrific Ten）`RechargeView.swift` `WordFormView.swift` `ReportStatisticsView.swift` | Report 的画面 |
+| `ReportStore.swift` / `ReportLogic.swift` | Report 的读取、保存、实时同步和规则；公式全部由服务器计算 |
 | `PBBLogic.swift` | Jet Bridge 的全部规则，对应网站 `has-pbb-client.js` |
 | `PermissionLogic.swift` / `SiteLink.swift` | 权限设置的规则；邮件链接和 Privacy Notice 的读取 |
 | `PBBStore.swift` / `PBBViews.swift` | Jet Bridge 的保存、实时同步和画面 |
-| `Demo.swift` | 只在 Debug 版里：截图用的假数据 |
+| `Demo.swift` / `DemoReports.swift` | 只在 Debug 版里：截图用的假数据 |
 | `scripts/copy-site-files.sh` | 编译时把网站的图片、字体和检查题复制进 app |
 
 新增 `.swift` 文件直接放进 `HasStation/`，不用改 Xcode 工程文件。

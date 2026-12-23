@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Debug builds only: `-demo <screen>` answers every request with made-up data, so the cloud Mac can take
 /// screenshots without an account. Screens: login, home, pbb, gate, question, move, moving, sign, done, epn, workspace, checklist, request, organization, employee, coverage, flights, qa, schedule, admin, profile,
-/// help, setup, password, privacy, permissions, account, statistics, rules.
+/// help, setup, password, privacy, permissions, account, statistics, rules, report, da, wwh, rechargeable, terrific, discussion, hours.
 enum Demo {
     static let argument: String? = {
         let list = ProcessInfo.processInfo.arguments
@@ -53,13 +53,14 @@ enum Demo {
         ["key": "request.newAccess", "group": "Request", "label": "Request New Access", "description": "Ask for a new account", "requires": [String]()]]
 
     static func reply(_ path: String) -> Any? {
+        if let report = DemoReports.reply(path) { return report }
         switch path {
         case "/auth-api/status": return ["verified": true]
         case "/account-mode-api": return ["qaOnly": false]
         case "/profile-api":
             return ["state": "ready", "revision": 1, "profile": employee.merging(["nickname": "Demo", "position": "Agent", "companyEmail": "demo@example.com", "email": "", "phone": "(310) 555-0100"]) { $1 }]
         case "/profile-api/workspace": return ["accounts": [scope, ["station": "LAX", "account": "EK"]], "main": scope]
-        case "/has-report-api/context": return ["canChecklist": true, "canEpn": true]
+        case "/has-report-api/context": return ["canChecklist": true, "canEpn": true, "canDashboard": true, "permissions": Dictionary(uniqueKeysWithValues: ReportKind.allCases.map { ($0.rawValue, true) })]
         case "/has-report-api/checklist":
             return ["categories": [["name": "SAFETY", "items": [
                 ["id": "emergency-notification", "title": "Emergency Notification Procedure", "version": "v 012025", "format": "pdf"],
@@ -121,15 +122,16 @@ extension PBBQuestions {
 
 /// Pages that sit deeper than one tap, opened directly for their screenshot.
 struct DemoPage: View {
-    static let names = ["permissions", "account", "statistics", "rules"]
+    static let names = ["permissions", "account", "statistics", "rules", "hours"] + ReportKind.allCases.map(\.rawValue)
     var body: some View {
         NavigationStack {
-            switch Demo.step {
+            if let kind = ReportKind(rawValue: Demo.step) { ReportPage(kind: kind, context: JSON()) } else { switch Demo.step {
+            case "hours": ReportStatisticsView()
             case "permissions": PermissionEditor(catalog: JSON(Demo.reply("/personal-access-api")), path: "/employee/", id: "E5")
             case "account": AccountDetail(account: JSON(Demo.accounts[0]))
             case "statistics": StatisticsView(rows: Demo.accounts.map { JSON($0) })
             default: NotificationRulesView(context: JSON(Demo.reply("/notification-admin-api/context")))
-            }
+            } }
         }
     }
 }

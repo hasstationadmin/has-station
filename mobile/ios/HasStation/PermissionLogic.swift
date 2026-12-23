@@ -155,6 +155,13 @@ struct RolePreview {
     func pbb(_ scope: Workspace?) -> Bool { account(scope) && !hides("home.pbb") }
     func request(_ scope: Workspace?) -> Bool { account(scope) && role.canViewForm.bool && page("has-form") && !frontline }
     func checklist(_ scope: Workspace?) -> Bool { account(scope) && permits("checklist.supervisor") }
+    /// One report form, or any of them.
+    func report(_ kind: String?, _ scope: Workspace?) -> Bool {
+        guard account(scope) else { return false }
+        if let kind { return !hides("report." + kind) }
+        let known = (role.permissions.raw as? [String: Any] ?? [:]).keys.filter { $0.hasPrefix("report.") }
+        return known.isEmpty || known.contains(where: permits)
+    }
     var admin: Bool { !frontline && !hides("admin.access") && (permits("admin.access") || ["Supervisor", "Business Manager"].contains(name)) }
     var qa: Bool { !frontline && page("qa") }
     var schedule: Bool { !frontline && page("qa-flight-schedule") }
