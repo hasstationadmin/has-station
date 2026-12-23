@@ -33,6 +33,13 @@ struct DayFlights {
     }
     func off(_ date: String, _ flight: Flight) -> JSON? { data.offFlights.list.first { $0.date.text == date && matches($0, flight) } }
     func aircraftChange(_ date: String, _ flight: Flight) -> JSON? { data.dayAircraft.list.first { $0.date.text == date && matches($0, flight) } }
+    /// What was signed for this flight; nil when nothing was, or when the reply holds no checklists.
+    func state(_ date: String, _ flight: Flight) -> String? {
+        let own = data.records.list.filter { $0.date.text == date && !$0.outsideDuty.bool && $0.flightNo.text == flight.number && JSON.first($0.movement, $0.type, JSON("arrival")) == flight.type }
+        if own.contains(where: { $0.completedAt.exists }) { return "Completed" }
+        if own.contains(where: { $0.spotterSubmittedAt.exists }) { return "Spotter only" }
+        return own.contains(where: { $0.driverSubmittedAt.exists || $0.signedAt.driver.exists }) ? "Driver only" : nil
+    }
     func regular(_ type: String, _ number: String) -> JSON? { data.accountFlights.list.first { $0.type.text == type && $0.flightNo.text == number } }
     func usualAircraft(_ flight: Flight) -> String { regular(flight.type, flight.number)?.aircraftType.text ?? "" }
 
@@ -160,6 +167,7 @@ struct DayFlightsView: View {
                 HStack { Text(flight.number).font(.headline).foregroundColor(.navy).strikethrough(off != nil); Text(flight.time.isEmpty ? "—" : flight.time).foregroundColor(.muted).monospacedDigit() }
             }
             .disabled(!editable)
+            if off == nil, let state = flights.state(date, flight) { Text(state).font(.footnote).foregroundColor(.muted) }
             if let off { note((off.reason.text == "cancelled" ? "Cancelled" : "No flight") + " · not counted", off.by) } else {
                 HStack {
                     Text("Aircraft").foregroundColor(.muted)

@@ -28,6 +28,7 @@ struct CoverageView: View {
     @State private var editingFlights = false
     @State private var canOperate = false
     @State private var choosingAccounts = false
+    @State private var settingDuties = false
 
     private static let pacific: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
@@ -53,6 +54,7 @@ struct CoverageView: View {
                 if let reply {
                     if reply.station.text != "ALL" { path(reply) }
                     summary(reply)
+                    if !oneAccount, reply.station.text == "LAX", reply.canManageOpsDuty.bool { Button("OPS duties") { settingDuties = true }.buttonStyle(OutlineButton()) }
                     if oneAccount { accountPage(reply) } else { groups(reply) }
                 } else if problem.isEmpty { ProgressView().frame(maxWidth: .infinity, minHeight: 200) }
             }
@@ -74,6 +76,7 @@ struct CoverageView: View {
             Button("No flight") { Task { await mark(flight, "none") } }
             Button("Cancelled") { Task { await mark(flight, "cancelled") } }
         }
+        .sheet(isPresented: $settingDuties) { NavigationStack { OpsDutiesForm { await load() } } }
         .sheet(item: $day) { picked in
             if let reply { NavigationStack { DayFlightsView(station: reply.station.text, account: reply.account.text, date: picked.date, data: reply) { await load(); return self.reply } } }
         }
@@ -121,7 +124,8 @@ struct CoverageView: View {
     }
 
     private func summary(_ reply: JSON) -> some View {
-        let total = reply.byScope.list.map(coverage).reduce(Coverage(), +)
+        // A flight shared with LAX/OPS sits under two accounts; flightScopes counts it once.
+        let total = (reply.flightScopes.exists ? reply.flightScopes : reply.byScope).list.map(coverage).reduce(Coverage(), +)
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 20) {
                 Ring(value: total, size: 116)
@@ -150,9 +154,9 @@ struct CoverageView: View {
     private func groups(_ reply: JSON) -> some View {
         let byAccount = reply.station.text != "ALL"
         let groups = Dictionary(grouping: reply.byScope.list) { byAccount ? $0.account.text : $0.station.text }.mapValues { $0.map(coverage).reduce(Coverage(), +) }
-        // LAX first, then places with scheduled flights.
+        // LAX first, then places with scheduled flights; the LAX/OPS box comes last.
         let order = groups.keys.sorted { a, b in
-            let first = (a == "LAX" ? 0 : 1, groups[a]!.expected > 0 ? 0 : 1, a), second = (b == "LAX" ? 0 : 1, groups[b]!.expected > 0 ? 0 : 1, b)
+            let first = (a == "LAX" ? 0 : 1, groups[a]!.expected > 0 ? 0 : 1, a == "OPS" ? 1 : 0, a), second = (b == "LAX" ? 0 : 1, groups[b]!.expected > 0 ? 0 : 1, b == "OPS" ? 1 : 0, b)
             return first < second
         }
         return LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 12)], spacing: 12) {
@@ -179,9 +183,11 @@ struct CoverageView: View {
                 if reply.canEditFlights.bool { Button("Edit") { station = reply.station.text; account = reply.account.text; editingFlights = true } }
             }
             if reply.accountFlights.list.isEmpty { Text("No flights configured.").foregroundColor(.muted) }
-            ForEach(Array(reply.accountFlights.list.enumerated()), id: \.offset) { _, flight in FlightLine(flight: flight) }
+            ForEach(Array(reply.accountFlights.list.enumerated()), id: \.offset) { _, flight in FlightLine(flight: flight, airline: reply.account.text == "OPS" ? flight.account.text : "") }
+            if !reply.opsFlights.list.isEmpty { Text("Done by LAX/OPS: " + reply.opsFlights.list.map(\.flightNo.text).joined(separator: ", ")).font(.footnote).foregroundColor(.muted) }
         }
         .card()
+        FlightCompletion(reply: reply, today: reply.drivers.today.text.isEmpty ? today : reply.drivers.today.text)
         let missing = reply.missing.list.filter { $0.date.text <= today }
         if !missing.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
@@ -237,21 +243,22 @@ struct CoverageView: View {
                 Spacer()
                 StateBadge(text: state)
             }
-            Text([record.date.text, "Gate " + record.gate.text, record.bridge.text].joined(separator: " · ")).font(.subheadline).foregroundColor(.muted)
+            Text([record.airline.text == record.account.text ? "" : record.airline.text, record.date.text, "Gate " + record.gate.text, record.bridge.text].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundColor(.muted)
+            if record.outsideDuty.bool { Text("Not an OPS duty · not counted").font(.footnote.bold()).foregroundColor(.amber) }
             ForEach(["driver", "spotter"], id: \.self) { role in
-                let name = record.operators[role].text, waiting = record.pendingOperators[role].name.text
+                let name = record.operators[role].text, waiting = record.pendingOperators[role].name.text, other = record.otherRoles[role].text
                 HStack {
                     Text(role.capitalized).foregroundColor(.muted)
                     Spacer()
-                    Text(!name.isEmpty ? JSON.joined(record.operators[role], JSON(record.signedAt[role].pacificTime), by: " · ") : waiting.isEmpty ? "—" : waiting + " — not signed").foregroundColor(.navy).multilineTextAlignment(.trailing)
+                    Text(!other.isEmpty ? "Done by " + other : !name.isEmpty ? JSON.joined(record.operators[role], JSON(record.signedAt[role].pacificTime), by: " · ") : waiting.isEmpty ? "—" : waiting + " — not signed").foregroundColor(.navy).multilineTextAlignment(.trailing)
                 }
                 .font(.footnote)
             }
             HStack {
                 if untimely { Label("Untimely", systemImage: "clock.badge.exclamationmark").font(.footnote.bold()).foregroundColor(.bad) }
                 Spacer()
-                if record.pdfAvailable.bool, state != "In progress" {
-                    Button { Task { await openPDF(record) } } label: { if opening == record.id { ProgressView() } else { Label("PDF", systemImage: "doc.richtext") } }.frame(minHeight: 44).disabled(!opening.isEmpty)
+                if record.pdfAvailable.bool, !record.pdfPart.text.isEmpty {
+                    Button { Task { await openPDF(record) } } label: { if opening == record.id { ProgressView() } else { Label(["driver": "Driver PDF", "spotter": "Spotter PDF"][record.pdfPart.text] ?? "PDF", systemImage: "doc.richtext") } }.frame(minHeight: 44).disabled(!opening.isEmpty)
                 }
             }
         }
@@ -290,6 +297,81 @@ struct CoverageView: View {
     }
 }
 
+/// How often each flight number was completed this month (the website's Flight completion).
+private struct FlightCompletion: View {
+    var reply: JSON
+    var today: String
+
+    private struct Line: Identifiable {
+        var id: String
+        var number: String
+        var type: String
+        var time: String
+        var due = 0, done = 0, spotter = 0, driver = 0
+    }
+
+    var body: some View {
+        let rows = lines()
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Flight completion").font(.headline).foregroundColor(.navy)
+                ForEach(rows) { row($0) }
+            }
+            .card()
+        }
+    }
+
+    private func row(_ line: Line) -> some View {
+        let rate = line.due > 0 ? "\(Int((Double(line.done) / Double(line.due) * 100).rounded()))%" : "—"
+        var parts = ["\(line.done) / \(line.due) completed"]
+        if line.spotter > 0 { parts.append("\(line.spotter) Spotter only") }
+        if line.driver > 0 { parts.append("\(line.driver) Driver only") }
+        let total = Double(max(1, line.due))
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Image(systemName: line.type == "arrival" ? "airplane.arrival" : "airplane.departure").foregroundColor(.brand).accessibilityLabel(line.type)
+                Text(line.number).bold()
+                Text(line.time).foregroundColor(.muted)
+                Spacer()
+                Text(rate).bold().monospacedDigit()
+            }
+            .font(.subheadline).foregroundColor(.navy)
+            GeometryReader { space in
+                HStack(spacing: 0) {
+                    Color(hex: 0x258BE8).frame(width: space.size.width * Double(line.done) / total)
+                    Color(hex: 0xF5A524).frame(width: space.size.width * Double(line.spotter) / total)
+                    Color(hex: 0x2FB67C).frame(width: space.size.width * Double(line.driver) / total)
+                    Color(hex: 0xDBE8F5)
+                }
+            }
+            .frame(height: 8).clipShape(Capsule()).accessibilityHidden(true)
+            Text(parts.joined(separator: " · ")).font(.footnote).foregroundColor(.muted)
+        }
+    }
+
+    /// Every flown date up to today counts once; a flight still open today is left out.
+    private func lines() -> [Line] {
+        let flights = DayFlights(data: reply)
+        var found: [String: Line] = [:]
+        for date in reply.daily.list.map(\.date.text) where date <= today {
+            for flight in flights.flights(date, "arrival") + flights.flights(date, "departure") where flights.off(date, flight) == nil {
+                let state = flights.state(date, flight)
+                if date == today, state == nil { continue }
+                var line = found[flight.id] ?? Line(id: flight.id, number: flight.number, type: flight.type, time: flight.time)
+                line.due += 1
+                switch state {
+                case "Completed": line.done += 1
+                case "Spotter only": line.spotter += 1
+                case "Driver only": line.driver += 1
+                default: break
+                }
+                found[flight.id] = line
+            }
+        }
+        return found.values.sorted { ($0.type, $0.time, $0.number) < ($1.type, $1.time, $1.number) }
+    }
+}
+
 private struct Ring: View {
     var value: Coverage
     var size: CGFloat
@@ -318,12 +400,14 @@ private struct Ring: View {
 
 struct FlightLine: View {
     var flight: JSON
+    /// Shown when several airlines share the list (LAX/OPS).
+    var airline = ""
     var body: some View {
         let days = Set(flight.days.list.map(\.int)), names = ["M", "T", "W", "TH", "F", "SA", "SU"]
         HStack(spacing: 10) {
             Image(systemName: flight.type.text == "arrival" ? "airplane.arrival" : "airplane.departure").foregroundColor(.brand).accessibilityLabel(flight.type.text)
             VStack(alignment: .leading, spacing: 2) {
-                Text(flight.flightNo.text).font(.subheadline.bold()).foregroundColor(.navy)
+                Text(airline.isEmpty ? flight.flightNo.text : flight.flightNo.text + " · " + airline).font(.subheadline.bold()).foregroundColor(.navy)
                 Text(days.count == 7 ? "Daily" : days.sorted().compactMap { names.indices.contains($0 - 1) ? names[$0 - 1] : nil }.joined(separator: " ")).font(.footnote).foregroundColor(.muted)
             }
             Spacer()

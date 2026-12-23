@@ -63,7 +63,7 @@ struct EPNView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                HStack { Text("Emergency Notification").font(.title2.bold()).foregroundColor(.navy); Spacer(); WorkspaceMenu() }
+                HStack { Text("Emergency Notification Procedure").font(.title2.bold()).foregroundColor(.navy); Spacer(); WorkspaceMenu() }
                 if let content {
                     HStack {
                         Text(content.scope).font(.subheadline).foregroundColor(.muted)

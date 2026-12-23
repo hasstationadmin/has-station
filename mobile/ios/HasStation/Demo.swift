@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Debug builds only: `-demo <screen>` answers every request with made-up data, so the cloud Mac can take
 /// screenshots without an account. Screens: login, home, pbb, gate, question, move, moving, sign, done, epn, workspace, checklist, request, organization, employee, coverage, flights, qa, schedule, admin, profile,
-/// help, setup, password, privacy, permissions, account, statistics, rules, report, da, wwh, rechargeable, terrific, discussion, hours, modify, day.
+/// help, setup, password, privacy, permissions, account, statistics, rules, report, da, wwh, rechargeable, terrific, discussion, hours, modify, day, duties, ops.
 enum Demo {
     static let argument: String? = {
         let list = ProcessInfo.processInfo.arguments
@@ -79,9 +79,19 @@ enum Demo {
             return ["people": [["id": "E5", "name": "Alex Sample", "position": "Agent", "station": "LAX", "account": "SQ"], ["id": "E7", "name": "Sky Supervisor", "position": "Supervisor", "station": "LAX", "account": "SQ"]]]
         case "/has-pbb-api/dashboard":
             let one: [String: Any] = ["station": "LAX", "account": "SQ", "expectedFlights": 40, "coveredFlights": 30, "spotterPartialFlights": 4, "driverPartialFlights": 2, "untimelyCovered": 3]
-            let record: [String: Any] = ["id": "r1", "date": "2026-12-22", "flightNo": "SQ12", "movement": "arrival", "gate": "152", "bridge": "L1", "completedAt": now, "pdfAvailable": true, "operators": ["driver": "Demo Employee", "spotter": "Alex Sample"], "signedAt": ["driver": now, "spotter": now]]
+            if argument == "ops" {
+                let month = ReportStore.thisMonth, parts: [String: Any] = ["station": "LAX", "account": "OPS", "expectedFlights": 6, "coveredFlights": 4, "spotterPartialFlights": 0, "driverPartialFlights": 0, "untimelyCovered": 1]
+                let base: [String: Any] = ["id": "o1", "account": "OPS", "airline": "BR", "date": month + "-01", "flightNo": "BR12", "movement": "arrival", "gate": "152", "bridge": "L1", "completedAt": now, "pdfAvailable": true, "pdfPart": "driver", "operators": ["driver": "Demo Employee"], "signedAt": ["driver": now], "otherRoles": ["spotter": "LAX/BR"]]
+                return ["station": "LAX", "account": "OPS", "start": month + "-01", "byScope": [parts], "daily": [["date": month + "-01"], ["date": month + "-02"]], "offFlights": [Any](), "extraFlights": [Any](),
+                        "accountFlights": [["type": "arrival", "account": "BR", "flightNo": "BR12", "time": "18:40", "aircraftType": "B777-300ER", "days": [1, 2, 3, 4, 5, 6, 7]]], "records": [base, base.merging(["id": "o2", "airline": "EK", "flightNo": "EK215", "outsideDuty": true]) { $1 }]]
+            }
+            let record: [String: Any] = ["id": "r1", "date": "2026-12-22", "flightNo": "SQ12", "movement": "arrival", "gate": "152", "bridge": "L1", "completedAt": now, "pdfAvailable": true, "pdfPart": "full", "operators": ["driver": "Demo Employee", "spotter": "Alex Sample"], "signedAt": ["driver": now, "spotter": now]]
             return argument == "qa" ? ["station": "ALL", "account": "ALL", "byScope": [one, one.merging(["station": "SFO", "coveredFlights": 38, "untimelyCovered": 0]) { $1 }]]
                 : ["station": "LAX", "account": "SQ", "byScope": [one], "canEditFlights": true, "records": [record], "accountFlights": [["type": "arrival", "flightNo": "SQ12", "time": "19:10", "aircraftType": "A350-900", "days": [1, 2, 3, 4, 5, 6, 7]]]]
+        case "/has-pbb-api/dashboard/ops-duty":
+            let flight: [String: Any] = ["account": "BR", "type": "arrival", "flightNo": "BR12", "time": "18:40"]
+            return ["revision": 1, "accounts": ["BR", "CI", "QF"], "flights": [flight, flight.merging(["type": "departure", "flightNo": "BR11", "time": "00:20"]) { $1 }, flight.merging(["type": "departure", "flightNo": "BR15", "time": "12:10"]) { $1 }],
+                    "rules": [["account": "BR", "type": "arrival", "role": "driver", "flights": NSNull()], ["account": "BR", "type": "departure", "role": "driver", "flights": ["BR11"]]]]
         case "/has-pbb-api/dashboard/flight-days":
             let month = ReportStore.thisMonth, daily: [String: Any] = ["type": "arrival", "flightNo": "SQ12", "time": "19:10", "aircraftType": "A350-900", "days": [1, 2, 3, 4, 5, 6, 7]]
             return ["today": AccountStatistics.today, "canMarkFlights": true, "accountFlights": [daily, daily.merging(["type": "departure", "flightNo": "SQ11", "time": "21:45"]) { $1 }], "aircraftTypes": ["A350-900", "B777-300ER"],
@@ -128,11 +138,13 @@ extension PBBQuestions {
 
 /// Pages that sit deeper than one tap, opened directly for their screenshot.
 struct DemoPage: View {
-    static let names = ["permissions", "account", "statistics", "rules", "hours", "modify", "day"] + ReportKind.allCases.map(\.rawValue)
+    static let names = ["permissions", "account", "statistics", "rules", "hours", "modify", "day", "duties", "ops"] + ReportKind.allCases.map(\.rawValue)
     var body: some View {
         NavigationStack {
             if let kind = ReportKind(rawValue: Demo.step) { ReportPage(kind: kind, context: JSON()) } else { switch Demo.step {
             case "hours": ReportStatisticsView()
+            case "duties": OpsDutiesForm {}
+            case "ops": CoverageView(qa: false)
             case "modify": FlightConfigView(scope: Workspace(station: "LAX", account: "SQ"))
             case "day": DayFlightsView(station: "LAX", account: "SQ", date: ReportStore.thisMonth + "-02", data: JSON(Demo.reply("/has-pbb-api/dashboard/flight-days"))) { nil }
             case "permissions": PermissionEditor(catalog: JSON(Demo.reply("/personal-access-api")), path: "/employee/", id: "E5")
