@@ -51,7 +51,7 @@ struct ReportView: View {
         List {
             if !problem.isEmpty { LoadProblem(text: problem) { Task { await load() } } }
             if let context {
-                let groups = ReportKind.groups.map { group in (title: group.title, kinds: group.kinds.filter { allowed($0, context) }) }.filter { !$0.kinds.isEmpty }
+                let groups = shownGroups(context)
                 if groups.isEmpty { Text("Report access is unavailable for this account.").foregroundColor(.muted) }
                 ForEach(groups, id: \.title) { group in
                     Section(group.title) {
@@ -72,6 +72,15 @@ struct ReportView: View {
         .toolbar { WorkspaceMenu() }
         .refreshable { await load() }
         .task(id: session.workspace) { context = nil; await load() }
+    }
+
+    private func shownGroups(_ context: JSON) -> [(title: String, kinds: [ReportKind])] {
+        var shown: [(title: String, kinds: [ReportKind])] = []
+        for group in ReportKind.groups {
+            let kinds = group.kinds.filter { allowed($0, context) }
+            if !kinds.isEmpty { shown.append((title: group.title, kinds: kinds)) }
+        }
+        return shown
     }
 
     private func allowed(_ kind: ReportKind, _ context: JSON) -> Bool { context.permissions[kind.rawValue].bool && session.previewRole?.report(kind == .rechargeable ? "recharge" : kind.rawValue, session.workspace) != false }
@@ -370,22 +379,33 @@ struct DailyActivityView: View {
     private func totals(_ sheet: JSON, _ missing: [Int: [String]]) -> some View {
         let days = sheet.days.list, open = missing.values.filter { !$0.isEmpty }.count
         return Section {
-            LabeledContent("Flights", value: "\(Int(days.reduce(0) { $0 + sum(sheet, $1, "L") }))")
-            LabeledContent("PAX", value: "\(Int(days.reduce(0) { $0 + sum(sheet, $1, "K") }))")
+            LabeledContent("Flights", value: whole(days.map { sum(sheet, $0, "L") }))
+            LabeledContent("PAX", value: whole(days.map { sum(sheet, $0, "K") }))
             if open > 0 { Label("\(open) flight\(open == 1 ? "" : "s") still need information", systemImage: "exclamationmark.circle").font(.subheadline).foregroundColor(.amber) }
         } footer: { Text("Shared report. Flight times and aircraft come from Flight Configuration.") }
     }
 
-    private func sum(_ sheet: JSON, _ day: JSON, _ column: String) -> Double { (day.start.int...max(day.start.int, day.end.int)).reduce(0) { $0 + ReportCell.number(sheet, "\(column)\($1)") } }
+    private func whole(_ values: [Double]) -> String { String(Int(values.reduce(0, +))) }
+    private func sum(_ sheet: JSON, _ day: JSON, _ column: String) -> Double { lines(day).map { ReportCell.number(sheet, "\(column)\($0)") }.reduce(0, +) }
+    private func lines(_ day: JSON) -> [Int] { Array(day.start.int...max(day.start.int, day.end.int)) }
+
+    private func heading(_ sheet: JSON, _ day: JSON, _ delays: String) -> String {
+        var parts = ["\(day.day.int) \(sheet.cells["B\(day.start.int)"].value.text)", "PAX " + whole([sum(sheet, day, "K")]), "Flights " + whole([sum(sheet, day, "L")])]
+        if ReportCell.number(sheet, delays) > 0 { parts.append("HAS delays " + ReportCell.shown(sheet, delays)) }
+        return parts.joined(separator: " · ")
+    }
+
+    private func flightLine(_ sheet: JSON, _ row: Int, _ missing: [String]) -> RowLine {
+        let pax = ReportCell.shown(sheet, "K\(row)")
+        return RowLine(title: JSON.first(sheet.cells["C\(row)"].value, JSON("Flight")), detail: detail(sheet, row), warning: missing.isEmpty ? "" : "Missing " + missing.joined(separator: ", "), trailing: pax.isEmpty ? "" : pax + " PAX")
+    }
 
     private func section(_ sheet: JSON, _ day: JSON, _ missing: [Int: [String]]) -> some View {
-        let used = (day.start.int...max(day.start.int, day.end.int)).filter { ReportCell.hasData(sheet, $0, Self.columns) }
+        let used = lines(day).filter { ReportCell.hasData(sheet, $0, Self.columns) }
         let delays = "M\(day.start.int)"
         return Section {
             ForEach(used, id: \.self) { row in
-                Button { form = flight(sheet, row) } label: {
-                    RowLine(title: JSON.first(sheet.cells["C\(row)"].value, JSON("Flight")), detail: detail(sheet, row), warning: missing[row].map { $0.isEmpty ? "" : "Missing " + $0.joined(separator: ", ") } ?? "", trailing: ReportCell.shown(sheet, "K\(row)").isEmpty ? "" : ReportCell.shown(sheet, "K\(row)") + " PAX")
-                }
+                Button { form = flight(sheet, row) } label: { flightLine(sheet, row, missing[row] ?? []) }
             }
             HStack {
                 Button { Task { await add(day) } } label: { Label("Add flight", systemImage: "plus") }
@@ -400,7 +420,7 @@ struct DailyActivityView: View {
             }
             .font(.subheadline)
         } header: {
-            Text("\(day.day.int) \(sheet.cells["B\(day.start.int)"].value.text) · PAX \(Int(sum(sheet, day, "K"))) · Flights \(Int(sum(sheet, day, "L")))" + (ReportCell.number(sheet, delays) > 0 ? " · HAS delays \(ReportCell.shown(sheet, delays))" : ""))
+            Text(heading(sheet, day, delays))
         }
         .buttonStyle(.borderless)
     }

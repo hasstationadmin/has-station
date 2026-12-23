@@ -70,30 +70,34 @@ struct RechargeView: View {
     private func hours(_ value: Double) -> String { String(format: "%.2f h", value) }
 
     private func totals(_ state: JSON) -> some View {
-        let days = (1...ReportMonth.days(month)).map { state.totals["\($0)"].list.map { ($0.raw as? NSNumber)?.doubleValue ?? 0 } }
-        let sum = { (index: Int) in days.reduce(0) { $0 + ($1.indices.contains(index) ? $1[index] : 0) } }
+        let days: [[Double]] = (1...ReportMonth.days(month)).map { day in state.totals["\(day)"].list.map(Self.number) }
+        let sums: [Double] = (0..<max(1, state.roles.list.count * 4)).map { index in days.reduce(0.0) { result, day in day.indices.contains(index) ? result + day[index] : result } }
         let locked = state.scope.station.text == "LAX" && state.scope.account.text == "SQ"
         return Section {
-            LabeledContent("Month total", value: hours(days.reduce(0) { $0 + $1.reduce(0, +) })).font(.headline)
-            ForEach(Array(state.roles.list.enumerated()), id: \.offset) { index, role in
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(JSON.first(JSON(state.roleLabels.list.indices.contains(index) ? state.roleLabels.list[index].text : ""), role)).foregroundColor(.navy)
-                        if !locked { Button { ask(.role(index), JSON.first(JSON(state.roleLabels.list.indices.contains(index) ? state.roleLabels.list[index].text : ""), role)) } label: { Image(systemName: "pencil") }.accessibilityLabel("Edit heading") }
-                    }
-                    Text(RechargeDraft.categories.enumerated().map { "\($0.element) " + String(format: "%.2f", sum(index * 4 + $0.offset)) }.joined(separator: " · ")).font(.footnote.monospacedDigit()).foregroundColor(.muted)
-                }
-            }
+            LabeledContent("Month total", value: hours(sums.reduce(0, +))).font(.headline)
+            ForEach(Array(state.roles.list.enumerated()), id: \.offset) { index, role in roleTotals(state, index, role, sums, locked) }
         } footer: { Text("ST straight time · T5 overtime ×1.5 · DT double time ×2 · TRAIN training. These hours go into WWH.") }
+    }
+
+    private func roleTotals(_ state: JSON, _ index: Int, _ role: JSON, _ sums: [Double], _ locked: Bool) -> some View {
+        let labels = state.roleLabels.list, title = JSON.first(labels.indices.contains(index) ? labels[index] : JSON(), role)
+        let parts: [String] = RechargeDraft.categories.enumerated().map { offset, name in name + " " + String(format: "%.2f", sums[index * 4 + offset]) }
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title).foregroundColor(.navy)
+                if !locked { Button { ask(.role(index), title) } label: { Image(systemName: "pencil") }.accessibilityLabel("Edit heading") }
+            }
+            Text(parts.joined(separator: " · ")).font(.footnote.monospacedDigit()).foregroundColor(.muted)
+        }
     }
 
     private func line(_ state: JSON, _ day: Int) -> some View {
         let entries = state.entries.list.filter { $0.day.int == day }, flights = state.dayFlights["\(day)"].text
-        let total = state.totals["\(day)"].list.reduce(0) { $0 + (($1.raw as? NSNumber)?.doubleValue ?? 0) }
+        let total = state.totals["\(day)"].list.map(Self.number).reduce(0, +)
         return Group {
             if entries.count > 1 {
                 DisclosureGroup { ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
-                    Button("Charge \(index + 1) · " + JSON.first(entry.flight, JSON("No flight")) + " · " + hours(entry.lines.list.reduce(0) { $0 + (($1.hours.raw as? NSNumber)?.doubleValue ?? 0) })) { editing = Charge(day: day, entry: entry) }
+                    Button(chargeTitle(index, entry)) { editing = Charge(day: day, entry: entry) }
                 } } label: { label(day, flights, "\(entries.count) charges", total) }
             } else {
                 Button { editing = Charge(day: day, entry: entries.first ?? JSON()) } label: { label(day, flights, entries.isEmpty ? "" : "1 charge", total) }
@@ -101,6 +105,13 @@ struct RechargeView: View {
         }
         .swipeActions(edge: .leading) { Button("Flights") { ask(.day(day), flights) } }
         .contextMenu { Button("Edit flight numbers") { ask(.day(day), flights) } }
+    }
+
+    private static func number(_ value: JSON) -> Double { (value.raw as? NSNumber)?.doubleValue ?? 0 }
+
+    private func chargeTitle(_ index: Int, _ entry: JSON) -> String {
+        let total = entry.lines.list.map { Self.number($0.hours) }.reduce(0, +), flight = JSON.first(entry.flight, JSON("No flight"))
+        return "Charge \(index + 1) · \(flight) · \(hours(total))"
     }
 
     private func label(_ day: Int, _ flights: String, _ charges: String, _ total: Double) -> some View {
@@ -174,24 +185,11 @@ private struct ChargeForm: View {
     var body: some View {
         Form {
             if !problem.isEmpty { Notice(text: problem, error: true) }
-            Section {
-                Picker("Date", selection: $draft.day) { ForEach(1...ReportMonth.days(draft.month), id: \.self) { Text(ReportMonth.title(draft.month) + " \($0)").tag($0) } }.disabled(draft.monthly)
-                Toggle("Monthly charge", isOn: $draft.monthly)
-            } footer: { Text(draft.monthly ? "Shown on the last day and divided over the WWH periods below." : "Turn on to divide one charge over the WWH periods.") }
-            ForEach(0..<legs, id: \.self) { leg in
-                Section("Flight \(leg + 1)") {
-                    ForEach(0..<6, id: \.self) { index in LabeledContent(RechargeDraft.legLabels[index]) { TextField(index == 0 ? "SQ12" : "", text: field(RechargeDraft.legs[leg][index])).multilineTextAlignment(.trailing).autocorrectionDisabled().textInputAutocapitalization(.characters) } }
-                }
-            }
+            dateSection
+            ForEach(0..<legs, id: \.self) { leg in legSection(leg) }
             if legs < 4 { Button { legs += 1 } label: { Label("Add flight", systemImage: "plus") } }
-            Section { TextField("Reason for delay / recharge", text: $draft.reason, axis: .vertical).lineLimit(2...8) } header: { Text("Reason for delay / recharge") } footer: { Text("STA and STD become the default for other dates. Later changes apply only to this date.") }
-            Section("Hours · \(String(format: "%.2f", draft.total)) h") {
-                ForEach($draft.people) { $person in
-                    NavigationLink { PersonHours(person: $person, roles: draft.roles.indices.map(roleLabel)) } label: { LabeledContent(person.name.isEmpty ? "Name missing" : person.name, value: String(format: "%.2f h", person.total)) }
-                }
-                .onDelete { draft.people.remove(atOffsets: $0) }
-                Button { if draft.addPerson() == nil { problem = "This daily log is full. Add another charge for the same date." } } label: { Label("Add person", systemImage: "person.badge.plus") }
-            }
+            reasonSection
+            peopleSection
             if draft.monthly { allocations }
             if !draft.id.isEmpty { Button("Delete charge", role: .destructive) { deleting = true } }
         }
@@ -207,7 +205,7 @@ private struct ChargeForm: View {
             }
         }
         .interactiveDismissDisabled(changed)
-        .onAppear { legs = max(legs, (RechargeDraft.legs.lastIndex { leg in leg.contains { !(draft.fields[$0] ?? "").isEmpty } } ?? 0) + 1) }
+        .onAppear { legs = max(legs, usedLegs()) }
         .onChange(of: draft.people) { _ in changed = true }
         .onChange(of: draft.fields) { _ in changed = true }
         .onChange(of: draft.reason) { _ in changed = true }
@@ -217,6 +215,49 @@ private struct ChargeForm: View {
         .confirmationDialog("Discard unsaved charge changes?", isPresented: $leaving, titleVisibility: .visible) { Button("Discard", role: .destructive) { dismiss() } }
         .confirmationDialog("Delete this charge and update WWH?", isPresented: $deleting, titleVisibility: .visible) { Button("Delete charge", role: .destructive) { Task { await run(remove) } } }
         .quickLookPreview($document)
+    }
+
+    private var dateSection: some View {
+        let title = ReportMonth.title(draft.month)
+        return Section {
+            Picker("Date", selection: $draft.day) { ForEach(1...ReportMonth.days(draft.month), id: \.self) { day in Text("\(title) \(day)").tag(day) } }.disabled(draft.monthly)
+            Toggle("Monthly charge", isOn: $draft.monthly)
+        } footer: { Text(draft.monthly ? "Shown on the last day and divided over the WWH periods below." : "Turn on to divide one charge over the WWH periods.") }
+    }
+
+    private func legSection(_ leg: Int) -> some View {
+        let names: [String] = RechargeDraft.legs[leg]
+        return Section("Flight \(leg + 1)") {
+            ForEach(names.indices, id: \.self) { index in
+                LabeledContent(RechargeDraft.legLabels[index]) {
+                    TextField(index == 0 ? "SQ12" : "", text: field(names[index])).multilineTextAlignment(.trailing).autocorrectionDisabled().textInputAutocapitalization(.characters)
+                }
+            }
+        }
+    }
+
+    private var reasonSection: some View {
+        Section {
+            TextField("Reason for delay / recharge", text: $draft.reason, axis: .vertical).lineLimit(2...8)
+        } header: { Text("Reason for delay / recharge") } footer: { Text("STA and STD become the default for other dates. Later changes apply only to this date.") }
+    }
+
+    private var peopleSection: some View {
+        let roles: [String] = draft.roles.indices.map { roleLabel($0) }
+        return Section("Hours · " + String(format: "%.2f h", draft.total)) {
+            ForEach($draft.people) { $person in
+                NavigationLink { PersonHours(person: $person, roles: roles) } label: { LabeledContent(person.name.isEmpty ? "Name missing" : person.name, value: String(format: "%.2f h", person.total)) }
+            }
+            .onDelete { draft.people.remove(atOffsets: $0) }
+            Button { if draft.addPerson() == nil { problem = "This daily log is full. Add another charge for the same date." } } label: { Label("Add person", systemImage: "person.badge.plus") }
+        }
+    }
+
+    /// How many flights the saved charge already uses.
+    private func usedLegs() -> Int {
+        var used = 1
+        for (index, names) in RechargeDraft.legs.enumerated() where names.contains(where: { draft.fields[$0]?.isEmpty == false }) { used = index + 1 }
+        return used
     }
 
     private var allocations: some View {

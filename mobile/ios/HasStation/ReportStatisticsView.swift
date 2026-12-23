@@ -58,9 +58,10 @@ struct ReportStatisticsView: View {
         let settled = months.filter { comparable($0) && past($0) }, saved = months.filter { $0.hasWWH.bool && past($0) }
         func sum(_ rows: [JSON], _ key: String) -> Double? { let values = rows.compactMap { number($0[key]) }; return values.isEmpty ? nil : values.reduce(0, +) }
         func late(_ kind: String) -> String { let rows = months.filter { past($0) && $0.flightDelays[kind].evaluated.int > 0 }; return rows.isEmpty ? "—" : "\(rows.reduce(0) { $0 + $1.flightDelays[kind].total.int })" }
-        let balance = sum(settled, "balanceHours")
+        let rows: [(String, String)] = [("Budget hours", hours(sum(settled, "budgetHours"))), ("Actual hours", hours(sum(settled, "actualHours"))), ("Recharge hours", hours(sum(saved, "rechargeHours"))),
+                                        ("Hours balance", hours(sum(settled, "balanceHours"))), ("Arrival delays", late("arrival")), ("Departure delays", late("departure"))]
         return VStack(alignment: .leading, spacing: 12) {
-            Facts(rows: [("Budget hours", hours(sum(settled, "budgetHours"))), ("Actual hours", hours(sum(settled, "actualHours"))), ("Recharge hours", hours(sum(saved, "rechargeHours"))), ("Hours balance", hours(balance)), ("Arrival delays", late("arrival")), ("Departure delays", late("departure"))])
+            Facts(rows: rows)
             Text("\(settled.count) month\(settled.count == 1 ? "" : "s") with both DA and WWH. The current month is provisional.").font(.footnote).foregroundColor(.muted)
         }
         .card()
@@ -105,7 +106,10 @@ struct ReportStatisticsView: View {
 
     private func delay(_ months: [JSON]) -> some View {
         let bands: [(key: String, label: String, color: Color)] = [("under30", "1–29 min", .brand), ("from30to59", "30–59 min", Color(hex: 0xF5A524)), ("atLeast60", "60+ min", .bad)]
-        let points = months.filter { $0.flightDelays[delays].evaluated.int > 0 }.flatMap { row in bands.map { (month: index(row), band: $0.label, count: row.flightDelays[delays][$0.key].int) } }
+        var points: [(month: Int, band: String, count: Int)] = []
+        for row in months where row.flightDelays[delays].evaluated.int > 0 {
+            for band in bands { points.append((month: index(row), band: band.label, count: row.flightDelays[delays][band.key].int)) }
+        }
         return VStack(spacing: 10) {
             Picker("Delays", selection: $delays) { Text("Arrival").tag("arrival"); Text("Departure").tag("departure") }.pickerStyle(.segmented)
             panel("Flight delays") {
@@ -129,13 +133,20 @@ struct ReportStatisticsView: View {
         }
     }
 
+    private func facts(_ row: JSON) -> [(String, String)] {
+        let arrival = row.flightDelays.arrival, departure = row.flightDelays.departure
+        var rows: [(String, String)] = [("Budget", hours(number(row.budgetHours))), ("Actual", hours(number(row.actualHours))), ("Recharge", hours(number(row.rechargeHours))), ("Balance", hours(number(row.balanceHours)))]
+        rows += [("Flights", row.flights.text), ("PAX", row.pax.text)]
+        rows += [("Arrival delays", arrival.evaluated.int > 0 ? arrival.total.text : ""), ("Departure delays", departure.evaluated.int > 0 ? departure.total.text : "")]
+        return rows
+    }
+
     private func details(_ months: [JSON]) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Monthly details").font(.headline).foregroundColor(.navy)
             ForEach(Array(months.enumerated()), id: \.offset) { _, row in
                 DisclosureGroup {
-                    Facts(rows: [("Budget", hours(number(row.budgetHours))), ("Actual", hours(number(row.actualHours))), ("Recharge", hours(number(row.rechargeHours))), ("Balance", hours(number(row.balanceHours))), ("Flights", row.flights.text), ("PAX", row.pax.text),
-                                 ("Arrival delays", row.flightDelays.arrival.evaluated.int > 0 ? row.flightDelays.arrival.total.text : ""), ("Departure delays", row.flightDelays.departure.evaluated.int > 0 ? row.flightDelays.departure.total.text : "")]).padding(.top, 8)
+                    Facts(rows: facts(row)).padding(.top, 8)
                 } label: { HStack { Text(Self.names[index(row)]).bold(); Spacer(); Text(status(row)).font(.footnote).foregroundColor(.muted) }.foregroundColor(.navy) }
             }
         }
