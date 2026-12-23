@@ -2,7 +2,7 @@
 import Foundation
 
 /// Debug builds only: `-demo <screen>` answers every request with made-up data, so the cloud Mac can take
-/// screenshots without an account. Screens: login, home, pbb, gate, question, move, moving, sign, done, epn, workspace, checklist, request, organization, employee, coverage, flights, qa, schedule, profile.
+/// screenshots without an account. Screens: login, home, pbb, gate, question, move, moving, sign, done, epn, workspace, checklist, request, organization, employee, coverage, flights, qa, schedule, admin, profile.
 enum Demo {
     static let argument: String? = {
         let list = ProcessInfo.processInfo.arguments
@@ -57,7 +57,7 @@ enum Demo {
             return ["revision": 1, "canEdit": true, "scope": scope, "values": [String: String](), "directory": [["name": "Demo Regional", "position": "Regional Manager"]],
                     "contacts": ["call1Phone": "310-555-0100", "call2Name": "Demo Manager", "call2Phone": "310-555-0101", "call3Name": "Demo Client", "call3Phone": "310-555-0102", "call4Name": "Demo Regional", "call4Phone": "310-555-0103",
                                  "call5Name": "Demo Safety", "call5Phone": "310-555-0104", "call6Name": "Demo Operations", "call6Phone": "310-555-0105", "call7Name": "Demo HR", "call7Phone": "310-555-0106"]]
-        case "/navigation-api/access": return ["organization": ["status": 200, "body": ["canAccess": true]], "employee": ["status": 200, "body": ["canAccess": true]], "qa": ["status": 200, "body": ["canView": true, "canViewFlightSchedule": true]]]
+        case "/navigation-api/access": return ["hr": ["status": 200, "body": ["access": ["canViewAccount": true]]], "organization": ["status": 200, "body": ["canAccess": true]], "employee": ["status": 200, "body": ["canAccess": true]], "qa": ["status": 200, "body": ["canView": true, "canViewFlightSchedule": true]]]
         case "/notification-api/messages": return ["messages": [["id": "m1", "title": "Demo reminder", "body": "Weekly report is due today.", "at": now]]]
         case "/organization-api":
             let team = [("E9", "Morgan Manager", "Business Manager"), ("E8", "Dana Duty", "Duty Manager"), ("E7", "Sky Supervisor", "Supervisor"), ("E6", "Sam Supervisor", "Supervisor"), ("E1", "Demo Employee", "Agent"), ("E5", "Alex Sample", "Agent")]
@@ -73,6 +73,8 @@ enum Demo {
             return ["revision": 1, "pairs": [["id": "p1", "station": "LAX", "account": "SQ", "inbound": ["flightNo": "SQ12", "time": "19:10", "aircraftType": "A350-900", "days": [1, 2, 3, 4, 5, 6, 7]], "outbound": ["flightNo": "SQ11", "time": "21:45", "aircraftType": "A350-900", "days": [1, 3, 5]]]]]
         case "/has-pbb-api/dashboard/qa-flight-schedule":
             return ["stations": ["LAX"], "flights": [["station": "LAX", "account": "SQ", "type": "departure", "flightNo": "SQ11", "time": "21:45", "aircraftType": "A350-900", "days": [1, 3, 5]]], "unconfigured": [["station": "LAX", "account": "EK"]]]
+        case "/admin-accounts-api":
+            return ["showAudit": true, "accounts": [["name": "Alex Sample", "email": "alex@example.com", "position": "Agent", "station": "LAX", "account": "SQ", "showAudit": true], ["name": "Sam Sample", "email": "sam@example.com", "position": "Lead", "station": "SFO", "account": "SQ", "disabled": true, "showAudit": true]]]
         case "/new-access-api":
             let fields = ["name": "Alex Sample", "position": "Agent", "eid": "0002", "email": "alex@example.com", "station": "LAX", "account": "SQ"]
             return ["canCreate": true, "canManageRequests": true, "employee": employee, "requests": [

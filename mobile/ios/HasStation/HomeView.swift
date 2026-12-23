@@ -96,7 +96,7 @@ struct WorkspaceMenu: View {
     }
 }
 
-enum WorkspacePage: String, Hashable { case checklist, request, organization, employee, coverage, flights, qa, schedule }
+enum WorkspacePage: String, Hashable { case checklist, request, organization, employee, coverage, flights, qa, schedule, admin }
 
 /// Everything that is not used many times a day, one tap further away.
 struct WorkspaceView: View {
@@ -119,6 +119,7 @@ struct WorkspaceView: View {
                     if pbb.canConfigure.bool, session.workspace != nil { link(.flights, "Flight Configuration", "Flights, times and operating days", "calendar") }
                     if access.qa.body.canView.bool { link(.qa, "QA", "Coverage for every account you audit", "checkmark.seal.fill") }
                     if access.qa.body.canViewFlightSchedule.bool { link(.schedule, "Flight Schedule", "Configured flights by station", "airplane.departure") }
+                    if access.hr.body.access.canViewAccount.bool { link(.admin, "Admin", "Accounts, sign-in help and reminders", "person.badge.key.fill") }
                 }
                 .padding(16)
             }
@@ -135,6 +136,7 @@ struct WorkspaceView: View {
                 case .flights: if let scope = session.workspace { FlightConfigView(scope: scope) }
                 case .qa: CoverageView(qa: true)
                 case .schedule: FlightScheduleView()
+                case .admin: AdminView()
                 }
             }
         }
