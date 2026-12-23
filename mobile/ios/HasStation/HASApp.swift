@@ -1,0 +1,94 @@
+import SwiftUI
+
+@main
+struct HASApp: App {
+    @StateObject private var session = Session()
+    var body: some Scene {
+        WindowGroup { RootView().environmentObject(session).tint(.brand).preferredColorScheme(.light) }
+    }
+}
+
+struct RootView: View {
+    @EnvironmentObject private var session: Session
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        Group {
+            switch session.stage {
+            case .starting:
+                ZStack { PageBackground(); Image("Logo").resizable().scaledToFit().frame(width: 200) }
+            case .signIn, .verify: LoginView()
+            case .signedIn: MainTabs()
+            }
+        }
+        .background(TouchWatcher { session.touched() })
+        .task { await session.start() }
+        .onChange(of: phase) { now in if now == .active { Task { await session.check() } } }
+    }
+}
+
+enum AppTab: String { case home, pbb, epn, checklist, profile }
+
+struct MainTabs: View {
+    @EnvironmentObject private var session: Session
+    @State private var tab = AppTab.home
+
+    var body: some View {
+        if let reply = session.profileReply, reply.state != "ready", reply.state != "external" {
+            LinkAccountView(accounts: reply.accounts ?? [reply.profile].compactMap { profile in
+                guard let station = profile?.station, let account = profile?.account else { return nil }
+                return Workspace(station: station, account: account)
+            })
+        } else {
+            TabView(selection: $tab) {
+                HomeView(tab: $tab).tabItem { Label("Home", systemImage: "house.fill") }.tag(AppTab.home)
+                if session.canUsePBB { PBBView().tabItem { Label("Jet Bridge", systemImage: "airplane.arrival") }.tag(AppTab.pbb) }
+                if session.report?.canEpn == true { EPNView().tabItem { Label("EPN", systemImage: "light.beacon.max.fill") }.tag(AppTab.epn) }
+                if session.report?.canChecklist == true { ChecklistView(tab: $tab).tabItem { Label("Checklist", systemImage: "checklist") }.tag(AppTab.checklist) }
+                ProfileView().tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(AppTab.profile)
+            }
+            #if DEBUG
+            .onAppear { if let name = Demo.screen, let start = AppTab(rawValue: name) { tab = start } }
+            .onChange(of: session.report) { _ in if let name = Demo.screen, let start = AppTab(rawValue: name) { tab = start } }
+            #endif
+        }
+    }
+}
+
+extension Session {
+    var canUsePBB: Bool { profileReply?.state == "ready" && profile?.homeModules?["pbb"] != false }
+}
+
+/// First sign-in: the employee chooses the main account they belong to.
+struct LinkAccountView: View {
+    @EnvironmentObject private var session: Session
+    var accounts: [Workspace]
+    @State private var chosen: Workspace?
+    @State private var problem = ""
+    @State private var busy = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Select your main account").font(.title2.bold()).foregroundColor(.navy)
+                Picker("Main account", selection: $chosen) {
+                    Text("Select Account").tag(Workspace?.none)
+                    ForEach(accounts, id: \.self) { Text($0.label).tag(Workspace?.some($0)) }
+                }
+                Notice(text: problem, error: true)
+                Button("Continue") {
+                    guard let chosen else { return }
+                    busy = true
+                    Task {
+                        do { try await session.link(to: chosen) } catch { problem = error.localizedDescription }
+                        busy = false
+                    }
+                }
+                .buttonStyle(FilledButton()).disabled(chosen == nil || busy)
+                Button("Sign out") { Task { await session.signOut() } }.frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .card().padding(16)
+        }
+        .background(PageBackground())
+    }
+}

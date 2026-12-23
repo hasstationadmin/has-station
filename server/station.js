@@ -146,6 +146,8 @@ app.get('/api/ready', (req, res) => {
 app.get('/__/firebase/init.json', (req, res) => res.set('Cache-Control', 'no-store').json(publicConfig));
 app.get('/__/firebase/init.js', (req, res) => res.type('application/javascript').set('Cache-Control', 'no-store').send(`window.MU_API_BASE=location.origin;window.HAS_ROLE_PERMISSIONS=${JSON.stringify(rolePermissions.snapshot().overrides)};firebase.initializeApp(${JSON.stringify(publicConfig)});(()=>{const auth=firebase.auth(),original=auth.signOut.bind(auth);auth.signOut=async()=>{try{sessionStorage.setItem('has-passkey-auto-signout','1');}catch{}try{if(auth.currentUser)await fetch('/auth-api/logout',{method:'POST',headers:{Authorization:'Bearer '+await auth.currentUser.getIdToken(),'Content-Type':'application/json'},body:'{}'});}finally{await original();}};})();`));
 mufcSso.mount(app);
+// Lets the iPhone app (mobile/ios) use this site's passkeys. Apple reads this file; the value is Team ID.Bundle ID.
+app.get('/.well-known/apple-app-site-association', (req, res) => res.json({ webcredentials: { apps: ['5WY9HNTV8L.com.has-station.app'] } }));
 app.get('/mufc-sso',(req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(publicRoot,'mufc-sso.html')));
 app.get('/mufc-da',(req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(publicRoot,'mufc-da.html')));
 app.use('/auth-api', passkeyRoutes({ primaryAuthenticate, store: passkeys, origin, sendEmailCode: createEmailCodeMailer({ origin }), issueLoginToken: async (uid, sessionHash) => {

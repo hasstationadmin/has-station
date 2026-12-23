@@ -1,0 +1,85 @@
+#if DEBUG
+import Foundation
+
+/// Debug builds only: `-demo <screen>` answers every request with made-up data, so the cloud Mac can take
+/// screenshots without an account. Screens: login, home, pbb, gate, question, move, moving, sign, done, epn, checklist, profile.
+enum Demo {
+    static let argument: String? = {
+        let list = ProcessInfo.processInfo.arguments
+        guard let index = list.firstIndex(of: "-demo"), index + 1 < list.count else { return nil }
+        return list[index + 1]
+    }()
+    /// The tab to open; every Jet Bridge step lives on the same tab.
+    static let screen: String? = argument.map { ["login", "home", "epn", "checklist", "profile"].contains($0) ? $0 : "pbb" }
+
+    static let now = ISO8601DateFormatter().string(from: Date())
+    static let scope: [String: Any] = ["station": "LAX", "account": "SQ"]
+    static let employee: [String: Any] = ["id": "E1", "name": "Demo Employee", "displayName": "Demo", "station": "LAX", "account": "SQ", "pbbId": "12345", "pbbExpiry": "2099-08-31", "pbbMscId": "67890", "pbbMscExpiry": "2099-08-31", "driver": true, "spotter": true]
+    static var step: String { argument ?? "" }
+
+    static var context: [String: Any] {
+        ["accounts": [scope, ["station": "LAX", "account": "EK"]], "employee": employee, "date": "2026-12-23", "defaultFlights": [String](),
+         "flightSchedule": [["inbound": ["flightNo": "SQ12"], "outbound": ["flightNo": "SQ11"]]],
+         "gateLocks": step == "pbb" ? [[String: Any]]() : [["flightNo": "SQ12", "gate": "152", "expiresAt": ISO8601DateFormatter().string(from: Date().addingTimeInterval(28_000))]],
+         "serverTime": now, "gateEpoch": "demo", "gateRevision": 1]
+    }
+
+    static var record: [String: Any] {
+        let stage = ["question", "move", "moving", "sign", "done"].firstIndex(of: step) ?? 0
+        var record: [String: Any] = ["id": "r1", "station": "LAX", "account": "SQ", "date": "2026-12-23", "flightNo": "SQ12", "gate": "152", "bridge": "L1", "type": "arrival", "movement": "arrival",
+                                     "revision": 1, "updatedAt": now, "ready": ["driver": stage > 1, "spotter": false], "owners": ["driver": "E1"], "signatures": [String: Any](), "delivery": ["status": "pending"]]
+        var answers: [String: Any] = [:]
+        for item in PBBQuestions.bundled where item.role == "driver" && (item.type ?? "arrival") == "arrival" && item.accountOnly == nil {
+            if item.phase == "pre" ? stage > 0 : stage > 2 { answers[item.id] = true }
+        }
+        if stage == 0 { answers["started"] = true }
+        record["answers"] = ["driver": answers, "spotter": [String: Any]()]
+        if stage > 1 { record["movingAt"] = now }
+        if stage > 2 { record["dockedAt"] = now }
+        if stage == 4 { record["signatures"] = ["driver": ["employeeId": "E1", "name": "Demo Employee", "eid": "0001"]] }
+        return record
+    }
+
+    static func reply(_ path: String) -> Any? {
+        switch path {
+        case "/auth-api/status": return ["verified": true]
+        case "/account-mode-api": return ["qaOnly": false]
+        case "/profile-api":
+            return ["state": "ready", "revision": 1, "profile": employee.merging(["nickname": "Demo", "position": "Agent", "companyEmail": "demo@example.com", "email": "", "phone": "(310) 555-0100"]) { $1 }]
+        case "/profile-api/workspace": return ["accounts": [scope, ["station": "LAX", "account": "EK"]], "main": scope]
+        case "/has-report-api/context": return ["canChecklist": true, "canEpn": true]
+        case "/has-report-api/checklist":
+            return ["categories": [["name": "SAFETY", "items": [
+                ["id": "emergency-notification", "title": "Emergency Notification Procedure", "version": "v 012025", "format": "pdf"],
+                ["id": "bomb-threat", "title": "Bomb Threat Checklist", "version": "v3.0", "format": "pdf"],
+                ["id": "incident-occurrence", "title": "Incident / Occurrence Report Package", "version": "v 012025", "format": "pdf"]]]]]
+        case "/has-report-api/checklist/emergency-notification/content":
+            return ["revision": 1, "canEdit": true, "scope": scope, "values": [String: String](), "directory": [["name": "Demo Regional", "position": "Regional Manager"]],
+                    "contacts": ["call1Phone": "310-555-0100", "call2Name": "Demo Manager", "call2Phone": "310-555-0101", "call3Name": "Demo Client", "call3Phone": "310-555-0102", "call4Name": "Demo Regional", "call4Phone": "310-555-0103",
+                                 "call5Name": "Demo Safety", "call5Phone": "310-555-0104", "call6Name": "Demo Operations", "call6Phone": "310-555-0105", "call7Name": "Demo HR", "call7Phone": "310-555-0106"]]
+        case "/has-pbb-api/context": return context
+        case "/has-pbb-api/records": return ["pbb", "gate"].contains(step) ? [Any]() : [record]
+        case "/has-pbb-api/records/r1": return record
+        default: return nil
+        }
+    }
+}
+
+extension PBBQuestions {
+    static let bundled: [PBBItem] = Bundle.main.url(forResource: "has-pbb-data", withExtension: "js", subdirectory: "Site")
+        .flatMap { try? Data(contentsOf: $0) }.flatMap(parse) ?? []
+}
+
+final class DemoServer: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        guard let url = request.url else { return }
+        let body = Demo.reply(url.path), data = body.flatMap { try? JSONSerialization.data(withJSONObject: $0) } ?? Data("{\"error\":\"Not in the demo\"}".utf8)
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: body == nil ? 404 : 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: data)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+#endif

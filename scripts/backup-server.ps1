@@ -31,6 +31,8 @@ $checkoutRoot = [IO.Path]::GetFullPath($checkout) + [IO.Path]::DirectorySeparato
 $tracked = @(& git -C $checkout ls-files)
 Check-Command 'Reading backup index'
 foreach ($relative in $tracked) {
+    # The iPhone app and its cloud build live only on GitHub, not on the server.
+    if ($relative -match '^(mobile|\.github)/') { continue }
     $target = [IO.Path]::GetFullPath((Join-Path $checkout $relative))
     if (-not $target.StartsWith($checkoutRoot, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe staging file path.' }
     Remove-Item -LiteralPath $target -Force
