@@ -37,7 +37,7 @@ const registry=[
  feature('pbb.dashboard','PBB dashboard','PBB / Operations',null,'View checklist records and PDFs in the selected account'),
  feature('pbb.id','PBB ID','PBB / Operations',null,'Edit your own TBIT / other-station and MSC PBB IDs and expiry dates, plus permitted employees in the authorized account; title and reporting-line restrictions still apply to other employees'),
  feature('pbb.configure','PBB flight configuration','PBB / Operations',null,'Change flight configuration only within the selected account'),
- feature('checklist.supervisor','View & Edit','Checklist','checklist.supervisor','View Bomb Threat Checklist, Emergency Procedure Notification and Incident / Occurrence Report Package; edit emergency contacts'),
+ feature('checklist.supervisor','View & Edit','Checklist','checklist.supervisor','View Bomb Threat Checklist, Emergency Notification Procedure and Incident / Occurrence Report Package; edit emergency contacts'),
  feature('admin.access','Account view','Account',null,'Show the Admin / Account entry and view employee profiles in assigned accounts. General Managers can view everyone. Login status, verification, creation history and Login support remain owner-only.'),
  {...feature('admin.operate','Operate','Account',null,'Manage employees within existing reporting-line and title restrictions; permission delegation requires a higher title and is limited to permissions the manager holds'),requires:['admin.access']}
 ];

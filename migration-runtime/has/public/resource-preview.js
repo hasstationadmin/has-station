@@ -5,7 +5,7 @@
  const banner=document.createElement('p');banner.className='resource-preview-banner';banner.textContent='DESIGN PREVIEW · Sample workspace · No changes to employee records.';document.querySelector('main').prepend(banner);
  document.querySelectorAll('a[href="/has-checklist"]').forEach(link=>link.href+='?preview=1');
  if(!document.getElementById('checklist-content'))return;
- const items=[['bomb-threat','Bomb Threat Checklist','pdf'],['emergency-notification','Emergency Procedure Notification','pdf'],['incident-occurrence','Incident / Occurrence Report Package','pdf'],['concentra','Concentra Authorization Form','pdf'],['lax-reliant','LAX Reliant Authorization for Treatment','pdf'],['ca-mpn','CA MPN Acknowledgement Form','pdf']].map(([id,title,format])=>({id,title,format,version:'Employee resource · '+format.toUpperCase(),canEdit:id==='emergency-notification'}));
+ const items=[['bomb-threat','Bomb Threat Checklist','pdf'],['emergency-notification','Emergency Notification Procedure','pdf'],['incident-occurrence','Incident / Occurrence Report Package','pdf'],['concentra','Concentra Authorization Form','pdf'],['lax-reliant','LAX Reliant Authorization for Treatment','pdf'],['ca-mpn','CA MPN Acknowledgement Form','pdf']].map(([id,title,format])=>({id,title,format,version:'Employee resource · '+format.toUpperCase(),canEdit:id==='emergency-notification'}));
  window.hasReportRequest=async(path,body)=>{
    if(path==='/context')return {scope:{station:'LAX',account:'MU'},permissions:{da:true,wwh:true,rechargeable:true},canAdmin:true,canChecklist:true};
    if(path==='/checklist')return {scope:{station:'LAX',account:'MU'},categories:[{name:'Safety',items:items.slice(0,3)},{name:'Workers Comp',items:items.slice(3)}]};

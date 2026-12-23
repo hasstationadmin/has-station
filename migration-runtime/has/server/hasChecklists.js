@@ -2,7 +2,7 @@ const path=require('node:path'),fs=require('node:fs/promises');
 const groups=require('../public/employee-account-groups'),positions=require('../public/employee-positions');
 const allowed=employee=>Boolean(employee&&!employee.accountDisabled&&(employee.reportAdmin||employee.isServerOwner||require('./serverOwners').isOwner(employee.loginId)||!groups.isHeadquarter(employee)&&require('../public/employee-permissions').allowed(employee,'checklist.supervisor')));
 const items=[
- {id:'emergency-notification',title:'Emergency Procedure Notification',version:'v 012025',file:'emergency-procedure-notification.docx',format:'pdf'},
+ {id:'emergency-notification',title:'Emergency Notification Procedure',version:'v 012025',file:'emergency-procedure-notification.docx',format:'pdf'},
  {id:'bomb-threat',title:'Bomb Threat Checklist',version:'v3.0',file:'bomb-threat-checklist.pdf',format:'pdf'},
  {id:'incident-occurrence',title:'Incident / Occurrence Report Package',version:'v 012025',file:'incident-occurrence-report-package.pdf',format:'pdf'},
 

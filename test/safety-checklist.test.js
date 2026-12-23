@@ -19,7 +19,7 @@ test('all Checklist reads, exports and emergency writes enforce access; exactly 
  const supervisor={id:'supervisor',name:'Supervisor Example',position:'Supervisor',station:'LAX',account:'MU',loginId:'supervisor@example.test'};f.data.employees.push(supervisor,{...supervisor,id:'duty',position:'Duty Manager',loginId:'duty@example.test'});
  for(const path of [endpoint,endpoint+'/bomb-threat/preview',endpoint+'/bomb-threat/export',endpoint+'/incident-occurrence/preview',endpoint+'/incident-occurrence/export',endpoint+'/emergency-notification/content',endpoint+'/emergency-notification/export']){
  assert.equal((await f.call(path,{as:null})).status,401,path);
- // Every employee may view the Emergency Procedure Notification, so the list opens for an Agent but holds only that form.
+ // Every employee may view the Emergency Notification Procedure, so the list opens for an Agent but holds only that form.
  assert.equal((await f.call(path,{as:'agent'})).status,path===endpoint||path.includes('emergency-notification')?200:403,path);
  }
  assert.deepEqual((await(await f.call(endpoint,{as:'agent'})).json()).categories.flatMap(c=>c.items.map(i=>i.id)),['emergency-notification']);

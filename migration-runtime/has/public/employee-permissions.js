@@ -13,7 +13,7 @@
   {key:'report.dashboard',label:'Account reports & dashboard',description:'Dashboard, Expense and Terrific Ten reports',roles:above('Supervisor'),scope:'Selected account'},
   {key:'report.recharge',label:'Rechargeable hours',description:'Edit rechargeable hours reports',roles:above('Supervisor'),scope:'Selected account'},
   {key:'report.hrSafety',label:'Safety & HR reports',description:'Incident Investigation, COS, PAF and Record of Discussion',roles:above('Supervisor'),scope:'Selected account'},
-  {key:'checklist.supervisor',label:'Checklist: View & Edit',description:'View the three Safety checklists and edit Emergency Procedure Notification',roles:above('Supervisor'),scope:'Main Account'},
+  {key:'checklist.supervisor',label:'Checklist: View & Edit',description:'View the three Safety checklists and edit Emergency Notification Procedure',roles:above('Supervisor'),scope:'Main Account'},
   {key:'readSign.publish',label:'Read & Sign publishing',description:'Publish and manage acknowledgments for permitted recipients',roles:positions.readSignPublishers,scope:'Authorized recipient accounts'},
   {key:'request.newAccess',label:'Request New Access',description:'Submit a new access request for System Admin approval',roles:['Business Manager'],scope:'Main Account'}
  ];
