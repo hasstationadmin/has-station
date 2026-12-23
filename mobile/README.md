@@ -26,6 +26,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 - [x] GitHub → Settings → Secrets → Actions 加 4 个 secret：`APPLE_TEAM_ID`、`APP_STORE_CONNECT_KEY_ID`、`APP_STORE_CONNECT_ISSUER_ID`、`APP_STORE_CONNECT_KEY_P8`
 - [ ] App Store Connect → Apps → **+** → New App，选 `com.has-station.app`（没有这一步，上传会失败）
 - [x] 网站上线 `/.well-known/apple-app-site-association`（2026-12-23，代码在 `server/station.js`）
+- [ ] 推送密钥：Apple Developer → Keys 建一把勾了 **Apple Push Notifications service (APNs)** 的 key（Sandbox & Production），文件原名 `AuthKey_<Key ID>.p8` 放到服务器 `/etc/has-station/`（权限 640 root:ubuntu），不用重启。它和 App Store Connect 的 .p8 不是同一种。不要提交到仓库
 
 仓库是私有的，云端 Mac 会消耗 GitHub Actions 的分钟数，所以改动攒在一起再编译。
 
@@ -44,7 +45,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Checklist | Emergency / Bomb Threat / Incident 文件预览和分享 | 代码已写，待编译 |
 | Profile | 个人资料、头像、PBB 证件有效期、退出 | 代码已写，待编译 |
 | Request | New Access 申请、Account Recovery、To review / Mine / Approved / All、审批、退回、转交（has-station.com 现在只开放这两种；Uniform、Incident、Expense、Terrific Ten 没有开放，所以不做） | 代码已写，待编译；审批时创建账号要等 Admin 做完 |
-| 通知 | 铃铛消息列表、已读 | 代码已写，待编译；手机推送未做，因为 LAKE 要求做 app 时不改网站（服务器现在只有网页推送，要加 iPhone 推送） |
+| 通知 | 铃铛消息列表、已读；iPhone 推送（服务器 `apnsTransport.js` 直接发给 Apple，app 里是 `Push.swift`） | 代码已写，待编译；推送还差服务器上的 APNs 密钥 |
 | Organization | 组织架构查看、搜索 | 代码已写，待编译 |
 | Jet Bridge 管理 | Flight Configuration、PBB Dashboard | 代码已写，待编译 |
 | Employee | 员工列表、资料、PBB 设置和账号修改 | 代码已写，待编译 |
@@ -73,7 +74,7 @@ Briefing、Read & Sign、Schedule、Attendance、旧 Finance：这些页面在 h
 | `HASApp.swift` | 入口和底部标签 |
 | `API.swift` | 所有网络请求、登录令牌（存在 Keychain） |
 | `Session.swift` / `Passkey.swift` / `LoginView.swift` | 登录、自动退出、账号切换 |
-| `HomeView.swift`（含 Workspace）`EPNView.swift` `ChecklistView.swift` `RequestView.swift` `NotificationsView.swift` `OrganizationView.swift` `EmployeeView.swift` `FlightConfigView.swift` `CoverageView.swift`（PBB Dashboard 和 QA）`SecurityView.swift` `AdminView.swift` `ProfileView.swift` | 各页面 |
+| `HomeView.swift`（含 Workspace）`EPNView.swift` `ChecklistView.swift` `RequestView.swift` `NotificationsView.swift` `Push.swift` `OrganizationView.swift` `EmployeeView.swift` `FlightConfigView.swift` `CoverageView.swift`（PBB Dashboard 和 QA）`SecurityView.swift` `AdminView.swift` `ProfileView.swift` | 各页面 |
 | `PBBLogic.swift` | Jet Bridge 的全部规则，对应网站 `has-pbb-client.js` |
 | `PBBStore.swift` / `PBBViews.swift` | Jet Bridge 的保存、实时同步和画面 |
 | `Demo.swift` | 只在 Debug 版里：截图用的假数据 |

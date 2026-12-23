@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct HASApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var session = Session()
     var body: some Scene {
         WindowGroup { RootView().environmentObject(session).tint(.brand).preferredColorScheme(.light) }
@@ -46,6 +47,11 @@ struct MainTabs: View {
                 if session.report?.canEpn == true { EPNView().tabItem { Label("EPN", systemImage: "light.beacon.max.fill") }.tag(AppTab.epn) }
                 WorkspaceView(tab: $tab).tabItem { Label("Workspace", systemImage: "square.grid.2x2.fill") }.tag(AppTab.workspace)
                 ProfileView().tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(AppTab.profile)
+            }
+            .onReceive(Push.shared.$tapped) { url in
+                guard let url else { return }
+                if url.hasPrefix("/has-form") { session.openPage = .request; tab = .workspace } else { tab = .home }
+                Task { Push.shared.tapped = nil }
             }
             #if DEBUG
             .onAppear { if let name = Demo.screen, let start = AppTab(rawValue: name) { tab = start } }

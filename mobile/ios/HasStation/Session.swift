@@ -242,6 +242,7 @@ final class Session: ObservableObject {
         lastActivity = Date()
         watch()
         await loadProfile()
+        await Push.shared.start()
     }
 
     // MARK: Staying signed in
@@ -277,6 +278,7 @@ final class Session: ObservableObject {
 
     private func clear() {
         watcher?.cancel()
+        Push.shared.signedOut()
         api.forgetLogin()
         askForCode = false
         profileReply = nil
@@ -294,6 +296,7 @@ final class Session: ObservableObject {
     }
 
     func signOut() async {
+        await Push.shared.stop()
         _ = try? await api.json("/auth-api/logout", body: [:])
         clear()
         show("")

@@ -6,6 +6,7 @@ struct ProfileView: View {
     @State private var editing = false
     @State private var askSignOut = false
     @State private var showSecurity = false
+    @ObservedObject private var push = Push.shared
 
     var body: some View {
         ScrollView {
@@ -30,6 +31,13 @@ struct ProfileView: View {
                 } else if !session.profileError.isEmpty {
                     LoadProblem(text: session.profileError) { Task { await session.loadProfile() } }
                 } else { ProgressView().frame(maxWidth: .infinity, minHeight: 160) }
+                VStack(alignment: .leading, spacing: 8) {
+                    Toggle("Notifications", isOn: Binding(get: { push.isOn }, set: { on in Task { await push.turn(on) } })).foregroundColor(.navy)
+                    if push.wanted, push.allowed == false { Text("Allow notifications for HAS-Station in iPhone Settings.").font(.footnote).foregroundColor(.muted) }
+                    if !push.problem.isEmpty { Notice(text: push.problem, error: true) }
+                }
+                .card()
+                .task { await push.refresh() }
                 Button { showSecurity = true } label: { Text("Sign-in & security").frame(maxWidth: .infinity) }.buttonStyle(OutlineButton())
                 Button { askSignOut = true } label: { Text("Sign out").foregroundColor(.bad).frame(maxWidth: .infinity) }.buttonStyle(OutlineButton())
                 HStack {
