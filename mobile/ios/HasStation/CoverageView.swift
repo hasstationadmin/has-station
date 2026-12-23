@@ -25,6 +25,8 @@ struct CoverageView: View {
     @State private var opening = ""
     @State private var marking: JSON?
     @State private var editingFlights = false
+    @State private var canOperate = false
+    @State private var choosingAccounts = false
 
     private static let pacific: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
@@ -58,7 +60,13 @@ struct CoverageView: View {
         .refreshable { await load() }
         .background(PageBackground())
         .navigationTitle(qa ? "QA" : "PBB Dashboard")
-        .toolbar { if loading, reply != nil { ProgressView() } }
+        .toolbar {
+            if loading, reply != nil { ProgressView() }
+            if qa, canOperate { Button { choosingAccounts = true } label: { Image(systemName: "slider.horizontal.3") }.accessibilityLabel("Accounts shown in QA") }
+            PagePermissionButton(title: qa ? "QA permissions" : "PBB Dashboard permissions", path: "/has-pbb-api/dashboard/" + (qa ? "qa-permissions" : "page-permissions"))
+        }
+        .task { if qa { canOperate = (try? await API.shared.load("/has-pbb-api/dashboard/qa-access"))?.canOperate.bool ?? false } }
+        .sheet(isPresented: $choosingAccounts) { NavigationStack { QAAccountsForm { await load() } } }
         .task(id: "\(Self.dayFormat.string(from: month))|\(station)|\(account)|\(session.workspace?.label ?? "")") { await load() }
         .quickLookPreview($document)
         .confirmationDialog("Why did this flight not operate?", isPresented: Binding(get: { marking != nil }, set: { if !$0 { marking = nil } }), titleVisibility: .visible, presenting: marking) { flight in
@@ -330,18 +338,83 @@ struct FlightLine: View {
     }
 }
 
-/// QA's read-only list of every configured flight, by station.
+/// Which accounts count in QA coverage and totals.
+private struct QAAccountsForm: View {
+    @Environment(\.dismiss) private var dismiss
+    var saved: () async -> Void
+    @State private var reply: JSON?
+    @State private var hidden: Set<Workspace> = []
+    @State private var query = ""
+    @State private var problem = ""
+    @State private var busy = false
+
+    private var options: [Workspace] { reply.map { PermissionDraft.scopes($0.accounts) } ?? [] }
+
+    var body: some View {
+        let shown = options.filter { query.isEmpty || $0.label.localizedCaseInsensitiveContains(query) }
+        List {
+            if !problem.isEmpty { Notice(text: problem, error: true) }
+            ForEach(Array(Set(shown.map(\.station))).sorted(), id: \.self) { station in
+                Section(station) {
+                    ForEach(shown.filter { $0.station == station }, id: \.self) { scope in
+                        Toggle(scope.account, isOn: Binding(get: { !hidden.contains(scope) }, set: { if $0 { hidden.remove(scope) } else { hidden.insert(scope) } }))
+                    }
+                }
+            }
+        }
+        .overlay { if reply == nil, problem.isEmpty { ProgressView() } }
+        .disabled(busy)
+        .searchable(text: $query, prompt: "Station or account")
+        .navigationTitle("Accounts shown in QA").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) { Button("Save") { Task { await save() } }.disabled(busy || reply == nil) }
+        }
+        .task {
+            do {
+                let latest = try await API.shared.load("/has-pbb-api/dashboard/qa-accounts")
+                reply = latest
+                hidden = Set(PermissionDraft.scopes(latest.hidden))
+            } catch { if !Task.isCancelled { problem = error.localizedDescription } }
+        }
+    }
+
+    private func save() async {
+        busy = true
+        defer { busy = false }
+        problem = ""
+        do {
+            _ = try await API.shared.load("/has-pbb-api/dashboard/qa-accounts", body: ["revision": reply?.revision.int ?? 0, "hidden": options.filter { hidden.contains($0) }.map { ["station": $0.station, "account": $0.account] }])
+            dismiss()
+            await saved()
+        } catch { problem = error.localizedDescription }
+    }
+}
+
+/// QA's list of every configured flight, by station, with the public timetable update.
 struct FlightScheduleView: View {
     @State private var reply: JSON?
     @State private var station = ""
+    @State private var account = ""
     @State private var query = ""
     @State private var problem = ""
+    @State private var progress = ""
+    @State private var updating = false
+
+    private var canUpdate: Bool { !station.isEmpty && reply?.refreshAccounts.list.contains { $0.station.text == station && (account.isEmpty || $0.account.text == account) } == true }
 
     var body: some View {
-        let flights = (reply?.flights.list ?? []).filter { (station.isEmpty || $0.station.text == station) && (query.isEmpty || JSON.joined($0.station, $0.account, $0.flightNo, by: " ").localizedCaseInsensitiveContains(query)) }
+        let accounts = Array(Set((reply?.flights.list ?? []).filter { $0.station.text == station }.map(\.account.text))).sorted()
+        let flights = (reply?.flights.list ?? []).filter { (station.isEmpty || $0.station.text == station) && (account.isEmpty || $0.account.text == account) && (query.isEmpty || JSON.joined($0.station, $0.account, $0.flightNo, by: " ").localizedCaseInsensitiveContains(query)) }
         let groups = Dictionary(grouping: flights) { JSON.joined($0.station, $0.account) }
         List {
             if !problem.isEmpty { LoadProblem(text: problem) { Task { await load() } } }
+            if !station.isEmpty {
+                Section {
+                    Picker("Account", selection: $account) { Text("All accounts").tag(""); ForEach(accounts, id: \.self) { Text($0).tag($0) } }.disabled(updating)
+                    if canUpdate { Button { Task { await update() } } label: { HStack { Text(updating ? "Updating…" : "Update A/C · STA / STD"); if updating { Spacer(); ProgressView() } } }.disabled(updating) }
+                } footer: { Text(progress) }
+            }
             ForEach(groups.keys.sorted(), id: \.self) { key in
                 Section(key) { ForEach(Array((groups[key] ?? []).enumerated()), id: \.offset) { _, flight in FlightLine(flight: flight) } }
             }
@@ -353,12 +426,41 @@ struct FlightScheduleView: View {
         .navigationTitle("Flight Schedule")
         .toolbar {
             Menu(station.isEmpty ? "All stations" : station) {
-                Button("All stations") { station = "" }
-                ForEach(reply?.stations.list.map(\.text) ?? [], id: \.self) { name in Button(name) { station = name } }
+                Button("All stations") { choose("") }
+                ForEach(reply?.stations.list.map(\.text) ?? [], id: \.self) { name in Button(name) { choose(name) } }
             }
+            .disabled(updating)
+            PagePermissionButton(title: "Flight Schedule permissions", path: "/has-pbb-api/dashboard/qa-flight-schedule-permissions")
         }
         .refreshable { await load() }
         .task { await load() }
+    }
+
+    private func choose(_ name: String) {
+        station = name
+        account = ""
+        progress = ""
+    }
+
+    /// Looks up aircraft and times in public timetables; the server does the work and reports how far it is.
+    private func update() async {
+        updating = true
+        defer { updating = false }
+        let place = account.isEmpty ? station : station + " / " + account, path = "/has-pbb-api/dashboard/qa-flight-schedule/refresh"
+        var query = URLComponents()
+        query.queryItems = [URLQueryItem(name: "station", value: station), URLQueryItem(name: "account", value: account)]
+        progress = "Checking public flight schedules…"
+        do {
+            var job = try await API.shared.load(path, body: ["station": station, "account": account])
+            while job.state.text == "running" {
+                progress = "Checking \(place): \(job.completed.int) / \(job.total.int)"
+                try await Task.sleep(nanoseconds: 1_500_000_000)
+                job = try await API.shared.load(path + "/" + job.id + "?" + (query.percentEncodedQuery ?? ""))
+            }
+            guard job.state.text == "complete" else { throw APIError(message: job.error.text.isEmpty ? "Update could not be saved." : job.error.text) }
+            progress = "\(place) · Updated \(job.updated.int); unchanged \(job.unchanged.int); unavailable \(job.failed.int); skipped \(job.conflicts.int). Source: FlightStats."
+            await load()
+        } catch { if !Task.isCancelled { progress = error.localizedDescription } }
     }
 
     private func load() async {

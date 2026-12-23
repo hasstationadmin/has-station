@@ -27,11 +27,12 @@ struct HomeView: View {
                     Text(greeting).font(.title.bold()).foregroundColor(.navy)
                     Text("Let’s get started").foregroundColor(.navy)
                 }
+                PreviewPicker()
                 if !session.profileError.isEmpty { LoadProblem(text: session.profileError) { Task { await session.loadProfile() } } }
                 if session.profileReply?.state == "external" { Notice(text: "External employee account. Please use has-station.com in your browser.").card() }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible())], spacing: 14) {
                     if session.canUsePBB { tile("Jet Bridge", "airplane.arrival", .pbb, primary: true) }
-                    if session.report?.canEpn == true { tile("Emergency contacts", "light.beacon.max.fill", .epn, tint: .bad) }
+                    if session.canUseEPN { tile("Emergency contacts", "light.beacon.max.fill", .epn, tint: .bad) }
                     if session.profileReply?.state == "ready" { tile("Workspace", "square.grid.2x2.fill", .workspace) }
                     tile("Profile", "person.crop.circle", .profile)
                 }
@@ -111,15 +112,16 @@ struct WorkspaceView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 14) {
-                    if session.report?.canChecklist == true { link(.checklist, "Checklist", "Safety essentials and employee forms", "checklist") }
-                    if session.profileReply?.state == "ready", session.profile?.canViewForm != false { link(.request, "Request", "New access, account recovery and approvals", "tray.full.fill") }
+                    let role = session.previewRole
+                    if session.report?.canChecklist == true, role?.checklist(session.workspace) != false { link(.checklist, "Checklist", "Safety essentials and employee forms", "checklist") }
+                    if session.profileReply?.state == "ready", session.profile?.canViewForm != false, role?.request(session.workspace) != false { link(.request, "Request", "New access, account recovery and approvals", "tray.full.fill") }
                     if access.organization.body.canAccess.bool { link(.organization, "Organization", "Reporting lines by account", "person.3.fill") }
-                    if access.employee.body.canAccess.bool { link(.employee, "Employee", "Profiles, PBB settings and accounts", "person.text.rectangle.fill") }
-                    if pbb.dashboard.bool { link(.coverage, "PBB Dashboard", "Jet Bridge checklist coverage", "chart.pie.fill") }
-                    if pbb.canConfigure.bool, session.workspace != nil { link(.flights, "Flight Configuration", "Flights, times and operating days", "calendar") }
-                    if access.qa.body.canView.bool { link(.qa, "QA", "Coverage for every account you audit", "checkmark.seal.fill") }
-                    if access.qa.body.canViewFlightSchedule.bool { link(.schedule, "Flight Schedule", "Configured flights by station", "airplane.departure") }
-                    if access.hr.body.access.canViewAccount.bool { link(.admin, "Admin", "Accounts, sign-in help and reminders", "person.badge.key.fill") }
+                    if access.employee.body.canAccess.bool, role == nil { link(.employee, "Employee", "Profiles, PBB settings and accounts", "person.text.rectangle.fill") }
+                    if pbb.dashboard.bool, role?.dashboard != false { link(.coverage, "PBB Dashboard", "Jet Bridge checklist coverage", "chart.pie.fill") }
+                    if pbb.canConfigure.bool, session.workspace != nil, role?.pbb(session.workspace) != false { link(.flights, "Flight Configuration", "Flights, times and operating days", "calendar") }
+                    if access.qa.body.canView.bool, role?.qa != false { link(.qa, "QA", "Coverage for every account you audit", "checkmark.seal.fill") }
+                    if access.qa.body.canViewFlightSchedule.bool, role?.schedule != false { link(.schedule, "Flight Schedule", "Configured flights by station", "airplane.departure") }
+                    if access.hr.body.access.canViewAccount.bool, role?.admin != false { link(.admin, "Admin", "Accounts, permissions, sign-in help and reminders", "person.badge.key.fill") }
                 }
                 .padding(16)
             }

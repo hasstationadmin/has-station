@@ -40,6 +40,10 @@ final class API {
     let session: URLSession
     /// The account chosen on Home; report pages use it.
     var workspace: Workspace?
+    /// The owner is looking at the app as this employee; the server answers reads as that person and refuses changes.
+    var previewEmployee: String?
+    /// True while looking at the app as an employee or a role: nothing is saved.
+    var previewing = false
     /// Called when the server no longer accepts this sign-in.
     var onSignedOut: (() -> Void)?
 
@@ -102,12 +106,44 @@ final class API {
         try keep(token: reply["idToken"], refresh: reply["refreshToken"], seconds: reply["expiresIn"])
     }
 
+    // MARK: Password links from emails
+
+    /// nil when the link was already used or is too old.
+    private func passwordLink(_ body: [String: Any]) async throws -> JSON? {
+        do { return JSON(try await firebase("https://identitytoolkit.googleapis.com/v1/accounts:resetPassword", body)) }
+        catch let error as APIError {
+            let code = error.code ?? ""
+            if code.contains("EXPIRED_OOB_CODE") || code.contains("INVALID_OOB_CODE") { return nil }
+            if code.contains("WEAK_PASSWORD") || code.contains("PASSWORD_DOES_NOT_MEET_REQUIREMENTS") { throw APIError(message: "Your password does not meet the requirements below. Check them and try again.") }
+            if code.hasPrefix("auth/") { throw APIError(message: "Unable to save your password. Please try again, or request a new link.") }
+            throw error
+        }
+    }
+
+    /// The address a password link belongs to.
+    func passwordLinkEmail(_ code: String) async throws -> String? {
+        guard let reply = try await passwordLink(["oobCode": code]), reply.requestType.text == "PASSWORD_RESET" else { return nil }
+        return reply.email.text
+    }
+
+    func savePassword(_ password: String, code: String) async throws -> Bool { try await passwordLink(["oobCode": code, "newPassword": password]) != nil }
+
+    func passwordRules() async throws -> [PasswordRule] {
+        let url = URL(string: "https://identitytoolkit.googleapis.com/v2/passwordPolicy?key=" + (try await firebaseKey()))!
+        guard let (data, response) = try? await session.data(from: url), (response as? HTTPURLResponse)?.statusCode == 200, let policy = try? JSONSerialization.jsonObject(with: data) else {
+            throw APIError(message: "Unable to load the password requirements. Please try again.")
+        }
+        return PasswordRule.list(JSON(policy))
+    }
+
     func forgetLogin() {
         refreshing?.cancel()
         refreshing = nil
         idToken = nil
         idTokenExpiry = .distantPast
         workspace = nil
+        previewEmployee = nil
+        previewing = false
         Keychain.write("refresh", nil)
         for cookie in HTTPCookieStorage.shared.cookies(for: URL(string: Self.origin)!) ?? [] { HTTPCookieStorage.shared.deleteCookie(cookie) }
     }
@@ -143,6 +179,7 @@ final class API {
 
     private func request(_ path: String, body: [String: Any]?, signedIn: Bool) async throws -> URLRequest {
         guard let url = URL(string: Self.origin + path) else { throw APIError(message: "Unable to open this page.") }
+        if body != nil, previewing, path != "/auth-api/activity", path != "/auth-api/logout" { throw APIError(message: "Preview is read-only. Exit preview to save changes.", status: 403) }
         var request = URLRequest(url: url)
         if let body {
             request.httpMethod = "POST"
@@ -152,6 +189,9 @@ final class API {
         }
         if signedIn {
             request.setValue("Bearer " + (try await token()), forHTTPHeaderField: "Authorization")
+            if let previewEmployee, !["/auth-api", "/employee-preview-api", "/role-permissions-api", "/has-page-api"].contains(where: { path.hasPrefix($0) }) {
+                request.setValue(previewEmployee, forHTTPHeaderField: "X-HAS-Employee-Preview")
+            }
             if let workspace, let data = try? JSONEncoder().encode(workspace) {
                 request.setValue(String(data: data, encoding: .utf8), forHTTPHeaderField: "X-Workspace-Account")
             }
@@ -201,8 +241,8 @@ final class API {
     }
 
     /// Saves a downloaded file under a readable name so it can be previewed or shared.
-    func file(_ path: String, name: String) async throws -> URL {
-        let contents = try await data(path)
+    func file(_ path: String, body: [String: Any]? = nil, name: String) async throws -> URL {
+        let contents = try await data(path, body: body)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent(name.replacingOccurrences(of: "/", with: "-"))

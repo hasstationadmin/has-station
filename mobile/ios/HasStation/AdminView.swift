@@ -1,36 +1,72 @@
 import SwiftUI
+import QuickLook
 
 /// People & Access: login accounts, their sign-in problems, new accounts and scheduled reminders.
 /// The server decides who may open each part; a page the server refuses says so.
 struct AdminView: View {
     @State private var reply: JSON?
+    @State private var catalog: JSON?
     @State private var problem = ""
     @State private var query = ""
     @State private var station = ""
+    @State private var state = AccountState.all
+    @State private var order = AccountOrder.name
+    @State private var document: URL?
+    @State private var exporting = false
 
+    private enum AccountState: String, CaseIterable { case all = "Any status", neverSignedIn = "No recorded login", unverified = "Email unverified", noPasskey = "No passkey", disabled = "Disabled" }
+    private enum AccountOrder: String, CaseIterable { case name = "Name", lastSignIn = "Last sign-in", created = "Created", requested = "Requested by" }
     private var owner: Bool { reply?.showAudit.bool == true }
 
-    var body: some View {
-        let accounts = reply?.accounts.list ?? []
+    private var shown: [JSON] {
         let words = query.lowercased().split(separator: " ")
-        let shown = accounts.filter { row in
-            let text = JSON.joined(row.name, row.email, row.position, row.station, row.account, by: " ").lowercased()
-            return (station.isEmpty || row.station.text == station) && words.allSatisfy { text.contains($0) }
+        let rows = (reply?.accounts.list ?? []).filter { row in
+            let text = JSON.joined(row.name, row.email, row.position, row.station, row.account, row.requestedBy, by: " ").lowercased()
+            return (station.isEmpty || AccountStatistics.stations(row).contains(station)) && matches(row) && words.allSatisfy { text.contains($0) }
         }
+        switch order {
+        case .name: return rows.sorted { $0.name.text.localizedCaseInsensitiveCompare($1.name.text) == .orderedAscending }
+        case .lastSignIn: return rows.sorted { $0.lastHasLogin.text > $1.lastHasLogin.text }
+        case .created: return rows.sorted { $0.createdAt.text > $1.createdAt.text }
+        case .requested: return rows.sorted { $0.requestedBy.text < $1.requestedBy.text }
+        }
+    }
+
+    private func matches(_ row: JSON) -> Bool {
+        switch state {
+        case .all: return true
+        case .neverSignedIn: return !row.lastHasLogin.exists
+        case .unverified: return !row.emailVerified.bool
+        case .noPasskey: return row.passkeyCount.int == 0
+        case .disabled: return row.disabled.bool || row.missingAccount.bool
+        }
+    }
+
+    var body: some View {
+        let accounts = shown
         List {
             if !problem.isEmpty { LoadProblem(text: problem) { Task { await load() } } }
-            if owner {
+            if owner || catalog != nil {
                 Section {
-                    NavigationLink { PendingView() } label: { Label("Create account & pending accounts", systemImage: "person.badge.plus") }
-                    NavigationLink { RemindersView() } label: { Label("Scheduled reminders", systemImage: "bell.badge") }
-                }
-            }
-            if reply != nil {
-                Section("\(shown.count) account\(shown.count == 1 ? "" : "s")") {
-                    ForEach(Array(shown.enumerated()), id: \.offset) { _, row in
-                        NavigationLink { AccountDetail(account: row) } label: { line(row) }
+                    if let catalog { NavigationLink { PermissionsView(catalog: catalog) } label: { Label("Permissions", systemImage: "lock.shield") } }
+                    if owner {
+                        NavigationLink { PendingView() } label: { Label("Create account & pending accounts", systemImage: "person.badge.plus") }
+                        NavigationLink { StatisticsView(rows: reply?.accounts.list ?? []) } label: { Label("Statistics", systemImage: "chart.bar.fill") }
                     }
                 }
+            }
+            NotificationLinks()
+            if reply != nil {
+                Section {
+                    if owner {
+                        Picker("Status", selection: $state) { ForEach(AccountState.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                        Picker("Sort by", selection: $order) { ForEach(AccountOrder.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                        Button { Task { await export(accounts) } } label: { HStack { Label("Download Excel", systemImage: "arrow.down.doc"); if exporting { Spacer(); ProgressView() } } }.disabled(exporting || accounts.isEmpty)
+                    }
+                    ForEach(Array(accounts.enumerated()), id: \.offset) { _, row in
+                        NavigationLink { AccountDetail(account: row, catalog: catalog) } label: { line(row) }
+                    }
+                } header: { Text("\(accounts.count) account\(accounts.count == 1 ? "" : "s")") }
             }
         }
         .overlay { if reply == nil, problem.isEmpty { ProgressView() } }
@@ -39,11 +75,13 @@ struct AdminView: View {
         .toolbar {
             Menu(station.isEmpty ? "All stations" : station) {
                 Button("All stations") { station = "" }
-                ForEach(Array(Set(accounts.map(\.station.text))).sorted(), id: \.self) { name in Button(name) { station = name } }
+                ForEach(Array(Set((reply?.accounts.list ?? []).flatMap(AccountStatistics.stations))).sorted(), id: \.self) { name in Button(name) { station = name } }
             }
         }
-        .refreshable { await load() }
+        .quickLookPreview($document)
+        .refreshable { await load(refresh: true) }
         .task { if reply == nil { await load() } }
+        .task { if catalog == nil { catalog = try? await API.shared.load("/personal-access-api") } }
     }
 
     private func line(_ row: JSON) -> some View {
@@ -51,24 +89,38 @@ struct AdminView: View {
             HStack {
                 Text(row.name.text).font(.headline).foregroundColor(.navy)
                 Spacer()
-                if row.disabled.bool { StateBadge(text: "Disabled") }
+                if row.missingAccount.bool { StateBadge(text: "Removed") } else if row.disabled.bool { StateBadge(text: "Disabled") }
             }
             Text(JSON.joined(row.position, row.station, row.account, by: " · ")).font(.subheadline).foregroundColor(.muted)
             if !row.email.text.isEmpty { Text(row.email.text).font(.footnote).foregroundColor(.muted) }
         }
     }
 
-    private func load() async {
-        do { reply = try await API.shared.load("/admin-accounts-api?summary=1"); problem = "" }
+    private func load(refresh: Bool = false) async {
+        do { reply = try await API.shared.load("/admin-accounts-api?summary=1" + (refresh ? "&refresh=1" : "")); problem = "" }
         catch { if !Task.isCancelled { problem = error.localizedDescription } }
+    }
+
+    /// The same workbook as the website, with the accounts listed now.
+    private func export(_ rows: [JSON]) async {
+        exporting = true
+        defer { exporting = false }
+        problem = ""
+        do {
+            let day = ISO8601DateFormatter().string(from: Date()).prefix(10)
+            document = try await API.shared.file("/admin-accounts-api/export", body: ["uids": rows.map(\.uid.text), "station": station, "account": ""], name: "HAS-Admin-\(day).xlsx")
+        } catch { problem = error.localizedDescription }
     }
 }
 
 // MARK: - One account
 
-private struct AccountDetail: View {
+struct AccountDetail: View {
     @EnvironmentObject private var session: Session
     var account: JSON
+    var catalog: JSON?
+    @State private var records: [JSON] = []
+    @State private var recreating = false
     @State private var support = JSON()
     @State private var problem = ""
     @State private var message = ""
@@ -87,10 +139,13 @@ private struct AccountDetail: View {
                     Facts(rows: facts)
                 }
                 .card()
+                if let catalog, !id.isEmpty { NavigationLink { PermissionEditor(catalog: catalog, path: "/employee/", id: id) } label: { Text("Permissions").frame(maxWidth: .infinity) }.buttonStyle(OutlineButton()) }
                 if support.exists { supportCard }
+                if account.showAudit.bool, !id.isEmpty { SingleLoginCard(employee: id, name: account.name.text) }
                 if !problem.isEmpty { Notice(text: problem, error: true) }
                 if needsPasskey { Button("Verify with Face ID again") { Task { await perform { try await session.confirmPasskey(); needsPasskey = false } } }.buttonStyle(FilledButton()) }
                 if !message.isEmpty { Notice(text: message) }
+                if !records.isEmpty { creation }
                 if !support.history.list.isEmpty { history }
             }
             .disabled(busy)
@@ -102,6 +157,9 @@ private struct AccountDetail: View {
         .task { await load() }
         .confirmationDialog("Send a password reset email to \(support.email.text)?", isPresented: $askReset, titleVisibility: .visible) {
             Button("Send email") { Task { await perform { let reply = try await API.shared.load("/employee-security-api/password-reset/" + id, body: [:]); message = "Password reset email sent to \(reply.email.text)." } } }
+        }
+        .confirmationDialog("Delete and re-create the login for \(support.email.text)? Old passkeys and sessions will be removed. The employee profile will be retained and a new Welcome Email will be sent.", isPresented: $recreating, titleVisibility: .visible) {
+            Button("Re-Create", role: .destructive) { Task { await perform { try await recreate() } } }
         }
         .sheet(isPresented: Binding(get: { authorization != nil }, set: { if !$0 { authorization = nil } })) {
             NavigationStack { PasskeyResetForm(employee: id, state: authorization ?? JSON()) { message = "Passkey setup authorized. Ask the employee to sign in with email and password and create a new passkey."; await load() } }
@@ -134,6 +192,46 @@ private struct AccountDetail: View {
             if support.canResetPasskey.bool {
                 action(support.credentialCount.int > 0 ? "Reset passkey / authorize setup" : "Authorize passkey setup") { await perform { authorization = try await API.shared.load("/employee-admin-api/organization/passkey-authorization/" + id) } }
             }
+            if support.canReCreate.bool || support.recreation.exists {
+                let state = support.recreation.state.text
+                action(state == "failed" ? "Retry Re-Create" : state == "queued" ? "Check Re-Create status" : "Re-Create login") {
+                    if ["failed", "queued"].contains(state) { await perform { try await recreate() } } else { recreating = true }
+                }
+            }
+        }
+        .card()
+    }
+
+    /// Deletes the login and makes a new one. An unfinished operation is resumed instead of starting a second one.
+    private func recreate() async throws {
+        let path = "/employee-security-api/recreate/" + id
+        let selected = try await API.shared.load(path)
+        let unfinished = selected.operation.exists && selected.operation.state.text != "completed"
+        message = "Re-creating login and sending Welcome Email…"
+        var result = try await API.shared.load(path, body: ["requestId": unfinished ? selected.operation.requestId.text : UUID().uuidString.lowercased(), "version": selected.version.text, "confirmation": selected.email.text])
+        for _ in 0..<40 where result.state.text == "queued" {
+            try await Task.sleep(nanoseconds: 1_500_000_000)
+            result = try await API.shared.load(path).operation
+        }
+        await load()
+        message = ""
+        switch result.state.text {
+        case "completed": message = "Login re-created. Welcome Email sent to \(result.email.text)."
+        case "failed": throw APIError(message: result.error.text.isEmpty ? "Re-creation needs attention. Retry to resume the same operation." : result.error.text)
+        default: message = "Re-creation is still running. Pull down to check again."
+        }
+    }
+
+    private var creation: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Request and creation history").font(.headline).foregroundColor(.navy)
+            ForEach(Array(records.reversed().enumerated()), id: \.offset) { _, record in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(record.status.text == "complete" ? "Account created" : record.status.text.replacingOccurrences(of: "_", with: " ").capitalized).font(.subheadline.bold()).foregroundColor(.navy)
+                    Text(record.actor.text == "system:new-access" ? "Automatic creation" : "Created by " + (record.actor.text.isEmpty ? "Not recorded" : record.actor.text)).font(.footnote).foregroundColor(.muted)
+                    Facts(rows: [("Requested by", record.requestedBy.text), ("Requested", record.requestedAt.pacificTime), ("Creation started", record.createdAt.pacificTime), ("Welcome email", JSON.joined(record.welcomeStatus, JSON(record.welcomeSentAt.pacificTime), by: " · "))])
+                }
+            }
         }
         .card()
     }
@@ -160,7 +258,9 @@ private struct AccountDetail: View {
     }
 
     private func load() async {
-        guard account.showAudit.bool, !id.isEmpty else { return }
+        guard account.showAudit.bool else { return }
+        if let uid = account.uid.text.addingPercentEncoding(withAllowedCharacters: .alphanumerics), !uid.isEmpty, let latest = try? await API.shared.load("/admin-accounts-api/" + uid) { records = latest.records.list }
+        guard !id.isEmpty else { return }
         do { support = try await API.shared.load("/employee-security-api/login-support/" + id) }
         catch let error as APIError where error.status == 403 {}
         catch { if !Task.isCancelled { problem = error.localizedDescription } }
@@ -360,28 +460,144 @@ private struct AccountForm: View {
     }
 }
 
-// MARK: - Reminders
+// MARK: - Notifications and reminders
+
+struct NotificationScope: Hashable {
+    var type: String
+    var station = ""
+    var account = ""
+
+    var label: String { type == "company" ? "Company wide" : type == "station" ? station + " · All accounts" : station + " / " + account }
+    var fields: [String: Any] { ["type": type, "station": station, "account": account].filter { !$0.value.isEmpty } }
+    var query: String {
+        var parts = URLComponents()
+        parts.queryItems = fields.map { URLQueryItem(name: $0.key, value: $0.value as? String) }
+        return parts.percentEncodedQuery ?? ""
+    }
+
+    init(type: String, station: String = "", account: String = "") {
+        self.type = type
+        self.station = station
+        self.account = account
+    }
+    init(_ row: JSON) { self.init(type: row.type.text, station: row.station.text, account: row.account.text) }
+
+    /// Everything this person may manage, widest first.
+    static func options(_ context: JSON) -> [NotificationScope] {
+        let accounts = PermissionDraft.scopes(context.accounts), level = context.access.level.text
+        let stations = accounts.reduce(into: [String]()) { if !$0.contains($1.station) { $0.append($1.station) } }
+        return (level == "company" ? [NotificationScope(type: "company")] : []) + (level == "account" ? [] : stations.map { NotificationScope(type: "station", station: $0) })
+            + accounts.map { NotificationScope(type: "account", station: $0.station, account: $0.account) }
+    }
+    static func preferred(_ context: JSON) -> NotificationScope? {
+        let all = options(context)
+        return all.first { $0.type == "account" && $0.station == context.access.station.text && $0.account == context.access.account.text } ?? all.first
+    }
+}
+
+/// Reminders and rules, for whoever the server lets manage them.
+private struct NotificationLinks: View {
+    @State private var context: JSON?
+    var body: some View {
+        Section {
+            if let context {
+                NavigationLink { RemindersView(context: context) } label: { Label("Scheduled reminders", systemImage: "bell.badge") }
+                NavigationLink { NotificationRulesView(context: context) } label: { Label("Notification rules", systemImage: "bell.slash") }
+            }
+        }
+        .task { if context == nil { context = try? await API.shared.load("/notification-admin-api/context") } }
+    }
+}
+
+/// Which notifications go out in a company, station or account, and to which positions.
+struct NotificationRulesView: View {
+    var context: JSON
+    @State private var scope: NotificationScope?
+    @State private var reply: JSON?
+    @State private var problem = ""
+    @State private var busy = false
+
+    var body: some View {
+        List {
+            Picker("For", selection: $scope) { ForEach(NotificationScope.options(context), id: \.self) { Text($0.label).tag(NotificationScope?.some($0)) } }.pickerStyle(.navigationLink)
+            if !problem.isEmpty { Notice(text: problem, error: true) }
+            if let reply {
+                ForEach(Array(context.catalog.list.enumerated()), id: \.offset) { _, item in rule(item, reply) }
+            } else if problem.isEmpty { ProgressView() }
+        }
+        .disabled(busy)
+        .navigationTitle("Notification rules").navigationBarTitleDisplayMode(.inline)
+        .refreshable { await load() }
+        .task(id: scope) { if scope == nil { scope = NotificationScope.preferred(context) } else { await load() } }
+    }
+
+    private func rule(_ item: JSON, _ reply: JSON) -> some View {
+        let key = item.key.text, setting = reply.settings[key]
+        let on = setting.enabled.exists ? setting.enabled.bool : true
+        let positions = setting.positions.list.map(\.text)
+        let blocker = reply.inherited.list.first { $0.settings[key].enabled.exists && !$0.settings[key].enabled.bool }
+        return Section {
+            Toggle(item.label.text, isOn: Binding(get: { on && blocker == nil }, set: { value in Task { await save(key, enabled: value, positions: positions) } })).disabled(blocker != nil)
+            if let blocker { Text("Off by " + NotificationScope(blocker.scope).label).font(.footnote).foregroundColor(.muted) }
+            else {
+                NavigationLink { PositionPicker(options: context.positions.list.map(\.text), chosen: Set(positions)) { chosen in await save(key, enabled: on, positions: chosen) } } label: {
+                    LabeledContent("Positions", value: positions.isEmpty ? "All eligible" : positions.joined(separator: ", "))
+                }
+            }
+        } footer: { Text(item.description.text) }
+    }
+
+    private func load() async {
+        guard let scope else { return }
+        do {
+            let latest = try await API.shared.load("/notification-admin-api?" + scope.query)
+            guard !Task.isCancelled else { return }
+            reply = latest
+            problem = ""
+        } catch { if !Task.isCancelled { problem = error.localizedDescription } }
+    }
+
+    private func save(_ key: String, enabled: Bool, positions: [String]) async {
+        guard let scope, let reply, !busy else { return }
+        busy = true
+        defer { busy = false }
+        problem = ""
+        var settings = reply.settings.raw as? [String: Any] ?? [:]
+        settings[key] = ["enabled": enabled, "positions": positions] as [String: Any]
+        do { self.reply = try await API.shared.load("/notification-admin-api/policy", body: ["scope": scope.fields, "revision": reply.revision.int, "settings": settings]) }
+        catch { problem = error.localizedDescription }
+    }
+}
+
+/// No choice means every eligible position.
+private struct PositionPicker: View {
+    @Environment(\.dismiss) private var dismiss
+    var options: [String]
+    @State var chosen: Set<String>
+    var save: ([String]) async -> Void
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(options, id: \.self) { name in Toggle(name, isOn: Binding(get: { chosen.contains(name) }, set: { if $0 { chosen.insert(name) } else { chosen.remove(name) } })) }
+            } footer: { Text("Choose none to include all eligible positions.") }
+        }
+        .navigationTitle("Positions").navigationBarTitleDisplayMode(.inline)
+        .toolbar { Button("Done") { dismiss(); Task { await save(options.filter { chosen.contains($0) }) } } }
+    }
+}
 
 struct RemindersView: View {
-    @State private var context: JSON?
+    var context: JSON
     @State private var reply: JSON?
-    @State private var scope: Workspace?
+    @State private var scope: NotificationScope?
     @State private var problem = ""
     @State private var editing: JSON?
-
-    private var query: String { scope.map { "type=account&station=\($0.station)&account=\($0.account)" } ?? "type=company" }
-    private var scopeFields: [String: Any] { scope.map { ["type": "account", "station": $0.station, "account": $0.account] } ?? ["type": "company"] }
 
     var body: some View {
         List {
             if !problem.isEmpty { LoadProblem(text: problem) { Task { await load() } } }
-            if let context {
-                Picker("For", selection: $scope) {
-                    if context.access.mode.text != "account" { Text("Company wide").tag(Workspace?.none) }
-                    ForEach(context.accounts.list.map { Workspace(station: $0.station.text, account: $0.account.text) }, id: \.self) { Text($0.label).tag(Workspace?.some($0)) }
-                }
-                .pickerStyle(.navigationLink)
-            }
+            Picker("For", selection: $scope) { ForEach(NotificationScope.options(context), id: \.self) { Text($0.label).tag(NotificationScope?.some($0)) } }.pickerStyle(.navigationLink)
             if let reply {
                 Button { editing = JSON([String: Any]()) } label: { Label("New reminder", systemImage: "plus") }
                 if reply.reminders.list.isEmpty { Text("No reminders here.").foregroundColor(.muted) }
@@ -404,14 +620,16 @@ struct RemindersView: View {
         .overlay { if reply == nil, problem.isEmpty { ProgressView() } }
         .navigationTitle("Reminders").navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
-        .task(id: scope) { await load() }
-        .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) { NavigationStack { ReminderForm(reminder: editing ?? JSON(), scope: scopeFields) { await load() } } }
+        .task(id: scope) { if scope == nil { scope = NotificationScope.preferred(context) } else { await load() } }
+        .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) { NavigationStack { ReminderForm(reminder: editing ?? JSON(), scope: scope?.fields ?? [:]) { await load() } } }
     }
 
     private func load() async {
+        guard let scope else { return }
         do {
-            if context == nil { context = try await API.shared.load("/notification-admin-api/context") }
-            reply = try await API.shared.load("/notification-admin-api?" + query)
+            let latest = try await API.shared.load("/notification-admin-api?" + scope.query)
+            guard !Task.isCancelled else { return }
+            reply = latest
             problem = ""
         } catch { if !Task.isCancelled { problem = error.localizedDescription } }
     }

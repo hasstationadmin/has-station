@@ -41,8 +41,8 @@ struct JSON: Identifiable {
 }
 
 extension API {
-    func load(_ path: String, body: [String: Any]? = nil) async throws -> JSON {
-        let reply = try await data(path, body: body)
+    func load(_ path: String, body: [String: Any]? = nil, signedIn: Bool = true) async throws -> JSON {
+        let reply = try await data(path, body: body, signedIn: signedIn)
         guard let object = try? JSONSerialization.jsonObject(with: reply, options: .fragmentsAllowed) else { throw APIError(message: "The server sent an unexpected reply. Please try again.") }
         return JSON(object)
     }

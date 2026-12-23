@@ -95,7 +95,7 @@ struct LoginView: View {
             Rectangle().fill(Color(hex: 0xC5D8F0)).frame(height: 1).padding(.top, 26)
             HStack {
                 Spacer()
-                Link(destination: URL(string: API.origin + "/cant-login")!) {
+                Button { session.link = .help } label: {
                     HStack(spacing: 16) {
                         Image(systemName: "headphones").font(.system(size: 22)).foregroundColor(.brand)
                         Text("Can't Login?").font(.system(size: 13, weight: .bold)).foregroundColor(Self.ink)
@@ -108,7 +108,7 @@ struct LoginView: View {
                 Image(systemName: "lock").font(.system(size: 12))
                 VStack(alignment: .leading, spacing: 5) {
                     Text("Company employee access")
-                    Link("Privacy Notice", destination: URL(string: API.origin + "/privacy")!)
+                    Button { session.link = .privacy } label: { Text("Privacy Notice").underline() }
                 }
             }
             .font(.system(size: 11)).foregroundColor(.muted).tint(.muted).padding(.top, 12)

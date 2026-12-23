@@ -41,7 +41,9 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | 模块 | 已经原生的功能 | 编译 |
 | --- | --- | --- |
 | 登录 | Face ID、密码、邮箱验证码、首次设置 Face ID、选主账号 | ✅ |
+| 登录求助 | Can't sign in、设置和重设密码、新员工首次设置（setup code）、验证邮箱、重设 Passkey、Privacy Notice | ⏳ |
 | Home | 问候、快捷入口、切换账号 | ✅ 第一版；⏳ 加了铃铛和 Workspace |
+| 身份预览 | 以其他职位或员工的身份看 app（只读，仅系统管理员） | ⏳ |
 | Jet Bridge | Gate、L1–L3、检查题、NO 拍照说明、移动、停靠、签名、PDF、多人实时同步、未完成自动继续 | ✅ |
 | EPN | 紧急联系人、一键拨号、编辑、PDF | ✅ |
 | Checklist | Emergency / Bomb Threat / Incident 文件预览和分享 | ✅ 第一版；⏳ 之后的小改动 |
@@ -50,32 +52,19 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | 通知 | 铃铛消息列表、已读、iPhone 推送 | ⏳ 推送还差服务器上的 APNs 密钥 |
 | Organization | 组织架构查看、搜索 | ⏳ |
 | Flight Configuration | 航班设置 | ⏳ |
-| PBB Dashboard | 完成率、记录、PDF | ⏳ |
+| PBB Dashboard | 完成率、记录、PDF、页面权限设置 | ⏳ |
 | Employee | 员工列表、资料、PBB 设置和账号修改 | ⏳ |
-| QA | PBB coverage、Flight Schedule（只看） | ⏳ |
+| QA | PBB coverage、Flight Schedule、更新航班、Accounts shown in QA、页面权限设置 | ⏳ |
 | Admin | 账号列表、登录问题处理（重发欢迎邮件、重设密码、重设 Passkey）、创建账号、待分配账号、定时提醒 | ⏳ |
+| Admin 权限 | Permission：按员工或按职位设置，含修改记录 | ⏳ |
+| Admin 其他 | Single Login、Re-Create、导出 Excel、创建记录和统计、通知开关规则 | ⏳ |
 | 账号安全 | Passkeys 管理、发送修改密码的邮件 | ⏳ |
 
-### ❌ 还不是原生：第一阶段要补
+### ❌ 还不是原生：第一阶段
 
-| 模块 | 还没做的功能 | 现在怎么用 |
-| --- | --- | --- |
-| Admin | Permission（权限设置） | 只能在网站 |
-| Admin | Single Login | 只能在网站 |
-| Admin | Re-Create（重建账号） | 只能在网站 |
-| Admin | 导出 Excel | 只能在网站 |
-| Admin | 操作记录 | 只能在网站 |
-| Admin | 通知开关规则 | 只能在网站 |
-| QA | “Accounts shown in QA” 设置 | 只能在网站 |
-| QA | 更新航班按钮 | 只能在网站 |
-| PBB Dashboard / QA | 页面权限设置 | 只能在网站 |
-| Home | 以其他职位或员工的身份预览（管理员用） | 只能在网站 |
-| 登录 | Can't sign in（登录求助） | app 里点了会打开 Safari 网页 |
+没有了。网站第一阶段的功能都已经写成原生。
 
-### 🌐 会保留网页
-
-- **从邮件链接打开的页面**：设置新密码、新员工第一次设置账号。链接在邮件里，从浏览器打开。
-- **Privacy Notice**：app 里点了会打开 Safari。
+还差一步：**邮件里的链接（设置密码、验证邮箱、重设 Passkey）点开后，现在还是先打开网页。** 原生页面已经写好，但要让 iPhone 直接用 app 打开，网站的 `/.well-known/apple-app-site-association` 要多加一段 `applinks`（代码在 `server/station.js`）。在那之前，可以在 app 的 “Can't sign in” 里粘贴邮件链接，或输入 setup code。
 
 ### 🕒 第二阶段：Report（全部还不是原生）
 
@@ -97,8 +86,9 @@ Daily Flight Activity（FIN 页）。等 LAKE 通知再做。
 | `HASApp.swift` | 入口和底部标签 |
 | `API.swift` | 所有网络请求、登录令牌（存在 Keychain） |
 | `Session.swift` / `Passkey.swift` / `LoginView.swift` | 登录、自动退出、账号切换 |
-| `HomeView.swift`（含 Workspace）`EPNView.swift` `ChecklistView.swift` `RequestView.swift` `NotificationsView.swift` `Push.swift` `OrganizationView.swift` `EmployeeView.swift` `FlightConfigView.swift` `CoverageView.swift`（PBB Dashboard 和 QA）`SecurityView.swift` `AdminView.swift` `ProfileView.swift` | 各页面 |
+| `HomeView.swift`（含 Workspace）`EPNView.swift` `ChecklistView.swift` `RequestView.swift` `NotificationsView.swift` `Push.swift` `OrganizationView.swift` `EmployeeView.swift` `FlightConfigView.swift` `CoverageView.swift`（PBB Dashboard 和 QA）`SecurityView.swift` `AdminView.swift` `AdminTools.swift`（Single Login 和统计）`PermissionView.swift` `PreviewView.swift` `SignInHelpView.swift` `ProfileView.swift` | 各页面 |
 | `PBBLogic.swift` | Jet Bridge 的全部规则，对应网站 `has-pbb-client.js` |
+| `PermissionLogic.swift` / `SiteLink.swift` | 权限设置的规则；邮件链接和 Privacy Notice 的读取 |
 | `PBBStore.swift` / `PBBViews.swift` | Jet Bridge 的保存、实时同步和画面 |
 | `Demo.swift` | 只在 Debug 版里：截图用的假数据 |
 | `scripts/copy-site-files.sh` | 编译时把网站的图片、字体和检查题复制进 app |

@@ -55,6 +55,13 @@ final class Session: ObservableObject {
     enum Stage: Equatable { case starting, signIn, verify(SignInState), signedIn }
 
     @Published var openPage: WorkspacePage?
+    /// A page opened from an email, or from the sign-in page.
+    @Published var link: SiteLink?
+    /// An account the server limits to the QA pages.
+    @Published var qaOnly = false
+    /// Who the owner is looking at the app as: a role, or an employee (with their name and role).
+    @Published var previewRole: RolePreview?
+    @Published var previewPerson: JSON?
     @Published var stage = Stage.starting
     @Published var busy = false
     @Published var message = ""
@@ -108,7 +115,7 @@ final class Session: ObservableObject {
         guard stage == .starting else { return }
         #if DEBUG
         if let demo = Demo.screen {
-            if demo == "login" { stage = .signIn } else { await enter() }
+            if demo == "login" { stage = .signIn; link = Demo.links[Demo.step] } else { await enter() }
             return
         }
         #endif
@@ -282,6 +289,9 @@ final class Session: ObservableObject {
         api.forgetLogin()
         askForCode = false
         profileReply = nil
+        qaOnly = false
+        previewRole = nil
+        previewPerson = nil
         profileError = ""
         workspaces = []
         workspace = nil
@@ -308,16 +318,14 @@ final class Session: ObservableObject {
         profileError = ""
         do {
             let mode = try? await api.json("/account-mode-api")
-            if mode?["qaOnly"] as? Bool == true {
-                profileError = "This account only uses the QA pages. Please open has-station.com in your browser."
-                return
-            }
+            qaOnly = mode?["qaOnly"] as? Bool == true
+            if qaOnly { return }
             let reply = try await api.get(ProfileReply.self, "/profile-api")
             profileReply = reply
             guard reply.state == "ready" else { return }
             let list = try await api.get(WorkspaceReply.self, "/profile-api/workspace")
             workspaces = list.accounts
-            let saved = UserDefaults.standard.data(forKey: "workspace").flatMap { try? JSONDecoder().decode(Workspace.self, from: $0) }
+            let saved = previewing ? nil : UserDefaults.standard.data(forKey: "workspace").flatMap { try? JSONDecoder().decode(Workspace.self, from: $0) }
             await choose(list.accounts.first { $0 == saved } ?? list.main ?? list.accounts.first)
         } catch { profileError = error.localizedDescription }
     }
@@ -325,10 +333,60 @@ final class Session: ObservableObject {
     func choose(_ next: Workspace?) async {
         workspace = next
         api.workspace = next
-        UserDefaults.standard.set(try? JSONEncoder().encode(next), forKey: "workspace")
+        if !previewing { UserDefaults.standard.set(try? JSONEncoder().encode(next), forKey: "workspace") }
         report = nil
         let result = try? await api.get(ReportContext.self, "/has-report-api/context")
         if workspace == next { report = result }
+    }
+
+    // MARK: Looking at the app as someone else (owner only, read-only)
+
+    var previewing: Bool { previewRole != nil || previewPerson != nil }
+    var previewTitle: String { previewPerson.map { JSON.joined($0.name, $0.role, by: " · ") } ?? previewRole?.name ?? "" }
+
+    func preview(person: JSON) async {
+        previewRole = nil
+        previewPerson = person
+        api.previewEmployee = person.id
+        await previewChanged()
+    }
+
+    func preview(role: RolePreview) async {
+        let hadPerson = previewPerson != nil
+        previewPerson = nil
+        previewRole = role
+        api.previewEmployee = nil
+        api.previewing = true
+        if hadPerson { await previewChanged() }
+    }
+
+    func endPreview() async {
+        previewRole = nil
+        previewPerson = nil
+        api.previewEmployee = nil
+        await previewChanged()
+    }
+
+    private func previewChanged() async {
+        api.previewing = previewing
+        profileReply = nil
+        workspaces = []
+        workspace = nil
+        api.workspace = nil
+        report = nil
+        await loadProfile()
+    }
+
+    // MARK: Links from emails
+
+    func open(_ url: URL) { if let next = SiteLink(url) { link = next } }
+
+    /// After a password was set or an unusable link was opened: back to sign-in.
+    func returnToSignIn(_ text: String, email address: String = "") {
+        link = nil
+        guard stage != .signedIn else { return }
+        if !address.isEmpty { email = address }
+        show(text)
     }
 
     func link(to account: Workspace) async throws {

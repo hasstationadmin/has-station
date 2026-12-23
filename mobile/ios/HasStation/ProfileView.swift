@@ -41,7 +41,7 @@ struct ProfileView: View {
                 Button { showSecurity = true } label: { Text("Sign-in & security").frame(maxWidth: .infinity) }.buttonStyle(OutlineButton())
                 Button { askSignOut = true } label: { Text("Sign out").foregroundColor(.bad).frame(maxWidth: .infinity) }.buttonStyle(OutlineButton())
                 HStack {
-                    Link("Privacy Notice", destination: URL(string: API.origin + "/privacy")!)
+                    Button("Privacy Notice") { session.link = .privacy }
                     Spacer()
                     Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))").foregroundColor(.muted)
                 }

@@ -1,8 +1,9 @@
 #if DEBUG
-import Foundation
+import SwiftUI
 
 /// Debug builds only: `-demo <screen>` answers every request with made-up data, so the cloud Mac can take
-/// screenshots without an account. Screens: login, home, pbb, gate, question, move, moving, sign, done, epn, workspace, checklist, request, organization, employee, coverage, flights, qa, schedule, admin, profile.
+/// screenshots without an account. Screens: login, home, pbb, gate, question, move, moving, sign, done, epn, workspace, checklist, request, organization, employee, coverage, flights, qa, schedule, admin, profile,
+/// help, setup, password, privacy, permissions, account, statistics, rules.
 enum Demo {
     static let argument: String? = {
         let list = ProcessInfo.processInfo.arguments
@@ -10,7 +11,8 @@ enum Demo {
         return list[index + 1]
     }()
     /// The tab to open; every Jet Bridge step lives on the same tab.
-    static let screen: String? = argument.map { WorkspacePage(rawValue: $0) != nil ? "workspace" : ["login", "home", "epn", "workspace", "profile"].contains($0) ? $0 : "pbb" }
+    static let screen: String? = argument.map { WorkspacePage(rawValue: $0) != nil ? "workspace" : ["login", "home", "epn", "workspace", "profile"].contains($0) ? $0 : links[$0] != nil ? "login" : DemoPage.names.contains($0) ? "home" : "pbb" }
+    static let links: [String: SiteLink] = ["help": .help, "setup": .setup, "password": .password(code: "demo"), "privacy": .privacy]
 
     static let now = ISO8601DateFormatter().string(from: Date())
     static let scope: [String: Any] = ["station": "LAX", "account": "SQ"]
@@ -39,6 +41,16 @@ enum Demo {
         if stage == 4 { record["signatures"] = ["driver": ["employeeId": "E1", "name": "Demo Employee", "eid": "0001"]] }
         return record
     }
+
+    static var accounts: [[String: Any]] {
+        [["uid": "u5", "employeeId": "E5", "name": "Alex Sample", "email": "alex@example.com", "position": "Agent", "station": "LAX", "account": "SQ", "showAudit": true, "emailVerified": true, "lastHasLogin": now, "passkeyCount": 1,
+          "pbbChecklistCount": 4, "pbbLicenses": [["id": "12345", "terminal": "TBIT", "expiry": "2099-08-31"]], "createdAt": now, "requestedBy": "Sky Supervisor"],
+         ["uid": "u6", "employeeId": "E6", "name": "Sam Sample", "email": "sam@example.com", "position": "Lead", "station": "SFO", "account": "SQ", "disabled": true, "showAudit": true]]
+    }
+    static let features: [[String: Any]] = [
+        ["key": "pbb.access", "group": "PBB", "label": "Jet Bridge", "description": "Open and sign checklists", "requires": [String]()],
+        ["key": "pbb.dashboard", "group": "PBB", "label": "PBB Dashboard", "description": "See coverage", "requires": [String]()],
+        ["key": "request.newAccess", "group": "Request", "label": "Request New Access", "description": "Ask for a new account", "requires": [String]()]]
 
     static func reply(_ path: String) -> Any? {
         switch path {
@@ -73,8 +85,21 @@ enum Demo {
             return ["revision": 1, "pairs": [["id": "p1", "station": "LAX", "account": "SQ", "inbound": ["flightNo": "SQ12", "time": "19:10", "aircraftType": "A350-900", "days": [1, 2, 3, 4, 5, 6, 7]], "outbound": ["flightNo": "SQ11", "time": "21:45", "aircraftType": "A350-900", "days": [1, 3, 5]]]]]
         case "/has-pbb-api/dashboard/qa-flight-schedule":
             return ["stations": ["LAX"], "flights": [["station": "LAX", "account": "SQ", "type": "departure", "flightNo": "SQ11", "time": "21:45", "aircraftType": "A350-900", "days": [1, 3, 5]]], "unconfigured": [["station": "LAX", "account": "EK"]]]
-        case "/admin-accounts-api":
-            return ["showAudit": true, "accounts": [["name": "Alex Sample", "email": "alex@example.com", "position": "Agent", "station": "LAX", "account": "SQ", "showAudit": true], ["name": "Sam Sample", "email": "sam@example.com", "position": "Lead", "station": "SFO", "account": "SQ", "disabled": true, "showAudit": true]]]
+        case "/admin-accounts-api": return ["showAudit": true, "accounts": accounts]
+        case "/admin-accounts-api/u5": return ["records": [["status": "complete", "actor": "Demo Employee", "requestedBy": "Sky Supervisor", "requestedAt": now, "createdAt": now, "welcomeStatus": "sent", "welcomeSentAt": now]]]
+        case "/employee-security-api/capabilities/E5": return ["singleLogin": ["enabled": false, "emailVerified": true, "password": ["status": "none"]]]
+        case "/personal-access-api":
+            return ["registryVersion": "1", "canManageRoles": true, "roles": ["Agent", "Lead", "Supervisor"], "accounts": [scope, ["station": "SFO", "account": "SQ"]], "features": features,
+                    "employees": [["id": "E5", "name": "Alex Sample", "position": "Agent", "station": "LAX", "account": "SQ"]]]
+        case "/personal-access-api/employee/E5":
+            return ["id": "E5", "kind": "employee", "name": "Alex Sample", "position": "Agent", "main": scope, "accounts": [scope], "inheritedAccounts": [scope], "revision": 1,
+                    "roleDefaults": ["pbb.access": true, "request.newAccess": true], "rules": [scope.merging(["feature": "pbb.dashboard", "effect": "allow"]) { $1 }]]
+        case "/personal-access-api/employee/E5/audit": return ["events": [Any]()]
+        case "/notification-admin-api/context":
+            return ["access": ["level": "station", "station": "LAX", "account": "SQ"], "accounts": [scope], "positions": ["Agent", "Lead", "Supervisor"],
+                    "catalog": [["key": "a", "label": "Approval requests", "description": "A request waits for this person."], ["key": "b", "label": "PBB reminders", "description": "An unfinished Jet Bridge checklist."]]]
+        case "/notification-admin-api":
+            return ["revision": 1, "inherited": [Any](), "reminders": [Any](), "settings": ["a": ["enabled": true, "positions": ["Supervisor"]], "b": ["enabled": false, "positions": [String]()]]]
         case "/new-access-api":
             let fields = ["name": "Alex Sample", "position": "Agent", "eid": "0002", "email": "alex@example.com", "station": "LAX", "account": "SQ"]
             return ["canCreate": true, "canManageRequests": true, "employee": employee, "requests": [
@@ -92,6 +117,21 @@ enum Demo {
 extension PBBQuestions {
     static let bundled: [PBBItem] = Bundle.main.url(forResource: "has-pbb-data", withExtension: "js", subdirectory: "Site")
         .flatMap { try? Data(contentsOf: $0) }.flatMap(parse) ?? []
+}
+
+/// Pages that sit deeper than one tap, opened directly for their screenshot.
+struct DemoPage: View {
+    static let names = ["permissions", "account", "statistics", "rules"]
+    var body: some View {
+        NavigationStack {
+            switch Demo.step {
+            case "permissions": PermissionEditor(catalog: JSON(Demo.reply("/personal-access-api")), path: "/employee/", id: "E5")
+            case "account": AccountDetail(account: JSON(Demo.accounts[0]))
+            case "statistics": StatisticsView(rows: Demo.accounts.map { JSON($0) })
+            default: NotificationRulesView(context: JSON(Demo.reply("/notification-admin-api/context")))
+            }
+        }
+    }
 }
 
 final class DemoServer: URLProtocol {
