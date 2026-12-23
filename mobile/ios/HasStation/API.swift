@@ -112,6 +112,12 @@ final class API {
         for cookie in HTTPCookieStorage.shared.cookies(for: URL(string: Self.origin)!) ?? [] { HTTPCookieStorage.shared.deleteCookie(cookie) }
     }
 
+    /// The address this person signs in with, read from the sign-in token.
+    var signInEmail: String? {
+        guard let part = idToken?.split(separator: ".").dropFirst().first, let data = Data(base64URL: String(part)) else { return nil }
+        return ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["email"] as? String
+    }
+
     private func token() async throws -> String {
         #if DEBUG
         if Demo.screen != nil { return "demo" }

@@ -192,13 +192,19 @@ final class Session: ObservableObject {
         }
     }
 
+    private func register(_ path: String) async throws {
+        let request = try await api.json("/auth-api" + path + "/options", body: [:])
+        let response = try await Passkey.create(request["options"] as? [String: Any] ?? [:])
+        try await verifyStep(path + "/verify", ["requestId": request["requestId"] ?? "", "response": response, "name": "iPhone app"])
+        passkeySaved = true
+    }
+
+    /// Adds this iPhone from the security page, after sign-in.
+    func addPasskey() async throws { try await register("/register") }
+
     func createPasskey(_ state: SignInState) async {
         await perform {
-            let path = state.passwordEnrollmentAllowed == true ? "/device/register" : "/register"
-            let request = try await api.json("/auth-api" + path + "/options", body: [:])
-            let response = try await Passkey.create(request["options"] as? [String: Any] ?? [:])
-            try await verifyStep(path + "/verify", ["requestId": request["requestId"] ?? "", "response": response, "name": "iPhone app"])
-            passkeySaved = true
+            try await register(state.passwordEnrollmentAllowed == true ? "/device/register" : "/register")
             await enter()
         }
     }

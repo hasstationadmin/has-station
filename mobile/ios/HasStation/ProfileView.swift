@@ -5,6 +5,7 @@ struct ProfileView: View {
     @EnvironmentObject private var session: Session
     @State private var editing = false
     @State private var askSignOut = false
+    @State private var showSecurity = false
 
     var body: some View {
         ScrollView {
@@ -29,6 +30,7 @@ struct ProfileView: View {
                 } else if !session.profileError.isEmpty {
                     LoadProblem(text: session.profileError) { Task { await session.loadProfile() } }
                 } else { ProgressView().frame(maxWidth: .infinity, minHeight: 160) }
+                Button { showSecurity = true } label: { Text("Sign-in & security").frame(maxWidth: .infinity) }.buttonStyle(OutlineButton())
                 Button { askSignOut = true } label: { Text("Sign out").foregroundColor(.bad).frame(maxWidth: .infinity) }.buttonStyle(OutlineButton())
                 HStack {
                     Link("Privacy Notice", destination: URL(string: API.origin + "/privacy")!)
@@ -41,6 +43,9 @@ struct ProfileView: View {
         }
         .refreshable { await session.loadProfile() }
         .background(PageBackground())
+        .sheet(isPresented: $showSecurity) {
+            NavigationStack { SecurityView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showSecurity = false } } } }
+        }
         .sheet(isPresented: $editing) { if let profile = session.profile { ProfileEditor(profile: profile) } }
         .confirmationDialog("Sign out of HAS-Station?", isPresented: $askSignOut, titleVisibility: .visible) { Button("Sign out", role: .destructive) { Task { await session.signOut() } } }
     }

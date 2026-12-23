@@ -2,7 +2,7 @@
 import Foundation
 
 /// Debug builds only: `-demo <screen>` answers every request with made-up data, so the cloud Mac can take
-/// screenshots without an account. Screens: login, home, pbb, gate, question, move, moving, sign, done, epn, workspace, checklist, request, organization, employee, profile.
+/// screenshots without an account. Screens: login, home, pbb, gate, question, move, moving, sign, done, epn, workspace, checklist, request, organization, employee, coverage, flights, qa, schedule, profile.
 enum Demo {
     static let argument: String? = {
         let list = ProcessInfo.processInfo.arguments
@@ -19,7 +19,7 @@ enum Demo {
 
     static var context: [String: Any] {
         ["accounts": [scope, ["station": "LAX", "account": "EK"]], "employee": employee, "date": "2026-12-23", "defaultFlights": [String](),
-         "flightSchedule": [["inbound": ["flightNo": "SQ12"], "outbound": ["flightNo": "SQ11"]]],
+         "dashboard": true, "canConfigure": true, "flightSchedule": [["inbound": ["flightNo": "SQ12"], "outbound": ["flightNo": "SQ11"]]],
          "gateLocks": step == "pbb" ? [[String: Any]]() : [["flightNo": "SQ12", "gate": "152", "expiresAt": ISO8601DateFormatter().string(from: Date().addingTimeInterval(28_000))]],
          "serverTime": now, "gateEpoch": "demo", "gateRevision": 1]
     }
@@ -57,13 +57,22 @@ enum Demo {
             return ["revision": 1, "canEdit": true, "scope": scope, "values": [String: String](), "directory": [["name": "Demo Regional", "position": "Regional Manager"]],
                     "contacts": ["call1Phone": "310-555-0100", "call2Name": "Demo Manager", "call2Phone": "310-555-0101", "call3Name": "Demo Client", "call3Phone": "310-555-0102", "call4Name": "Demo Regional", "call4Phone": "310-555-0103",
                                  "call5Name": "Demo Safety", "call5Phone": "310-555-0104", "call6Name": "Demo Operations", "call6Phone": "310-555-0105", "call7Name": "Demo HR", "call7Phone": "310-555-0106"]]
-        case "/navigation-api/access": return ["organization": ["status": 200, "body": ["canAccess": true]], "employee": ["status": 200, "body": ["canAccess": true]]]
+        case "/navigation-api/access": return ["organization": ["status": 200, "body": ["canAccess": true]], "employee": ["status": 200, "body": ["canAccess": true]], "qa": ["status": 200, "body": ["canView": true, "canViewFlightSchedule": true]]]
         case "/notification-api/messages": return ["messages": [["id": "m1", "title": "Demo reminder", "body": "Weekly report is due today.", "at": now]]]
         case "/organization-api":
             let team = [("E9", "Morgan Manager", "Business Manager"), ("E8", "Dana Duty", "Duty Manager"), ("E7", "Sky Supervisor", "Supervisor"), ("E6", "Sam Supervisor", "Supervisor"), ("E1", "Demo Employee", "Agent"), ("E5", "Alex Sample", "Agent")]
             return ["accounts": [scope], "access": ["employeeId": "E1"], "employees": team.map { ["id": $0.0, "name": $0.1, "position": $0.2, "station": "LAX", "account": "SQ", "reportsTo": ""] }]
         case "/employee-api/people":
             return ["people": [["id": "E5", "name": "Alex Sample", "position": "Agent", "station": "LAX", "account": "SQ"], ["id": "E7", "name": "Sky Supervisor", "position": "Supervisor", "station": "LAX", "account": "SQ"]]]
+        case "/has-pbb-api/dashboard":
+            let one: [String: Any] = ["station": "LAX", "account": "SQ", "expectedFlights": 40, "coveredFlights": 30, "spotterPartialFlights": 4, "driverPartialFlights": 2, "untimelyCovered": 3]
+            let record: [String: Any] = ["id": "r1", "date": "2026-12-22", "flightNo": "SQ12", "movement": "arrival", "gate": "152", "bridge": "L1", "completedAt": now, "pdfAvailable": true, "operators": ["driver": "Demo Employee", "spotter": "Alex Sample"], "signedAt": ["driver": now, "spotter": now]]
+            return argument == "qa" ? ["station": "ALL", "account": "ALL", "byScope": [one, one.merging(["station": "SFO", "coveredFlights": 38, "untimelyCovered": 0]) { $1 }]]
+                : ["station": "LAX", "account": "SQ", "byScope": [one], "canEditFlights": true, "records": [record], "accountFlights": [["type": "arrival", "flightNo": "SQ12", "time": "19:10", "aircraftType": "A350-900", "days": [1, 2, 3, 4, 5, 6, 7]]]]
+        case "/has-pbb-api/dashboard/config":
+            return ["revision": 1, "pairs": [["id": "p1", "station": "LAX", "account": "SQ", "inbound": ["flightNo": "SQ12", "time": "19:10", "aircraftType": "A350-900", "days": [1, 2, 3, 4, 5, 6, 7]], "outbound": ["flightNo": "SQ11", "time": "21:45", "aircraftType": "A350-900", "days": [1, 3, 5]]]]]
+        case "/has-pbb-api/dashboard/qa-flight-schedule":
+            return ["stations": ["LAX"], "flights": [["station": "LAX", "account": "SQ", "type": "departure", "flightNo": "SQ11", "time": "21:45", "aircraftType": "A350-900", "days": [1, 3, 5]]], "unconfigured": [["station": "LAX", "account": "EK"]]]
         case "/new-access-api":
             let fields = ["name": "Alex Sample", "position": "Agent", "eid": "0002", "email": "alex@example.com", "station": "LAX", "account": "SQ"]
             return ["canCreate": true, "canManageRequests": true, "employee": employee, "requests": [

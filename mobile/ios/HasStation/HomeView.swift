@@ -96,7 +96,7 @@ struct WorkspaceMenu: View {
     }
 }
 
-enum WorkspacePage: String, Hashable { case checklist, request, organization, employee }
+enum WorkspacePage: String, Hashable { case checklist, request, organization, employee, coverage, flights, qa, schedule }
 
 /// Everything that is not used many times a day, one tap further away.
 struct WorkspaceView: View {
@@ -105,6 +105,7 @@ struct WorkspaceView: View {
     @State private var path: [WorkspacePage] = []
     /// Which pages this person may open, as the website's menu asks it.
     @State private var access = JSON()
+    @State private var pbb = JSON()
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -114,6 +115,10 @@ struct WorkspaceView: View {
                     if session.profileReply?.state == "ready", session.profile?.canViewForm != false { link(.request, "Request", "New access, account recovery and approvals", "tray.full.fill") }
                     if access.organization.body.canAccess.bool { link(.organization, "Organization", "Reporting lines by account", "person.3.fill") }
                     if access.employee.body.canAccess.bool { link(.employee, "Employee", "Profiles, PBB settings and accounts", "person.text.rectangle.fill") }
+                    if pbb.dashboard.bool { link(.coverage, "PBB Dashboard", "Jet Bridge checklist coverage", "chart.pie.fill") }
+                    if pbb.canConfigure.bool, session.workspace != nil { link(.flights, "Flight Configuration", "Flights, times and operating days", "calendar") }
+                    if access.qa.body.canView.bool { link(.qa, "QA", "Coverage for every account you audit", "checkmark.seal.fill") }
+                    if access.qa.body.canViewFlightSchedule.bool { link(.schedule, "Flight Schedule", "Configured flights by station", "airplane.departure") }
                 }
                 .padding(16)
             }
@@ -126,10 +131,21 @@ struct WorkspaceView: View {
                 case .request: RequestView()
                 case .organization: OrganizationView()
                 case .employee: EmployeeView()
+                case .coverage: CoverageView(qa: false)
+                case .flights: if let scope = session.workspace { FlightConfigView(scope: scope) }
+                case .qa: CoverageView(qa: true)
+                case .schedule: FlightScheduleView()
                 }
             }
         }
-        .task(id: session.profileReply?.state) { if let reply = try? await API.shared.load("/navigation-api/access?qa=1") { access = reply } }
+        .task(id: "\(session.profileReply?.state ?? "")|\(session.workspace?.label ?? "")") {
+            async let menu = try? API.shared.load("/navigation-api/access?qa=1")
+            async let context = try? API.shared.load("/has-pbb-api/context")
+            let (first, second) = await (menu, context)
+            guard !Task.isCancelled else { return }
+            access = first ?? access
+            pbb = second ?? JSON()
+        }
         .onAppear(perform: openRequested)
         .onChange(of: session.openPage) { _ in openRequested() }
         #if DEBUG

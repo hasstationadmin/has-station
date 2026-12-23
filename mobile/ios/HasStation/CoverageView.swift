@@ -1,0 +1,368 @@
+import SwiftUI
+import QuickLook
+
+private struct Coverage {
+    var expected = 0, covered = 0, spotter = 0, driver = 0, untimely = 0
+    /// Rounded like the website; nil when nothing was scheduled.
+    var rate: Int? { expected > 0 ? min(100, Int((Double(covered) / Double(expected) * 100).rounded())) : nil }
+
+    static func + (a: Coverage, b: Coverage) -> Coverage {
+        Coverage(expected: a.expected + b.expected, covered: a.covered + b.covered, spotter: a.spotter + b.spotter, driver: a.driver + b.driver, untimely: a.untimely + b.untimely)
+    }
+}
+
+/// Jet Bridge checklist coverage. The dashboard shows this person's accounts; QA shows every account they may audit.
+struct CoverageView: View {
+    var qa: Bool
+    @EnvironmentObject private var session: Session
+    @State private var month = Date()
+    @State private var station = "ALL"
+    @State private var account = "ALL"
+    @State private var reply: JSON?
+    @State private var problem = ""
+    @State private var loading = false
+    @State private var document: URL?
+    @State private var opening = ""
+    @State private var marking: JSON?
+    @State private var editingFlights = false
+
+    private static let pacific: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        return calendar
+    }()
+    private static let dayFormat: DateFormatter = {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.timeZone = TimeZone(identifier: "America/Los_Angeles")
+        format.dateFormat = "yyyy-MM-dd"
+        return format
+    }()
+
+    private var today: String { Self.dayFormat.string(from: Date()) }
+    private var oneAccount: Bool { reply.map { $0.station.text != "ALL" && $0.account.text != "ALL" } ?? false }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 16) {
+                monthBar
+                if !problem.isEmpty { LoadProblem(text: problem) { Task { await load() } } }
+                if let reply {
+                    if reply.station.text != "ALL" { path(reply) }
+                    summary(reply)
+                    if oneAccount { accountPage(reply) } else { groups(reply) }
+                } else if problem.isEmpty { ProgressView().frame(maxWidth: .infinity, minHeight: 200) }
+            }
+            .padding(16)
+        }
+        .refreshable { await load() }
+        .background(PageBackground())
+        .navigationTitle(qa ? "QA" : "PBB Dashboard")
+        .toolbar { if loading, reply != nil { ProgressView() } }
+        .task(id: "\(Self.dayFormat.string(from: month))|\(station)|\(account)|\(session.workspace?.label ?? "")") { await load() }
+        .quickLookPreview($document)
+        .confirmationDialog("Why did this flight not operate?", isPresented: Binding(get: { marking != nil }, set: { if !$0 { marking = nil } }), titleVisibility: .visible, presenting: marking) { flight in
+            Button("No flight") { Task { await mark(flight, "none") } }
+            Button("Cancelled") { Task { await mark(flight, "cancelled") } }
+        }
+        .sheet(isPresented: $editingFlights) { NavigationStack { FlightConfigView(scope: Workspace(station: station, account: account)) { await load() } } }
+    }
+
+    // MARK: Month and place
+
+    private var monthBar: some View {
+        HStack {
+            Button { step(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }.accessibilityLabel("Previous month")
+            Spacer()
+            Text(month.formatted(Date.FormatStyle(timeZone: Self.pacific.timeZone).month(.wide).year())).font(.headline).foregroundColor(.navy)
+            Spacer()
+            Button { step(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }.accessibilityLabel("Next month")
+        }
+        .card(6)
+    }
+
+    private func step(_ months: Int) {
+        let first = Self.pacific.date(from: Self.pacific.dateComponents([.year, .month], from: month)) ?? month
+        month = Self.pacific.date(byAdding: .month, value: months, to: first) ?? month
+    }
+
+    private func path(_ reply: JSON) -> some View {
+        HStack {
+            if account != "ALL" { Button("← All accounts in \(station)") { account = "ALL" } }
+            else if station != "ALL" { Button("← All stations") { station = "ALL" } }
+            Spacer()
+            Text(reply.account.text == "ALL" ? reply.station.text : reply.station.text + " / " + reply.account.text).font(.headline).foregroundColor(.navy)
+        }
+        .font(.subheadline.weight(.semibold))
+    }
+
+    // MARK: Totals
+
+    /// Today counts only the flights already started, as on the website.
+    private func coverage(_ row: JSON) -> Coverage {
+        var expected = row.expectedFlights.int
+        if let index = reply?.daily.list.firstIndex(where: { $0.date.text == (reply?.drivers.today.text ?? today) }), row.days.list.indices.contains(index) {
+            let day = row.days.list[index].list.map(\.int)
+            for start in [0, 4] where day.count >= start + 4 { expected -= max(0, day[start] - day[start + 1] - day[start + 2] - day[start + 3]) }
+        }
+        return Coverage(expected: max(0, expected), covered: row.coveredFlights.int, spotter: row.spotterPartialFlights.int, driver: row.driverPartialFlights.int, untimely: row.untimelyCovered.int + row.untimelySpotter.int)
+    }
+
+    private func summary(_ reply: JSON) -> some View {
+        let total = reply.byScope.list.map(coverage).reduce(Coverage(), +)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 20) {
+                Ring(value: total, size: 116)
+                VStack(alignment: .leading, spacing: 8) {
+                    legend("Completed", total.covered, Color(hex: 0x258BE8))
+                    legend("Untimely", total.untimely, Color(hex: 0xE5484D))
+                    legend("Spotter only", total.spotter, Color(hex: 0xF5A524))
+                    legend("Driver only", total.driver, Color(hex: 0x2FB67C))
+                }
+            }
+            Text("\(total.covered) of \(total.expected) scheduled flights completed. Today counts only flights already started.").font(.footnote).foregroundColor(.muted)
+        }
+        .card()
+    }
+
+    private func legend(_ title: String, _ count: Int, _ color: Color) -> some View {
+        HStack(spacing: 8) {
+            RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 12, height: 12)
+            Text(title).foregroundColor(.navy)
+            Spacer()
+            Text("\(count)").bold().foregroundColor(.navy).monospacedDigit()
+        }
+        .font(.subheadline)
+    }
+
+    private func groups(_ reply: JSON) -> some View {
+        let byAccount = reply.station.text != "ALL"
+        let groups = Dictionary(grouping: reply.byScope.list) { byAccount ? $0.account.text : $0.station.text }.mapValues { $0.map(coverage).reduce(Coverage(), +) }
+        // LAX first, then places with scheduled flights.
+        let order = groups.keys.sorted { a, b in
+            let first = (a == "LAX" ? 0 : 1, groups[a]!.expected > 0 ? 0 : 1, a), second = (b == "LAX" ? 0 : 1, groups[b]!.expected > 0 ? 0 : 1, b)
+            return first < second
+        }
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 12)], spacing: 12) {
+            ForEach(order, id: \.self) { key in
+                Button { if byAccount { station = reply.station.text; account = key } else { station = key } } label: {
+                    VStack(spacing: 10) {
+                        Text(key).font(.headline).foregroundColor(.navy)
+                        Ring(value: groups[key]!, size: 74)
+                    }
+                    .frame(maxWidth: .infinity).card(12)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    // MARK: One account
+
+    @ViewBuilder private func accountPage(_ reply: JSON) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Flight schedule").font(.headline).foregroundColor(.navy)
+                Spacer()
+                if reply.canEditFlights.bool { Button("Edit") { station = reply.station.text; account = reply.account.text; editingFlights = true } }
+            }
+            if reply.accountFlights.list.isEmpty { Text("No flights configured.").foregroundColor(.muted) }
+            ForEach(Array(reply.accountFlights.list.enumerated()), id: \.offset) { _, flight in FlightLine(flight: flight) }
+        }
+        .card()
+        let missing = reply.missing.list.filter { $0.date.text <= today }
+        if !missing.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Not completed · \(missing.count)").font(.headline).foregroundColor(.navy)
+                ForEach(Array(missing.reversed().enumerated()), id: \.offset) { _, flight in
+                    HStack {
+                        Text(flight.date.text).monospacedDigit()
+                        Text(flight.flightNo.text).bold()
+                        Text(flight.type.text.capitalized).foregroundColor(.muted)
+                        Spacer()
+                        if reply.canMarkFlights.bool { Button("Did not operate") { marking = flight }.font(.footnote) }
+                    }
+                    .font(.subheadline).foregroundColor(.navy).frame(minHeight: 34)
+                }
+            }
+            .card()
+        }
+        if !reply.offFlights.list.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Did not operate").font(.headline).foregroundColor(.navy)
+                ForEach(Array(reply.offFlights.list.enumerated()), id: \.offset) { _, flight in
+                    HStack {
+                        Text("\(flight.date.text)  \(flight.flightNo.text)")
+                        Text(flight.reason.text == "cancelled" ? "Cancelled" : "No flight").foregroundColor(.muted)
+                        Spacer()
+                        if reply.canMarkFlights.bool { Button("Count again") { Task { await mark(flight, nil) } }.font(.footnote) }
+                    }
+                    .font(.subheadline).foregroundColor(.navy)
+                }
+            }
+            .card()
+        }
+        Text("Checklist details").font(.headline).foregroundColor(.navy)
+        if reply.records.list.isEmpty { Text("No checklists this month.").foregroundColor(.muted) }
+        ForEach(reply.records.list.reversed()) { record in recordCard(record) }
+        if !reply.drivers.list.list.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Valid PBB drivers").font(.headline).foregroundColor(.navy)
+                ForEach(reply.drivers.list.list) { driver in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(driver.name.text).font(.subheadline.bold()).foregroundColor(.navy)
+                        Text(driver.licenses.list.map { license in
+                            license.expiry.text == "9999-12-31" ? "Training completion confirmed." : JSON.joined(license.terminal, license.expiry, by: " ")
+                        }.joined(separator: " · ")).font(.footnote).foregroundColor(.muted)
+                    }
+                }
+            }
+            .card()
+        }
+    }
+
+    private func recordCard(_ record: JSON) -> some View {
+        let movement = ["arrival": "Arrival", "departure": "Departure", "tow-off": "Tow Off", "tow-in": "Tow In"][JSON.first(record.movement, record.type)] ?? "Arrival"
+        let state = record.completedAt.exists ? "Completed" : record.spotterSubmittedAt.exists ? "Spotter only" : record.driverSubmittedAt.exists ? "Driver only" : "In progress"
+        let delays = [record.submitTiming, record.signTiming.driver, record.signTiming.spotter].map(\.delayMinutes.int)
+        let untimely = !movement.hasPrefix("Tow") && state != "In progress" && delays.contains { abs($0) > 180 }
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("\(record.flightNo.text) · \(movement)").font(.headline).foregroundColor(.navy)
+                Spacer()
+                StateBadge(text: state)
+            }
+            Text([record.date.text, "Gate " + record.gate.text, record.bridge.text].joined(separator: " · ")).font(.subheadline).foregroundColor(.muted)
+            ForEach(["driver", "spotter"], id: \.self) { role in
+                let name = record.operators[role].text, waiting = record.pendingOperators[role].name.text
+                HStack {
+                    Text(role.capitalized).foregroundColor(.muted)
+                    Spacer()
+                    Text(!name.isEmpty ? JSON.joined(record.operators[role], JSON(record.signedAt[role].time), by: " · ") : waiting.isEmpty ? "—" : waiting + " — not signed").foregroundColor(.navy).multilineTextAlignment(.trailing)
+                }
+                .font(.footnote)
+            }
+            HStack {
+                if untimely { Label("Untimely", systemImage: "clock.badge.exclamationmark").font(.footnote.bold()).foregroundColor(.bad) }
+                Spacer()
+                if record.pdfAvailable.bool, state != "In progress" {
+                    Button { Task { await openPDF(record) } } label: { if opening == record.id { ProgressView() } else { Label("PDF", systemImage: "doc.richtext") } }.frame(minHeight: 44).disabled(!opening.isEmpty)
+                }
+            }
+        }
+        .card(14)
+    }
+
+    // MARK: Loading and saving
+
+    private func load() async {
+        loading = true
+        defer { loading = false }
+        let parts = Self.pacific.dateComponents([.year, .month], from: month)
+        guard let first = Self.pacific.date(from: parts), let days = Self.pacific.range(of: .day, in: .month, for: first)?.count else { return }
+        let start = Self.dayFormat.string(from: first), end = start.prefix(8) + String(format: "%02d", days)
+        do {
+            let latest = try await API.shared.load("/has-pbb-api/dashboard?start=\(start)&end=\(end)&station=\(station)&account=\(account)" + (qa ? "&qa=1" : ""))
+            guard !Task.isCancelled else { return }
+            reply = latest
+            problem = ""
+        } catch { if !Task.isCancelled { problem = error.localizedDescription; reply = nil } }
+    }
+
+    private func openPDF(_ record: JSON) async {
+        opening = record.id
+        defer { opening = "" }
+        do { document = try await API.shared.file("/has-pbb-api/dashboard/records/\(record.id)/pdf" + (qa ? "?qa=1" : ""), name: "\(record.flightNo.text)-\(record.date.text).pdf") }
+        catch { problem = error.localizedDescription }
+    }
+
+    private func mark(_ flight: JSON, _ reason: String?) async {
+        guard let reply else { return }
+        do {
+            _ = try await API.shared.load("/has-pbb-api/dashboard/flight-off", body: ["station": reply.station.text, "account": reply.account.text, "date": flight.date.text, "type": flight.type.text, "flightNo": flight.flightNo.text, "reason": reason ?? NSNull()])
+            await load()
+        } catch { problem = error.localizedDescription }
+    }
+}
+
+private struct Ring: View {
+    var value: Coverage
+    var size: CGFloat
+
+    var body: some View {
+        let total = Double(max(value.expected, 1)), width = size * 0.11
+        let done = min(1, Double(value.covered) / total), spotter = min(1, done + Double(value.spotter) / total), driver = min(1, spotter + Double(value.driver) / total)
+        ZStack {
+            Circle().stroke(Color(hex: 0xDBE8F5), lineWidth: width)
+            arc(driver, Color(hex: 0x2FB67C), width)
+            arc(spotter, Color(hex: 0xF5A524), width)
+            arc(done, Color(hex: 0x258BE8), width)
+            if value.untimely > 0 { arc(min(1, Double(value.untimely) / total), Color(hex: 0xE5484D), width * 0.45).padding(width * 1.2) }
+            Text(value.rate.map { "\($0)%" } ?? "—").font(.system(size: size * 0.2, weight: .bold)).foregroundColor(Color(hex: 0x205F9E))
+        }
+        .padding(width / 2)
+        .frame(width: size, height: size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(value.rate.map { "\($0) percent covered" } ?? "No scheduled flights")
+    }
+
+    private func arc(_ end: Double, _ color: Color, _ width: CGFloat) -> some View {
+        Circle().trim(from: 0, to: end).stroke(color, lineWidth: width).rotationEffect(.degrees(-90))
+    }
+}
+
+struct FlightLine: View {
+    var flight: JSON
+    var body: some View {
+        let days = Set(flight.days.list.map(\.int)), names = ["M", "T", "W", "TH", "F", "SA", "SU"]
+        HStack(spacing: 10) {
+            Image(systemName: flight.type.text == "arrival" ? "airplane.arrival" : "airplane.departure").foregroundColor(.brand).accessibilityLabel(flight.type.text)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(flight.flightNo.text).font(.subheadline.bold()).foregroundColor(.navy)
+                Text(days.count == 7 ? "Daily" : days.sorted().compactMap { names.indices.contains($0 - 1) ? names[$0 - 1] : nil }.joined(separator: " ")).font(.footnote).foregroundColor(.muted)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(flight.time.text.isEmpty ? "—" : flight.time.text).font(.subheadline.monospacedDigit()).foregroundColor(.navy)
+                Text(flight.aircraftType.text).font(.footnote).foregroundColor(.muted)
+            }
+        }
+    }
+}
+
+/// QA's read-only list of every configured flight, by station.
+struct FlightScheduleView: View {
+    @State private var reply: JSON?
+    @State private var station = ""
+    @State private var query = ""
+    @State private var problem = ""
+
+    var body: some View {
+        let flights = (reply?.flights.list ?? []).filter { (station.isEmpty || $0.station.text == station) && (query.isEmpty || JSON.joined($0.station, $0.account, $0.flightNo, by: " ").localizedCaseInsensitiveContains(query)) }
+        let groups = Dictionary(grouping: flights) { JSON.joined($0.station, $0.account) }
+        List {
+            if !problem.isEmpty { LoadProblem(text: problem) { Task { await load() } } }
+            ForEach(groups.keys.sorted(), id: \.self) { key in
+                Section(key) { ForEach(Array((groups[key] ?? []).enumerated()), id: \.offset) { _, flight in FlightLine(flight: flight) } }
+            }
+            let empty = (reply?.unconfigured.list ?? []).filter { station.isEmpty || $0.station.text == station }
+            if !empty.isEmpty, query.isEmpty { Section("No flights configured") { Text(empty.map { JSON.joined($0.station, $0.account) }.joined(separator: ", ")).font(.footnote).foregroundColor(.muted) } }
+        }
+        .overlay { if reply == nil, problem.isEmpty { ProgressView() } }
+        .searchable(text: $query, prompt: "Flight or account")
+        .navigationTitle("Flight Schedule")
+        .toolbar {
+            Menu(station.isEmpty ? "All stations" : station) {
+                Button("All stations") { station = "" }
+                ForEach(reply?.stations.list.map(\.text) ?? [], id: \.self) { name in Button(name) { station = name } }
+            }
+        }
+        .refreshable { await load() }
+        .task { await load() }
+    }
+
+    private func load() async {
+        do { reply = try await API.shared.load("/has-pbb-api/dashboard/qa-flight-schedule"); problem = "" }
+        catch { if !Task.isCancelled { problem = error.localizedDescription } }
+    }
+}
