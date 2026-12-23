@@ -8,7 +8,7 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 cp "$SITE/has-pbb-data.js" "$OUT/"
 cp "$SITE/assets/fonts/has-gate-poppins-extrabold.ttf" "$OUT/"
-for name in login-globe-hd-v2.webp hero-globe-north-america-mobile-v1.webp checklist-resource-icon-v1.webp; do
+for name in login-hallmark-network-v2.webp hero-globe-north-america-mobile-v1.webp checklist-resource-icon-v1.webp; do
   cp "$SITE/assets/$name" "$OUT/"
 done
 for name in has-gate-terminal-132-205-v4.webp has-movement-night-v1.webp floor-level-lax-v2.webp fuselage-gap-lax-v2.webp \

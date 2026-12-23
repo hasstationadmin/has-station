@@ -86,4 +86,12 @@ Briefing、Read & Sign、Schedule、Attendance、旧 Finance：这些页面在 h
 - **改网站的 Jet Bridge 规则时，`PBBLogic.swift` 也要跟着改。** 检查题的文字不用改 app，app 会自动读网站最新的 `has-pbb-data.js`。
 - GitHub main 是服务器的备份，备份脚本会删掉服务器上没有的文件。`scripts/backup-server.ps1` 已改成跳过 `mobile/` 和 `.github/`；这个新脚本要同时放到服务器和 `C:\HAS-STATION\scripts`，否则下次备份会把 app 代码从 main 删掉。
 - 密钥（`.p8`）只放 GitHub Secrets，不要提交到仓库或发到聊天里。
-- App Store 审核需要一个测试账号，正式上架前再准备。
+- 正式上架前见下面的“发布风险”。
+
+## 发布风险（2026-12-23 检查）
+
+- **员工专用 app 不适合公开上架。** 先用 TestFlight；正式发布申请 Unlisted App（只有拿到链接的人能装，仍要审核）。
+- 审核要准备：测试账号（不能是真员工的权限）、隐私政策链接（`/privacy`，要先补上“照片”：头像和 PBB 问题照片）、App Privacy 问卷。
+- Hallmark 的 logo 和名字：Apple 可能要求证明有权使用。
+- app 不含任何员工姓名、电话或密钥；数据都在登录后从服务器读取。
+- 上线前必须用真账号在真机上走一遍：登录、Jet Bridge 司机和 Spotter 各一次、签名后的 PDF。

@@ -9,23 +9,18 @@ struct EPNCall: Identifiable {
     var titles: [String] = []
     var hasName = true
     var picksManager = false
-    var defaultName = ""
-    var defaultPhone = ""
     var nameKey: String { "call\(id)Name" }
     var phoneKey: String { "call\(id)Phone" }
     var titleKey: String { "call\(id)Title" }
-    /// Where older saved procedures kept these values.
-    var oldPhone: String { "paragraph_\(id * 4 + (id == 1 ? 3 : id < 2 ? 0 : 3))" }
-    var oldName: String { "paragraph_\(id * 4 + 2)" }
 
     static let all = [
         EPNCall(id: 1, ordinal: "1st", title: "Airport Police", hasName: false),
         EPNCall(id: 2, ordinal: "2nd", title: "Account Business Manager", titles: ["Account Business Manager", "Sr. Supervisor"]),
         EPNCall(id: 3, ordinal: "3rd", title: "Client Station Manager", titles: ["Client Station Manager", "Duty Manager"]),
         EPNCall(id: 4, ordinal: "4th", title: "Regional Operation Manager", titles: ["Regional Operation Manager", "General Manager", "Airport Operations Manager"], picksManager: true),
-        EPNCall(id: 5, ordinal: "5th", title: "Corporate Safety Manager", defaultName: "Matthew Overmyer", defaultPhone: "949-648-2449"),
-        EPNCall(id: 6, ordinal: "6th", title: "VP of Operations", defaultName: "Oscar Yiu", defaultPhone: "347-806-0039"),
-        EPNCall(id: 7, ordinal: "7th", title: "VP of Human Resources", defaultName: "Paula Hooks", defaultPhone: "310-339-4207"),
+        EPNCall(id: 5, ordinal: "5th", title: "Corporate Safety Manager"),
+        EPNCall(id: 6, ordinal: "6th", title: "VP of Operations"),
+        EPNCall(id: 7, ordinal: "7th", title: "VP of Human Resources"),
     ]
 }
 
@@ -43,24 +38,14 @@ struct EPNContent {
         let place = json["scope"] as? [String: Any]
         scope = [place?["station"], place?["account"]].compactMap { $0 as? String }.joined(separator: " / ")
         values = json["values"] as? [String: Any] ?? [:]
-        let merged = values.merging(json["contacts"] as? [String: Any] ?? [:]) { $1 }
-        let directory = json["directory"] as? [[String: Any]] ?? []
-        managers = directory.compactMap { $0["name"] as? String }
-        func text(_ key: String) -> String? { merged[key].flatMap { $0 is NSNull ? nil : "\($0)" } }
-        func old(_ key: String, _ pattern: String) -> String? {
-            text(key)?.replacingOccurrences(of: pattern, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
-        }
+        // The server already fills in older procedures and defaults, so no names or numbers are kept in the app.
+        let filled = json["contacts"] as? [String: Any] ?? [:]
         for call in EPNCall.all {
-            if call.hasName { contacts[call.nameKey] = text(call.nameKey) ?? old(call.oldName, "^\\s*(?i:Name):\\s*") ?? call.defaultName }
-            contacts[call.phoneKey] = text(call.phoneKey) ?? old(call.oldPhone, "^[\\s\\S]*?(?i:Phone):\\s*") ?? call.defaultPhone
-            guard !call.titles.isEmpty else { continue }
-            var title = text(call.titleKey)
-            if title.map(call.titles.contains) != true {
-                let position = call.id == 4 ? directory.first { $0["name"] as? String == contacts[call.nameKey] }?["position"] as? String : nil
-                title = position == "Regional Manager" ? "Regional Operation Manager" : position
-            }
-            contacts[call.titleKey] = title.flatMap { call.titles.contains($0) ? $0 : nil } ?? call.titles[0]
+            contacts[call.phoneKey] = filled[call.phoneKey] as? String ?? ""
+            if call.hasName { contacts[call.nameKey] = filled[call.nameKey] as? String ?? "" }
+            if let first = call.titles.first { contacts[call.titleKey] = (filled[call.titleKey] as? String).flatMap { call.titles.contains($0) ? $0 : nil } ?? first }
         }
+        managers = (json["directory"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
         managers = Array(Set(managers + [contacts["call4Name"] ?? ""]).filter { !$0.isEmpty }).sorted()
     }
 
