@@ -64,7 +64,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 
 没有了。网站第一阶段的功能都已经写成原生。
 
-还差一步：**邮件里的链接（设置密码、验证邮箱、重设 Passkey）点开后，现在还是先打开网页。** 原生页面已经写好，但要让 iPhone 直接用 app 打开，网站的 `/.well-known/apple-app-site-association` 要多加一段 `applinks`（代码在 `server/station.js`）。在那之前，可以在 app 的 “Can't sign in” 里粘贴邮件链接，或输入 setup code。
+邮件里的链接（设置密码、验证邮箱、重设 Passkey）会直接用 app 打开：网站的 `/.well-known/apple-app-site-association` 已加上 `applinks`（2026-12-23 上线，代码在 `server/station.js`）。没装 app 的人照旧打开网页。还没有在真机上试过。
 
 ### 🕒 第二阶段：Report（全部还不是原生）
 
