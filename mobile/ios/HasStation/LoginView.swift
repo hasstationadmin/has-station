@@ -94,6 +94,13 @@ struct LoginView: View {
                 .allowsHitTesting(!session.busy).padding(.top, 22)
             Rectangle().fill(Color(hex: 0xC5D8F0)).frame(height: 1).padding(.top, 26)
             HStack {
+                Button { session.link = .setup } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("First time here?").font(.system(size: 11)).foregroundColor(.muted)
+                        Text("Enter setup code").font(.system(size: 13, weight: .bold)).foregroundColor(Self.ink)
+                    }
+                    .frame(minHeight: 44)
+                }
                 Spacer()
                 Button { session.link = .help } label: {
                     HStack(spacing: 16) {
