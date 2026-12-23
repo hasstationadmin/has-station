@@ -303,7 +303,7 @@ struct RequestDetail: View {
             if lookup.account.exists {
                 let row = lookup.account
                 Facts(rows: [("Employee", row.name.text), ("Login email", row.email.text), ("Title", row.position.text), ("Station / Account", JSON.joined(row.station, row.account)), ("Status", row.disabled.bool ? "Disabled" : "Enabled"),
-                             ("Password set", row.passwordSet.bool ? "Yes" : "No"), ("Email", row.emailVerified.bool ? "Verified" : "Unverified"), ("Passkey", row.passkeyCount.int > 0 ? "Yes" : "No"), ("Last sign-in", row.lastHasLogin.time)])
+                             ("Password set", row.passwordSet.bool ? "Yes" : "No"), ("Email", row.emailVerified.bool ? "Verified" : "Unverified"), ("Passkey", row.passkeyCount.int > 0 ? "Yes" : "No"), ("Last sign-in", row.lastHasLogin.pacificTime)])
             } else { Text("No login account matches. Select the correct employee account.").font(.subheadline).foregroundColor(.navy) }
         }
         .card()
