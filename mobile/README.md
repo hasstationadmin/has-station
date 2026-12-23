@@ -41,28 +41,30 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | 模块 | 已经原生的功能 | 编译 |
 | --- | --- | --- |
 | 登录 | Face ID、密码、邮箱验证码、首次设置 Face ID、选主账号 | ✅ |
-| 登录求助 | Can't sign in、设置和重设密码、新员工首次设置（setup code）、验证邮箱、重设 Passkey、Privacy Notice | ⏳ |
-| Home | 问候、快捷入口、切换账号 | ✅ 第一版；⏳ 加了铃铛和 Workspace |
-| 身份预览 | 以其他职位或员工的身份看 app（只读，仅系统管理员） | ⏳ |
+| 登录求助 | Can't sign in、设置和重设密码、新员工首次设置（setup code）、验证邮箱、重设 Passkey、Privacy Notice | ✅ |
+| Home | 问候、快捷入口、切换账号 | ✅ |
+| 身份预览 | 以其他职位或员工的身份看 app（只读，仅系统管理员） | ✅ |
 | Jet Bridge | Gate、L1–L3、检查题、NO 拍照说明、移动、停靠、签名、PDF、多人实时同步、未完成自动继续 | ✅ |
 | EPN | 紧急联系人、一键拨号、编辑、PDF | ✅ |
-| Checklist | Emergency / Bomb Threat / Incident 文件预览和分享 | ✅ 第一版；⏳ 之后的小改动 |
-| Profile | 个人资料、头像、PBB 证件有效期、退出 | ✅ 第一版；⏳ 加了账号安全和推送开关 |
-| Request | New Access 申请、Account Recovery、To review / Mine / Approved / All、审批、退回、转交 | ⏳ |
-| 通知 | 铃铛消息列表、已读、iPhone 推送 | ⏳ 推送还差服务器上的 APNs 密钥 |
-| Organization | 组织架构查看、搜索 | ⏳ |
+| Checklist | Emergency / Bomb Threat / Incident 文件预览和分享 | ✅ |
+| Profile | 个人资料、头像、PBB 证件有效期、退出 | ✅ |
+| Request | New Access 申请、Account Recovery、To review / Mine / Approved / All、审批、退回、转交 | ✅ |
+| 通知 | 铃铛消息列表、已读、iPhone 推送 | ✅ 推送还差服务器上的 APNs 密钥 |
+| Organization | 组织架构查看、搜索 | ✅ |
 | Flight Configuration | 航班设置；Modify Flights 月历：取消、新增某一天的航班，改当天机型 | ⏳ |
 | PBB Dashboard | OPS 自己的页面（OPS 的 Business Manager 和 Supervisor）、每个航班的完成情况、完成率、记录、PDF、按天修改航班、页面权限设置 | ⏳ |
-| Employee | 员工列表、资料、PBB 设置和账号修改 | ⏳ |
+| Employee | 员工列表、资料、PBB 设置和账号修改 | ✅ |
 | QA | OPS 框、OPS duties 设置（只有 LAKE；分工存在服务器，app 不写死）、PBB coverage、按天修改航班、Flight Schedule、更新航班、Accounts shown in QA、页面权限设置 | ⏳ |
-| Admin | 账号列表、登录问题处理（重发欢迎邮件、重设密码、重设 Passkey）、创建账号、待分配账号、定时提醒 | ⏳ |
-| Admin 权限 | Permission：按员工或按职位设置，含修改记录 | ⏳ |
-| Admin 其他 | Single Login、Re-Create、导出 Excel、创建记录和统计、通知开关规则 | ⏳ |
-| 账号安全 | Passkeys 管理、发送修改密码的邮件 | ⏳ |
+| Admin | 账号列表、登录问题处理（重发欢迎邮件、重设密码、重设 Passkey）、创建账号、待分配账号、定时提醒 | ✅ |
+| Admin 权限 | Permission：按员工或按职位设置，含修改记录 | ✅ |
+| Admin 其他 | Single Login、Re-Create、导出 Excel、创建记录和统计、通知开关规则 | ✅ |
+| 账号安全 | Passkeys 管理、发送修改密码的邮件 | ✅ |
 
 | Report：Week & Month | DA（按天填写、缺的资料提示、加减行、LH / LX）、WWH（每周工时、备注、说明）、Rechargeable Hours（每日收费、航班号、打印 PDF）、工时统计图表 | ⏳ |
 | Report：General | Terrific Ten：名单、搜索员工、加减行、清空 | ⏳ |
 | Report：Safety 和 HR | Incident Investigation、COS、PAF（含公司政策选择）、Record of Discussion，下载 Word | ⏳ |
+
+⏳ 的几行：Report 和旧版的 QA、PBB Dashboard、Flight Configuration 已编译通过（2026-12-23），今天加的 Modify Flights 和 OPS 正在编译。
 
 ### ❌ 还不是原生
 

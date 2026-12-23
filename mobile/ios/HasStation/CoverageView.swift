@@ -66,8 +66,8 @@ struct CoverageView: View {
         .toolbar {
             if loading, reply != nil { ProgressView() }
             if qa, canOperate { Button { choosingAccounts = true } label: { Image(systemName: "slider.horizontal.3") }.accessibilityLabel("Accounts shown in QA") }
-            PagePermissionButton(title: qa ? "QA permissions" : "PBB Dashboard permissions", path: "/has-pbb-api/dashboard/" + (qa ? "qa-permissions" : "page-permissions"))
         }
+        .modifier(PagePermissionButton(title: qa ? "QA permissions" : "PBB Dashboard permissions", path: "/has-pbb-api/dashboard/" + (qa ? "qa-permissions" : "page-permissions")))
         .task { if qa { canOperate = (try? await API.shared.load("/has-pbb-api/dashboard/qa-access"))?.canOperate.bool ?? false } }
         .sheet(isPresented: $choosingAccounts) { NavigationStack { QAAccountsForm { await load() } } }
         .task(id: "\(Self.dayFormat.string(from: month))|\(station)|\(account)|\(session.workspace?.label ?? "")") { await load() }
@@ -511,8 +511,8 @@ struct FlightScheduleView: View {
                 ForEach(reply?.stations.list.map(\.text) ?? [], id: \.self) { name in Button(name) { choose(name) } }
             }
             .disabled(updating)
-            PagePermissionButton(title: "Flight Schedule permissions", path: "/has-pbb-api/dashboard/qa-flight-schedule-permissions")
         }
+        .modifier(PagePermissionButton(title: "Flight Schedule permissions", path: "/has-pbb-api/dashboard/qa-flight-schedule-permissions"))
         .refreshable { await load() }
         .task { await load() }
     }

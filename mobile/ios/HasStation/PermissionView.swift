@@ -224,14 +224,16 @@ struct ScopePicker: View {
 // MARK: - Who may open a page
 
 /// Shown only to administrators: the server refuses the rules to everyone else.
-struct PagePermissionButton: View {
+struct PagePermissionButton: ViewModifier {
     var title: String
     var path: String
     @State private var rules: JSON?
     @State private var editing = false
 
-    var body: some View {
-        Group { if rules != nil { Button { editing = true } label: { Image(systemName: "lock.shield") }.accessibilityLabel("Page permissions") } else { Color.clear.frame(width: 1, height: 1) } }
+    func body(content: Content) -> some View {
+        content
+            // No toolbar item at all without the right: an empty one still draws a glass circle.
+            .toolbar { if rules != nil { ToolbarItem(placement: .navigationBarTrailing) { Button { editing = true } label: { Image(systemName: "lock.shield") }.accessibilityLabel("Page permissions") } } }
             .task { if rules == nil { rules = try? await API.shared.load(path) } }
             .sheet(isPresented: $editing) { NavigationStack { PagePermissionForm(title: title, path: path) } }
     }
