@@ -128,4 +128,5 @@ html body .mobile-home-bottom-nav a[aria-current=page]>svg{fill:var(--app-brand)
 }
 html body .mobile-home-card--primary{background:var(--app-plate)!important;box-shadow:var(--app-gold)!important;border-color:transparent!important}
 html body .mobile-home-card--primary,html body .mobile-home-card--primary *{color:#fff!important}
+html body .passkey-dialog-continue{background:var(--app-plate)!important;box-shadow:var(--app-gold)!important;color:#fff!important}
 }
