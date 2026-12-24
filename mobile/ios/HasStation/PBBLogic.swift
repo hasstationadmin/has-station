@@ -54,10 +54,11 @@ enum PBBMovement: String, Codable {
     var isTow: Bool { self == .towOff || self == .towIn }
 }
 
-struct Workspace: Codable, Equatable, Hashable {
+struct Workspace: Codable, Equatable, Hashable, Identifiable {
     var station: String
     var account: String
     var label: String { station + " / " + account }
+    var id: String { label }
 }
 
 struct PBBItem: Codable, Equatable, Identifiable {
@@ -169,6 +170,7 @@ struct PBBContext: Codable, Equatable {
     var accounts: [Workspace]?
     var employee: PBBEmployee
     var date: String
+    var canConfigure: Bool?
     var defaultFlights: [String]?
     var flightSchedule: [PBBPair]?
     var gateLocks: [PBBGateLock]

@@ -81,7 +81,7 @@ struct CoverageView: View {
         .sheet(item: $day) { picked in
             if let reply { NavigationStack { DayFlightsView(station: reply.station.text, account: reply.account.text, date: picked.date, data: reply) { await load(); return self.reply } } }
         }
-        .sheet(isPresented: $editingFlights) { NavigationStack { FlightConfigView(scope: Workspace(station: station, account: account)) { await load() } } }
+        .sheet(isPresented: $editingFlights) { NavigationStack { FlightConfigView(scope: Workspace(station: station, account: account), inSheet: true) { await load() } } }
     }
 
     // MARK: Dates and place

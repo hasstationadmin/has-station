@@ -33,9 +33,10 @@ private struct FlightPair: Identifiable, Equatable {
     var outbound = FlightLeg()
 }
 
-/// The saved flight schedule of one account: what Jet Bridge offers and what coverage counts.
+/// The website's Config box for one account: PBB IDs, the weekly flight schedule and changes to single days.
 struct FlightConfigView: View {
     var scope: Workspace
+    var inSheet = false
     var saved: () async -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @State private var reply: JSON?
@@ -45,12 +46,13 @@ struct FlightConfigView: View {
     @State private var message = ""
     @State private var busy = false
     @State private var askDiscard = false
-    @State private var byDay = Self.opensByDay
+    @State private var part = Self.firstPart
     #if DEBUG
-    private static let opensByDay = Demo.step == "modify"
+    private static let firstPart = Demo.step == "modify" ? Part.days : Demo.step == "config" ? .employees : .flights
     #else
-    private static let opensByDay = false
+    private static let firstPart = Part.flights
     #endif
+    private enum Part { case employees, flights, days }
     private static let dayNames = ["M", "T", "W", "TH", "F", "SA", "SU"]
     private static let dayTitles = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -59,16 +61,27 @@ struct FlightConfigView: View {
 
     var body: some View {
         Form {
-            Picker("View", selection: $byDay) { Text("Flight Config").tag(false); Text("Modify Flights").tag(true) }.pickerStyle(.segmented).listRowBackground(Color.clear)
-            if byDay { ModifyFlightsSection(scope: scope) } else { weekly }
+            Picker("View", selection: $part) {
+                Text("Employees").tag(Part.employees)
+                Text("Flight Config").tag(Part.flights)
+                Text("Modify Flights").tag(Part.days)
+            }
+            .pickerStyle(.segmented).listRowBackground(Color.clear)
+            switch part {
+            case .employees: PBBEmployeesSection(scope: scope, saved: saved)
+            case .flights: weekly
+            case .days: ModifyFlightsSection(scope: scope)
+            }
         }
         .wavePage()
         .disabled(busy)
-        .navigationTitle("Flights · \(scope.label)").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Config · \(scope.label)").navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(pairs != original)
+        .interactiveDismissDisabled(pairs != original)
         .toolbar {
             if pairs != original { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { askDiscard = true } } }
-            if editable { ToolbarItem(placement: .confirmationAction) { Button("Save") { Task { await save(season: nil) } }.disabled(busy || pairs == original) } }
+            else if inSheet { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            if editable, part == .flights || pairs != original { ToolbarItem(placement: .confirmationAction) { Button("Save") { Task { await save(season: nil) } }.disabled(busy || pairs == original) } }
         }
         .confirmationDialog("Discard unsaved schedule changes?", isPresented: $askDiscard, titleVisibility: .visible) { Button("Discard", role: .destructive) { dismiss() } }
         .task(id: scope) { await load() }

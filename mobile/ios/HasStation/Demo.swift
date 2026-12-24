@@ -109,6 +109,11 @@ enum Demo {
         case "/organization-api":
             let team = [("E10", "Nora North", "General Manager", ""), ("E1", "Demo Employee", "Business Manager", "E10"), ("E7", "Sky Supervisor", "Supervisor", "E1"), ("E5", "Alex Sample", "Lead", "E7"), ("E6", "Robin Sample", "Lead", "E7"), ("E2", "Sam Sample", "Agent", "E7"), ("E3", "Kim Sample", "Agent", "E7")]
             return ["accounts": [scope, ["station": "LAX", "account": "EK"]], "access": ["employeeId": "E1"], "employees": team.map { ["id": $0.0, "name": $0.1, "position": $0.2, "station": "LAX", "account": "SQ", "reportsTo": $0.3] }]
+        case "/employee-admin-api/pbb":
+            return ["revision": 1, "canViewMsc": true, "employees": [
+                ["id": "E5", "name": "Alex Sample", "position": "Lead", "station": "LAX", "account": "SQ", "pbbId": "12345", "pbbExpiry": "2099-08-31", "pbbMscId": "67890", "pbbMscExpiry": "2099-03-30", "canEdit": true],
+                ["id": "E7", "name": "Sky Supervisor", "position": "Supervisor", "station": "LAX", "account": "SQ", "pbbId": "22222", "pbbExpiry": "2020-01-31", "canEdit": true],
+                ["id": "E8", "name": "Sam Sample", "position": "Agent", "station": "LAX", "account": "SQ"]]]
         case "/employee-api/people":
             return ["people": [["id": "E5", "name": "Alex Sample", "position": "Agent", "station": "LAX", "account": "SQ"], ["id": "E7", "name": "Sky Supervisor", "position": "Supervisor", "station": "LAX", "account": "SQ"]]]
         case "/has-pbb-api/dashboard":
@@ -179,7 +184,7 @@ extension PBBQuestions {
 
 /// Pages that sit deeper than one tap, opened directly for their screenshot.
 struct DemoPage: View {
-    static let names = ["notify", "tables", "existing", "crop", "level", "period", "permissions", "person", "account", "statistics", "rules", "hours", "modify", "day", "duties", "ops", "processing", "timeline", "newlogin"] + ReportKind.allCases.map(\.rawValue)
+    static let names = ["notify", "config", "tables", "existing", "crop", "level", "period", "permissions", "person", "account", "statistics", "rules", "hours", "modify", "day", "duties", "ops", "processing", "timeline", "newlogin"] + ReportKind.allCases.map(\.rawValue)
     var body: some View {
         NavigationStack {
             if let kind = ReportKind(rawValue: Demo.step) { ReportPage(kind: kind, context: JSON()) } else { switch Demo.step {
@@ -190,7 +195,7 @@ struct DemoPage: View {
             case "timeline": RequestDetail(entry: RequestEntry(kind: .access, record: JSON(Demo.finished))) {}
             case "newlogin": AccountForm(data: JSON(Demo.reply("/employee-admin-api/pending")), user: nil, request: JSON(Demo.reviewed)) {}
             case "ops": CoverageView(qa: false)
-            case "modify": FlightConfigView(scope: Workspace(station: "LAX", account: "SQ"))
+            case "config", "modify": FlightConfigView(scope: Workspace(station: "LAX", account: "SQ"))
             case "day": DayFlightsView(station: "LAX", account: "SQ", date: ReportStore.thisMonth + "-02", data: JSON(Demo.reply("/has-pbb-api/dashboard/flight-days"))) { nil }
             case "permissions": PermissionEditor(catalog: JSON(Demo.reply("/personal-access-api")), path: "/employee/", id: "E5")
             case "period": PeriodPicker(period: .week) { _ in }

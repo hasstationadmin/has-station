@@ -8,6 +8,7 @@ struct PBBView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.tabShown) private var shown
     @State private var askLeave = false
+    @State private var configuring: Workspace?
 
     var body: some View {
         ScrollViewReader { scroll in
@@ -38,6 +39,8 @@ struct PBBView: View {
         .onChange(of: shown) { now in if !now { store.stop() } else if store.logic != nil { Task { await store.returned() } } }
         .sheet(item: $store.noReport) { NoReportSheet(store: store, report: $0) }
         .quickLookPreview($store.document)
+        // Flights or PBB IDs may have changed: show them at once.
+        .sheet(item: $configuring, onDismiss: { Task { await store.returned() } }) { scope in NavigationStack { FlightConfigView(scope: scope, inSheet: true) } }
         .confirmationDialog("You have not signed yet. This checklist is not complete until you sign.", isPresented: $askLeave, titleVisibility: .visible) {
             Button("Leave without signing", role: .destructive) { Task { await store.leave() } }
         }
@@ -54,12 +57,23 @@ struct PBBView: View {
                 Spacer()
                 if let logic = store.logic { accountMenu(logic) }
             }
-            if !store.status.isEmpty {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Circle().fill(store.status.hasPrefix("Connection") ? Color.amber : Color.good).frame(width: 8, height: 8)
-                    Text(store.status).font(.footnote).foregroundColor(.muted)
+            HStack(spacing: 12) {
+                if !store.status.isEmpty {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Circle().fill(store.status.hasPrefix("Connection") ? Color.amber : Color.good).frame(width: 8, height: 8)
+                        Text(store.status).font(.footnote).foregroundColor(.muted)
+                    }
+                    .accessibilityElement(children: .combine)
                 }
-                .accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                if let context = store.logic?.context, context.canConfigure == true {
+                    Button { configuring = context.employee.scope } label: {
+                        Label("Config", systemImage: "gearshape.fill")
+                            .font(.subheadline.weight(.semibold)).foregroundColor(.brand).padding(.horizontal, 16).frame(height: 44)
+                            .background(Crystal(look: .neutral, radius: 22))
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
     }

@@ -51,7 +51,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Request | New Access 申请（员工已有账号时直接加第 2、第 3 account）、手动创建或关联账号后自动批准、Account Recovery、To review / Mine / Approved / All、审批、退回、转交 | ✅ |
 | 通知 | 铃铛消息列表、已读、iPhone 推送 | ✅ 推送已在真机上试过；登录后询问是否开启，选 Not Now 后 7 天内不再问；Jet Bridge 漏签会推送（30 分钟和 2 小时提醒本人，没人做的一半 1 小时后通知 Supervisor） |
 | Organization | 组织架构查看、搜索 | ✅ |
-| Flight Configuration | 航班设置；Modify Flights 月历：取消、新增某一天的航班，改当天机型 | ✅ |
+| Config | Jet Bridge 页右上方的按钮，Workspace 里也有。Employees：PBB ID 和有效期；Flight Config：航班设置；Modify Flights 月历：取消、新增某一天的航班，改当天机型 | ✅ |
 | PBB Dashboard | 日期范围选择、圆环动画、OPS 自己的页面（OPS 的 Business Manager 和 Supervisor）、每个航班的完成情况、每日明细、各 account 明细、完成率、记录、PDF、按天修改航班、页面权限设置 | ✅ |
 | Employee | 员工列表、资料、PBB 设置和账号修改 | ✅ |
 | QA | 日期范围选择、圆环动画、OPS 框、OPS duties 设置（只有 LAKE；分工存在服务器，app 不写死）、PBB coverage、按天修改航班、Flight Schedule、更新航班、Accounts shown in QA、页面权限设置 | ✅ |
@@ -92,6 +92,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | `HomeView.swift`（含 Workspace）`EPNView.swift` `ChecklistView.swift` `RequestView.swift` `NotificationsView.swift` `Push.swift` `OrganizationView.swift` `EmployeeView.swift` `PeopleAccessView.swift` `PeriodPicker.swift`（日期范围和图表动画） `FlightConfigView.swift` `DayFlights.swift`（按天修改航班） `OpsDuties.swift` `CoverageView.swift`（PBB Dashboard 和 QA）`SecurityView.swift` `AdminView.swift` `AdminTools.swift`（Single Login 和统计）`PermissionView.swift` `PreviewView.swift` `SignInHelpView.swift` `ProfileView.swift` | 各页面 |
 | `ReportView.swift`（DA、WWH、Terrific Ten）`RechargeView.swift` `WordFormView.swift` `ReportStatisticsView.swift` | Report 的画面 |
 | `ReportStore.swift` / `ReportLogic.swift` | Report 的读取、保存、实时同步和规则；公式全部由服务器计算 |
+| `PBBEmployees.swift` | Config 里的 Employees |
 | `PBBLogic.swift` | Jet Bridge 的全部规则，对应网站 `has-pbb-client.js` |
 | `PermissionLogic.swift` / `SiteLink.swift` | 权限设置的规则；邮件链接和 Privacy Notice 的读取 |
 | `PBBStore.swift` / `PBBViews.swift` | Jet Bridge 的保存、实时同步和画面 |
