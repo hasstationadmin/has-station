@@ -9,6 +9,8 @@ struct PBBView: View {
     @Environment(\.tabShown) private var shown
     @State private var askLeave = false
     @State private var configuring: Workspace?
+    @State private var showsDashboard = false
+    @EnvironmentObject private var session: Session
 
     var body: some View {
         ScrollViewReader { scroll in
@@ -41,6 +43,11 @@ struct PBBView: View {
         .quickLookPreview($store.document)
         // Flights or PBB IDs may have changed: show them at once.
         .sheet(item: $configuring, onDismiss: { Task { await store.returned() } }) { scope in NavigationStack { FlightConfigView(scope: scope, inSheet: true) } }
+        .sheet(isPresented: $showsDashboard) {
+            NavigationStack {
+                CoverageView(qa: false).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showsDashboard = false } } }
+            }
+        }
         .confirmationDialog("You have not signed yet. This checklist is not complete until you sign.", isPresented: $askLeave, titleVisibility: .visible) {
             Button("Leave without signing", role: .destructive) { Task { await store.leave() } }
         }
@@ -57,7 +64,7 @@ struct PBBView: View {
                 Spacer()
                 if let logic = store.logic { accountMenu(logic) }
             }
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 if !store.status.isEmpty {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Circle().fill(store.status.hasPrefix("Connection") ? Color.amber : Color.good).frame(width: 8, height: 8)
@@ -67,15 +74,23 @@ struct PBBView: View {
                 }
                 Spacer(minLength: 0)
                 if let context = store.logic?.context, context.canConfigure == true {
-                    Button { configuring = context.employee.scope } label: {
-                        Label("Config", systemImage: "gearshape.fill")
-                            .font(.subheadline.weight(.semibold)).foregroundColor(.brand).padding(.horizontal, 16).frame(height: 44)
-                            .background(Crystal(look: .neutral, radius: 22))
-                    }
-                    .buttonStyle(.plain)
+                    shortcut("Config", "gearshape.fill") { configuring = context.employee.scope }
+                }
+                if store.logic?.context.dashboard == true, session.previewRole?.dashboard != false {
+                    shortcut("Dashboard", "chart.bar.fill") { showsDashboard = true }
                 }
             }
         }
+    }
+
+    private func shortcut(_ title: String, _ icon: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) { Image(systemName: icon).font(.footnote); Text(title) }
+                .font(.subheadline.weight(.semibold)).foregroundColor(.brand).lineLimit(1).fixedSize()
+                .padding(.horizontal, 13).frame(height: 44)
+                .background(Crystal(look: .neutral, radius: 22))
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder private func accountMenu(_ logic: PBBLogic) -> some View {

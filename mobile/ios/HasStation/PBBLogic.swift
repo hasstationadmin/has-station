@@ -171,6 +171,7 @@ struct PBBContext: Codable, Equatable {
     var employee: PBBEmployee
     var date: String
     var canConfigure: Bool?
+    var dashboard: Bool?
     var defaultFlights: [String]?
     var flightSchedule: [PBBPair]?
     var gateLocks: [PBBGateLock]
