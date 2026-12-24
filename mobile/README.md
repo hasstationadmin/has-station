@@ -51,19 +51,19 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Request | New Access 申请、Account Recovery、To review / Mine / Approved / All、审批、退回、转交 | ✅ |
 | 通知 | 铃铛消息列表、已读、iPhone 推送 | ✅ 推送还差服务器上的 APNs 密钥 |
 | Organization | 组织架构查看、搜索 | ✅ |
-| Flight Configuration | 航班设置；Modify Flights 月历：取消、新增某一天的航班，改当天机型 | ⏳ |
-| PBB Dashboard | OPS 自己的页面（OPS 的 Business Manager 和 Supervisor）、每个航班的完成情况、完成率、记录、PDF、按天修改航班、页面权限设置 | ⏳ |
+| Flight Configuration | 航班设置；Modify Flights 月历：取消、新增某一天的航班，改当天机型 | ✅ |
+| PBB Dashboard | OPS 自己的页面（OPS 的 Business Manager 和 Supervisor）、每个航班的完成情况、完成率、记录、PDF、按天修改航班、页面权限设置 | ✅ |
 | Employee | 员工列表、资料、PBB 设置和账号修改 | ✅ |
-| QA | OPS 框、OPS duties 设置（只有 LAKE；分工存在服务器，app 不写死）、PBB coverage、按天修改航班、Flight Schedule、更新航班、Accounts shown in QA、页面权限设置 | ⏳ |
+| QA | OPS 框、OPS duties 设置（只有 LAKE；分工存在服务器，app 不写死）、PBB coverage、按天修改航班、Flight Schedule、更新航班、Accounts shown in QA、页面权限设置 | ✅ |
 | Admin | 账号列表、登录问题处理（重发欢迎邮件、重设密码、重设 Passkey）、创建账号、待分配账号、定时提醒 | ✅ |
 | Admin 权限 | Permission：按员工或按职位设置，含修改记录 | ✅ |
 | Admin 其他 | Single Login、Re-Create、导出 Excel、创建记录和统计、通知开关规则 | ✅ |
 | 账号安全 | Passkeys 管理、发送修改密码的邮件 | ✅ |
-| Report：Week & Month | DA（按天填写、缺的资料提示、加减行、LH / LX）、WWH（每周工时、备注、说明）、Rechargeable Hours（每日收费、航班号、打印 PDF）、工时统计图表 | ⏳ |
-| Report：General | Terrific Ten：名单、搜索员工、加减行、清空 | ⏳ |
-| Report：Safety 和 HR | Incident Investigation、COS、PAF（含公司政策选择）、Record of Discussion，下载 Word | ⏳ |
+| Report：Week & Month | DA（按天填写、缺的资料提示、加减行、LH / LX）、WWH（每周工时、备注、说明）、Rechargeable Hours（每日收费、航班号、打印 PDF）、工时统计图表 | ✅ |
+| Report：General | Terrific Ten：名单、搜索员工、加减行、清空 | ✅ |
+| Report：Safety 和 HR | Incident Investigation、COS、PAF（含公司政策选择）、Record of Discussion，下载 Word | ✅ |
 
-⏳ 的几行：Report 和旧版的 QA、PBB Dashboard、Flight Configuration 已编译通过（2026-12-23），今天加的 Modify Flights 和 OPS 正在编译。
+全部页面已在 2026-12-23 编译通过（提交 8c73790），包括 Modify Flights、OPS 和新的底部按钮。之后的小改动（工时图表边距、Report 列表排版）跟下一批一起编译。
 
 ### ❌ 还不是原生
 

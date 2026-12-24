@@ -57,7 +57,7 @@ struct ReportView: View {
                     Section(group.title) {
                         ForEach(group.kinds, id: \.self) { kind in
                             NavigationLink { ReportPage(kind: kind, context: context) } label: {
-                                Label { Text(kind.title); if !kind.short.isEmpty { Spacer(); Text(kind.short).font(.caption.bold()).foregroundColor(.muted) } } icon: { Image(systemName: kind.icon) }
+                                Label { HStack { Text(kind.title); Spacer(); Text(kind.short).font(.caption.bold()).foregroundColor(.muted) } } icon: { Image(systemName: kind.icon) }
                             }
                         }
                     }
@@ -331,7 +331,7 @@ private struct RowLine: View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.headline).foregroundColor(.navy)
-                if !detail.isEmpty { Text(detail).font(.footnote).foregroundColor(.muted) }
+                if !detail.isEmpty { Text(detail).font(.footnote).foregroundColor(.muted).multilineTextAlignment(.leading) }
                 if !warning.isEmpty { Text(warning).font(.footnote).foregroundColor(.amber) }
             }
             Spacer(minLength: 0)
@@ -381,7 +381,7 @@ struct DailyActivityView: View {
         return Section {
             LabeledContent("Flights", value: whole(days.map { sum(sheet, $0, "L") }))
             LabeledContent("PAX", value: whole(days.map { sum(sheet, $0, "K") }))
-            if open > 0 { Label("\(open) flight\(open == 1 ? "" : "s") still need information", systemImage: "exclamationmark.circle").font(.subheadline).foregroundColor(.amber) }
+            if open > 0 { Label("\(open) flight\(open == 1 ? "" : "s") still need\(open == 1 ? "s" : "") information", systemImage: "exclamationmark.circle").font(.subheadline).foregroundColor(.amber) }
         } footer: { Text("Shared report. Flight times and aircraft come from Flight Configuration.") }
     }
 

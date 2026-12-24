@@ -71,7 +71,7 @@ struct ReportStatisticsView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.headline).foregroundColor(.navy)
             if !text.isEmpty { Text(text).font(.footnote).foregroundColor(.muted) }
-            content().chartXScale(domain: 0...11).chartXAxis { AxisMarks(values: Array(0...11)) { mark in AxisValueLabel { if let index = mark.as(Int.self), Self.short.indices.contains(index) { Text(Self.short[index]) } } } }.frame(height: 200)
+            content().chartXScale(domain: -1...12).chartXAxis { AxisMarks(values: Array(0...11)) { mark in AxisValueLabel(anchor: .top) { if let index = mark.as(Int.self), Self.short.indices.contains(index) { Text(Self.short[index]) } } } }.frame(height: 200)
         }
         .card()
     }
