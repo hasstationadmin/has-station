@@ -42,8 +42,9 @@ html body :is(.home-overview,.profile-hero)::before,html body :is(.home-overview
 html body :is(.home-overview,.home-overview .home-hero,.profile-hero){background-image:var(--app-glass)!important}
 html body .home-overview{display:none!important}
 @media(min-width:761px){html body.home-page .home-panels{margin-top:8px!important}
-/* Home shows To-do and Report only to people who have no other card there. */
-html body.home-page .home-panels:has(>.glass-panel:not([hidden]))>.home-side-panels{display:none!important}
+/* Home: the cards on top, the PBB dashboard below them (home-dashboard.js). To-do and Report are off. */
+html body.home-page .home-side-panels{display:none!important}
+html body.home-page .home-dashboard:not([hidden]){margin-top:26px}
 html body.home-page .home-panels:has(>.glass-panel:not([hidden])){grid-template-columns:minmax(0,1fr)!important}
 html body.home-page .home-panels:has(>.home-emergency-panel:not([hidden])):has(>.home-flight-panel:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))!important}
 html body.home-page .sidebar-collapse{top:248px!important}html body .app-frame{overflow:visible!important}}

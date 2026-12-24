@@ -365,8 +365,8 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
   resize();if(window.ResizeObserver){chartObserver=new ResizeObserver(resize);plots.forEach(plot=>chartObserver.observe(plot));}
  }
  async function load(initial=false){const version=++requestVersion;try{
-  const query=new URLSearchParams();if(qa)query.set('qa','1');if(initial&&!qa){const link=new URLSearchParams(location.search);for(const key of ['station','account'])if(link.has(key))query.set(key,link.get(key));}if(!initial){query.set('station',$('dashboard-station').value);query.set('account',$('dashboard-account').value);query.set('start',$('dashboard-start').value);query.set('end',$('dashboard-end').value);}
-  const d=await apiJson('/has-pbb-api/dashboard?'+query);if(version!==requestVersion)return;$('dashboard-panel').hidden=false;dashboardRecords=d.records;dashboardData=d;
+  const query=new URLSearchParams();if(qa)query.set('qa','1');if(initial&&!qa){const link=new URLSearchParams(document.body.dataset.pbbScope||location.search);for(const key of ['station','account'])if(link.has(key))query.set(key,link.get(key));}if(!initial){query.set('station',$('dashboard-station').value);query.set('account',$('dashboard-account').value);query.set('start',$('dashboard-start').value);query.set('end',$('dashboard-end').value);}
+  const d=await apiJson('/has-pbb-api/dashboard?'+query);if(version!==requestVersion)return;if(initial&&document.body.dataset.pbbScope&&!d.scopes.some(s=>s.station===d.station&&s.account===d.account)){delete document.body.dataset.pbbScope;return load(true);}$('dashboard-panel').hidden=false;dashboardRecords=d.records;dashboardData=d;
   if(qa)$('qa-account-settings').hidden=!d.canManageAccounts;
   if(initial||qaLayout||d.opsTeam){let reset=false;for(const key of ['station','account']){const select=$('dashboard-'+key),previous=initial?d[key]:select.value;select.innerHTML=(qa||d.opsTeam&&key==='account'||qaLayout&&new Set(d.scopes.map(s=>s[key])).size>1?`<option value="ALL">All ${key==='station'?'stations':'accounts'}</option>`:'')+[...new Set(d.scopes.map(s=>s[key]))].sort().map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');if([...select.options].some(option=>option.value===previous))select.value=previous;else if(qaLayout&&select.options[0]?.value==='ALL'){select.value='ALL';reset=true;}}if(initial){$('dashboard-start').value=d.start;$('dashboard-end').value=d.end;}else if(reset){await load();return;}}
   $('dashboard-month').value=d.start.slice(0,7);$('dashboard-month-label').textContent=d.start+' – '+d.end;
@@ -461,7 +461,7 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
   window.chargeDashboard?.(results,{replay:replayCharge});replayCharge=false;
   window.dispatchEvent(new CustomEvent('has-pbb-dashboard-ready'));
   $('has-status').textContent='Updated '+new Date().toLocaleTimeString('en-US')+' · Refreshes every 30 seconds';
- }catch(e){if(version!==requestVersion)return;if(e.status===403){$('dashboard-results').replaceChildren();$('dashboard-panel').hidden=true;dashboardRecords=[];chartObserver?.disconnect();}$('has-status').textContent=e.message;}}
+ }catch(e){if(version!==requestVersion)return;if(e.status===403&&initial&&document.body.dataset.pbbScope){delete document.body.dataset.pbbScope;return load(true);}if(e.status===403){$('dashboard-results').replaceChildren();$('dashboard-panel').hidden=true;dashboardRecords=[];chartObserver?.disconnect();}$('has-status').textContent=e.message;}}
  let coverageFilter='all',replayCharge=false,columnsShown=false;
  function applyCoverageFilter(){
   for(const button of document.querySelectorAll('[data-coverage-filter]'))button.setAttribute('aria-pressed',String(button.dataset.coverageFilter===coverageFilter));
@@ -529,6 +529,8 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
  async function refreshScheduleTotals(){const filters=Object.fromEntries(['station','account','start','end'].map(key=>[key,$('dashboard-'+key).value]));await load(true);for(const [key,value] of Object.entries(filters))if(key==='start'||key==='end'||[...$('dashboard-'+key).options].some(option=>option.value===value))$('dashboard-'+key).value=value;await load();}
  window.addEventListener('storage',event=>{if(event.key==='has-pbb-schedule-revision'&&!$('dashboard-panel').hidden)refreshScheduleTotals();});
  window.addEventListener('focus',()=>{if(!$('dashboard-panel').hidden)load();});
+ // Home (home-dashboard.js): the account picked at the top of the page changed.
+ window.addEventListener('has-pbb-dashboard-scope',()=>{replayCharge=true;void load(true);});
  $('dashboard-form').onsubmit=e=>{e.preventDefault();replayCharge=true;load();};$('dashboard-station').onchange=$('dashboard-account').onchange=()=>{replayCharge=true;load();};
  requireServiceLogin(async()=>{await load(true);timer=setInterval(()=>load($('dashboard-panel').hidden),30000);});window.addEventListener('pagehide',()=>{clearInterval(timer);chartObserver?.disconnect();});
 })();
