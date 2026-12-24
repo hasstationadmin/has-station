@@ -60,7 +60,6 @@ enum WorkspaceRoute: Hashable {
 /// or the entries of the chosen module.
 struct WorkspaceView: View {
     @EnvironmentObject private var session: Session
-    @Binding var tab: AppTab
     @State private var path: [WorkspaceRoute] = []
     /// The module whose entries are shown; nil shows all modules.
     @State private var open: WorkspacePage?
@@ -188,7 +187,7 @@ struct WorkspaceView: View {
     @ViewBuilder private func destination(_ route: WorkspaceRoute) -> some View {
         switch route {
         case .module(let page): module(page).modifier(WorkspaceCrumb(title: page.title))
-        case .checklist(let category): ChecklistView(tab: $tab, category: category).modifier(WorkspaceCrumb(title: "Checklist"))
+        case .checklist(let category): ChecklistView(category: category).modifier(WorkspaceCrumb(title: "Checklist"))
         case .report(let kind): WorkspaceReport(kind: kind).modifier(WorkspaceCrumb(parent: "Report", title: kind == .rechargeable ? "Rechargeable" : kind.short))
         case .hours: ReportStatisticsView().modifier(WorkspaceCrumb(parent: "Report", title: "Hours statistics"))
         // Config adds its own bar, which gives way to Cancel while there are unsaved changes.

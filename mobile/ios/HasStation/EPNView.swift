@@ -64,7 +64,6 @@ struct EPNView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                HStack { Text("Emergency Notification Procedure").font(.title2.bold()).foregroundColor(.navy); Spacer(); WorkspaceMenu() }
                 if let content {
                     HStack {
                         Text(content.scope).font(.subheadline).foregroundColor(.muted)
@@ -79,10 +78,10 @@ struct EPNView: View {
             }
             .padding(16)
         }
-        // Without a navigation bar a scrolled page would run under the clock.
-        .clipped()
         .refreshable { await load() }
         .background(PageBackground())
+        .navigationTitle("Emergency contact")
+        .toolbar { WorkspaceMenu() }
         .task(id: session.workspace) { content = nil; await load() }
         .onChange(of: shown) { now in if now { Task { await load() } } }
         .quickLookPreview($document)

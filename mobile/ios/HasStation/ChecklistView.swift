@@ -9,7 +9,6 @@ private struct ChecklistReply: Codable {
 
 struct ChecklistView: View {
     @EnvironmentObject private var session: Session
-    @Binding var tab: AppTab
     /// The one group of files to show.
     var category: String
     @State private var reply: ChecklistReply?
@@ -25,7 +24,7 @@ struct ChecklistView: View {
                     Text("Ready when you need them.").font(.subheadline).foregroundColor(.muted)
                 }
                 if let reply {
-                    let items = reply.categories.first { $0.name == category }?.items ?? []
+                    let items = reply.categories.first { $0.name == category }?.items.filter { $0.id != "emergency-notification" || session.canUseEPN } ?? []
                     ForEach(items) { card($0) }
                     if items.isEmpty { Notice(text: "Nothing is available for this account.").card() }
                 } else if problem.isEmpty { ProgressView().frame(maxWidth: .infinity, minHeight: 200) }
@@ -56,8 +55,8 @@ struct ChecklistView: View {
                 }
             }
             HStack(spacing: 12) {
-                if emergency, session.report?.canEpn == true { Button("View contacts") { tab = .epn }.buttonStyle(OutlineButton()) }
-                else if !emergency { Button("Preview") { Task { await open(item, "preview") } }.buttonStyle(OutlineButton()) }
+                if emergency { NavigationLink("View contacts") { EPNView() }.buttonStyle(OutlineButton()) }
+                else { Button("Preview") { Task { await open(item, "preview") } }.buttonStyle(OutlineButton()) }
                 Button(opening == item.id ? "Opening…" : "Open file") { Task { await open(item, "export") } }.buttonStyle(OutlineButton())
             }
             .disabled(opening != nil)

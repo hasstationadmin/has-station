@@ -35,7 +35,7 @@ struct RootView: View {
     }
 }
 
-enum AppTab: String { case home, pbb, epn, request, workspace }
+enum AppTab: String { case home, pbb, request, workspace }
 
 struct MainTabs: View {
     @EnvironmentObject private var session: Session
@@ -45,12 +45,13 @@ struct MainTabs: View {
     @State private var restarts: [AppTab: Int] = [:]
     /// Profile opens on top of Home, from the picture at its top right.
     @State private var showProfile = false
+    /// Emergency contact opens on top of Home too, from its tile.
+    @State private var showEmergency = false
     /// A request notification was tapped before the person's access had loaded.
     @State private var wantsRequest = false
 
     private var items: [TabItem<AppTab>] {
         var list = [TabItem(tag: AppTab.home, title: "Home", icon: "house.fill")]
-        if session.canUseEPN { list.append(TabItem(tag: .epn, title: "ENP", icon: "light.beacon.max.fill")) }
         if session.canUsePBB { list.append(TabItem(tag: .pbb, title: "Jet Bridge", icon: "JetBridge", picture: "PlatinumPage")) }
         if session.canUseRequest { list.append(TabItem(tag: .request, title: "Request", icon: "tray.full.fill")) }
         list.append(TabItem(tag: .workspace, title: "Workspace", icon: "square.grid.2x2.fill"))
@@ -73,13 +74,12 @@ struct MainTabs: View {
             })
         } else {
             GlassTabs(selection: $tab, items: items) { again in
-                if again == .home { showProfile = false } else if again == .workspace || again == .request { restarts[again, default: 0] += 1 }
+                if again == .home { showProfile = false; showEmergency = false } else if again == .workspace || again == .request { restarts[again, default: 0] += 1 }
             } page: { page in
                 switch page {
-                case .home: HomeView(tab: $tab, showProfile: $showProfile)
-                case .epn: EPNView()
+                case .home: HomeView(tab: $tab, showProfile: $showProfile, showEmergency: $showEmergency)
                 case .pbb: PBBView()
-                case .workspace: WorkspaceView(tab: $tab).id(restarts[.workspace, default: 0])
+                case .workspace: WorkspaceView().id(restarts[.workspace, default: 0])
                 case .request: NavigationStack { RequestView() }.id(restarts[.request, default: 0])
                 }
             }
@@ -91,7 +91,7 @@ struct MainTabs: View {
             }
             .onChange(of: session.canUseRequest) { can in if can, wantsRequest { wantsRequest = false; tab = .request } }
             #if DEBUG
-            .onAppear { if Demo.step == "profile" { showProfile = true } }
+            .onAppear { if Demo.step == "profile" { showProfile = true }; if Demo.step == "epn" { showEmergency = true } }
             // Opens Workspace the way a person does: some time after Home and the other tabs came up.
             .task { if Demo.step == "tabs" { try? await Task.sleep(nanoseconds: 6_000_000_000); tab = .workspace } }
             .onAppear { if let name = Demo.screen, let start = AppTab(rawValue: name) { tab = start } }
@@ -104,7 +104,8 @@ struct MainTabs: View {
 extension Session {
     var canUsePBB: Bool { profileReply?.state == "ready" && profile?.homeModules?["pbb"] != false && previewRole?.pbb(workspace) != false }
     var canUseRequest: Bool { profileReply?.state == "ready" && profile?.canViewForm != false && previewRole?.request(workspace) != false }
-    var canUseEPN: Bool { report?.canEpn == true && previewRole?.checklist(workspace) != false }
+    /// Emergency contact is for Lead and above. CSA is the older name of Agent.
+    var canUseEPN: Bool { report?.canEpn == true && !["", "Agent", "CSA"].contains(previewRole?.name ?? profile?.position ?? "") && previewRole?.checklist(workspace) != false }
 }
 
 /// An account that may only read the QA pages.

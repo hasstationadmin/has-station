@@ -4,6 +4,7 @@ struct HomeView: View {
     @EnvironmentObject private var session: Session
     @Binding var tab: AppTab
     @Binding var showProfile: Bool
+    @Binding var showEmergency: Bool
     @Environment(\.tabShown) private var shown
     @StateObject private var inbox = Inbox()
     @State private var showInbox = false
@@ -20,6 +21,7 @@ struct HomeView: View {
             page
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(isPresented: $showProfile) { ProfileView().navigationBarTitleDisplayMode(.inline) }
+                .navigationDestination(isPresented: $showEmergency) { EPNView() }
         }
     }
 
@@ -41,6 +43,7 @@ struct HomeView: View {
                 if !session.profileError.isEmpty { LoadProblem(text: session.profileError) { Task { await session.loadProfile() } } }
                 if session.profileReply?.state == "external" { Notice(text: "External employee account. Please use has-station.com in your browser.").card() }
                 if session.canUsePBB { tile("Jet Bridge", "JetBridge", .pbb, primary: true) }
+                if session.canUseEPN { emergency }
                 HStack(spacing: 14) {
                     if session.canUseRequest { tile("Request", "tray.full.fill", .request) }
                     if session.profileReply?.state == "ready" { tile("Workspace", "square.grid.2x2.fill", .workspace) }
@@ -65,6 +68,19 @@ struct HomeView: View {
                 }
         }
         .accessibilityLabel(count > 0 ? "Notifications, \(count) new" : "Notifications")
+    }
+
+    private var emergency: some View {
+        Button { showEmergency = true } label: {
+            HStack(spacing: 16) {
+                Image(systemName: "light.beacon.max.fill").font(.title2).foregroundColor(.bad).frame(width: 36)
+                Text("Emergency contact").font(.headline).foregroundColor(.navy)
+                Spacer()
+                Image(systemName: "chevron.right").foregroundColor(.muted)
+            }
+            .frame(minHeight: 36).card(16)
+        }
+        .buttonStyle(.plain)
     }
 
     private func tile(_ title: String, _ icon: String, _ target: AppTab, primary: Bool = false) -> some View {

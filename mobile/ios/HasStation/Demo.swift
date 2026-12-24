@@ -11,7 +11,7 @@ enum Demo {
         return list[index + 1]
     }()
     /// The tab to open; every Jet Bridge step lives on the same tab.
-    static let screen: String? = argument.map { $0 == "tabs" ? "home" : WorkspacePage(rawValue: $0) != nil ? "workspace" : ["login", "home", "epn", "request", "workspace", "profile"].contains($0) ? $0 : $0 == "opened" ? "workspace" : links[$0] != nil || $0.hasPrefix("verify") ? "login" : DemoPage.names.contains($0) ? "home" : "pbb" }
+    static let screen: String? = argument.map { $0 == "tabs" ? "home" : WorkspacePage(rawValue: $0) != nil ? "workspace" : $0 == "epn" ? "home" : ["login", "home", "request", "workspace", "profile"].contains($0) ? $0 : $0 == "opened" ? "workspace" : links[$0] != nil || $0.hasPrefix("verify") ? "login" : DemoPage.names.contains($0) ? "home" : "pbb" }
     static let links: [String: SiteLink] = ["help": .help, "setup": .setup, "password": .password(code: "demo"), "privacy": .privacy]
 
     static let now = ISO8601DateFormatter().string(from: Date())
@@ -98,7 +98,7 @@ enum Demo {
         case "/auth-api/status": return ["verified": true]
         case "/account-mode-api": return ["qaOnly": false]
         case "/profile-api":
-            return ["state": "ready", "revision": 1, "profile": employee.merging(["nickname": "Demo", "position": "Agent", "companyEmail": "demo.employee@company-example.com", "email": "", "phone": "(310) 555-0100"]) { $1 }]
+            return ["state": "ready", "revision": 1, "profile": employee.merging(["nickname": "Demo", "position": "Lead", "companyEmail": "demo.employee@company-example.com", "email": "", "phone": "(310) 555-0100"]) { $1 }]
         case "/profile-api/workspace": return ["accounts": [scope, ["station": "LAX", "account": "EK"]], "main": scope]
         case "/has-report-api/context": return ["canChecklist": true, "canEpn": true, "canDashboard": true, "permissions": Dictionary(uniqueKeysWithValues: ReportKind.allCases.map { ($0.rawValue, true) })]
         case "/has-report-api/checklist":
