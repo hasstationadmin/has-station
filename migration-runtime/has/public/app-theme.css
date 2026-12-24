@@ -13,9 +13,9 @@
 /* ---------- Waves ---------- */
 html{background:#e6effa!important}
 html body:is(.home-page,.profile-page,.has-page,.pbb-page,.portal-glass,.app-waves){background:transparent!important}
-html::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:#e6effa url(/assets/app-waves-wide-v1.webp) center/cover no-repeat}
+html::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:#e6effa url(/assets/app-waves-wide-v1.avif) center/cover no-repeat}
 html body.app-waves .request-card,html body.app-waves main>article{background:var(--app-glass)!important;border-color:#fffffff2!important;box-shadow:var(--app-glass-shadow)!important}
-@media(max-width:760px){html::before{background-image:url(/assets/app-waves-phone-v1.webp);background-position:center top}}
+@media(max-width:760px){html::before{background-image:url(/assets/app-waves-phone-v1.avif);background-position:center top}}
 
 /* ---------- Page frame, top bar and side bar ---------- */
 html body .app-frame{background:none!important;border-color:transparent!important;box-shadow:none!important}
