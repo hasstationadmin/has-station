@@ -16,6 +16,11 @@ on:
         description: "Upload to TestFlight"
         type: boolean
         default: true
+      xcode:
+        description: "Xcode 27 (needed from April 2027; its Macs are often fully booked) or 26"
+        type: choice
+        options: ["27", "26"]
+        default: "27"
   pull_request:
     paths:
       - "mobile/ios/**"
@@ -70,8 +75,7 @@ jobs:
 
   release:
     if: github.event_name == 'workflow_dispatch'
-    # The same Mac and Xcode as the check.
-    runs-on: macos-26-intel
+    runs-on: ${{ inputs.xcode == '27' && 'xcode-27' || 'macos-26-intel' }}
     timeout-minutes: 60
     defaults:
       run:
@@ -85,6 +89,8 @@ jobs:
       DESTINATION: ${{ inputs.upload && 'upload' || 'export' }}
     steps:
       - uses: actions/checkout@v4
+      - if: inputs.xcode == '27'
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
       - run: xcodebuild -version && xcodebuild -showsdks | grep -i iphoneos
       - name: Write App Store Connect key
         env:
