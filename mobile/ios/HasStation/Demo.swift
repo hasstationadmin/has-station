@@ -172,7 +172,7 @@ extension PBBQuestions {
 
 /// Pages that sit deeper than one tap, opened directly for their screenshot.
 struct DemoPage: View {
-    static let names = ["permissions", "person", "account", "statistics", "rules", "hours", "modify", "day", "duties", "ops", "processing", "timeline", "newlogin"] + ReportKind.allCases.map(\.rawValue)
+    static let names = ["period", "permissions", "person", "account", "statistics", "rules", "hours", "modify", "day", "duties", "ops", "processing", "timeline", "newlogin"] + ReportKind.allCases.map(\.rawValue)
     var body: some View {
         NavigationStack {
             if let kind = ReportKind(rawValue: Demo.step) { ReportPage(kind: kind, context: JSON()) } else { switch Demo.step {
@@ -185,6 +185,7 @@ struct DemoPage: View {
             case "modify": FlightConfigView(scope: Workspace(station: "LAX", account: "SQ"))
             case "day": DayFlightsView(station: "LAX", account: "SQ", date: ReportStore.thisMonth + "-02", data: JSON(Demo.reply("/has-pbb-api/dashboard/flight-days"))) { nil }
             case "permissions": PermissionEditor(catalog: JSON(Demo.reply("/personal-access-api")), path: "/employee/", id: "E5")
+            case "period": PeriodPicker(period: .week) { _ in }
             case "person": PersonDemo()
             case "account": AccountDetail(account: JSON(Demo.accounts[0]))
             case "statistics": StatisticsView(rows: Demo.accounts.map { JSON($0) })

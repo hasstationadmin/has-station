@@ -52,9 +52,9 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | 通知 | 铃铛消息列表、已读、iPhone 推送 | ✅ 推送还差服务器上的 APNs 密钥 |
 | Organization | 组织架构查看、搜索 | ✅ |
 | Flight Configuration | 航班设置；Modify Flights 月历：取消、新增某一天的航班，改当天机型 | ✅ |
-| PBB Dashboard | OPS 自己的页面（OPS 的 Business Manager 和 Supervisor）、每个航班的完成情况、完成率、记录、PDF、按天修改航班、页面权限设置 | ✅ |
+| PBB Dashboard | 日期范围选择、圆环动画、OPS 自己的页面（OPS 的 Business Manager 和 Supervisor）、每个航班的完成情况、完成率、记录、PDF、按天修改航班、页面权限设置 | ✅ |
 | Employee | 员工列表、资料、PBB 设置和账号修改 | ✅ |
-| QA | OPS 框、OPS duties 设置（只有 LAKE；分工存在服务器，app 不写死）、PBB coverage、按天修改航班、Flight Schedule、更新航班、Accounts shown in QA、页面权限设置 | ✅ |
+| QA | 日期范围选择、圆环动画、OPS 框、OPS duties 设置（只有 LAKE；分工存在服务器，app 不写死）、PBB coverage、按天修改航班、Flight Schedule、更新航班、Accounts shown in QA、页面权限设置 | ✅ |
 | People & Access | 员工和 account 列表、按 station / account / 登录状态筛选、改资料和汇报线、第二第三账号的汇报线、分配 station 和 account、PBB 设置、PBB history、Permission、重设密码和 Passkey、合并或删除员工、填补空缺职位、新增或删除 account | ✅ 代码写好，等编译 |
 | Admin | 只有系统管理员看得到：登录记录、登录问题处理（重发欢迎邮件、重设密码、重设 Passkey）、创建账号、待分配账号、定时提醒 | ✅ |
 | Admin 权限 | Permission：按员工或按职位设置，含修改记录 | ✅ |
@@ -91,7 +91,7 @@ Daily Flight Activity（FIN 页）。等 LAKE 通知再做。
 | `GlassTabBar.swift` | 底部的玻璃按钮条和 5 个页面的切换。不用系统的 TabView：真机上 Workspace 会变成空白 |
 | `API.swift` | 所有网络请求、登录令牌（存在 Keychain） |
 | `Session.swift` / `Passkey.swift` / `LoginView.swift` | 登录、自动退出、账号切换 |
-| `HomeView.swift`（含 Workspace）`EPNView.swift` `ChecklistView.swift` `RequestView.swift` `NotificationsView.swift` `Push.swift` `OrganizationView.swift` `EmployeeView.swift` `FlightConfigView.swift` `DayFlights.swift`（按天修改航班） `OpsDuties.swift` `CoverageView.swift`（PBB Dashboard 和 QA）`SecurityView.swift` `AdminView.swift` `AdminTools.swift`（Single Login 和统计）`PermissionView.swift` `PreviewView.swift` `SignInHelpView.swift` `ProfileView.swift` | 各页面 |
+| `HomeView.swift`（含 Workspace）`EPNView.swift` `ChecklistView.swift` `RequestView.swift` `NotificationsView.swift` `Push.swift` `OrganizationView.swift` `EmployeeView.swift` `PeopleAccessView.swift` `PeriodPicker.swift`（日期范围和图表动画） `FlightConfigView.swift` `DayFlights.swift`（按天修改航班） `OpsDuties.swift` `CoverageView.swift`（PBB Dashboard 和 QA）`SecurityView.swift` `AdminView.swift` `AdminTools.swift`（Single Login 和统计）`PermissionView.swift` `PreviewView.swift` `SignInHelpView.swift` `ProfileView.swift` | 各页面 |
 | `ReportView.swift`（DA、WWH、Terrific Ten）`RechargeView.swift` `WordFormView.swift` `ReportStatisticsView.swift` | Report 的画面 |
 | `ReportStore.swift` / `ReportLogic.swift` | Report 的读取、保存、实时同步和规则；公式全部由服务器计算 |
 | `PBBLogic.swift` | Jet Bridge 的全部规则，对应网站 `has-pbb-client.js` |

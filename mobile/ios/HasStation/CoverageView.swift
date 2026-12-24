@@ -15,7 +15,9 @@ private struct Coverage {
 struct CoverageView: View {
     var qa: Bool
     @EnvironmentObject private var session: Session
-    @State private var month = Date()
+    /// The last seven days first, as on the website.
+    @State private var period = Period.week
+    @State private var choosingDates = false
     @State private var station = "ALL"
     @State private var account = "ALL"
     @State private var reply: JSON?
@@ -30,32 +32,21 @@ struct CoverageView: View {
     @State private var choosingAccounts = false
     @State private var settingDuties = false
 
-    private static let pacific: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
-        return calendar
-    }()
-    private static let dayFormat: DateFormatter = {
-        let format = DateFormatter()
-        format.locale = Locale(identifier: "en_US_POSIX")
-        format.timeZone = TimeZone(identifier: "America/Los_Angeles")
-        format.dateFormat = "yyyy-MM-dd"
-        return format
-    }()
-
-    private var today: String { Self.dayFormat.string(from: Date()) }
+    private var today: String { Period.today }
+    /// Charts fill up again whenever other dates or another place are shown.
+    private var chartKey: String { reply.map { JSON.joined($0.start, $0.end, $0.station, $0.account) } ?? "" }
     private var oneAccount: Bool { reply.map { $0.station.text != "ALL" && $0.account.text != "ALL" } ?? false }
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
-                monthBar
+                periodBar
                 if !problem.isEmpty { LoadProblem(text: problem) { Task { await load() } } }
                 if let reply {
                     if reply.station.text != "ALL" { path(reply) }
-                    summary(reply)
+                    summary(reply).id("totals" + chartKey)
                     if !oneAccount, reply.station.text == "LAX", reply.canManageOpsDuty.bool { Button("OPS duties") { settingDuties = true }.buttonStyle(OutlineButton()) }
-                    if oneAccount { accountPage(reply) } else { groups(reply) }
+                    if oneAccount { accountPage(reply) } else { groups(reply).id("groups" + chartKey) }
                 } else if problem.isEmpty { ProgressView().frame(maxWidth: .infinity, minHeight: 200) }
             }
             .padding(16)
@@ -70,7 +61,8 @@ struct CoverageView: View {
         .modifier(PagePermissionButton(title: qa ? "QA permissions" : "PBB Dashboard permissions", path: "/has-pbb-api/dashboard/" + (qa ? "qa-permissions" : "page-permissions")))
         .task { if qa { canOperate = (try? await API.shared.load("/has-pbb-api/dashboard/qa-access"))?.canOperate.bool ?? false } }
         .sheet(isPresented: $choosingAccounts) { NavigationStack { QAAccountsForm { await load() } } }
-        .task(id: "\(Self.dayFormat.string(from: month))|\(station)|\(account)|\(session.workspace?.label ?? "")") { await load() }
+        .sheet(isPresented: $choosingDates) { NavigationStack { PeriodPicker(period: period) { period = $0 } } }
+        .task(id: "\(period.start)|\(period.end)|\(station)|\(account)|\(session.workspace?.label ?? "")") { await load() }
         .quickLookPreview($document)
         .confirmationDialog("Why did this flight not operate?", isPresented: Binding(get: { marking != nil }, set: { if !$0 { marking = nil } }), titleVisibility: .visible, presenting: marking) { flight in
             Button("No flight") { Task { await mark(flight, "none") } }
@@ -83,23 +75,26 @@ struct CoverageView: View {
         .sheet(isPresented: $editingFlights) { NavigationStack { FlightConfigView(scope: Workspace(station: station, account: account)) { await load() } } }
     }
 
-    // MARK: Month and place
+    // MARK: Dates and place
 
-    private var monthBar: some View {
-        HStack {
+    private var periodBar: some View {
+        HStack(spacing: 4) {
             Button { step(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }.accessibilityLabel("Previous month")
-            Spacer()
-            Text(month.formatted(Date.FormatStyle(timeZone: Self.pacific.timeZone).month(.wide).year())).font(.headline).foregroundColor(.navy)
-            Spacer()
+            Button { choosingDates = true } label: {
+                HStack(spacing: 8) {
+                    Text(period.label).font(.subheadline.weight(.semibold)).foregroundColor(.navy).lineLimit(1).minimumScaleFactor(0.7)
+                    Image(systemName: "calendar").foregroundColor(.brand)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.plain).accessibilityLabel("Date range, \(period.label)")
             Button { step(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }.accessibilityLabel("Next month")
         }
         .card(6)
     }
 
-    private func step(_ months: Int) {
-        let first = Self.pacific.date(from: Self.pacific.dateComponents([.year, .month], from: month)) ?? month
-        month = Self.pacific.date(byAdding: .month, value: months, to: first) ?? month
-    }
+    /// The arrows show a whole month, as on the website.
+    private func step(_ months: Int) { period = .month(ReportMonth.step(String(period.start.prefix(7)), months)) }
 
     private func path(_ reply: JSON) -> some View {
         HStack {
@@ -146,7 +141,7 @@ struct CoverageView: View {
             RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 12, height: 12)
             Text(title).foregroundColor(.navy)
             Spacer()
-            Text("\(count)").bold().foregroundColor(.navy).monospacedDigit()
+            Charging { progress in Text("\(Int((Double(count) * progress).rounded()))").bold().foregroundColor(.navy).monospacedDigit() }
         }
         .font(.subheadline)
     }
@@ -187,7 +182,7 @@ struct CoverageView: View {
             if !reply.opsFlights.list.isEmpty { Text("Done by LAX/OPS: " + reply.opsFlights.list.map(\.flightNo.text).joined(separator: ", ")).font(.footnote).foregroundColor(.muted) }
         }
         .card()
-        FlightCompletion(reply: reply, today: reply.drivers.today.text.isEmpty ? today : reply.drivers.today.text)
+        FlightCompletion(reply: reply, today: reply.drivers.today.text.isEmpty ? today : reply.drivers.today.text).id("flights" + chartKey)
         let missing = reply.missing.list.filter { $0.date.text <= today }
         if !missing.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
@@ -208,13 +203,17 @@ struct CoverageView: View {
         if reply.offFlights.exists {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Flights by day").font(.headline).foregroundColor(.navy)
-                DayFlightsCalendar(data: reply, month: String(reply.start.text.prefix(7)), today: today) { day = PickedDay(date: $0) }
+                let shown = Period(start: reply.start.text, end: reply.end.text.isEmpty ? Period.month(String(reply.start.text.prefix(7))).end : reply.end.text)
+                ForEach(shown.months, id: \.self) { month in
+                    if shown.months.count > 1 { Text(ReportMonth.title(month)).font(.subheadline.bold()).foregroundColor(.navy) }
+                    DayFlightsCalendar(data: reply, month: month, today: today, period: shown) { day = PickedDay(date: $0) }
+                }
                 Text("Arrivals / departures each day." + (reply.canMarkFlights.bool ? " Tap a day to cancel or add a flight or change its aircraft." : "")).font(.footnote).foregroundColor(.muted)
             }
             .card()
         }
         Text("Checklist details").font(.headline).foregroundColor(.navy)
-        if reply.records.list.isEmpty { Text("No checklists this month.").foregroundColor(.muted) }
+        if reply.records.list.isEmpty { Text("No checklists for these dates.").foregroundColor(.muted) }
         ForEach(reply.records.list.reversed()) { record in recordCard(record) }
         if !reply.drivers["list"].list.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
@@ -270,11 +269,8 @@ struct CoverageView: View {
     private func load() async {
         loading = true
         defer { loading = false }
-        let parts = Self.pacific.dateComponents([.year, .month], from: month)
-        guard let first = Self.pacific.date(from: parts), let days = Self.pacific.range(of: .day, in: .month, for: first)?.count else { return }
-        let start = Self.dayFormat.string(from: first), end = start.prefix(8) + String(format: "%02d", days)
         do {
-            let latest = try await API.shared.load("/has-pbb-api/dashboard?start=\(start)&end=\(end)&station=\(station)&account=\(account)" + (qa ? "&qa=1" : ""))
+            let latest = try await API.shared.load("/has-pbb-api/dashboard?start=\(period.start)&end=\(period.end)&station=\(station)&account=\(account)" + (qa ? "&qa=1" : ""))
             guard !Task.isCancelled else { return }
             reply = latest
             problem = ""
@@ -297,7 +293,7 @@ struct CoverageView: View {
     }
 }
 
-/// How often each flight number was completed this month (the website's Flight completion).
+/// How often each flight number was completed in the chosen dates (the website's Flight completion).
 private struct FlightCompletion: View {
     var reply: JSON
     var today: String
@@ -336,12 +332,14 @@ private struct FlightCompletion: View {
                 Text(rate).bold().monospacedDigit()
             }
             .font(.subheadline).foregroundColor(.navy)
-            GeometryReader { space in
-                HStack(spacing: 0) {
-                    Color(hex: 0x258BE8).frame(width: space.size.width * Double(line.done) / total)
-                    Color(hex: 0xF5A524).frame(width: space.size.width * Double(line.spotter) / total)
-                    Color(hex: 0x2FB67C).frame(width: space.size.width * Double(line.driver) / total)
-                    Color(hex: 0xDBE8F5)
+            Charging { progress in
+                GeometryReader { space in
+                    HStack(spacing: 0) {
+                        Color(hex: 0x258BE8).frame(width: space.size.width * Double(line.done) / total * progress)
+                        Color(hex: 0xF5A524).frame(width: space.size.width * Double(line.spotter) / total * progress)
+                        Color(hex: 0x2FB67C).frame(width: space.size.width * Double(line.driver) / total * progress)
+                        Color(hex: 0xDBE8F5)
+                    }
                 }
             }
             .frame(height: 8).clipShape(Capsule()).accessibilityHidden(true)
@@ -372,25 +370,48 @@ private struct FlightCompletion: View {
     }
 }
 
+/// The website's ring: blocks of blue (completed), orange (Spotter only) and green (Driver only), with the untimely share inside.
 private struct Ring: View {
     var value: Coverage
     var size: CGFloat
+    private static let blocks: CGFloat = 24
 
     var body: some View {
-        let total = Double(max(value.expected, 1)), width = size * 0.11
-        let done = min(1, Double(value.covered) / total), spotter = min(1, done + Double(value.spotter) / total), driver = min(1, spotter + Double(value.driver) / total)
-        ZStack {
-            Circle().stroke(Color(hex: 0xDBE8F5), lineWidth: width)
-            arc(driver, Color(hex: 0x2FB67C), width)
-            arc(spotter, Color(hex: 0xF5A524), width)
-            arc(done, Color(hex: 0x258BE8), width)
-            if value.untimely > 0 { arc(min(1, Double(value.untimely) / total), Color(hex: 0xE5484D), width * 0.45).padding(width * 1.2) }
-            Text(value.rate.map { "\($0)%" } ?? "—").font(.system(size: size * 0.2, weight: .bold)).foregroundColor(Color(hex: 0x205F9E))
+        Charging { progress in ring(progress) }
+            .frame(width: size, height: size)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(value.rate.map { "\($0) percent covered" } ?? "No scheduled flights")
+    }
+
+    private func ring(_ progress: Double) -> some View {
+        let total = Double(max(value.expected, 1)), width: CGFloat = size * 0.11
+        let done = min(1, Double(value.covered) / total)
+        let spotter = min(1, done + Double(value.spotter) / total)
+        let driver = min(1, spotter + Double(value.driver) / total)
+        let late = min(1, Double(value.untimely) / total)
+        let block: CGFloat = .pi * (size - width) / Self.blocks
+        let gaps = StrokeStyle(lineWidth: width + 1, dash: [block * 0.84, block * 0.16])
+        return ZStack {
+            ZStack {
+                Circle().stroke(Color(hex: 0xDBE8F5), lineWidth: width)
+                arc(driver * progress, Color(hex: 0x2FB67C), width)
+                arc(spotter * progress, Color(hex: 0xF5A524), width)
+                arc(done * progress, Color(hex: 0x258BE8), width)
+            }
+            .mask { Circle().stroke(style: gaps).rotationEffect(.degrees(-90)) }
+            ZStack {
+                Circle().stroke(Color(hex: 0xE3E9F1), lineWidth: width * 0.4)
+                arc(late * progress, Color(hex: 0xE5484D), width * 0.4)
+            }
+            .padding(width * 1.1)
+            Text(percent(progress)).font(.system(size: size * 0.2, weight: .bold)).monospacedDigit().foregroundColor(Color(hex: 0x205F9E))
         }
         .padding(width / 2)
-        .frame(width: size, height: size)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(value.rate.map { "\($0) percent covered" } ?? "No scheduled flights")
+    }
+
+    private func percent(_ progress: Double) -> String {
+        guard let rate = value.rate else { return "—" }
+        return "\(Int((Double(rate) * progress).rounded()))%"
     }
 
     private func arc(_ end: Double, _ color: Color, _ width: CGFloat) -> some View {
