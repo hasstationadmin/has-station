@@ -76,6 +76,7 @@ struct CoverageView: View {
         .confirmationDialog("Why did this flight not operate?", isPresented: Binding(get: { marking != nil }, set: { if !$0 { marking = nil } }), titleVisibility: .visible, presenting: marking) { flight in
             Button("No flight") { Task { await mark(flight, "none") } }
             Button("Cancelled") { Task { await mark(flight, "cancelled") } }
+            Button("Direct move") { Task { await mark(flight, "direct") } }
         }
         .sheet(isPresented: $settingDuties) { NavigationStack { OpsDutiesForm { await load() } } }
         .sheet(item: $day) { picked in

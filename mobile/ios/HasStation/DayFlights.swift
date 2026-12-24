@@ -151,6 +151,7 @@ struct DayFlightsView: View {
         .confirmationDialog("Why did \(asking?.number ?? "this flight") not operate?", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), titleVisibility: .visible, presenting: asking) { flight in
             Button("No flight") { Task { await mark(flight, "none") } }
             Button("Cancelled") { Task { await mark(flight, "cancelled") } }
+            Button("Direct move") { Task { await mark(flight, "direct") } }
         }
         .alert("Aircraft type", isPresented: Binding(get: { typing != nil }, set: { if !$0 { typing = nil } }), presenting: typing) { flight in
             TextField("B777-300ER", text: $typed).textInputAutocapitalization(.characters).autocorrectionDisabled()
@@ -169,7 +170,7 @@ struct DayFlightsView: View {
             }
             .disabled(!editable)
             if off == nil, let state = flights.state(date, flight) { Text(state).font(.footnote).foregroundColor(.muted) }
-            if let off { note((off.reason.text == "cancelled" ? "Cancelled" : "No flight") + " · not counted", off.by) } else {
+            if let off { note((["cancelled": "Cancelled", "direct": "Direct move"][off.reason.text] ?? "No flight") + " · not counted", off.by) } else {
                 HStack {
                     Text("Aircraft").foregroundColor(.muted)
                     Spacer()

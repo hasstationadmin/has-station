@@ -18,7 +18,7 @@
 .pbb-day-dialog li.is-off strong{color:#6d7b8a;text-decoration:line-through}
 .pbb-day-dialog li.is-off time,.pbb-day-dialog li.is-off .pbb-day-state,.pbb-day-dialog li small{color:#6d7b8a}
 .pbb-day-dialog li small{display:block;margin:4px 0 0 32px;font-size:12px}
-.pbb-day-reasons{display:flex;gap:8px;margin:12px 0 0 32px}
+.pbb-day-reasons{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0 32px}
 .pbb-day-dialog{font-family:'Segoe UI',Inter,Arial,sans-serif}
 .pbb-day-dialog h3{margin:18px 0 -6px;font-size:14px;color:#1f6fd1}
 .pbb-day-dialog h3.is-arrival{color:#1d8455}
@@ -35,6 +35,7 @@
 .pbb-day-buttons:empty{display:none}
 .pbb-day-buttons button,.pbb-day-reasons button,.pbb-day-types button{padding:10px 16px;border:1px solid #c8daf0;border-radius:10px;background:#fff;color:#1761a1;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .pbb-day-buttons button:hover,.pbb-day-reasons button:hover,.pbb-day-types button:hover{border-color:#1f6fd1}
+.pbb-day-reasons button{padding:10px 12px;white-space:nowrap}
 .pbb-day-buttons button[type=submit]{border-color:#1f6fbf;background:#1f6fbf;color:#fff}
 .pbb-day-dialog button:disabled{opacity:.6;cursor:wait}
 .pbb-day-add{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid #dfe5ec}

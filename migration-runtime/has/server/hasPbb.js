@@ -13,7 +13,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_gates(station TEXT NOT NULL,account TEXT NOT NULL,flight TEXT NOT NULL,data TEXT NOT NULL,expires TEXT NOT NULL,PRIMARY KEY(station,account,flight))');
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_schedule(singleton INTEGER PRIMARY KEY CHECK(singleton=1),data TEXT NOT NULL)');
  db.prepare('INSERT OR IGNORE INTO has_pbb_schedule VALUES(1,?)').run(JSON.stringify({revision:1,pairs:[]}));
- // Flights taken out of the PBB statistics for one date (reason: 'none' = no flight that day, 'cancelled'). reason NULL = put back; the row keeps who changed it last.
+ // Flights taken out of the PBB statistics for one date (reason: 'none' = no flight that day, 'cancelled', 'direct' = direct move). reason NULL = put back; the row keeps who changed it last.
  const flightOff=require('./pbbFlightOff').create({db}),flightExtra=require('./pbbFlightExtra').create({db}),flightAircraft=require('./pbbFlightAircraft').create({db}),opsDuty=require('./pbbOpsDuty').create({db});
  const schedule=()=>{const data=JSON.parse(db.prepare('SELECT data FROM has_pbb_schedule WHERE singleton=1').get().data);data.pairs=data.pairs.map(pair=>{const {opsArrivalSpotter,towMovements,...clean}=pair;return clean;});return data;};
  // QA display policy is independent of employee memberships and operational schedules.
@@ -473,7 +473,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const scope=employeeAccounts.scope({station:String(req.body?.station||''),account:String(req.body?.account||'')});
   if(!flightMarker(req.hasUser,scope))fail('Only the Business Manager of this account or an administrator can change this.',403);
   const {date,type}=req.body,flightNo=String(req.body.flightNo||'').trim().toUpperCase(),reason=req.body.reason??null;
-  if(typeof date!=='string'||!validDate(date)||!['arrival','departure'].includes(type)||![null,'none','cancelled'].includes(reason))fail('Select a flight, a date and a reason.');
+  if(typeof date!=='string'||!validDate(date)||!['arrival','departure'].includes(type)||![null,'none','cancelled','direct'].includes(reason))fail('Select a flight, a date and a reason.');
   const leg=type==='arrival'?'inbound':'outbound',weekday=new Date(date+'T12:00:00Z').getUTCDay()||7;
   const pairs=schedule().pairs,extra=flightExtra.list(pairs,date,date).some(f=>same(f,scope)&&f.type===type&&f.flightNo===flightNo);
   if(!extra&&!pairs.some(pair=>same(pair,scope)&&pair[leg]?.flightNo===flightNo&&pair[leg].days.includes(weekday)))fail('This flight is not scheduled on this date.',404);
