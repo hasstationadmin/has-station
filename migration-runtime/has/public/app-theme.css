@@ -49,6 +49,7 @@ html body.workspace-glass .profile-shell .profile-hero{min-height:0!important;he
 html body.has-page .has-gate-card.has-gate-unified{padding:0!important;background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important}
 html body .has-unified-pane{width:100%!important;background:linear-gradient(135deg,#f9fcfff0,#e9f2fcd6 37%,#d7e6f6c2 75%,#e7f3fff0)!important;border-color:#fff!important}
 html body .has-unified-fields{background:#ffffff73!important}
+@media(min-width:761px){html body.has-page .has-gate-unified .has-gate-controls{width:min(225px,100%)!important;margin-inline:auto!important}}
 html body.has-page .has-gate-entry #has-gate-number,html body.has-page .has-gate-digit{background-image:linear-gradient(175deg,#2f5f9c,#0b3468 55%,#031f48)!important;filter:none!important;text-shadow:none!important}
 html body .has-plane-mark{background:var(--app-plate)!important;color:#fff!important}
 
