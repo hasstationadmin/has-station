@@ -6,7 +6,7 @@ extension Color {
     init(hex: UInt32) {
         self.init(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
     }
-    static let navy = Color(hex: 0x10274F)
+    static let navy = Color(hex: 0x0A2149)
     static let muted = Color(hex: 0x52657F)
     static let brand = Color(hex: 0x1B56B3)
     static let line = Color(hex: 0xD5E2F1)
@@ -51,12 +51,12 @@ extension View {
 
 /// Deep navy with a fine gold edge below. Other colors (green for bridge movement) have no gold edge.
 struct NavyPlate: View {
-    var radius: CGFloat = 14
-    private let gold = LinearGradient(colors: [Color(hex: 0xC99A3C).opacity(0.35), Color(hex: 0xF2B93B), Color(hex: 0xC99A3C).opacity(0.35)], startPoint: .leading, endPoint: .trailing)
-    private let navy = LinearGradient(colors: [Color(hex: 0x16417C), Color(hex: 0x0B2550)], startPoint: .top, endPoint: .bottom)
+    var radius: CGFloat = 17
+    private let gold = LinearGradient(colors: [Color(hex: 0xF0A818), Color(hex: 0xFFD25A), Color(hex: 0xF0A818)], startPoint: .leading, endPoint: .trailing)
+    private let navy = LinearGradient(colors: [Color(hex: 0x0B3468), Color(hex: 0x031F48)], startPoint: .top, endPoint: .bottom)
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: radius, style: .continuous).fill(gold).offset(y: 2)
+            RoundedRectangle(cornerRadius: radius, style: .continuous).fill(gold).offset(y: 3)
             RoundedRectangle(cornerRadius: radius, style: .continuous).fill(navy)
         }
         .shadow(color: Color.navy.opacity(0.22), radius: 7, y: 5)

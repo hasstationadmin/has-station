@@ -33,18 +33,17 @@ struct LoginView: View {
         VStack(spacing: 0) {
             Text("Sign in").font(.system(size: 40, weight: .semibold)).tracking(-0.8).foregroundColor(.navy).padding(.top, 8).accessibilityAddTraits(.isHeader)
             Text("Welcome to Hallmark").font(.system(size: 16)).foregroundColor(.navy).padding(.top, 2)
+            passkey.padding(.top, 20)
+            HStack(spacing: 18) { line; Text("OR").font(.system(size: 13, weight: .medium)).foregroundColor(.navy); line }.padding(.horizontal, 20).padding(.vertical, 14)
             VStack(spacing: 0) {
-                passkey
-                HStack(spacing: 16) { line; Text("OR").font(.system(size: 12)).foregroundColor(.navy); line }.padding(.top, 14)
-                fields.padding(.top, 14)
+                fields
                 if !session.message.isEmpty { Notice(text: session.message, error: session.messageIsError).padding(.top, 12) }
                 Button(action: submit) { if session.busy { ProgressView().tint(.white) } else { Text("Sign in") } }
                     .buttonStyle(FilledButton()).allowsHitTesting(!session.busy).padding(.top, 20)
                 help.padding(.top, 18)
                 Button { session.link = .privacy } label: { Text("Privacy Notice").underline().font(.system(size: 12)).foregroundColor(.navy).frame(minHeight: 40) }
             }
-            .card(16)
-            .padding(.top, 18)
+            .card(18)
         }
     }
 
@@ -59,7 +58,7 @@ struct LoginView: View {
                 }
                 Spacer(minLength: 0)
             }
-            .frame(minHeight: 60).contentShape(Rectangle())
+            .frame(minHeight: 56).padding(.leading, 12).card(18).contentShape(Rectangle())
         }
         .buttonStyle(.plain).disabled(session.busy)
     }
@@ -106,8 +105,8 @@ struct LoginView: View {
     }
 
     private func label(_ text: String) -> some View { Text(text).font(.system(size: 13, weight: .semibold)).foregroundColor(.navy) }
-    private var shortLine: some View { Rectangle().fill(Color(hex: 0x7F97B8)).frame(width: 36, height: 1) }
-    private var line: some View { Rectangle().fill(Color(hex: 0xB9CDE6)).frame(height: 1) }
+    private var shortLine: some View { Rectangle().fill(Color(hex: 0x2F4A75)).frame(width: 36, height: 1) }
+    private var line: some View { Rectangle().fill(Color(hex: 0x5F7699)).frame(height: 1) }
 
     private func submit() {
         guard !session.busy, !session.email.isEmpty, !password.isEmpty else { return }
