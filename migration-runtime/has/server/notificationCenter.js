@@ -7,6 +7,7 @@ const catalog=[
  {key:'schedule_announcement',label:'Schedule announcements',description:'New announcements published in Schedule'},
  {key:'read_sign',label:'Read & Sign',description:'Documents requiring a signature'},
  {key:'has_approval',label:'HAS request approvals',description:'Uniform, New Access, Incident, Expense and Terrific requests'},
+ {key:'pbb_sign',label:'Jet Bridge signatures',description:'Checklists left without a Driver or Spotter signature'},
  {key:'reminder',label:'Scheduled reminders',description:'Weekly reports, monthly reports, timecard close and custom reminders'}
 ];
 const categories=['weekly_report','monthly_report','timecard_close','custom'];

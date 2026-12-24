@@ -677,8 +677,9 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const job=(async()=>{try{const result=await syncFlightTime(r,current);if(current()){const latest=get(id);latest.daTimeSync={status:result.superseded?'superseded':'saved',cell:result.cell,at:stamp()};put(latest);publish(latest);}}catch(error){if(current()){const latest=get(id);latest.daTimeSync={status:'failed',error:error.message};put(latest);publish(latest);}}finally{timeJobs.delete(id);}})();timeJobs.set(id,job);return job;
  }
  const retryTimes=()=>{for(const row of db.prepare('SELECT id,data FROM has_pbb_records').all()){const r=JSON.parse(row.data);if(r.blockTime&&r.signatures?.driver&&r.daTimeSync&&!['saved','superseded'].includes(r.daTimeSync.status))void syncTime(row.id);}};
+ const push=require('./approvalPush').getPushService(employees.db),signReminder=push?require('./pbbSignReminder').createSignReminder({db,employees,schedule,flightOff,flightExtra,opsDuty,push,now:()=>store.now()}):null;
  const timeTimer=setInterval(retryTimes,30000);timeTimer.unref();retryTimes();
  for(const row of db.prepare('SELECT id,data FROM has_pbb_records').all()){const r=JSON.parse(row.data);if(r.completedAt&&(r.delivery.status!=='ready'||r.station==='LAX'&&r.account==='MU'&&['pending','failed'].includes(r.discordDelivery?.status)))void deliver(row.id);}
- return {deliver,get,backfillPdfTimes,flushProblemMail:problemMail.tick,close(){closed=true;clearInterval(timeTimer);problemMail.close();clearInterval(cleanupTimer);for(const s of streams)s.res.end();for(const sub of flightStreams)sub.res.end();}};
+ return {deliver,get,backfillPdfTimes,flushProblemMail:problemMail.tick,close(){closed=true;signReminder?.close();clearInterval(timeTimer);problemMail.close();clearInterval(cleanupTimer);for(const s of streams)s.res.end();for(const sub of flightStreams)sub.res.end();}};
 }
 module.exports={registerHasPbb};

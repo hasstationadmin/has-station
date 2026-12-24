@@ -83,7 +83,8 @@ struct MainTabs: View {
             }
             .onReceive(Push.shared.$tapped) { url in
                 guard let url else { return }
-                if !url.hasPrefix("/has-form") { tab = .home } else if session.canUseRequest { tab = .request } else { wantsRequest = true }
+                if url == "/has-pbb.html", session.canUsePBB { tab = .pbb }
+                else if !url.hasPrefix("/has-form") { tab = .home } else if session.canUseRequest { tab = .request } else { wantsRequest = true }
                 Task { Push.shared.tapped = nil }
             }
             .onChange(of: session.canUseRequest) { can in if can, wantsRequest { wantsRequest = false; tab = .request } }
