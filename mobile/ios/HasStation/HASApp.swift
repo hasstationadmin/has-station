@@ -50,7 +50,7 @@ struct MainTabs: View {
     private var items: [TabItem<AppTab>] {
         var list = [TabItem(tag: AppTab.home, title: "Home", icon: "house.fill")]
         if session.canUseEPN { list.append(TabItem(tag: .epn, title: "ENP", icon: "light.beacon.max.fill")) }
-        if session.canUsePBB { list.append(TabItem(tag: .pbb, title: "Jet Bridge", icon: "JetBridge")) }
+        if session.canUsePBB { list.append(TabItem(tag: .pbb, title: "Jet Bridge", icon: "JetBridge", picture: "PlatinumPage")) }
         if session.canUseRequest { list.append(TabItem(tag: .request, title: "Request", icon: "tray.full.fill")) }
         list.append(TabItem(tag: .workspace, title: "Workspace", icon: "square.grid.2x2.fill"))
         return list

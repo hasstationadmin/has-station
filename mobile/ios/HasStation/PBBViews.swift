@@ -27,7 +27,7 @@ struct PBBView: View {
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: store.logic?.screen) { _ in withAnimation { scroll.scrollTo("top", anchor: .top) } }
         }
-        .background(PageBackground())
+        .background(PageBackground(picture: "PlatinumPage"))
         .task { if store.logic == nil { await store.load() } }
         .onChange(of: phase) { now in
             if now == .active { if shown { Task { await store.returned() } } } else if now == .background { store.stop() }
@@ -73,8 +73,8 @@ struct PBBView: View {
                 }
             } label: {
                 HStack(spacing: 5) { Text(current.label); Image(systemName: "chevron.up.chevron.down").font(.caption2) }
-                    .font(.subheadline.weight(.semibold)).foregroundColor(.white).padding(.horizontal, 14).frame(height: 40)
-                    .background(Color.brand, in: Capsule())
+                    .font(.subheadline.weight(.semibold)).foregroundColor(.brand).padding(.horizontal, 16).frame(height: 44)
+                    .background(Crystal(look: .neutral, radius: 22))
             }
             .disabled(store.busy || logic.record != nil && !store.strokes.isEmpty)
             .accessibilityLabel("Switch current account, \(current.label)")
@@ -111,105 +111,126 @@ private struct GateScreen: View {
             .buttonStyle(.plain).disabled(store.busy)
         }
         gateCard
+        person
         bridges
     }
 
     private var gateCard: some View {
         let held = logic.heldGate != nil
-        return VStack(alignment: .leading, spacing: 18) {
+        return VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Confirm Gate").font(.title2.bold()).foregroundColor(.navy)
-                    Text("\(logic.context.employee.scope.label)  ·  \(logic.context.date)  ·  \(logic.operation.label)").font(.footnote).foregroundColor(.muted)
+                    Text("\(logic.context.employee.scope.label)  ·  \(logic.context.date)  ·  \(logic.operation.label)").font(.footnote).foregroundColor(.navy)
                 }
                 Spacer(minLength: 8)
                 if logic.towAvailable {
-                    Button("TOW") { store.logic?.toggleTow() }
-                        .font(.footnote.bold()).foregroundColor(logic.towExpanded ? .white : .navy).frame(width: 58, height: 40)
-                        .background(logic.towExpanded ? Color.brand : Color(hex: 0xE3EAF3), in: RoundedRectangle(cornerRadius: 10))
-                        .accessibilityAddTraits(logic.towExpanded ? .isSelected : [])
+                    Button { store.logic?.toggleTow() } label: {
+                        Text("TOW").font(.subheadline.bold()).foregroundColor(logic.towExpanded ? .brand : .navy).frame(width: 60, height: 44)
+                            .background { if logic.towExpanded { Crystal(look: .selected, radius: 14) } }
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).padding(.top, -8).padding(.trailing, -8)
+                    .accessibilityAddTraits(logic.towExpanded ? .isSelected : [])
                 }
             }
-            HStack(alignment: .top, spacing: 14) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Label("Flight number", systemImage: "airplane").font(.footnote.bold()).foregroundColor(.navy)
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Flight number", systemImage: "airplane").font(.footnote.bold()).foregroundColor(.navy).frame(minHeight: 28)
                     Menu {
                         ForEach(logic.flightOptions) { option in Button(option.label) { store.logic?.select(option) } }
                     } label: {
                         HStack {
                             Text(logic.selectedOption?.label ?? (logic.flightNo.isEmpty ? "Select" : logic.flightNo)).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
                             Spacer(minLength: 4)
-                            Image(systemName: "chevron.down").font(.caption.bold())
+                            Image(systemName: "chevron.down").font(.subheadline.bold())
                         }
-                        .foregroundColor(.navy).modifier(InputBox())
+                        .foregroundColor(.navy).padding(.horizontal, 14).frame(height: 50).background(Crystal(look: .idle, radius: 13))
                     }
                     .accessibilityLabel("Flight number")
                 }
-                VStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text("Gate").font(.footnote.bold()).foregroundColor(.navy)
                         Spacer()
                         if held {
-                            Button("Clear") { Task { await store.clearGate() } }.font(.footnote.weight(.semibold)).frame(minWidth: 44, minHeight: 28).disabled(store.busy)
+                            Button("Clear") { Task { await store.clearGate() } }.font(.footnote.bold()).foregroundColor(.brand).frame(minWidth: 44, minHeight: 28).disabled(store.busy)
                         }
                     }
+                    .frame(minHeight: 28)
                     TextField("———", text: Binding(get: { logic.gate }, set: { store.logic?.gate = PBBLogic.cleanGate($0) }))
-                        .font(.custom("Poppins-ExtraBold", size: 46)).foregroundColor(.brand).multilineTextAlignment(.center)
+                        .font(.system(size: 44, weight: .bold, design: .serif)).foregroundColor(Color(hex: 0x244A7A)).multilineTextAlignment(.center)
                         .minimumScaleFactor(0.4).textInputAutocapitalization(.characters).autocorrectionDisabled().keyboardType(.asciiCapable)
                         .submitLabel(.done).focused($typing).disabled(held).accessibilityLabel("Gate number")
+                        .padding(.horizontal, 10).frame(height: 74).background(GateLens())
                 }
             }
             if logic.flightOptions.isEmpty { Notice(text: "No flights configured. Contact your schedule administrator.") }
-            VStack(alignment: .leading, spacing: 10) {
-                Text("My role").font(.subheadline.bold()).foregroundColor(.navy)
-                HStack(spacing: 12) {
-                    role(.spotter, "person.fill", logic.context.employee.spotter)
-                    role(.driver, "steeringwheel", logic.canDrive)
-                }
-            }
-            Divider()
-            VStack(alignment: .leading, spacing: 4) {
-                Text(logic.context.employee.name).font(.headline).foregroundColor(.navy)
-                LicenseLines(lines: logic.licenseLines)
-            }
             if !held {
                 Button("Confirm Gate") { typing = false; Task { await store.confirmGate() } }.buttonStyle(FilledButton()).disabled(!logic.canConfirmGate || store.busy)
             }
         }
-        .card()
-        .padding(10)
-        .background(SiteImage(name: "has-gate-terminal-132-205-v4.webp", mode: .fill).accessibilityHidden(true))
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 24)
+        .background(GatePlate())
+    }
+
+    @ViewBuilder private var person: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("My role").font(.headline).foregroundColor(.navy).padding(.leading, 6)
+            HStack(spacing: 12) {
+                role(.spotter, "person.fill", logic.context.employee.spotter)
+                role(.driver, "steeringwheel", logic.canDrive)
+            }
+        }
+        HStack(spacing: 12) {
+            Capsule().fill(LinearGradient(colors: [Color(hex: 0xDCE8F5), Color(hex: 0x8FAFD0)], startPoint: .top, endPoint: .bottom)).frame(width: 5).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(logic.context.employee.name).font(.headline).foregroundColor(.navy)
+                LicenseLines(lines: logic.licenseLines)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.leading, 6)
     }
 
     private func role(_ role: PBBRole, _ icon: String, _ allowed: Bool) -> some View {
         let chosen = logic.role == role
         return Button { store.logic?.role = role; store.strokes = [] } label: {
             Label(role.title, systemImage: icon).font(.headline).frame(maxWidth: .infinity, minHeight: 50)
-                .foregroundColor(chosen ? .brand : .muted)
-                .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(chosen ? Color.brand : Color.line, lineWidth: chosen ? 2 : 1))
+                .foregroundColor(chosen ? .brand : Color(hex: 0x526579))
+                .background(Crystal(look: chosen ? .selected : .neutral, radius: 22))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain).disabled(!allowed).opacity(allowed ? 1 : 0.45).accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
     private var bridges: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Picker("Operation", selection: Binding(get: { logic.operation }, set: { store.logic?.selectOperation($0) })) {
-                ForEach(logic.movementOptions, id: \.self) { Text($0.label).tag($0) }
-            }
-            .pickerStyle(.segmented)
+            HStack(spacing: 0) { ForEach(logic.movementOptions, id: \.self, content: operation) }
+                .padding(2).background(Crystal(look: .track, radius: 23))
             if logic.heldGate != nil {
-                Text("Select jet bridge").font(.title3.bold()).foregroundColor(.navy)
+                Text("Select jet bridge").font(.title3.bold()).foregroundColor(.navy).padding(.leading, 4)
                 HStack(spacing: 10) { ForEach(["L1", "L2", "L3"], id: \.self, content: bridge) }
             } else {
-                Text("Confirm the gate to choose a jet bridge.").font(.footnote).foregroundColor(.muted)
+                Text("Confirm the gate to choose a jet bridge.").font(.footnote).foregroundColor(.muted).padding(.leading, 4)
             }
         }
-        .card()
+        .padding(14)
+        .background(Crystal(look: .section, radius: 24))
         .confirmationDialog(resetQuestion, isPresented: Binding(get: { reset != nil }, set: { if !$0 { reset = nil } }), titleVisibility: .visible, presenting: reset) { record in
             Button("Reset \(logic.role.title) checks", role: .destructive) { Task { await store.resetBridge(record) } }
         }
+    }
+
+    private func operation(_ option: PBBMovement) -> some View {
+        let chosen = logic.operation == option
+        return Button { store.logic?.selectOperation(option) } label: {
+            Text(option.label).font(.subheadline.weight(chosen ? .bold : .semibold)).foregroundColor(.navy).lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 44)
+                .background { if chosen { Crystal(look: .segment, radius: 21) } }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
     private var resetQuestion: String {
@@ -229,16 +250,15 @@ private struct GateScreen: View {
             Button { Task { await store.openBridge(name) } } label: {
                 VStack(spacing: 6) {
                     Text(name).font(.title.bold())
-                    if done { Label("Done", systemImage: "checkmark.circle.fill").font(.caption.bold()) }
+                    if done { Label("Done", systemImage: "checkmark").font(.subheadline.bold()) }
                     else if progress { Text("In Progress").font(.caption.bold()) }
                     else { Text(" ").font(.caption) }
                 }
-                .foregroundColor(done ? .good : progress ? .amber : .navy).frame(maxWidth: .infinity).padding(.bottom, 16).contentShape(Rectangle())
+                .foregroundColor(done ? Color(hex: 0x087B58) : progress ? .amber : .navy).frame(maxWidth: .infinity).padding(.bottom, 16).contentShape(Rectangle())
             }
             .buttonStyle(.plain).disabled(store.busy)
         }
-        .background(done ? Color(hex: 0xE7F7F0) : progress ? Color(hex: 0xFFF6E3) : Color.white, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(done ? Color.good : progress ? Color(hex: 0xF0A31A) : Color.line, lineWidth: 1.5))
+        .background(Crystal(look: done ? .done : progress ? .progress : .idle, radius: 16))
     }
 }
 
@@ -612,7 +632,7 @@ private struct NoReportSheet: View {
                 }
                 .padding(20)
             }
-            .background(PageBackground())
+            .background(PageBackground(picture: "PlatinumPage"))
             .navigationTitle("Report a problem").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { store.noReport = nil }.disabled(store.busy) } }
         }

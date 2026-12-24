@@ -17,10 +17,12 @@ extension Color {
 
 /// The pale blue waves behind every page. The picture is placed by the whole screen, so a page and the bar below it show one picture.
 struct PageBackground: View {
+    var picture = "PageWaves"
+
     var body: some View {
         GeometryReader { area in
             let place = area.frame(in: .global), screen = UIScreen.main.bounds.size
-            Image("PageWaves").resizable().scaledToFill()
+            Image(picture).resizable().scaledToFill()
                 .frame(width: screen.width, height: screen.height).clipped()
                 .offset(x: -place.minX, y: -place.minY)
         }

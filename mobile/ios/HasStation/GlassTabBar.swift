@@ -4,6 +4,8 @@ struct TabItem<Tag: Hashable>: Identifiable, Equatable {
     var tag: Tag
     var title: String
     var icon: String
+    /// The picture behind the page and the bar below it.
+    var picture = "PageWaves"
     var id: Tag { tag }
 }
 
@@ -47,7 +49,7 @@ struct GlassTabs<Tag: Hashable, Page: View>: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             if !typing { GlassTabBar(selection: $selection, items: items, again: again) }
         }
-        .background(PageBackground())
+        .background(PageBackground(picture: items.first { $0.tag == selection }?.picture ?? "PageWaves"))
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
         .onAppear { opened.insert(selection) }
@@ -129,26 +131,31 @@ struct AppIcon: View {
 }
 
 private struct GlassCapsule: View {
-    private let fill = LinearGradient(colors: [Color(hex: 0xF4F9FF), Color(hex: 0xD6E7FC), Color(hex: 0xC6DCF8)], startPoint: .top, endPoint: .bottom)
-    private let rim = LinearGradient(colors: [.white, Color(hex: 0xB7D2F3), .white], startPoint: .topLeading, endPoint: .bottomTrailing)
+    private let fill = LinearGradient(stops: [.init(color: .white.opacity(0.87), location: 0), .init(color: Color(hex: 0xE8F3FE).opacity(0.66), location: 0.58), .init(color: Color(hex: 0xD0E2F6).opacity(0.79), location: 1)], startPoint: .top, endPoint: .bottom)
+    private let rim = LinearGradient(stops: [.init(color: .white.opacity(0.98), location: 0), .init(color: Color(hex: 0xF3F9FF).opacity(0.9), location: 0.6), .init(color: Color(hex: 0xA8C1E0).opacity(0.8), location: 1)], startPoint: .topLeading, endPoint: .bottomTrailing)
 
     var body: some View {
-        Capsule().fill(fill)
-            .overlay(Capsule().strokeBorder(rim, lineWidth: 1.5))
-            .shadow(color: Color(hex: 0x2B66B8).opacity(0.22), radius: 10, y: 5)
+        ZStack {
+            Capsule().fill(Color(hex: 0x7091B8).opacity(0.28)).offset(y: 5).blur(radius: 4)
+            Capsule().fill(fill)
+            Capsule().inset(by: 2).stroke(Color.white.opacity(0.8), lineWidth: 0.8)
+            Capsule().strokeBorder(rim, lineWidth: 1.6)
+        }
     }
 }
 
 private struct GlassLens: View {
-    private let fill = RadialGradient(colors: [Color(hex: 0xE6F2FF), Color(hex: 0xCFE4FD), Color(hex: 0xA9CDF8)], center: .center, startRadius: 8, endRadius: 44)
-    private let rim = LinearGradient(colors: [.white, Color(hex: 0x7FB0EC), .white], startPoint: .topLeading, endPoint: .bottomTrailing)
-    private let shine = LinearGradient(colors: [.white.opacity(0.95), .white.opacity(0)], startPoint: .top, endPoint: .bottom)
+    private let fill = RadialGradient(stops: [.init(color: .white, location: 0), .init(color: Color(hex: 0xE9F5FF).opacity(0.96), location: 0.33), .init(color: Color(hex: 0xC8E1FC).opacity(0.9), location: 0.75), .init(color: Color(hex: 0xA6C7EE).opacity(0.95), location: 1)], center: UnitPoint(x: 0.35, y: 0.16), startRadius: 0, endRadius: 74)
+    private let rim = LinearGradient(colors: [.white, Color(hex: 0xD6EAFE).opacity(0.9), Color(hex: 0x8EB5E0).opacity(0.96)], startPoint: .topLeading, endPoint: .bottomTrailing)
 
     var body: some View {
-        Circle().fill(fill)
-            .overlay(alignment: .top) { Ellipse().fill(shine).frame(width: 52, height: 20).padding(.top, 4).blur(radius: 2) }
-            .overlay(Circle().strokeBorder(rim, lineWidth: 2))
-            .shadow(color: Color(hex: 0x2B66B8).opacity(0.3), radius: 7, y: 3)
-            .accessibilityHidden(true)
+        ZStack {
+            Circle().fill(Color(hex: 0x6E96C1).opacity(0.27)).offset(y: 5).blur(radius: 3.3)
+            Circle().fill(fill)
+            Circle().inset(by: 2.2).stroke(Color.white.opacity(0.75), lineWidth: 0.85)
+            Circle().inset(by: 7).trim(from: 0.52, to: 0.76).stroke(Color.white.opacity(0.8), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+            Circle().strokeBorder(rim, lineWidth: 1.7)
+        }
+        .accessibilityHidden(true)
     }
 }

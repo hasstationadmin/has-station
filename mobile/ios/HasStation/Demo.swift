@@ -42,6 +42,12 @@ enum Demo {
         return record
     }
 
+    /// A finished checklist of one jet bridge.
+    private static func signed(_ bridge: String) -> [String: Any] {
+        let signature: [String: Any] = ["employeeId": "E1", "name": "Demo Employee", "eid": "0001"]
+        return record.merging(["id": "done-" + bridge, "bridge": bridge, "movingAt": now, "dockedAt": now, "completedAt": now, "signatures": ["driver": signature, "spotter": signature]]) { $1 }
+    }
+
     static var accounts: [[String: Any]] {
         [["uid": "u5", "employeeId": "E5", "name": "Alex Sample", "email": "alex@example.com", "position": "Agent", "station": "LAX", "account": "SQ", "showAudit": true, "emailVerified": true, "lastHasLogin": now, "passkeyCount": 1,
           "pbbChecklistCount": 4, "pbbLicenses": [["id": "12345", "terminal": "TBIT", "expiry": "2099-08-31"]], "createdAt": now, "requestedBy": "Sky Supervisor"],
@@ -146,7 +152,7 @@ enum Demo {
             return ["defaultReportsTo": "E7", "managers": [["id": "E7", "name": "Sky Supervisor", "position": "Supervisor"], ["id": "E8", "name": "Dana Duty", "position": "Duty Manager"]]]
         case "/account-recovery-api": return ["requests": [["id": "a1", "reference": "HAS-DEMO", "status": "pending", "revision": 1, "canReview": true, "employee": ["name": "Sam Sample", "station": "LAX", "account": "SQ"], "fields": ["name": "Sam Sample", "issue": "Lost passkey"], "updatedAt": now]]]
         case "/has-pbb-api/context": return context
-        case "/has-pbb-api/records": return ["pbb", "gate"].contains(step) ? [Any]() : [record]
+        case "/has-pbb-api/records": return step == "pbb" ? [Any]() : step == "gate" ? ["L1", "L2"].map(signed) : [record]
         case "/has-pbb-api/records/r1": return record
         default: return nil
         }

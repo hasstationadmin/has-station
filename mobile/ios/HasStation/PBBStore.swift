@@ -4,6 +4,9 @@ import JavaScriptCore
 /// The checklist questions, read from the website's has-pbb-data.js so the wording is always the same.
 enum PBBQuestions {
     static func load() async -> [PBBItem] {
+        #if DEBUG
+        if Demo.argument != nil { return PBBQuestions.bundled }
+        #endif
         if let latest = try? await API.shared.data("/has/has-pbb-data.js", signedIn: false), let items = parse(latest) { return items }
         guard let file = Bundle.main.url(forResource: "has-pbb-data", withExtension: "js", subdirectory: "Site"), let saved = try? Data(contentsOf: file) else { return [] }
         return parse(saved) ?? []

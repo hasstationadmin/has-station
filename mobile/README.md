@@ -86,6 +86,7 @@ Daily Flight Activity（FIN 页）。等 LAKE 通知再做。
 | --- | --- |
 | `HASApp.swift` | 入口和底部的 5 个页面（Home、ENP、Jet Bridge、Request、Workspace） |
 | `Style.swift` | 全 app 的风格：波浪背景（`PageWaves`）、白色卡片、深蓝金边按钮 |
+| `Platinum.swift` | Jet Bridge 首页的 A1 Platinum 玻璃样式，照 LAKE 的 SVG 素材包原生画；背景图是 `PlatinumPage` |
 | `GlassTabBar.swift` | 底部的玻璃按钮条和 5 个页面的切换。不用系统的 TabView：真机上 Workspace 会变成空白 |
 | `API.swift` | 所有网络请求、登录令牌（存在 Keychain） |
 | `Session.swift` / `Passkey.swift` / `LoginView.swift` | 登录、自动退出、账号切换 |
