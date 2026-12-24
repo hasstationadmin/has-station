@@ -64,7 +64,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Report：General | Terrific Ten：名单、搜索员工、加减行、清空 | 已做好，先不显示（LAKE，2026-12-24） |
 | Report：Safety 和 HR | Incident Investigation、COS、PAF（含公司政策选择）、Record of Discussion，下载 Word | 已做好，先不显示（LAKE，2026-12-24） |
 
-全部页面已编译通过，新风格（登录页、背景、卡片、按钮）在 TestFlight 1.0.0 (54) 里（2026-12-24）。
+全部页面已编译通过，新风格（登录页、背景、卡片、按钮）在 TestFlight 1.0.0 (56) 里（2026-12-24）。
 
 ### ❌ 还不是原生
 
