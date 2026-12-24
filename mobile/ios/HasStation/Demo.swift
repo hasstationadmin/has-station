@@ -91,8 +91,14 @@ enum Demo {
             return ["revision": 1, "canEdit": true, "scope": scope, "values": [String: String](), "directory": [["name": "Demo Regional", "position": "Regional Manager"]],
                     "contacts": ["call1Phone": "310-555-0100", "call2Name": "Demo Manager", "call2Phone": "310-555-0101", "call3Name": "Demo Client", "call3Phone": "310-555-0102", "call4Name": "Demo Regional", "call4Phone": "310-555-0103",
                                  "call5Name": "Demo Safety", "call5Phone": "310-555-0104", "call6Name": "Demo Operations", "call6Phone": "310-555-0105", "call7Name": "Demo HR", "call7Phone": "310-555-0106"]]
-        case "/navigation-api/access": return ["hr": ["status": 200, "body": ["access": ["canViewAccount": true]]], "organization": ["status": 200, "body": ["canAccess": true]], "employee": ["status": 200, "body": ["canAccess": true]], "qa": ["status": 200, "body": ["canView": true, "canViewFlightSchedule": true]]]
+        case "/navigation-api/access": return ["hr": ["status": 200, "body": ["access": ["canViewAccount": true, "isServerOwner": true]]], "organization": ["status": 200, "body": ["canAccess": true]], "employee": ["status": 200, "body": ["canAccess": true]], "qa": ["status": 200, "body": ["canView": true, "canViewFlightSchedule": true]]]
         case "/notification-api/messages": return ["messages": [["id": "m1", "title": "Demo reminder", "body": "Weekly report is due today.", "at": now]]]
+        case "/employee-admin-api/organization":
+            let team = [("E10", "Nora North", "General Manager", ""), ("E1", "Demo Employee", "Business Manager", "E10"), ("E7", "Sky Supervisor", "Supervisor", "E1"), ("E5", "Alex Sample", "Agent", "team:LAX:SQ:Supervisor"), ("E6", "Sam Sample", "Lead", "team:LAX:SQ:Supervisor")]
+            return ["revision": 4, "accounts": [scope.merging(["employeeCount": 5]) { $1 }, ["station": "LAX", "account": "EK", "employeeCount": 0], ["station": "SFO", "account": "SQ", "employeeCount": 1]],
+                    "access": ["mode": "admin", "employeeId": "E1", "isServerOwner": true, "canManagePending": true, "deletableEmployeeIds": ["E5", "E6", "E7"], "profileEditableEmployeeIds": ["E1", "E5", "E6", "E7", "E10"]],
+                    "employees": team.map { ["id": $0.0, "name": $0.1, "position": $0.2, "station": "LAX", "account": "SQ", "reportsTo": $0.3, "username": "demo@example.com", "companyEmail": "demo@example.com", "pbbId": "12345", "pbbExpiry": "2099-08-31"] }]
+        case "/pbb-history-api": return ["entries": [["role": "driver", "at": now, "account": "SQ", "bridge": "L1", "operation": "arrival", "gate": "134", "flight": "SQ12"], ["role": "driver", "at": now, "account": "SQ", "bridge": "L2", "operation": "departure", "gate": "134", "flight": "SQ11"]]]
         case "/organization-api":
             let team = [("E10", "Nora North", "General Manager", ""), ("E1", "Demo Employee", "Business Manager", "E10"), ("E7", "Sky Supervisor", "Supervisor", "E1"), ("E5", "Alex Sample", "Lead", "E7"), ("E6", "Robin Sample", "Lead", "E7"), ("E2", "Sam Sample", "Agent", "E7"), ("E3", "Kim Sample", "Agent", "E7")]
             return ["accounts": [scope, ["station": "LAX", "account": "EK"]], "access": ["employeeId": "E1"], "employees": team.map { ["id": $0.0, "name": $0.1, "position": $0.2, "station": "LAX", "account": "SQ", "reportsTo": $0.3] }]
@@ -125,7 +131,7 @@ enum Demo {
             return ["stations": ["LAX"], "flights": [["station": "LAX", "account": "SQ", "type": "departure", "flightNo": "SQ11", "time": "21:45", "aircraftType": "A350-900", "days": [1, 3, 5]]], "unconfigured": [["station": "LAX", "account": "EK"]]]
         case "/admin-accounts-api": return ["showAudit": true, "accounts": accounts]
         case "/admin-accounts-api/u5": return ["records": [["status": "complete", "actor": "Demo Employee", "requestedBy": "Sky Supervisor", "requestedAt": now, "createdAt": now, "welcomeStatus": "sent", "welcomeSentAt": now]]]
-        case "/employee-security-api/capabilities/E5": return ["singleLogin": ["enabled": false, "emailVerified": true, "password": ["status": "none"]]]
+        case "/employee-security-api/capabilities/E5": return ["resetPassword": true, "resetPasskey": true, "singleLogin": ["enabled": false, "emailVerified": true, "password": ["status": "none"]]]
         case "/personal-access-api":
             return ["registryVersion": "1", "canManageRoles": true, "roles": ["Agent", "Lead", "Supervisor"], "accounts": [scope, ["station": "SFO", "account": "SQ"]], "features": features,
                     "employees": [["id": "E5", "name": "Alex Sample", "position": "Agent", "station": "LAX", "account": "SQ"]]]
@@ -166,7 +172,7 @@ extension PBBQuestions {
 
 /// Pages that sit deeper than one tap, opened directly for their screenshot.
 struct DemoPage: View {
-    static let names = ["permissions", "account", "statistics", "rules", "hours", "modify", "day", "duties", "ops", "processing", "timeline", "newlogin"] + ReportKind.allCases.map(\.rawValue)
+    static let names = ["permissions", "person", "account", "statistics", "rules", "hours", "modify", "day", "duties", "ops", "processing", "timeline", "newlogin"] + ReportKind.allCases.map(\.rawValue)
     var body: some View {
         NavigationStack {
             if let kind = ReportKind(rawValue: Demo.step) { ReportPage(kind: kind, context: JSON()) } else { switch Demo.step {
@@ -179,11 +185,20 @@ struct DemoPage: View {
             case "modify": FlightConfigView(scope: Workspace(station: "LAX", account: "SQ"))
             case "day": DayFlightsView(station: "LAX", account: "SQ", date: ReportStore.thisMonth + "-02", data: JSON(Demo.reply("/has-pbb-api/dashboard/flight-days"))) { nil }
             case "permissions": PermissionEditor(catalog: JSON(Demo.reply("/personal-access-api")), path: "/employee/", id: "E5")
+            case "person": PersonDemo()
             case "account": AccountDetail(account: JSON(Demo.accounts[0]))
             case "statistics": StatisticsView(rows: Demo.accounts.map { JSON($0) })
             default: NotificationRulesView(context: JSON(Demo.reply("/notification-admin-api/context")))
             } }
         }
+    }
+}
+
+private struct PersonDemo: View {
+    @StateObject private var store = PeopleStore()
+    var body: some View {
+        Group { if store.rows != nil { PersonView(store: store, id: "E5", login: JSON(Demo.accounts[0]), catalog: JSON(Demo.reply("/personal-access-api"))) } else { ProgressView() } }
+            .task { await store.load() }
     }
 }
 

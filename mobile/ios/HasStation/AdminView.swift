@@ -285,7 +285,7 @@ struct AccountDetail: View {
     }
 }
 
-private struct PasskeyResetForm: View {
+struct PasskeyResetForm: View {
     @Environment(\.dismiss) private var dismiss
     var employee: String
     var state: JSON

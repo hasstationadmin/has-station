@@ -101,7 +101,7 @@ struct WorkspaceMenu: View {
     }
 }
 
-enum WorkspacePage: String, Hashable { case checklist, report, organization, employee, coverage, flights, qa, schedule, admin }
+enum WorkspacePage: String, Hashable { case checklist, report, organization, employee, coverage, flights, qa, schedule, people, admin }
 
 /// Everything that is not used many times a day, one tap further away.
 struct WorkspaceView: View {
@@ -119,7 +119,9 @@ struct WorkspaceView: View {
                     let role = session.previewRole
                     if session.report?.canChecklist == true, role?.checklist(session.workspace) != false { link(.checklist, "Checklist", "Safety essentials and employee forms", "checklist") }
                     if session.report?.canReport == true, role?.report(nil, session.workspace) != false { link(.report, "Report", "Weekly and monthly reports", "doc.text.fill") }
-                    if access.hr.body.access.canViewAccount.bool, role?.admin != false { link(.admin, "Admin", "Sign-in accounts, sign-in help and reminders", "person.badge.key.fill") }
+                    if access.hr.body.access.canViewAccount.bool, role?.admin != false { link(.people, "People & Access", "Profiles, reporting lines, accounts and permissions", "person.2.fill") }
+                    // As on the website, only the owner sees sign-in records.
+                    if access.hr.body.access.isServerOwner.bool, role?.admin != false { link(.admin, "Admin", "Sign-in accounts, sign-in help and reminders", "person.badge.key.fill") }
                     if access.organization.body.canAccess.bool { link(.organization, "Organization", "Reporting lines by account", "person.3.fill") }
                     if access.employee.body.canAccess.bool, role == nil { link(.employee, "Employee", "Profiles, PBB settings and accounts", "person.text.rectangle.fill") }
                     if pbb.dashboard.bool, role?.dashboard != false { link(.coverage, "PBB Dashboard", "Jet Bridge checklist coverage", "chart.pie.fill") }
@@ -142,6 +144,7 @@ struct WorkspaceView: View {
                 case .flights: if let scope = session.workspace { FlightConfigView(scope: scope) }
                 case .qa: CoverageView(qa: true)
                 case .schedule: FlightScheduleView()
+                case .people: PeopleAccessView()
                 case .admin: AdminView()
                 }
             }
