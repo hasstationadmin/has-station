@@ -446,7 +446,7 @@ private struct QAAccountsForm: View {
         .wavePage()
         .overlay { if reply == nil, problem.isEmpty { ProgressView() } }
         .disabled(busy)
-        .searchable(text: $query, prompt: "Station or account")
+        .searchBox($query, "Station or account")
         .navigationTitle("Accounts shown in QA").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -505,7 +505,7 @@ struct FlightScheduleView: View {
         }
         .wavePage()
         .overlay { if reply == nil, problem.isEmpty { ProgressView() } }
-        .searchable(text: $query, prompt: "Flight or account")
+        .searchBox($query, "Flight or account")
         .navigationTitle("Flight Schedule")
         .toolbar {
             Menu(station.isEmpty ? "All stations" : station) {

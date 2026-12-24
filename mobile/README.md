@@ -55,7 +55,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | PBB Dashboard | OPS 自己的页面（OPS 的 Business Manager 和 Supervisor）、每个航班的完成情况、完成率、记录、PDF、按天修改航班、页面权限设置 | ✅ |
 | Employee | 员工列表、资料、PBB 设置和账号修改 | ✅ |
 | QA | OPS 框、OPS duties 设置（只有 LAKE；分工存在服务器，app 不写死）、PBB coverage、按天修改航班、Flight Schedule、更新航班、Accounts shown in QA、页面权限设置 | ✅ |
-| Admin | 账号列表（含没有登录账号的员工）、登录问题处理（重发欢迎邮件、重设密码、重设 Passkey）、创建账号、待分配账号、定时提醒 | ✅ |
+| People & Access（Admin） | 账号列表（含没有登录账号的员工）、登录问题处理（重发欢迎邮件、重设密码、重设 Passkey）、创建账号、待分配账号、定时提醒 | ✅ |
 | Admin 权限 | Permission：按员工或按职位设置，含修改记录 | ✅ |
 | Admin 其他 | Single Login、Re-Create、导出 Excel、创建记录和统计、通知开关规则 | ✅ |
 | 账号安全 | Passkeys 管理、发送修改密码的邮件 | ✅ |

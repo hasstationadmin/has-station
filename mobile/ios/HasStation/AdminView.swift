@@ -75,8 +75,8 @@ struct AdminView: View {
         }
         .wavePage()
         .overlay { if reply == nil, problem.isEmpty { ProgressView() } }
-        .searchable(text: $query, prompt: "Name, email, title or account")
-        .navigationTitle("Admin")
+        .searchBox($query, "Name, email, title or account")
+        .navigationTitle("People & Access")
         .toolbar {
             Menu(station.isEmpty ? "All stations" : station) {
                 Button("All stations") { station = "" }

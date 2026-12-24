@@ -117,13 +117,13 @@ struct WorkspaceView: View {
                     let role = session.previewRole
                     if session.report?.canChecklist == true, role?.checklist(session.workspace) != false { link(.checklist, "Checklist", "Safety essentials and employee forms", "checklist") }
                     if session.report?.canReport == true, role?.report(nil, session.workspace) != false { link(.report, "Report", "Weekly and monthly reports", "doc.text.fill") }
+                    if access.hr.body.access.canViewAccount.bool, role?.admin != false { link(.admin, "People & Access", "Accounts, permissions, sign-in help and reminders", "person.badge.key.fill") }
                     if access.organization.body.canAccess.bool { link(.organization, "Organization", "Reporting lines by account", "person.3.fill") }
                     if access.employee.body.canAccess.bool, role == nil { link(.employee, "Employee", "Profiles, PBB settings and accounts", "person.text.rectangle.fill") }
                     if pbb.dashboard.bool, role?.dashboard != false { link(.coverage, "PBB Dashboard", "Jet Bridge checklist coverage", "chart.pie.fill") }
                     if pbb.canConfigure.bool, session.workspace != nil, role?.pbb(session.workspace) != false { link(.flights, "Flight Configuration", "Flights, times and operating days", "calendar") }
                     if access.qa.body.canView.bool, role?.qa != false { link(.qa, "QA", "Coverage for every account you audit", "checkmark.seal.fill") }
                     if access.qa.body.canViewFlightSchedule.bool, role?.schedule != false { link(.schedule, "Flight Schedule", "Configured flights by station", "airplane.departure") }
-                    if access.hr.body.access.canViewAccount.bool, role?.admin != false { link(.admin, "Admin", "Accounts, permissions, sign-in help and reminders", "person.badge.key.fill") }
                 }
                 .padding(16)
             }

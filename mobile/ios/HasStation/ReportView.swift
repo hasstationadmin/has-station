@@ -255,7 +255,7 @@ struct NamePicker: View {
             }
         }
         .wavePage()
-        .searchable(text: $query, prompt: "Search employee")
+        .searchBox($query, "Search employee")
         .navigationTitle("Employee").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
     }

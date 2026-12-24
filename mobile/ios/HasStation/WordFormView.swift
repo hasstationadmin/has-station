@@ -200,7 +200,7 @@ private struct PolicyPicker: View {
             } header: { Text(source.title.text) } footer: { Text(source.source.text + " · pp. " + source.pages.text) }
         }
         .wavePage()
-        .searchable(text: $query, prompt: "Number or keyword")
+        .searchBox($query, "Number or keyword")
         .navigationTitle("Company Policy").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
     }

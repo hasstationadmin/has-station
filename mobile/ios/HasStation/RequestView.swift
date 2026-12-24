@@ -97,7 +97,7 @@ struct RequestView: View {
             }
             .padding(16)
         }
-        .searchable(text: $query, prompt: "Search requests")
+        .searchBox($query, "Search requests")
         .refreshable { await store.load() }
         .background(PageBackground())
         .navigationTitle("Request")
@@ -390,7 +390,7 @@ struct RequestDetail: View {
             let created = account.createdAt.pacificTime
             Notice(text: "The sign-in account is ready" + (created.isEmpty ? "." : ", created \(created).") + " Approve to finish this request.").card()
         } else if account.exists_.bool, account.disabled.bool {
-            Notice(text: "The sign-in account exists but is not active yet. Pull down to refresh; if it stays like this, review it in Admin.").card()
+            Notice(text: "The sign-in account exists but is not active yet. Pull down to refresh; if it stays like this, review it in People & Access.").card()
         } else if account.exists, let pending {
             VStack(alignment: .leading, spacing: 14) {
                 Text(waiting == nil ? "Create account" : "Assign account").font(.headline).foregroundColor(.navy)
@@ -431,7 +431,7 @@ struct RequestDetail: View {
         var ready = false
         await perform {
             let account = try await API.shared.load("/new-access-api/check-account", body: ["identifier": record.fields.email.text])
-            if account.disabled.bool { throw APIError(message: "This sign-in account is disabled. Review it in Admin before approving.") }
+            if account.disabled.bool { throw APIError(message: "This sign-in account is disabled. Review it in People & Access before approving.") }
             if !account.exists_.bool { throw APIError(message: "The sign-in account does not exist yet. Someone who can create accounts has to create it first.") }
             ready = true
         }
@@ -697,7 +697,7 @@ struct PersonPicker: View {
                 }
             }
             .wavePage()
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, employee ID, station or account")
+            .searchBox($query, "Name, employee ID, station or account")
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
         }
     }

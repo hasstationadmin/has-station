@@ -29,7 +29,7 @@ struct PermissionsView: View {
             }
         }
         .wavePage()
-        .searchable(text: $query, prompt: "Name, position or station")
+        .searchBox($query, "Name, position or station")
         .navigationTitle("Permissions").navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -217,7 +217,7 @@ struct ScopePicker: View {
     var body: some View {
         NavigationStack {
             List(options.filter { query.isEmpty || $0.label.localizedCaseInsensitiveContains(query) }, id: \.self) { option in Button(option.label) { picked(option); dismiss() } }
-                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Station or account")
+                .searchBox($query, "Station or account")
                 .navigationTitle("Add account").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }

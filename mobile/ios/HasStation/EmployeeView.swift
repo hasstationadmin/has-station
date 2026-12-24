@@ -24,7 +24,7 @@ struct EmployeeView: View {
         }
         .wavePage()
         .overlay { if people == nil, problem.isEmpty { ProgressView() } }
-        .searchable(text: $query, prompt: "Name or email")
+        .searchBox($query, "Name or email")
         .refreshable { await load() }
         .navigationTitle("Employee")
         .task(id: query) {

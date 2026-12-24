@@ -47,6 +47,11 @@ extension View {
     func card(_ padding: CGFloat = 18) -> some View { modifier(Card(padding: padding)) }
     /// A list or form on the page background.
     func wavePage() -> some View { scrollContentBackground(.hidden).background(PageBackground()) }
+
+    /// A search field that always stays above the list. The system's own field sits at the bottom of the screen, or hides until the list is pulled down.
+    func searchBox(_ text: Binding<String>, _ prompt: String) -> some View {
+        safeAreaInset(edge: .top, spacing: 0) { SearchBox(text: text, prompt: prompt) }
+    }
 }
 
 /// Deep navy with a fine gold edge below. Other colors (green for bridge movement) have no gold edge.
@@ -104,6 +109,28 @@ struct InputBox: ViewModifier {
             .frame(minHeight: 50)
             .background(Color.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color(hex: 0xB9CDE6), lineWidth: 1))
+    }
+}
+
+private struct SearchBox: View {
+    @Binding var text: String
+    var prompt: String
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").foregroundColor(.muted).accessibilityHidden(true)
+            TextField(prompt, text: $text).focused($typing).submitLabel(.search).autocorrectionDisabled().textInputAutocapitalization(.never)
+            if !text.isEmpty {
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundColor(.muted).frame(width: 32, height: 44) }.buttonStyle(.plain).accessibilityLabel("Clear search")
+            }
+        }
+        .modifier(InputBox())
+        .contentShape(Rectangle())
+        .onTapGesture { typing = true }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Color(hex: 0xEAF2FD).opacity(0.94))
     }
 }
 

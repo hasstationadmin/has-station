@@ -66,7 +66,7 @@ struct OrganizationView: View {
             }
             .padding(16)
         }
-        .searchable(text: $query, prompt: "Search name or title")
+        .searchBox($query, "Search name or title")
         .refreshable { await load() }
         .background(PageBackground())
         .navigationTitle("Organization")
