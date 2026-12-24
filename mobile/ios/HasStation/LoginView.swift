@@ -130,15 +130,25 @@ private struct LoginField: ViewModifier {
 private struct VerifyPanel: View {
     @EnvironmentObject private var session: Session
     var state: SignInState
+    /// Face ID was already set up here, so only one Face ID button is shown.
+    private var ready: Bool { session.hasFaceID(state) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Verify it's you").font(.title2.bold()).foregroundColor(.navy)
             Text("Your password is correct. Choose one more step to finish signing in.").font(.subheadline).foregroundColor(.muted)
-            if state.enrolled == true { Button { Task { await session.usePasskey() } } label: { Label("Continue with Face ID", systemImage: "faceid") }.buttonStyle(FilledButton()) }
-            if state.canCreatePasskey { Button("Set up Face ID on this iPhone") { Task { await session.createPasskey(state) } }.buttonStyle(FilledButton()) }
+            if ready || !state.canCreatePasskey {
+                if state.enrolled == true { Button { Task { await session.usePasskey() } } label: { Label("Continue with Face ID", systemImage: "faceid") }.buttonStyle(FilledButton()) }
+            } else {
+                Button { Task { await session.createPasskey(state) } } label: { Label("Set up Face ID on this iPhone", systemImage: "faceid") }.buttonStyle(FilledButton())
+            }
             if state.emailCodeAvailable == true { Button { Task { await session.sendCode() } } label: { Text("Email me a verification code").frame(maxWidth: .infinity) }.buttonStyle(OutlineButton()) }
             Notice(text: session.message, error: session.messageIsError)
+            if ready, session.faceIDFailed, state.canCreatePasskey {
+                Button("Set up Face ID again") { Task { await session.createPasskey(state) } }.frame(maxWidth: .infinity, minHeight: 44)
+            } else if !ready, state.canCreatePasskey, state.enrolled == true {
+                Button("Use a passkey I already have") { Task { await session.usePasskey() } }.frame(maxWidth: .infinity, minHeight: 44)
+            }
             Button("Back to sign in") { Task { await session.signOut() } }.frame(maxWidth: .infinity, minHeight: 44)
         }
         .disabled(session.busy)

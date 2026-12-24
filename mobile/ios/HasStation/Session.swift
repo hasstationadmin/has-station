@@ -49,6 +49,8 @@ struct SignInState: Codable, Equatable {
     var enrollmentApproved: Bool?
     var emailCodeAvailable: Bool?
     var needsReauthentication: Bool?
+    /// The passkeys the server knows for this account, on any device.
+    var credentialIds: [String]?
     var canCreatePasskey: Bool { passwordEnrollmentAllowed == true || enrolled != true && enrollmentApproved == true }
 }
 
@@ -85,6 +87,25 @@ final class Session: ObservableObject {
         get { UserDefaults.standard.bool(forKey: "passkey-saved") }
         set { UserDefaults.standard.set(newValue, forKey: "passkey-saved") }
     }
+    /// The passkeys that worked on this iPhone.
+    private var passkeyIDs: [String] {
+        get { UserDefaults.standard.stringArray(forKey: "passkey-ids") ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: "passkey-ids") }
+    }
+    /// Face ID was tried after the password and did not work, so setting it up again is offered.
+    @Published private(set) var faceIDFailed = false
+
+    private func remember(_ response: [String: Any]) {
+        passkeySaved = true
+        if let id = response["id"] as? String, !passkeyIDs.contains(id) { passkeyIDs.append(id) }
+    }
+
+    /// Whether this iPhone already has a passkey of the account that is signing in.
+    func hasFaceID(_ state: SignInState) -> Bool {
+        guard state.enrolled == true else { return false }
+        // Older versions only noted that some passkey was saved.
+        return passkeyIDs.isEmpty ? passkeySaved : state.credentialIds?.contains(where: passkeyIDs.contains) == true
+    }
 
     var profile: Profile? { profileReply?.profile }
 
@@ -117,7 +138,10 @@ final class Session: ObservableObject {
         guard stage == .starting else { return }
         #if DEBUG
         if let demo = Demo.screen {
-            if demo == "login" { stage = .signIn; link = Demo.links[Demo.step] } else { await enter() }
+            if Demo.step.hasPrefix("verify") {
+                passkeyIDs = Demo.step == "verify" ? ["demo"] : ["other"]
+                stage = .verify(SignInState(enrolled: true, passwordEnrollmentAllowed: true, emailCodeAvailable: true, credentialIds: ["demo"]))
+            } else if demo == "login" { stage = .signIn; link = Demo.links[Demo.step] } else { await enter() }
             return
         }
         #endif
@@ -145,11 +169,12 @@ final class Session: ObservableObject {
             do { result = try await api.json("/auth-api/login/verify", body: ["requestId": request["requestId"] ?? "", "response": response], signedIn: false) }
             catch let error as APIError where error.code == "PASSKEY_NOT_REGISTERED" {
                 passkeySaved = false
+                passkeyIDs.removeAll { $0 == response["id"] as? String }
                 throw APIError(message: "This passkey is no longer linked. Sign in with your password, then set up Face ID again.")
             }
             guard let token = result["customToken"] as? String else { throw APIError(message: "Unable to sign in with this passkey.") }
             try await api.signIn(customToken: token)
-            passkeySaved = true
+            remember(response)
             try await continueSignIn()
         }
     }
@@ -169,6 +194,7 @@ final class Session: ObservableObject {
             if state.verified == true { return await enter() }
             if state.needsReauthentication == true { throw APIError(message: "", code: "REAUTH_REQUIRED") }
             show(state.enrolled == true || state.canCreatePasskey || state.emailCodeAvailable == true ? "" : "Contact your administrator to verify your employee identity and authorize first-time setup.")
+            faceIDFailed = false
             stage = .verify(state)
         } catch let error as APIError where error.code == "EMAIL_VERIFICATION_REQUIRED" {
             let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -191,12 +217,12 @@ final class Session: ObservableObject {
         do { response = try await Passkey.signIn(request["options"] as? [String: Any] ?? [:]) }
         catch is Passkey.Cancelled where stage == .signedIn { throw APIError(message: "Face ID was cancelled. Please try again.") }
         try await verifyStep("/authenticate/verify", ["requestId": request["requestId"] ?? "", "response": response])
-        passkeySaved = true
+        remember(response)
     }
 
     func usePasskey() async {
         await perform {
-            try await confirmPasskey()
+            do { try await confirmPasskey() } catch { faceIDFailed = true; throw error }
             await enter()
         }
     }
@@ -205,7 +231,7 @@ final class Session: ObservableObject {
         let request = try await api.json("/auth-api" + path + "/options", body: [:])
         let response = try await Passkey.create(request["options"] as? [String: Any] ?? [:])
         try await verifyStep(path + "/verify", ["requestId": request["requestId"] ?? "", "response": response, "name": "iPhone app"])
-        passkeySaved = true
+        remember(response)
     }
 
     /// Adds this iPhone from the security page, after sign-in.
