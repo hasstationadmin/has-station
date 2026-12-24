@@ -4,7 +4,7 @@
   const main = document.querySelector('.home-main'), desktop = matchMedia('(min-width:761px)');
   if (!main || !window.firebase?.apps?.length) return;
   const styles = ['/has-pbb.css?v=20261208-training-dashboard', '/qa-flight-schedule.css?v=20261202-controls', '/has/pbb-coverage.css?v=20261224-ops-rings', '/has/pbb-day-flights.css?v=20261224-direct', '/has/date-range-picker.css?v=20261218-range'];
-  const scripts = ['/has-network.js?v=20261024-direct-api', '/service-common.js?v=coverage-review', '/download-filename.js', '/has/dashboard-charge.js?v=20261219-ring-text', '/has/date-range-picker.js?v=20261218-range', '/has/pbb-day-flights.js?v=20261224-direct', '/has/has-pbb-dashboard.js?v=20261224-home'];
+  const scripts = ['/has-network.js?v=20261024-direct-api', '/service-common.js?v=coverage-review', '/download-filename.js', '/has/dashboard-charge.js?v=20261219-ring-text', '/has/date-range-picker.js?v=20261218-range', '/has/pbb-day-flights.js?v=20261224-direct', '/has/has-pbb-dashboard.js?v=20261224-no-tow'];
   // Previews as another role or employee are read-only pictures of Home; the dashboard would show the owner's own data.
   const previewing = () => document.body.hasAttribute('data-role-preview-active');
   // The account chosen at the top of the page comes up first; the dashboard's own buttons still reach the others.
