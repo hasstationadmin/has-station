@@ -91,15 +91,17 @@ struct EPNView: View {
 
     private func row(_ call: EPNCall, _ content: EPNContent) -> some View {
         let phone = content.contacts[call.phoneKey] ?? "", digits = phone.filter { $0.isASCII && $0.isNumber || $0 == "+" }
+        let url = digits.count >= 3 ? URL(string: "tel:" + digits) : nil
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(call.ordinal) CALL").font(.caption.bold()).foregroundColor(.bad)
                 Text(content.title(call)).font(.headline).foregroundColor(.navy)
                 if call.hasName { Text(content.contacts[call.nameKey].flatMap { $0.isEmpty ? nil : $0 } ?? "Name not set").foregroundColor(.navy) }
-                Text(phone.isEmpty ? "Phone not set" : phone).font(.subheadline).foregroundColor(.muted)
+                // The number itself stays hidden; without a call button the row says why.
+                if url == nil { Text(phone.isEmpty ? "Phone not set" : phone).font(.subheadline).foregroundColor(.muted) }
             }
             Spacer()
-            if digits.count >= 3, let url = URL(string: "tel:" + digits) {
+            if let url {
                 Link(destination: url) { Image(systemName: "phone.fill").font(.title3).foregroundColor(.white).frame(width: 52, height: 52).background(Color.good, in: Circle()) }
                     .accessibilityLabel("Call \(content.title(call))")
             }
