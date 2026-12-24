@@ -1,7 +1,7 @@
 import SwiftUI
 import QuickLook
 
-/// People & Access: login accounts, their sign-in problems, new accounts and scheduled reminders.
+/// The website's Admin page: login accounts, their sign-in problems, new accounts and scheduled reminders.
 /// The server decides who may open each part; a page the server refuses says so.
 struct AdminView: View {
     @State private var reply: JSON?
@@ -76,7 +76,7 @@ struct AdminView: View {
         .wavePage()
         .overlay { if reply == nil, problem.isEmpty { ProgressView() } }
         .searchBox($query, "Name, email, title or account")
-        .navigationTitle("People & Access")
+        .navigationTitle("Admin")
         .toolbar {
             Menu(station.isEmpty ? "All stations" : station) {
                 Button("All stations") { station = "" }
