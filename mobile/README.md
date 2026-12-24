@@ -55,7 +55,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | PBB Dashboard | 日期范围选择、圆环动画、OPS 自己的页面（OPS 的 Business Manager 和 Supervisor）、每个航班的完成情况、完成率、记录、PDF、按天修改航班、页面权限设置 | ✅ |
 | Employee | 员工列表、资料、PBB 设置和账号修改 | ✅ |
 | QA | 日期范围选择、圆环动画、OPS 框、OPS duties 设置（只有 LAKE；分工存在服务器，app 不写死）、PBB coverage、按天修改航班、Flight Schedule、更新航班、Accounts shown in QA、页面权限设置 | ✅ |
-| People & Access | 员工和 account 列表、按 station / account / 登录状态筛选、改资料和汇报线、第二第三账号的汇报线、分配 station 和 account、PBB 设置、PBB history、Permission、重设密码和 Passkey、合并或删除员工、填补空缺职位、新增或删除 account | ✅ 代码写好，等编译 |
+| People & Access | 员工和 account 列表、按 station / account / 登录状态筛选、改资料和汇报线、第二第三账号的汇报线、分配 station 和 account、PBB 设置、PBB history、Permission、重设密码和 Passkey、合并或删除员工、填补空缺职位、新增或删除 account | ✅ |
 | Admin | 只有系统管理员看得到：登录记录、登录问题处理（重发欢迎邮件、重设密码、重设 Passkey）、创建账号、待分配账号、定时提醒 | ✅ |
 | Admin 权限 | Permission：按员工或按职位设置，含修改记录 | ✅ |
 | Admin 其他 | Single Login、Re-Create、导出 Excel、创建记录和统计、通知开关规则 | ✅ |
@@ -64,7 +64,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Report：General | Terrific Ten：名单、搜索员工、加减行、清空 | 已做好，先不显示（LAKE，2026-12-24） |
 | Report：Safety 和 HR | Incident Investigation、COS、PAF（含公司政策选择）、Record of Discussion，下载 Word | 已做好，先不显示（LAKE，2026-12-24） |
 
-全部页面已编译通过，新风格（登录页、背景、卡片、按钮）在 TestFlight 1.0.0 (36) 里（2026-12-24）。
+全部页面已编译通过，新风格（登录页、背景、卡片、按钮）在 TestFlight 1.0.0 (42) 里（2026-12-24）。
 
 ### ❌ 还不是原生
 
