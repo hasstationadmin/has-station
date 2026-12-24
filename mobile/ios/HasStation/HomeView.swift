@@ -15,7 +15,7 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Image("Logo").resizable().scaledToFit().frame(width: 92).accessibilityLabel("Hallmark Aviation Services")
                     Spacer()
@@ -30,9 +30,8 @@ struct HomeView: View {
                 PreviewPicker()
                 if !session.profileError.isEmpty { LoadProblem(text: session.profileError) { Task { await session.loadProfile() } } }
                 if session.profileReply?.state == "external" { Notice(text: "External employee account. Please use has-station.com in your browser.").card() }
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible())], spacing: 14) {
-                    if session.canUsePBB { tile("Jet Bridge", "airplane.arrival", .pbb, primary: true) }
-                    if session.canUseEPN { tile("Emergency contacts", "light.beacon.max.fill", .epn, tint: .bad) }
+                if session.canUsePBB { tile("Jet Bridge", "airplane.arrival", .pbb, primary: true) }
+                HStack(spacing: 14) {
                     if session.profileReply?.state == "ready" { tile("Workspace", "square.grid.2x2.fill", .workspace) }
                     tile("Profile", "person.crop.circle", .profile)
                 }
@@ -60,10 +59,10 @@ struct HomeView: View {
         .accessibilityLabel(count > 0 ? "Notifications, \(count) new" : "Notifications")
     }
 
-    private func tile(_ title: String, _ icon: String, _ target: AppTab, primary: Bool = false, tint: Color = .brand) -> some View {
+    private func tile(_ title: String, _ icon: String, _ target: AppTab, primary: Bool = false) -> some View {
         Button { tab = target } label: {
             VStack(spacing: 12) {
-                Image(systemName: icon).font(.system(size: 30)).foregroundColor(primary ? .white : tint)
+                Image(systemName: icon).font(.system(size: 30)).foregroundColor(primary ? .white : .brand)
                 Text(title).font(.headline).foregroundColor(primary ? .white : .navy).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, minHeight: 122)

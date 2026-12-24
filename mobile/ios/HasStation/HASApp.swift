@@ -40,6 +40,17 @@ enum AppTab: String { case home, pbb, epn, workspace, profile }
 struct MainTabs: View {
     @EnvironmentObject private var session: Session
     @State private var tab = AppTab.home
+    /// Tapping the current tab again goes back to its first page.
+    @State private var restarts: [AppTab: Int] = [:]
+
+    private var items: [TabItem<AppTab>] {
+        var list = [TabItem(tag: AppTab.home, title: "Home", icon: "house.fill")]
+        if session.canUseEPN { list.append(TabItem(tag: .epn, title: "EPN", icon: "light.beacon.max.fill")) }
+        if session.canUsePBB { list.append(TabItem(tag: .pbb, title: "Jet Bridge", icon: "airplane.arrival")) }
+        list.append(TabItem(tag: .workspace, title: "Workspace", icon: "square.grid.2x2.fill"))
+        list.append(TabItem(tag: .profile, title: "Profile", icon: "person.crop.circle.fill"))
+        return list
+    }
 
     var body: some View {
         content
@@ -55,12 +66,14 @@ struct MainTabs: View {
                 return Workspace(station: station, account: account)
             })
         } else {
-            TabView(selection: $tab) {
-                HomeView(tab: $tab).tabItem { Label("Home", systemImage: "house.fill") }.tag(AppTab.home)
-                if session.canUsePBB { PBBView().tabItem { Label("Jet Bridge", systemImage: "airplane.arrival") }.tag(AppTab.pbb) }
-                if session.canUseEPN { EPNView().tabItem { Label("EPN", systemImage: "light.beacon.max.fill") }.tag(AppTab.epn) }
-                WorkspaceView(tab: $tab).tabItem { Label("Workspace", systemImage: "square.grid.2x2.fill") }.tag(AppTab.workspace)
-                ProfileView().tabItem { Label("Profile", systemImage: "person.crop.circle") }.tag(AppTab.profile)
+            GlassTabs(selection: $tab, items: items) { again in
+                if again == .workspace || again == .profile { restarts[again, default: 0] += 1 }
+            } pages: {
+                HomeView(tab: $tab).glassTab(AppTab.home)
+                if session.canUseEPN { EPNView().glassTab(AppTab.epn) }
+                if session.canUsePBB { PBBView().glassTab(AppTab.pbb) }
+                WorkspaceView(tab: $tab).id(restarts[.workspace, default: 0]).glassTab(AppTab.workspace)
+                ProfileView().id(restarts[.profile, default: 0]).glassTab(AppTab.profile)
             }
             .onReceive(Push.shared.$tapped) { url in
                 guard let url else { return }
@@ -84,14 +97,26 @@ extension Session {
 private struct QAOnlyTabs: View {
     @EnvironmentObject private var session: Session
     @State private var access = JSON()
+    @State private var tab = "security"
+
+    private var items: [TabItem<String>] {
+        var list: [TabItem<String>] = []
+        if access.canView.bool { list.append(TabItem(tag: "pbb", title: "PBB", icon: "checkmark.seal.fill")) }
+        if access.canViewFlightSchedule.bool { list.append(TabItem(tag: "flights", title: "Flights", icon: "airplane.departure")) }
+        list.append(TabItem(tag: "security", title: "Security", icon: "lock.fill"))
+        return list
+    }
 
     var body: some View {
-        TabView {
-            if access.canView.bool { page { CoverageView(qa: true) }.tabItem { Label("PBB", systemImage: "checkmark.seal.fill") } }
-            if access.canViewFlightSchedule.bool { page { FlightScheduleView() }.tabItem { Label("Flight Schedule", systemImage: "airplane.departure") } }
-            NavigationStack { SecurityView() }.tabItem { Label("Security", systemImage: "lock.fill") }
+        GlassTabs(selection: $tab, items: items) { _ in } pages: {
+            if access.canView.bool { page { CoverageView(qa: true) }.glassTab("pbb") }
+            if access.canViewFlightSchedule.bool { page { FlightScheduleView() }.glassTab("flights") }
+            NavigationStack { SecurityView() }.glassTab("security")
         }
-        .task { access = (try? await API.shared.load("/has-pbb-api/dashboard/qa-access")) ?? JSON() }
+        .task {
+            access = (try? await API.shared.load("/has-pbb-api/dashboard/qa-access")) ?? JSON()
+            tab = items.first?.tag ?? "security"
+        }
     }
 
     private func page<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
