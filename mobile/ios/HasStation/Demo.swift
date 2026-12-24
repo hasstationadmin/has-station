@@ -73,7 +73,7 @@ enum Demo {
         case "/auth-api/status": return ["verified": true]
         case "/account-mode-api": return ["qaOnly": false]
         case "/profile-api":
-            return ["state": "ready", "revision": 1, "profile": employee.merging(["nickname": "Demo", "position": "Agent", "companyEmail": "demo@example.com", "email": "", "phone": "(310) 555-0100"]) { $1 }]
+            return ["state": "ready", "revision": 1, "profile": employee.merging(["nickname": "Demo", "position": "Agent", "companyEmail": "demo.employee@company-example.com", "email": "", "phone": "(310) 555-0100"]) { $1 }]
         case "/profile-api/workspace": return ["accounts": [scope, ["station": "LAX", "account": "EK"]], "main": scope]
         case "/has-report-api/context": return ["canChecklist": true, "canEpn": true, "canDashboard": true, "permissions": Dictionary(uniqueKeysWithValues: ReportKind.allCases.map { ($0.rawValue, true) })]
         case "/has-report-api/checklist":

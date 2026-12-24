@@ -104,9 +104,9 @@ struct ProfileView: View {
 
     private func row(_ title: String, _ value: String?, color: Color = .navy) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).foregroundColor(.muted)
-            Spacer()
-            Text(value.flatMap { $0.isEmpty ? nil : $0 } ?? "—").foregroundColor(color).multilineTextAlignment(.trailing).textSelection(.enabled)
+            Text(title).foregroundColor(.muted).fixedSize()
+            Spacer(minLength: 12)
+            Text(value.flatMap { $0.isEmpty ? nil : $0 } ?? "—").foregroundColor(color).lineLimit(1).minimumScaleFactor(0.6).textSelection(.enabled)
         }
         .font(.subheadline)
     }

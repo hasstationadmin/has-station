@@ -143,7 +143,8 @@ struct Facts: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(row.0).foregroundColor(.muted)
                     Spacer(minLength: 16)
-                    Text(row.1.isEmpty ? "—" : row.1).foregroundColor(.navy).multilineTextAlignment(.trailing).textSelection(.enabled)
+                    // An email address stays on one line and gets a little smaller when it is long.
+                    Text(row.1.isEmpty ? "—" : row.1).foregroundColor(.navy).multilineTextAlignment(.trailing).lineLimit(row.1.contains("@") ? 1 : nil).minimumScaleFactor(0.6).textSelection(.enabled)
                 }
                 .font(.subheadline)
             }
