@@ -69,9 +69,9 @@ jobs:
 
   release:
     if: github.event_name == 'workflow_dispatch'
-    # The same Mac and Xcode as the check, so TestFlight gets what the screenshots show.
-    runs-on: macos-26
-    timeout-minutes: 45
+    # The same Xcode as the check. Intel, because the arm64 Macs were often fully booked (2026-12-24).
+    runs-on: macos-26-intel
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: mobile/ios
