@@ -8,6 +8,7 @@ struct HomeView: View {
     @Environment(\.tabShown) private var shown
     @StateObject private var inbox = Inbox()
     @State private var showInbox = false
+    @State private var configuring: Workspace?
 
     private var greeting: String {
         var calendar = Calendar(identifier: .gregorian)
@@ -42,17 +43,14 @@ struct HomeView: View {
                 if !session.profileError.isEmpty { LoadProblem(text: session.profileError) { Task { await session.loadProfile() } } }
                 if session.profileReply?.state == "external" { Notice(text: "External employee account. Please use has-station.com in your browser.").card() }
                 if session.canUsePBB { tile("Jet Bridge", "JetBridge", primary: true) { tab = .pbb } }
-                if session.canUseEPN { emergency }
-                HStack(spacing: 14) {
-                    if session.canUseRequest { tile("Request", "tray.full.fill", action: openRequest) }
-                    if session.profileReply?.state == "ready" { tile("Workspace", "square.grid.2x2.fill") { tab = .workspace } }
-                }
+                shortcuts
             }
             .padding(20)
         }
         // Without a navigation bar a scrolled page would run under the clock.
         .clipped()
-        .refreshable { await session.loadProfile(); await inbox.load() }
+        .refreshable { await session.loadProfile(); await session.loadAccess(); await inbox.load() }
+        .sheet(item: $configuring) { scope in NavigationStack { FlightConfigView(scope: scope, inSheet: true) } }
         .task(id: "\(session.profileReply?.state ?? "")|\(shown)") { if shown, session.profileReply?.state == "ready" { await inbox.load() } }
         .sheet(isPresented: $showInbox) { NotificationsView(inbox: inbox, openRequests: openRequest) }
         .background(PageBackground())
@@ -69,15 +67,28 @@ struct HomeView: View {
         .accessibilityLabel(count > 0 ? "Notifications, \(count) new" : "Notifications")
     }
 
-    private var emergency: some View {
-        Button { showEmergency = true } label: {
-            HStack(spacing: 16) {
-                Image(systemName: "light.beacon.max.fill").font(.title2).foregroundColor(.bad).frame(width: 36)
-                Text("Emergency contact").font(.headline).foregroundColor(.navy)
-                Spacer()
-                Image(systemName: "chevron.right").foregroundColor(.muted)
+    /// Request, Config and Emergency contact in one row, each only for those who may open it.
+    @ViewBuilder private var shortcuts: some View {
+        if session.canUseRequest || session.canConfigure || session.canUseEPN {
+            HStack(spacing: 10) {
+                if session.canUseRequest { small("Request", "tray.full.fill", action: openRequest) }
+                if session.canConfigure { small("Config", "gearshape.fill") { configuring = session.workspace } }
+                if session.canUseEPN { small("Emergency contact", "light.beacon.max.fill", tint: .bad) { showEmergency = true } }
             }
-            .frame(minHeight: 36).card(16)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func small(_ title: String, _ icon: String, tint: Color = .brand, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 10) {
+                Image(systemName: icon).font(.system(size: 26)).foregroundColor(tint).frame(height: 32)
+                Text(title).font(.subheadline.weight(.semibold)).foregroundColor(.navy).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.75)
+                    .frame(minHeight: 38)
+            }
+            .padding(.horizontal, 6).padding(.vertical, 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .modifier(Card(padding: 0))
         }
         .buttonStyle(.plain)
     }

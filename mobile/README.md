@@ -45,7 +45,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Home | 问候、快捷入口、切换账号 | ✅ |
 | 身份预览 | 以其他职位或员工的身份看 app（只读，仅系统管理员） | ✅ |
 | Jet Bridge | Gate、L1–L3、检查题、NO 拍照说明、移动、停靠、签名、PDF、多人实时同步、未完成自动继续 | ✅ |
-| Emergency contact | 在 Home 里，只给 Lead 及以上：紧急联系人、一键拨号（不显示号码）、编辑、PDF | ✅ |
+| Emergency contact | 在 Home 里（和 Request、Config 排成一行），只给 Lead 及以上：紧急联系人、一键拨号（不显示号码）、编辑、PDF | ✅ |
 | Checklist | Emergency / Bomb Threat / Incident 文件预览和分享 | ✅ |
 | Profile | 底部标签，也可以从每页右上角头像进入；个人资料、头像（移动和缩放）、PBB 证件有效期、联系客服（打开 WhatsApp）、退出 | ✅ |
 | Request | New Access 申请（员工已有账号时直接加第 2、第 3 account）、手动创建或关联账号后自动批准、Account Recovery、To review / Mine / Approved / All、审批、退回、转交 | ✅ |

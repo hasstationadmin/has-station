@@ -82,7 +82,7 @@ struct WorkspaceView: View {
         case .organization: return access.organization.body.canAccess.bool
         case .employee: return access.employee.body.canAccess.bool && role == nil
         case .coverage: return pbb.dashboard.bool && role?.dashboard != false
-        case .flights: return pbb.canConfigure.bool && session.workspace != nil && role?.pbb(session.workspace) != false
+        case .flights: return session.canConfigure
         case .qa: return access.qa.body.canView.bool && role?.qa != false
         case .schedule: return access.qa.body.canViewFlightSchedule.bool && role?.schedule != false
         }
