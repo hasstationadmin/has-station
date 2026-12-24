@@ -31,7 +31,7 @@ concurrency:
 jobs:
   check:
     if: github.event_name == 'pull_request'
-    # macos-26, not xcode-27: GitHub often had no xcode-27 Mac free (2026-12-23). Only the release needs the newest Xcode.
+    # macos-26, not xcode-27: GitHub often had no xcode-27 Mac free (2026-12-23).
     runs-on: macos-26
     timeout-minutes: 40
     defaults:
@@ -69,7 +69,8 @@ jobs:
 
   release:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: xcode-27
+    # The same Mac and Xcode as the check, so TestFlight gets what the screenshots show.
+    runs-on: macos-26
     timeout-minutes: 45
     defaults:
       run:
@@ -83,8 +84,7 @@ jobs:
       DESTINATION: ${{ inputs.upload && 'upload' || 'export' }}
     steps:
       - uses: actions/checkout@v4
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_27.2.app && xcodebuild -version
+      - run: xcodebuild -version && xcodebuild -showsdks | grep -i iphoneos
       - name: Write App Store Connect key
         env:
           KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
