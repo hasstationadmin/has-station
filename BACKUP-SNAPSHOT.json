@@ -1,5 +1,5 @@
 {
-  "capturedAtUTC": "20261223T232938485658Z",
+  "capturedAtUTC": "20261224T000541341417Z",
   "source": "has-station.com deployed source",
   "files": {
     ".env.example": "c9aa8d9f7078a89c5cf832227a73c4c3f128031f40862050fe7043f9f98caf7a",
@@ -362,8 +362,8 @@
     "migration-runtime/has/public/has-notifications-sw.js": "654e4b322e02ff18922bb1a004f7a7efaefb46f4855cd0f2ac910c0b45b7724d",
     "migration-runtime/has/public/has-pbb-client.js": "cadc3776eb7bd2ac8d1e552d90a322980e67dfde5bedd5468184b25af8b1fac5",
     "migration-runtime/has/public/has-pbb-config.js": "b7755f365c66475d90210ac227415f333020e3ac593cbc87bc7501eab95c61be",
-    "migration-runtime/has/public/has-pbb-dashboard.html": "f218beba2113b0664c9a0cbf2048f04aa7594a1c6ce45c9d774e23041c3397d2",
-    "migration-runtime/has/public/has-pbb-dashboard.js": "174aa5d98c573ad602fb64194baffacfa2efc781c32eaf75549e98322d397711",
+    "migration-runtime/has/public/has-pbb-dashboard.html": "c4c0c61761e5f87c87b9a44770a5977a27c0c9aa6c954b68f26cb3856b2cc0ee",
+    "migration-runtime/has/public/has-pbb-dashboard.js": "a13f6d70c716e6924340b9c4bd532bef40a955f2a6912a1dbc094676314fa4b0",
     "migration-runtime/has/public/has-pbb-data.js": "6e720a8d4b446e1d236be3f64f71c16344d3a60da7ff4e36773a10715f173c10",
     "migration-runtime/has/public/has-pbb-nav.js": "287743ffa1a53c519a1e48d619785d1deb656aa76667fe3894e4c229f4496286",
     "migration-runtime/has/public/has-pbb-time.js": "d97d527e57e7e1526a322a9785e954f4aa776de0f828c7b0368bd8eaf9b58ee1",
@@ -481,7 +481,7 @@
     "migration-runtime/has/public/push-notifications.js": "7d1b77dd78613969ffd03d3165c10937b9189ed55e8666953e09567aaa76ff7e",
     "migration-runtime/has/public/qa-flight-schedule.css": "8f2b46779fc717cf2d9349e668a2472167de454c225114d795a6c5edfe7939f2",
     "migration-runtime/has/public/qa-flight-schedule.js": "34a805ff0f19e49341ee8544adcbfa8988d8a38b040aaa381ec38d8b24360ecc",
-    "migration-runtime/has/public/qa.html": "e9890fade3176bde2111ca36576ffdf79e5d42f5d81d53cd71a469856bbead2b",
+    "migration-runtime/has/public/qa.html": "dbce3f0ccac9502d9786792d471a7faf9fef91baae915ec779dddcc6af92c0bc",
     "migration-runtime/has/public/read-sign.css": "23eb5cbd78b57386037e21fffecd68a50175c0511874d3e34716a3cb454a8460",
     "migration-runtime/has/public/read-sign.html": "178075a73239d40a11c6a5a139f2cebbed6b41916305c91b170f7bad0ae8d6df",
     "migration-runtime/has/public/read-sign.js": "19fd5d8d287e9ff683a52f72945cf2aa06cb27c7cad13f5ba11511b7752c5469",

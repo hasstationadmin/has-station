@@ -171,7 +171,8 @@ const pbbBarsOpen=new Set();
   const canUp=key=>$('dashboard-'+key).options[0]?.value==='ALL';
   const picker=station&&canUp('station')?`<label class="coverage-station-picker"><select data-qa-station aria-label="Station">${stationOptions}</select></label>`:'';
   // Station picker sits at the top right of the accounts panel; the account view keeps it beside the back button in the date card.
-  scopeNav.innerHTML=(account&&canUp('account')?`<button type="button" data-qa-back>← All accounts in ${esc(d.station)}</button>`:'')+(account?picker:'');
+  const up=account&&canUp('account')?'All accounts in '+d.station:!account&&station&&canUp('station')?'All stations':'';
+  scopeNav.innerHTML=(up?`<button type="button" data-qa-back>← ${esc(up)}</button>`:'')+(account?picker:'');
   scopeNav.hidden=!scopeNav.innerHTML;
   const legend=account?'':'<div class="coverage-legend"><span><i class="is-done"></i>Completed</span><span><i class="is-untimely"></i>Untimely</span><span><i class="is-partial"></i>Spotter only</span><span><i class="is-driver"></i>Driver only</span></div>';
   // Account view: this panel holds Checklist details (moved in by load()); the driver list goes to the bottom panel.
@@ -503,7 +504,7 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
    const station=$('dashboard-station'),account=$('dashboard-account');
    if(back){if(account.value!=='ALL')account.value='ALL';else station.value='ALL';}
    else if(scope.dataset.qaStationScope){station.value=scope.dataset.qaStationScope;account.value=scope.dataset.qaScope;}else if(station.value==='ALL')station.value=scope.dataset.qaScope;else account.value=scope.dataset.qaScope;
-   coverageFilter='all';replayCharge=true;await load();$('dashboard-panel').querySelector('[data-qa-back], [data-qa-scope], [data-qa-station]')?.focus();return;
+   coverageFilter='all';replayCharge=true;await load();(scopeNav.querySelector('[data-qa-back]')||$('dashboard-panel').querySelector('[data-qa-scope], [data-qa-station]'))?.focus();return;
   }
   const button=event.target.closest('[data-download-pdf]');if(!button)return;const record=dashboardRecords.find(r=>r.id===button.dataset.downloadPdf);if(!record)return;button.disabled=true;
   try{const response=await fetch(resolveApiBase()+'/has-pbb-api/dashboard/records/'+encodeURIComponent(button.dataset.downloadPdf)+'/pdf'+(qa?'?qa=1':''),{headers:await authHeaders(),cache:'no-store'});
