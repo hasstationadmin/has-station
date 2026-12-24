@@ -762,3 +762,8 @@ main:has(#dashboard-panel[hidden]) .has-page-intro>#dashboard-form.in-intro{disp
 .ops-duty-check{display:flex;align-items:center;gap:6px;min-height:28px;font-size:13px;cursor:pointer}
 .ops-duty-check input{width:17px;height:17px;margin:0;accent-color:#087bed}
 @media(max-width:700px){.ops-duty-flights{grid-template-columns:1fr}.ops-duty-flights li{gap:10px;padding:10px}}
+/* LAX/OPS flights: the accounts panel's ring cards, not clickable */
+.has-coverage-main .has-qa-grid.flight-done-rings{display:grid;gap:6px;margin:4px 0 2px;grid-template-columns:repeat(auto-fill,minmax(66px,1fr))}
+.has-qa-grid .has-qa-scope.is-flight{text-align:center;cursor:default}
+.has-qa-grid .has-qa-scope.is-flight:hover strong{text-decoration:none}
+.has-coverage-main .flight-done-rings .has-qa-scope .has-progress-ring{width:57px;margin:auto}
