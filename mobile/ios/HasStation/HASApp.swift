@@ -31,7 +31,7 @@ struct RootView: View {
         .task { await session.start() }
         .onOpenURL { session.open($0) }
         .sheet(item: $session.link) { LinkSheet(link: $0) }
-        .onChange(of: phase) { now in if now == .active { Task { await session.check() } } }
+        .onChange(of: phase) { now in if now == .active { Task { await session.check(); await Push.shared.resumed() } } }
     }
 }
 
@@ -39,6 +39,7 @@ enum AppTab: String { case home, pbb, epn, request, workspace }
 
 struct MainTabs: View {
     @EnvironmentObject private var session: Session
+    @ObservedObject private var push = Push.shared
     @State private var tab = AppTab.home
     /// Tapping the current tab again goes back to its first page.
     @State private var restarts: [AppTab: Int] = [:]
@@ -60,6 +61,7 @@ struct MainTabs: View {
         content
             .id(session.previewTitle)
             .safeAreaInset(edge: .top, spacing: 0) { if session.previewing { PreviewBanner() } }
+            .sheet(isPresented: $push.asking) { NotificationQuestion() }
     }
 
     @ViewBuilder private var content: some View {

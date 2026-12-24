@@ -49,7 +49,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Checklist | Emergency / Bomb Threat / Incident 文件预览和分享 | ✅ |
 | Profile | 从 Home 右上角头像进入；个人资料、头像（移动和缩放）、PBB 证件有效期、联系客服（打开 WhatsApp）、退出 | ✅ |
 | Request | New Access 申请（员工已有账号时直接加第 2、第 3 account）、手动创建或关联账号后自动批准、Account Recovery、To review / Mine / Approved / All、审批、退回、转交 | ✅ |
-| 通知 | 铃铛消息列表、已读、iPhone 推送 | ✅ 推送已在真机上试过；Jet Bridge 漏签会推送（30 分钟和 2 小时提醒本人，没人做的一半 1 小时后通知 Supervisor） |
+| 通知 | 铃铛消息列表、已读、iPhone 推送 | ✅ 推送已在真机上试过；登录后询问是否开启，选 Not Now 后 7 天内不再问；Jet Bridge 漏签会推送（30 分钟和 2 小时提醒本人，没人做的一半 1 小时后通知 Supervisor） |
 | Organization | 组织架构查看、搜索 | ✅ |
 | Flight Configuration | 航班设置；Modify Flights 月历：取消、新增某一天的航班，改当天机型 | ✅ |
 | PBB Dashboard | 日期范围选择、圆环动画、OPS 自己的页面（OPS 的 Business Manager 和 Supervisor）、每个航班的完成情况、每日明细、各 account 明细、完成率、记录、PDF、按天修改航班、页面权限设置 | ✅ |

@@ -309,6 +309,7 @@ final class Session: ObservableObject {
 
     func signOut() async {
         await Push.shared.stop()
+        Push.shared.askNextTime()
         _ = try? await api.json("/auth-api/logout", body: [:])
         clear()
         show("")

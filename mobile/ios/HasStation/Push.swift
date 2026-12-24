@@ -27,16 +27,41 @@ final class Push: NSObject, ObservableObject {
         return made
     }
 
-    /// After sign-in: asks once (iOS shows its question only the first time), then registers.
+    /// The question shown after sign-in.
+    @Published var asking = false
+    private var lastAsked: Date? {
+        get { UserDefaults.standard.object(forKey: "push-asked") as? Date }
+        set { UserDefaults.standard.set(newValue, forKey: "push-asked") }
+    }
+
+    /// After sign-in: registers this iPhone, or asks when notifications are off. "Not Now" is respected for a week.
     func start() async {
         #if DEBUG
         if Demo.screen != nil { return }
         #endif
         signedIn = true
-        guard wanted else { await refresh(); return }
-        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
         await refresh()
-        if allowed == true { UIApplication.shared.registerForRemoteNotifications() }
+        if isOn { await register() }
+        else if signedIn, lastAsked.map({ Date().timeIntervalSince($0) > 7 * 86400 }) ?? true { asking = true }
+    }
+
+    func notNow() {
+        lastAsked = Date()
+        asking = false
+    }
+
+    /// The next sign-in after signing out asks again, as it can be another person.
+    func askNextTime() { lastAsked = nil }
+
+    /// Back in the app, for example from iPhone Settings after allowing notifications there.
+    func resumed() async {
+        guard signedIn, allowed == false else { return }
+        await refresh()
+        if isOn { asking = false; await register() }
+    }
+
+    private func register() async {
+        UIApplication.shared.registerForRemoteNotifications()
         if token != nil { await send() }
     }
 
@@ -47,10 +72,14 @@ final class Push: NSObject, ObservableObject {
 
     func turn(_ on: Bool) async {
         wanted = on
-        if on {
-            await start()
-            if allowed == false, let settings = URL(string: UIApplication.openSettingsURLString) { await UIApplication.shared.open(settings) }
-        } else { await stop() }
+        notNow()
+        guard on else { return await stop() }
+        // iOS shows its own question only once. After a "Don't Allow" the switch in iPhone Settings is the only way.
+        let refused = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+        if refused { if let settings = URL(string: UIApplication.openSettingsURLString) { await UIApplication.shared.open(settings) } }
+        else { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
+        await refresh()
+        if isOn { await register() }
     }
 
     /// Before sign-out, so the next person on this iPhone does not get these messages.
@@ -59,7 +88,7 @@ final class Push: NSObject, ObservableObject {
         catch { problem = error.localizedDescription }
     }
 
-    func signedOut() { signedIn = false }
+    func signedOut() { signedIn = false; asking = false }
 
     func received(_ data: Data) async {
         token = data.map { String(format: "%02x", $0) }.joined()
@@ -70,6 +99,31 @@ final class Push: NSObject, ObservableObject {
         guard signedIn, wanted, let token else { return }
         do { _ = try await API.shared.data("/notification-api/device", body: ["deviceId": device, "apnsToken": token, "platform": "ios-app"]); problem = "" }
         catch { problem = error.localizedDescription }
+    }
+}
+
+/// Asks after sign-in whether this person wants notifications on this iPhone.
+struct NotificationQuestion: View {
+    @ObservedObject private var push = Push.shared
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "bell.badge.fill").font(.system(size: 46)).foregroundColor(.navy).padding(.top, 34).accessibilityHidden(true)
+            Text("Turn on notifications?").font(.title2.bold()).foregroundColor(.navy)
+            VStack(alignment: .leading, spacing: 12) {
+                Label("A Jet Bridge checklist is missing a signature", systemImage: "signature")
+                Label("A request needs your action", systemImage: "tray.full")
+                Label("Reminders and announcements", systemImage: "megaphone")
+            }
+            .font(.subheadline).foregroundColor(.navy).frame(maxWidth: .infinity, alignment: .leading).card()
+            Spacer(minLength: 0)
+            Button("Turn on notifications") { Task { await push.turn(true) } }.buttonStyle(FilledButton())
+            Button("Not Now") { push.notNow() }.font(.headline).foregroundColor(.navy).frame(minHeight: 44)
+            Text("You can change this in your profile at any time.").font(.footnote).foregroundColor(.muted)
+        }
+        .multilineTextAlignment(.center)
+        .padding(20)
+        .background(PageBackground())
+        .interactiveDismissDisabled()
     }
 }
 

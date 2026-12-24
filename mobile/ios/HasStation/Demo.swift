@@ -179,11 +179,12 @@ extension PBBQuestions {
 
 /// Pages that sit deeper than one tap, opened directly for their screenshot.
 struct DemoPage: View {
-    static let names = ["tables", "existing", "crop", "level", "period", "permissions", "person", "account", "statistics", "rules", "hours", "modify", "day", "duties", "ops", "processing", "timeline", "newlogin"] + ReportKind.allCases.map(\.rawValue)
+    static let names = ["notify", "tables", "existing", "crop", "level", "period", "permissions", "person", "account", "statistics", "rules", "hours", "modify", "day", "duties", "ops", "processing", "timeline", "newlogin"] + ReportKind.allCases.map(\.rawValue)
     var body: some View {
         NavigationStack {
             if let kind = ReportKind(rawValue: Demo.step) { ReportPage(kind: kind, context: JSON()) } else { switch Demo.step {
             case "hours": ReportStatisticsView()
+            case "notify": Color.clear.sheet(isPresented: .constant(true)) { NotificationQuestion() }
             case "duties": OpsDutiesForm {}
             case "processing": RequestDetail(entry: RequestEntry(kind: .access, record: JSON(Demo.reviewed))) {}
             case "timeline": RequestDetail(entry: RequestEntry(kind: .access, record: JSON(Demo.finished))) {}
