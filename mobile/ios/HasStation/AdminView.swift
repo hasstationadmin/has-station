@@ -527,7 +527,7 @@ struct NotificationScope: Hashable {
 }
 
 /// Reminders and rules, for whoever the server lets manage them.
-private struct NotificationLinks: View {
+struct NotificationLinks: View {
     @State private var context: JSON?
     var body: some View {
         Section {
