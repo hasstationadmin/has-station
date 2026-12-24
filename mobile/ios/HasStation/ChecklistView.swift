@@ -20,7 +20,10 @@ struct ChecklistView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Ready when you need them.").font(.subheadline).foregroundColor(.muted)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(Self.title(category)).font(.title.bold()).foregroundColor(.navy).accessibilityAddTraits(.isHeader)
+                    Text("Ready when you need them.").font(.subheadline).foregroundColor(.muted)
+                }
                 if let reply {
                     let items = reply.categories.first { $0.name == category }?.items ?? []
                     ForEach(items) { card($0) }
