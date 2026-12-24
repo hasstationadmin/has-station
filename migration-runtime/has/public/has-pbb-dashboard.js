@@ -141,6 +141,20 @@ const pbbBarsOpen=new Set();
   dialog.addEventListener('close',()=>dialog.remove());
   draw();dialog.showModal();
  }
+ // Ring of one account, station or flight: blue completed, orange Spotter only, green Driver only, red inner arc untimely.
+ function coverageRing(row,key){
+  const rate=row.expectedFlights?Math.min(100,Math.round(row.coveredFlights/row.expectedFlights*100)):null;
+  // After the blue completed arc: orange = Spotter part only, green = Driver part only (scheduled flights, checklist not complete).
+  const share=n=>row.expectedFlights&&n?Math.max(1,Math.round(n/row.expectedFlights*100)):0,base=rate||0;
+  const spotter=Math.min(100-base,share(row.spotterPartialFlights)),driver=Math.min(100-base-spotter,share(row.driverPartialFlights));
+  const flights=n=>n+' flight'+(n===1?'':'s');
+  // Untimely (red): completed or Spotter-signed more than 3 h after or before STA / STD; it takes its place between blue (on time) and amber.
+  const lateN=(row.untimelyCovered||0)+(row.untimelySpotter||0),onTime=row.expectedFlights?Math.max(0,Math.round((row.coveredFlights-(row.untimelyCovered||0))/row.expectedFlights*100)):0,lateEnd=lateN?Math.min(Math.max(base+spotter,onTime+1),onTime+share(lateN)):onTime;
+  const label=rate===null?'No scheduled flights':rate+'% covered'+(lateN?' · '+flights(lateN)+' untimely':'')+(row.spotterPartialFlights?' · '+flights(row.spotterPartialFlights)+' Spotter only':'')+(row.driverPartialFlights?' · '+flights(row.driverPartialFlights)+' Driver only':'');
+  const arc=(color,end)=>'<circle cx="80" cy="80" r="58" fill="none" stroke="'+color+'" stroke-width="13" pathLength="100" data-charge-arc="'+end+'" stroke-dasharray="'+end+' 100" transform="rotate(-90 80 80)"/>';
+  const partialKind=row.coveredFlights?'':row.spotterPartialFlights?'spotter':row.driverPartialFlights?'driver':'';
+  return {label,partialKind,svg:'<svg class="has-progress-ring" data-charge-percent="'+(rate===null?'':rate)+'" data-charge-key="'+esc(key)+'" viewBox="0 0 160 160" role="img" aria-label="'+esc(label)+'">'+segOpen(80,58,13,20)+'<circle cx="80" cy="80" r="58" fill="none" stroke="#dbe8f5" stroke-width="13"/>'+(driver?arc('#2fb67c',base+spotter+driver):'')+(spotter?arc('#f5a524',base+spotter):'')+(base?'<circle cx="80" cy="80" r="58" fill="none" stroke="#258be8" stroke-width="13" pathLength="100" data-charge-arc="'+base+'" stroke-dasharray="'+base+' 100" transform="rotate(-90 80 80)"/>':'')+'</g>'+lateRing(share(lateN))+'<text x="80" y="89" text-anchor="middle" font-size="30" font-weight="700" fill="#205f9e">'+(rate===null?'—':rate+'%')+'</text></svg>'};
+ }
  function qaOverview(d){
   const station=d.station!=='ALL',account=d.account!=='ALL';
   const title=account?d.station+' / '+d.account:station?d.station+' accounts':'Company PBB coverage by station';
@@ -153,17 +167,8 @@ const pbbBarsOpen=new Set();
   }
   // LAX first, then stations with scheduled flights, then those without; alphabetical within each.
   const cards=[...groups].sort(([a,x],[b,y])=>Number(b==='LAX')-Number(a==='LAX')||Number(y.expectedFlights>0)-Number(x.expectedFlights>0)||opsLast(a,b)||a.localeCompare(b)).map(([key,row])=>{
-   const rate=row.expectedFlights?Math.min(100,Math.round(row.coveredFlights/row.expectedFlights*100)):null;
-   // After the blue completed arc: orange = Spotter part only, green = Driver part only (scheduled flights, checklist not complete).
-   const share=n=>row.expectedFlights&&n?Math.max(1,Math.round(n/row.expectedFlights*100)):0,base=rate||0;
-   const spotter=Math.min(100-base,share(row.spotterPartialFlights)),driver=Math.min(100-base-spotter,share(row.driverPartialFlights));
-   const flights=n=>n+' flight'+(n===1?'':'s');
-   // Untimely (red): completed or Spotter-signed more than 3 h after or before STA / STD; it takes its place between blue (on time) and amber.
-   const lateN=(row.untimelyCovered||0)+(row.untimelySpotter||0),onTime=row.expectedFlights?Math.max(0,Math.round((row.coveredFlights-(row.untimelyCovered||0))/row.expectedFlights*100)):0,lateEnd=lateN?Math.min(Math.max(base+spotter,onTime+1),onTime+share(lateN)):onTime;
-   const label=rate===null?'No scheduled flights':rate+'% covered'+(lateN?' · '+flights(lateN)+' untimely':'')+(row.spotterPartialFlights?' · '+flights(row.spotterPartialFlights)+' Spotter only':'')+(row.driverPartialFlights?' · '+flights(row.driverPartialFlights)+' Driver only':'');
-   const arc=(color,end)=>'<circle cx="80" cy="80" r="58" fill="none" stroke="'+color+'" stroke-width="13" pathLength="100" data-charge-arc="'+end+'" stroke-dasharray="'+end+' 100" transform="rotate(-90 80 80)"/>';
-   const partialKind=row.coveredFlights?'':row.spotterPartialFlights?'spotter':row.driverPartialFlights?'driver':'';
-   return '<button type="button" class="has-qa-scope'+(station&&key==='OPS'?' is-ops':'')+'" data-qa-scope="'+esc(key)+'" data-covered="'+Boolean(row.coveredFlights)+'" data-partial="'+partialKind+'" title="'+esc(key+' · '+label)+'"><strong>'+esc(key)+'</strong><svg class="has-progress-ring" data-charge-percent="'+(rate===null?'':rate)+'" data-charge-key="'+esc(title+'/'+key)+'" viewBox="0 0 160 160" role="img" aria-label="'+esc(label)+'">'+segOpen(80,58,13,20)+'<circle cx="80" cy="80" r="58" fill="none" stroke="#dbe8f5" stroke-width="13"/>'+(driver?arc('#2fb67c',base+spotter+driver):'')+(spotter?arc('#f5a524',base+spotter):'')+(base?'<circle cx="80" cy="80" r="58" fill="none" stroke="#258be8" stroke-width="13" pathLength="100" data-charge-arc="'+base+'" stroke-dasharray="'+base+' 100" transform="rotate(-90 80 80)"/>':'')+'</g>'+lateRing(share(lateN))+'<text x="80" y="89" text-anchor="middle" font-size="30" font-weight="700" fill="#205f9e">'+(rate===null?'—':rate+'%')+'</text></svg></button>';
+   const {label,partialKind,svg}=coverageRing(row,title+'/'+key);
+   return '<button type="button" class="has-qa-scope'+(station&&key==='OPS'?' is-ops':'')+'" data-qa-scope="'+esc(key)+'" data-covered="'+Boolean(row.coveredFlights)+'" data-partial="'+partialKind+'" title="'+esc(key+' · '+label)+'"><strong>'+esc(key)+'</strong>'+svg+'</button>';
   }).join('');
   const stationOptions=[...$('dashboard-station').options].map(({value})=>
    `<option value="${esc(value)}" ${d.station===value?'selected':''}>${value==='ALL'?'All stations':esc(value)}</option>`).join('');
@@ -291,18 +296,23 @@ function submittedTime(value,timeOnly){const date=new Date(value);if(Number.isNa
  function flightCompletion(d){
   if(!Array.isArray(d.accountFlights)||d.account==='ALL'||!d.accountFlights.length&&!d.extraFlights?.length)return '';
   const today=ptToday(d),dates=d.daily.map(r=>r.date).filter(date=>date<=today),byKey=new Map();
-  for(const r of d.records||[]){if(r.outsideDuty)continue;const move=r.movement||r.type||'arrival';if(move!=='arrival'&&move!=='departure')continue;const key=r.date+'|'+move+'|'+r.flightNo,s=byKey.get(key)||{done:false,spotter:false,driver:false};
+  for(const r of d.records||[]){if(r.outsideDuty)continue;const move=r.movement||r.type||'arrival';if(move!=='arrival'&&move!=='departure')continue;const key=r.date+'|'+move+'|'+r.flightNo,s=byKey.get(key)||{done:false,spotter:false,driver:false,lateDone:false,lateSpotter:false};
+   if(recordUntimely(r)){if(r.completedAt)s.lateDone=true;else if(r.spotterSubmittedAt)s.lateSpotter=true;}
    if(r.completedAt)s.done=true;if(r.spotterSubmittedAt)s.spotter=true;if(r.driverSubmittedAt||r.signedAt?.driver)s.driver=true;byKey.set(key,s);}
   // A flight added for one date counts in its own number's bar; a number outside the weekly schedule gets a bar of its own.
   const extraOn=(f,date)=>(d.extraFlights||[]).some(x=>x.type===f.type&&x.flightNo===f.flightNo&&x.date===date),listed=[...d.accountFlights];
   for(const x of d.extraFlights||[])if(dates.includes(x.date)&&!listed.some(f=>f.type===x.type&&f.flightNo===x.flightNo))listed.push({type:x.type,flightNo:x.flightNo,time:x.time,days:[]});
-  const row=f=>{let e=0,c=0,sp=0,dr=0;for(const date of dates){const weekday=new Date(date+'T12:00:00Z').getUTCDay()||7;if(!(f.days||[]).includes(weekday)&&!extraOn(f,date)||offMark(d,date,f))continue;const s=byKey.get(date+'|'+f.type+'|'+f.flightNo);
-    if(date===today&&!(s&&(s.done||s.spotter||s.driver)))continue;e++;if(!s)continue;if(s.done)c++;else if(s.spotter)sp++;else if(s.driver)dr++;}
+  // LAX/OPS shows its flights as the same small ring cards as the accounts panel; the airline accounts keep the bars.
+  const cards=d.station==='LAX'&&d.account==='OPS';
+  const row=f=>{let e=0,c=0,sp=0,dr=0,lateC=0,lateS=0;for(const date of dates){const weekday=new Date(date+'T12:00:00Z').getUTCDay()||7;if(!(f.days||[]).includes(weekday)&&!extraOn(f,date)||offMark(d,date,f))continue;const s=byKey.get(date+'|'+f.type+'|'+f.flightNo);
+    if(date===today&&!(s&&(s.done||s.spotter||s.driver)))continue;e++;if(!s)continue;if(s.done){c++;if(s.lateDone)lateC++;}else if(s.spotter){sp++;if(s.lateSpotter)lateS++;}else if(s.driver)dr++;}
+   if(cards){const ring=coverageRing({expectedFlights:e,coveredFlights:c,spotterPartialFlights:sp,driverPartialFlights:dr,untimelyCovered:lateC,untimelySpotter:lateS},'flight/'+f.type+'/'+f.flightNo),tip=f.flightNo+(f.time?' '+f.time:'')+' · '+(e?`${c} / ${e} completed · `:'')+ring.label;
+    return `<div class="has-qa-scope is-flight" data-covered="${c>0}" data-partial="${ring.partialKind}" title="${esc(tip)}"><strong>${esc(f.flightNo)}</strong>${ring.svg}</div>`;}
    const pct=n=>e?n/e*100:0,rate=e?Math.round(pct(c))+'%':'—',label=`${f.flightNo} · ${c} / ${e} completed`+(sp?` · ${sp} Spotter only`:'')+(dr?` · ${dr} Driver only`:'')+(e-c-sp-dr?` · ${e-c-sp-dr} not done`:'');
    return `<li title="${esc(label)}"><span class="leg-bar-name">${esc(f.flightNo)}${f.time?`<small>${esc(f.time)}</small>`:''}</span><span class="leg-bar-rate">${rate}</span><span class="leg-bar-track" role="img" aria-label="${esc(label)}"><b class="is-done" style="width:${pct(c)}%"></b><b class="is-spotter" style="width:${pct(sp)}%"></b><b class="is-driver" style="width:${pct(dr)}%"></b></span><span class="flight-done-counts"><span>${c} / ${e} completed</span>${sp?`<span class="is-spotter">${sp} Spotter only</span>`:''}${dr?`<span class="is-driver">${dr} Driver only</span>`:''}${e-c-sp-dr?`<span class="is-notdone">${e-c-sp-dr} not done</span>`:''}</span></li>`;};
   const col=(type,name)=>{const rows=listed.filter(f=>f.type===type).sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')||a.flightNo.localeCompare(b.flightNo));
-   return `<section class="has-chart-card flight-done-card leg-card--${type==='arrival'?'arrivals':'departures'}"><h2>${name}</h2>${rows.length?`<ul class="leg-bars flight-done-bars">${rows.map(row).join('')}</ul>`:`<p class="has-empty-checklists">${(d.opsFlights||[]).some(f=>f.type===type)?'Done by LAX/OPS.':`No ${type} flights configured.`}</p>`}</section>`;};
-  return `<section class="flight-done"><header class="flight-done-head"><h2>Flight completion</h2><div class="pbb-cal-legend pbb-cal-legend--bars"><span><i class="is-done"></i><b>Completed</b></span><span><i class="is-spotter"></i><b>Spotter Only</b></span><span><i class="is-driver"></i><b>Driver Only</b></span><span><i class="is-notdone"></i><b>Not done</b></span></div></header><div class="flight-done-grid">${col('arrival','Arrivals')}${col('departure','Departures')}</div></section>`;
+   return `<section class="has-chart-card flight-done-card leg-card--${type==='arrival'?'arrivals':'departures'}"><h2>${name}</h2>${rows.length&&cards?`<div class="has-qa-grid flight-done-rings">${rows.map(row).join('')}</div>`:rows.length?`<ul class="leg-bars flight-done-bars">${rows.map(row).join('')}</ul>`:`<p class="has-empty-checklists">${(d.opsFlights||[]).some(f=>f.type===type)?'Done by LAX/OPS.':`No ${type} flights configured.`}</p>`}</section>`;};
+  return `<section class="flight-done"><header class="flight-done-head"><h2>Flight completion</h2><div class="pbb-cal-legend pbb-cal-legend--bars"><span><i class="is-done"></i><b>Completed</b></span>${cards?'<span><i class="is-late"></i><b>Untimely</b></span>':''}<span><i class="is-spotter"></i><b>Spotter Only</b></span><span><i class="is-driver"></i><b>Driver Only</b></span><span><i class="is-notdone"></i><b>Not done</b></span></div></header><div class="flight-done-grid">${col('arrival','Arrivals')}${col('departure','Departures')}</div></section>`;
  }
  // Calendar day picked in the account view: Checklist details shows only that day and direction until it is clicked again.
  let calPick=null;
