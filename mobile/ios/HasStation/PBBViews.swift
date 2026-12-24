@@ -12,7 +12,7 @@ struct PBBView: View {
     var body: some View {
         ScrollViewReader { scroll in
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 13) {
                     header.id("top")
                     if let logic = store.logic {
                         if logic.record == nil { GateScreen(store: store, logic: logic) } else { ChecklistScreen(store: store, logic: logic, leave: leave) }
@@ -22,7 +22,7 @@ struct PBBView: View {
                         ProgressView().frame(maxWidth: .infinity, minHeight: 240)
                     }
                 }
-                .padding(16)
+                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: store.logic?.screen) { _ in withAnimation { scroll.scrollTo("top", anchor: .top) } }
@@ -117,7 +117,7 @@ private struct GateScreen: View {
 
     private var gateCard: some View {
         let held = logic.heldGate != nil
-        return VStack(alignment: .leading, spacing: 16) {
+        return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Confirm Gate").font(.title2.bold()).foregroundColor(.navy)
@@ -158,7 +158,7 @@ private struct GateScreen: View {
                         }
                     }
                     .frame(minHeight: 28)
-                    TextField("———", text: Binding(get: { logic.gate }, set: { store.logic?.gate = PBBLogic.cleanGate($0) }))
+                    TextField("—", text: Binding(get: { logic.gate }, set: { store.logic?.gate = PBBLogic.cleanGate($0) }))
                         .font(.system(size: 44, weight: .bold, design: .serif)).foregroundColor(Color(hex: 0x244A7A)).multilineTextAlignment(.center)
                         .minimumScaleFactor(0.4).textInputAutocapitalization(.characters).autocorrectionDisabled().keyboardType(.asciiCapable)
                         .submitLabel(.done).focused($typing).disabled(held).accessibilityLabel("Gate number")
@@ -170,7 +170,7 @@ private struct GateScreen: View {
                 Button("Confirm Gate") { typing = false; Task { await store.confirmGate() } }.buttonStyle(FilledButton()).disabled(!logic.canConfirmGate || store.busy)
             }
         }
-        .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 24)
+        .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 20)
         .background(GatePlate())
     }
 
@@ -205,7 +205,7 @@ private struct GateScreen: View {
     }
 
     private var bridges: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 0) { ForEach(logic.movementOptions, id: \.self, content: operation) }
                 .padding(2).background(Crystal(look: .track, radius: 23))
             if logic.heldGate != nil {
@@ -215,7 +215,7 @@ private struct GateScreen: View {
                 Text("Confirm the gate to choose a jet bridge.").font(.footnote).foregroundColor(.muted).padding(.leading, 4)
             }
         }
-        .padding(14)
+        .padding(12)
         .background(Crystal(look: .section, radius: 24))
         .confirmationDialog(resetQuestion, isPresented: Binding(get: { reset != nil }, set: { if !$0 { reset = nil } }), titleVisibility: .visible, presenting: reset) { record in
             Button("Reset \(logic.role.title) checks", role: .destructive) { Task { await store.resetBridge(record) } }
@@ -254,7 +254,7 @@ private struct GateScreen: View {
                     else if progress { Text("In Progress").font(.caption.bold()) }
                     else { Text(" ").font(.caption) }
                 }
-                .foregroundColor(done ? Color(hex: 0x087B58) : progress ? .amber : .navy).frame(maxWidth: .infinity).padding(.bottom, 16).contentShape(Rectangle())
+                .foregroundColor(done ? Color(hex: 0x087B58) : progress ? .amber : .navy).frame(maxWidth: .infinity).padding(.bottom, 13).contentShape(Rectangle())
             }
             .buttonStyle(.plain).disabled(store.busy)
         }
