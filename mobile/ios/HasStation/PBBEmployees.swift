@@ -43,7 +43,7 @@ struct PBBEmployeesSection: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(person.name.text).font(.headline).foregroundColor(.navy)
                 Text(JSON.joined(person.position, person.station, person.account, by: " · ")).font(.subheadline).foregroundColor(.muted)
-                if PBBLicense.isTrainingStation(person.station.text) {
+                if PBBLicenses.isTrainingStation(person.station.text) {
                     Text(PBBEmployeeForm.trained(person) ? "Training completion confirmed." : "Training completion not confirmed").font(.footnote).foregroundColor(PBBEmployeeForm.trained(person) ? .good : .muted)
                 } else {
                     certificate("TBIT", person.pbbId.text, person.pbbExpiry.text)
@@ -99,7 +99,7 @@ struct PBBEmployeeForm: View {
         _fields = State(initialValue: original)
     }
 
-    static func trained(_ person: JSON) -> Bool { person.pbbId.text == PBBLicense.trainingID && person.pbbExpiry.text == PBBLicense.trainingExpiry }
+    static func trained(_ person: JSON) -> Bool { person.pbbId.text == PBBLicenses.trainingID && person.pbbExpiry.text == PBBLicenses.trainingExpiry }
 
     private var editable: Bool { person.canEdit.bool }
 
@@ -111,11 +111,11 @@ struct PBBEmployeeForm: View {
                     Text(JSON.joined(person.position, person.station, person.account, by: " · ")).foregroundColor(.muted)
                 }
             }
-            if PBBLicense.isTrainingStation(person.station.text) {
+            if PBBLicenses.isTrainingStation(person.station.text) {
                 Section("PBB training") {
                     Toggle("Training completion confirmed", isOn: Binding(
-                        get: { fields["pbbId"] == PBBLicense.trainingID && fields["pbbExpiry"] == PBBLicense.trainingExpiry },
-                        set: { fields["pbbId"] = $0 ? PBBLicense.trainingID : ""; fields["pbbExpiry"] = $0 ? PBBLicense.trainingExpiry : "" }))
+                        get: { fields["pbbId"] == PBBLicenses.trainingID && fields["pbbExpiry"] == PBBLicenses.trainingExpiry },
+                        set: { fields["pbbId"] = $0 ? PBBLicenses.trainingID : ""; fields["pbbExpiry"] = $0 ? PBBLicenses.trainingExpiry : "" }))
                         .disabled(!editable)
                 }
             } else {
