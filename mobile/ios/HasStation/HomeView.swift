@@ -3,8 +3,8 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject private var session: Session
     @Binding var tab: AppTab
-    @Binding var showProfile: Bool
     @Binding var showEmergency: Bool
+    var openRequest: () -> Void
     @Environment(\.tabShown) private var shown
     @StateObject private var inbox = Inbox()
     @State private var showInbox = false
@@ -20,7 +20,6 @@ struct HomeView: View {
         NavigationStack {
             page
                 .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(isPresented: $showProfile) { ProfileView().navigationBarTitleDisplayMode(.inline) }
                 .navigationDestination(isPresented: $showEmergency) { EPNView() }
         }
     }
@@ -33,7 +32,7 @@ struct HomeView: View {
                     Spacer()
                     WorkspaceMenu()
                     if session.profileReply?.state == "ready" { bell }
-                    Button { showProfile = true } label: { Avatar(profile: session.profile, size: 46) }.accessibilityLabel("Open profile")
+                    ProfileButton(size: 46)
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(greeting).font(.title.bold()).foregroundColor(.navy)
@@ -42,11 +41,11 @@ struct HomeView: View {
                 PreviewPicker()
                 if !session.profileError.isEmpty { LoadProblem(text: session.profileError) { Task { await session.loadProfile() } } }
                 if session.profileReply?.state == "external" { Notice(text: "External employee account. Please use has-station.com in your browser.").card() }
-                if session.canUsePBB { tile("Jet Bridge", "JetBridge", .pbb, primary: true) }
+                if session.canUsePBB { tile("Jet Bridge", "JetBridge", primary: true) { tab = .pbb } }
                 if session.canUseEPN { emergency }
                 HStack(spacing: 14) {
-                    if session.canUseRequest { tile("Request", "tray.full.fill", .request) }
-                    if session.profileReply?.state == "ready" { tile("Workspace", "square.grid.2x2.fill", .workspace) }
+                    if session.canUseRequest { tile("Request", "tray.full.fill", action: openRequest) }
+                    if session.profileReply?.state == "ready" { tile("Workspace", "square.grid.2x2.fill") { tab = .workspace } }
                 }
             }
             .padding(20)
@@ -55,7 +54,7 @@ struct HomeView: View {
         .clipped()
         .refreshable { await session.loadProfile(); await inbox.load() }
         .task(id: "\(session.profileReply?.state ?? "")|\(shown)") { if shown, session.profileReply?.state == "ready" { await inbox.load() } }
-        .sheet(isPresented: $showInbox) { NotificationsView(inbox: inbox) { tab = .request } }
+        .sheet(isPresented: $showInbox) { NotificationsView(inbox: inbox, openRequests: openRequest) }
         .background(PageBackground())
     }
 
@@ -83,8 +82,8 @@ struct HomeView: View {
         .buttonStyle(.plain)
     }
 
-    private func tile(_ title: String, _ icon: String, _ target: AppTab, primary: Bool = false) -> some View {
-        Button { tab = target } label: {
+    private func tile(_ title: String, _ icon: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             VStack(spacing: 12) {
                 AppIcon(name: icon, size: 30, assetHeight: 46).foregroundColor(primary ? .white : .brand)
                 Text(title).font(.headline).foregroundColor(primary ? .white : .navy).multilineTextAlignment(.center)

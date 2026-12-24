@@ -79,6 +79,8 @@ final class Session: ObservableObject {
     @Published var workspaces: [Workspace] = []
     @Published var workspace: Workspace?
     @Published var report: ReportContext?
+    @Published private(set) var access = JSON()
+    @Published private(set) var pbbAccess = JSON()
 
     private let api = API.shared
     private var lastActivity = Date.distantPast
@@ -311,7 +313,20 @@ final class Session: ObservableObject {
         }
     }
 
+    /// Which pages this person may open, as the website's menu asks it, and their Jet Bridge rights for the chosen account.
+    func loadAccess() async {
+        guard profileReply != nil else { return }
+        async let menu = try? api.load("/navigation-api/access?qa=1")
+        async let context = try? api.load("/has-pbb-api/context")
+        let (first, second) = await (menu, context)
+        guard !Task.isCancelled else { return }
+        access = first ?? access
+        pbbAccess = second ?? JSON()
+    }
+
     private func clear() {
+        access = JSON()
+        pbbAccess = JSON()
         watcher?.cancel()
         Push.shared.signedOut()
         api.forgetLogin()
@@ -398,6 +413,8 @@ final class Session: ObservableObject {
 
     private func previewChanged() async {
         api.previewing = previewing
+        access = JSON()
+        pbbAccess = JSON()
         profileReply = nil
         workspaces = []
         workspace = nil

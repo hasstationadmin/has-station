@@ -63,6 +63,7 @@ struct PBBView: View {
                 Text("Jet Bridge").font(.title.bold()).foregroundColor(.navy)
                 Spacer()
                 if let logic = store.logic { accountMenu(logic) }
+                ProfileButton()
             }
             HStack(spacing: 8) {
                 if !store.status.isEmpty {

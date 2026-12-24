@@ -1,10 +1,11 @@
 import SwiftUI
 
 enum WorkspacePage: String, Hashable {
-    case checklist, report, coverage, flights, qa, schedule, people, organization, employee, admin
+    case request, flights, checklist, report, coverage, qa, schedule, people, organization, employee, admin
 
     var title: String {
         switch self {
+        case .request: return "Request"
         case .checklist: return "Checklist"
         case .report: return "Report"
         case .coverage: return "PBB Dashboard"
@@ -19,6 +20,7 @@ enum WorkspacePage: String, Hashable {
     }
     var icon: String {
         switch self {
+        case .request: return "tray.full.fill"
         case .checklist: return "checklist"
         case .report: return "doc.text.fill"
         case .coverage: return "chart.pie.fill"
@@ -41,7 +43,7 @@ enum WorkspacePage: String, Hashable {
         }
     }
     static let groups: [(title: String, pages: [WorkspacePage])] = [
-        ("Operations", [.checklist, .report, .coverage, .flights, .qa, .schedule]),
+        ("Operations", [.request, .flights, .checklist, .report, .coverage, .qa, .schedule]),
         ("People", [.people, .organization, .employee]),
         ("Admin", [.admin])
     ]
@@ -60,18 +62,18 @@ enum WorkspaceRoute: Hashable {
 /// or the entries of the chosen module.
 struct WorkspaceView: View {
     @EnvironmentObject private var session: Session
+    /// Set from outside to open Request.
+    @Binding var wantsRequest: Bool
     @State private var path: [WorkspaceRoute] = []
     /// The module whose entries are shown; nil shows all modules.
     @State private var open: WorkspacePage?
     /// The module used last keeps the blue outline.
     @AppStorage("workspace.last") private var last = ""
-    /// Which pages this person may open, as the website's menu asks it.
-    @State private var access = JSON()
-    @State private var pbb = JSON()
 
     private func allowed(_ page: WorkspacePage) -> Bool {
-        let role = session.previewRole
+        let role = session.previewRole, access = session.access, pbb = session.pbbAccess
         switch page {
+        case .request: return session.canUseRequest
         case .checklist: return session.report?.canChecklist == true && role?.checklist(session.workspace) != false
         case .report: return session.report?.canReport == true && role?.report(nil, session.workspace) != false
         case .people: return access.hr.body.access.canViewAccount.bool && role?.admin != false
@@ -101,6 +103,7 @@ struct WorkspaceView: View {
                     .foregroundColor(.navy).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                     Spacer()
                     if session.workspace != nil { WorkspaceMenu().padding(.horizontal, 14).background { GlassPanel(radius: 22) } }
+                    ProfileButton()
                 }
                 HStack(alignment: .top, spacing: 10) {
                     rail(pages, marked: marked, showsAll: shown == nil)
@@ -120,20 +123,21 @@ struct WorkspaceView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: WorkspaceRoute.self) { route in destination(route) }
         }
-        .task(id: "\(session.profileReply?.state ?? "")|\(session.workspace?.label ?? "")") {
-            async let menu = try? API.shared.load("/navigation-api/access?qa=1")
-            async let context = try? API.shared.load("/has-pbb-api/context")
-            let (first, second) = await (menu, context)
-            guard !Task.isCancelled else { return }
-            access = first ?? access
-            pbb = second ?? JSON()
-        }
+        .onAppear(perform: openWanted)
+        .onChange(of: wantsRequest) { _ in openWanted() }
+        .onChange(of: session.canUseRequest) { _ in openWanted() }
         #if DEBUG
         .onAppear {
             if Demo.step == "opened" { path = [.checklist(category: "SAFETY")] }
             else if let page = Demo.argument.flatMap(WorkspacePage.init) { choose(page) }
         }
         #endif
+    }
+
+    private func openWanted() {
+        guard wantsRequest, session.canUseRequest else { return }
+        wantsRequest = false
+        choose(.request)
     }
 
     private func choose(_ page: WorkspacePage) {
@@ -197,6 +201,7 @@ struct WorkspaceView: View {
 
     @ViewBuilder private func module(_ page: WorkspacePage) -> some View {
         switch page {
+        case .request: RequestView()
         case .coverage: CoverageView(qa: false)
         case .qa: CoverageView(qa: true)
         case .schedule: FlightScheduleView()

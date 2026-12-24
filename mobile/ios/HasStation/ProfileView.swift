@@ -12,7 +12,11 @@ struct ProfileView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Profile").font(.title.bold()).foregroundColor(.navy)
+                HStack {
+                    Text("Profile").font(.title.bold()).foregroundColor(.navy)
+                    Spacer()
+                    Avatar(profile: session.profile, size: 44)
+                }
                 if let profile = session.profile {
                     HStack(spacing: 16) {
                         Avatar(profile: profile, size: 84)
@@ -52,6 +56,8 @@ struct ProfileView: View {
             }
             .padding(16)
         }
+        // Without a navigation bar a scrolled page would run under the clock.
+        .clipped()
         .refreshable { await session.loadProfile() }
         .background(PageBackground())
         .sheet(isPresented: $showSecurity) {
