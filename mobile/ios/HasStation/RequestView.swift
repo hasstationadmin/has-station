@@ -151,24 +151,124 @@ struct Facts: View {
     }
 }
 
-private struct HistoryCard: View {
-    var events: [JSON]
-    private static let names = ["submit": "Submitted", "approve": "Approved", "complete": "Completed", "reject": "Rejected", "transfer": "Transferred", "return": "Returned for revision", "recall": "Review recalled", "revision": "Revised", "review-profile": "Profile reviewed", "processing": "Manual processing required"]
+/// One step of a request, as in the Request Timeline of has-station.com.
+private struct TimelineStep {
+    enum Look { case done, rejected, current, upcoming }
+    var title: String
+    var badge: String
+    var look: Look
+    var name = ""
+    var photo = ""
+    var at = ""
+    var remark = ""
+    var canRecall = false
+
+    private static let badges = ["submit": "Submitted", "approve": "Approved", "complete": "Completed", "reject": "Rejected", "transfer": "Transferred", "return": "Returned for revision", "recall": "Recalled", "revision": "Revised", "review-profile": "Reviewed", "processing": "Processing"]
+
+    init(title: String, badge: String, look: Look, person: JSON = JSON(), fallback: String = "", event: JSON = JSON(), canRecall: Bool = false) {
+        self.title = title
+        self.badge = badge
+        self.look = look
+        let who = event.exists ? event : person
+        let shown = JSON.first(who.nickname, who.name)
+        name = shown.isEmpty ? fallback : shown
+        photo = who.avatar.text
+        at = event.at.pacificTime
+        remark = [event.targetName.text.isEmpty ? "" : "To " + event.targetName.text, event.note.text].filter { !$0.isEmpty }.joined(separator: " · ")
+        self.canRecall = canRecall
+    }
+
+    /// A past event, by what was done.
+    init(event: JSON) {
+        let action = event.action.text
+        let title = action == "review-profile" ? "Employee profile review" : action == "submit" ? "Employee" : JSON.first(event.position, event.label)
+        self.init(title: title.isEmpty ? "Reviewer" : title, badge: Self.badges[action] ?? JSON.first(event.label, event.action), look: action == "reject" ? .rejected : .done, event: event)
+    }
+
+    /// Employee, profile review, approval and completion, with every return, transfer and recall in between.
+    static func access(_ record: JSON) -> [TimelineStep] {
+        let history = record.history.list, status = record.status.text, draft = status == "draft"
+        let submitted = history.lastIndex { $0.action.text == "submit" }
+        let review = record.approvals.list.last ?? JSON()
+        let reviewed = history.lastIndex { review.exists && $0.action.text == review.action.text && $0.at.text == review.at.text && $0.employeeId.text == review.employeeId.text }
+        let profile = record.profileReview, waits = status == "pending" && !profile.exists
+        let middle: Set<String> = ["approve", "reject", "return", "transfer", "recall"]
+        let start = submitted ?? -1
+
+        var steps = history.enumerated().filter { $0.offset < start && $0.element.action.text != "processing" }.map { TimelineStep(event: $0.element) }
+        steps.append(TimelineStep(title: "Employee", badge: draft ? "Revision required" : "Submitted", look: draft ? .current : .done, person: record.employee, event: submitted.map { history[$0] } ?? JSON()))
+        steps.append(TimelineStep(title: "Employee profile review", badge: profile.exists ? "Reviewed" : waits ? "Pending review" : draft ? "Awaiting revision" : "Not recorded",
+                                  look: profile.exists ? .done : waits ? .current : .upcoming, fallback: "System Admin", event: profile))
+        steps += history.enumerated().filter { $0.offset > start && $0.offset != reviewed && middle.contains($0.element.action.text) }.map { TimelineStep(event: $0.element) }
+        let position = record.reviewer.position.text
+        let answer = review.exists ? (status == "rejected" ? "Rejected" : "Approved") : draft ? "Awaiting revision" : waits ? "Awaiting profile review" : "Pending approval"
+        let answerLook: Look = review.exists ? (status == "rejected" ? .rejected : .done) : draft || waits ? .upcoming : .current
+        steps.append(TimelineStep(title: position.isEmpty ? "System Admin" : position, badge: answer, look: answerLook, person: record.reviewer, fallback: "System Admin", event: review, canRecall: record.canRecall.bool))
+        let end = history.last { $0.action.text == "complete" } ?? JSON()
+        steps.append(TimelineStep(title: "Automatic completion", badge: end.exists ? "Completed" : status == "rejected" ? "Not required" : status == "approved" ? "Awaiting completion" : "Awaiting approval",
+                                  look: end.exists ? .done : status == "approved" ? .current : .upcoming, fallback: "System", event: end))
+        return steps
+    }
+}
+
+private struct RequestTimeline: View {
+    var steps: [TimelineStep]
+    var busy: Bool
+    var recall: () -> Void
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Request history").font(.headline).foregroundColor(.navy)
-            ForEach(Array(events.enumerated()), id: \.offset) { _, event in
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Request Timeline").font(.headline).foregroundColor(.navy)
+            Text("Track the approval flow for this request").font(.footnote).foregroundColor(.muted).padding(.top, 2).padding(.bottom, 14)
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                 HStack(alignment: .top, spacing: 12) {
-                    Circle().fill(event.action.text == "reject" ? Color.bad : Color.good).frame(width: 9, height: 9).padding(.top, 5)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(event.label.text.isEmpty ? Self.names[event.action.text] ?? event.action.text : event.label.text).font(.subheadline.bold()).foregroundColor(.navy)
-                        Text([JSON.first(event.nickname, event.name), event.at.pacificTime].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundColor(.muted)
-                        if !event.note.text.isEmpty { Text(event.note.text).font(.footnote).foregroundColor(.navy) }
+                    VStack(spacing: 0) {
+                        marker(step.look).padding(.top, 14)
+                        if index < steps.count - 1 { Rectangle().fill(Color(hex: 0xA9C9D8)).frame(width: 2).frame(maxHeight: .infinity).padding(.bottom, -14) }
                     }
+                    .frame(width: 30)
+                    line(step).padding(.bottom, index < steps.count - 1 ? 12 : 0)
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+
+    @ViewBuilder private func marker(_ look: TimelineStep.Look) -> some View {
+        switch look {
+        case .done: Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundColor(.white).frame(width: 30, height: 30).background(Color(hex: 0x1FA67A), in: Circle())
+        case .rejected: Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundColor(.white).frame(width: 30, height: 30).background(Color.bad, in: Circle())
+        case .current: Circle().fill(Color.brand).frame(width: 12, height: 12).frame(width: 30, height: 30).background(Color.white, in: Circle()).overlay(Circle().stroke(Color.brand, lineWidth: 2))
+        case .upcoming: Circle().stroke(Color(hex: 0xA9BDD6), lineWidth: 2).frame(width: 16, height: 16).frame(width: 30, height: 30)
+        }
+    }
+
+    private func line(_ step: TimelineStep) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 10) {
+                Avatar(profile: Profile(name: step.name, avatar: step.photo), size: 36)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(step.title).font(.subheadline.bold()).foregroundColor(.navy)
+                    if !step.name.isEmpty { Text(step.name).font(.footnote).foregroundColor(.navy) }
+                }
+                Spacer(minLength: 4)
+                badge(step)
+            }
+            if !step.at.isEmpty { Text(step.at).font(.footnote).foregroundColor(.muted) }
+            if !step.remark.isEmpty { Text(step.remark).font(.footnote).foregroundColor(.navy).textSelection(.enabled) }
+            if step.canRecall { Button("Recall", action: recall).buttonStyle(OutlineButton()).disabled(busy) }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(hex: 0xCFE0F5)))
+    }
+
+    private func badge(_ step: TimelineStep) -> some View {
+        let color: Color = step.look == .done ? .good : step.look == .rejected ? .bad : step.look == .current ? .brand : .muted
+        return Text(step.badge).font(.caption.bold()).foregroundColor(color).multilineTextAlignment(.center).padding(.horizontal, 9).padding(.vertical, 5).background(color.opacity(0.12), in: Capsule())
     }
 }
 
@@ -224,7 +324,7 @@ struct RequestDetail: View {
                 if entry.kind == .access { accessActions } else { recoveryActions }
                 if !problem.isEmpty { Notice(text: problem, error: true) }
                 if needsPasskey { Button("Verify with Face ID again") { Task { await reverify() } }.buttonStyle(FilledButton()).disabled(busy) }
-                HistoryCard(events: record.history.list)
+                RequestTimeline(steps: entry.kind == .access ? TimelineStep.access(record) : record.history.list.map { TimelineStep(event: $0) }, busy: busy) { Task { await save("/recall", [:]); await loadAccount() } }
                 if record.canDelete.bool { Button { askDelete = true } label: { Text("Delete request").foregroundColor(.bad).frame(maxWidth: .infinity) }.buttonStyle(OutlineButton()).disabled(busy) }
             }
             .padding(16)
@@ -255,7 +355,7 @@ struct RequestDetail: View {
     }
 
     @ViewBuilder private var accessActions: some View {
-        if record.automation.status.text == "manual", !accountReady { Notice(text: record.automation.reason.text).card() }
+        if record.automation.status.text == "manual", record.status.text == "pending", !accountReady { Notice(text: record.automation.reason.text).card() }
         if record.canEdit.bool { Button("Edit and resubmit") { editing = true }.buttonStyle(FilledButton()).disabled(busy) }
         if record.canReview.bool {
             let reviewed = record.profileReview.exists
