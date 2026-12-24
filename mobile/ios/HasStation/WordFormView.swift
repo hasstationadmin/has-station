@@ -33,6 +33,7 @@ struct WordFormView: View {
                 if kind == .paf || kind == .discussion { Text("Signatures are completed on the printed form.").font(.footnote).foregroundColor(.muted) }
             }
         }
+        .wavePage()
         .disabled(busy)
         .overlay { if form == nil, problem.isEmpty { ProgressView() } }
         .navigationTitle(kind.title).navigationBarTitleDisplayMode(.inline)
@@ -198,6 +199,7 @@ private struct PolicyPicker: View {
                 }
             } header: { Text(source.title.text) } footer: { Text(source.source.text + " · pp. " + source.pages.text) }
         }
+        .wavePage()
         .searchable(text: $query, prompt: "Number or keyword")
         .navigationTitle("Company Policy").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }

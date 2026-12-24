@@ -6,39 +6,65 @@ extension Color {
     init(hex: UInt32) {
         self.init(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
     }
-    static let navy = Color(hex: 0x14305C)
-    static let muted = Color(hex: 0x5F738E)
-    static let brand = Color(hex: 0x0B74DE)
+    static let navy = Color(hex: 0x10274F)
+    static let muted = Color(hex: 0x52657F)
+    static let brand = Color(hex: 0x1B56B3)
     static let line = Color(hex: 0xD5E2F1)
     static let good = Color(hex: 0x0A8F5C)
     static let bad = Color(hex: 0xC62839)
     static let amber = Color(hex: 0xB45309)
 }
 
+/// The pale blue waves behind every page. The picture is placed by the whole screen, so a page and the bar below it show one picture.
 struct PageBackground: View {
     var body: some View {
-        LinearGradient(colors: [Color(hex: 0xEAF3FF), Color(hex: 0xF7FAFF), Color(hex: 0xDDE9FB)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+        GeometryReader { area in
+            let place = area.frame(in: .global), screen = UIScreen.main.bounds.size
+            Image("PageWaves").resizable().scaledToFill()
+                .frame(width: screen.width, height: screen.height).clipped()
+                .offset(x: -place.minX, y: -place.minY)
+        }
+        .background(Color(hex: 0xE6EFFA))
+        .clipped()
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
     }
 }
 
 struct Card: ViewModifier {
     var padding: CGFloat = 18
+    private let fill = LinearGradient(colors: [.white.opacity(0.86), Color(hex: 0xF3F8FF).opacity(0.7)], startPoint: .topLeading, endPoint: .bottomTrailing)
     func body(content: Content) -> some View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white.opacity(0.88), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.line, lineWidth: 1))
-            .shadow(color: Color.navy.opacity(0.07), radius: 12, y: 5)
+            .background { RoundedRectangle(cornerRadius: 22, style: .continuous).fill(fill).shadow(color: Color(hex: 0x3D6596).opacity(0.18), radius: 14, y: 7) }
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.95), lineWidth: 1))
     }
 }
 
 extension View {
     func card(_ padding: CGFloat = 18) -> some View { modifier(Card(padding: padding)) }
+    /// A list or form on the page background.
+    func wavePage() -> some View { scrollContentBackground(.hidden).background(PageBackground()) }
+}
+
+/// Deep navy with a fine gold edge below. Other colors (green for bridge movement) have no gold edge.
+struct NavyPlate: View {
+    var radius: CGFloat = 14
+    private let gold = LinearGradient(colors: [Color(hex: 0xC99A3C).opacity(0.35), Color(hex: 0xF2B93B), Color(hex: 0xC99A3C).opacity(0.35)], startPoint: .leading, endPoint: .trailing)
+    private let navy = LinearGradient(colors: [Color(hex: 0x16417C), Color(hex: 0x0B2550)], startPoint: .top, endPoint: .bottom)
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: radius, style: .continuous).fill(gold).offset(y: 2)
+            RoundedRectangle(cornerRadius: radius, style: .continuous).fill(navy)
+        }
+        .shadow(color: Color.navy.opacity(0.22), radius: 7, y: 5)
+    }
 }
 
 struct FilledButton: ButtonStyle {
-    var colors = [Color(hex: 0x2F9BFF), Color(hex: 0x0B63E5)]
+    var colors: [Color] = []
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -47,7 +73,10 @@ struct FilledButton: ButtonStyle {
             .multilineTextAlignment(.center)
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background {
+                if colors.isEmpty { NavyPlate() }
+                else { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)) }
+            }
             .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
     }
 }

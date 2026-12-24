@@ -443,6 +443,7 @@ private struct QAAccountsForm: View {
                 }
             }
         }
+        .wavePage()
         .overlay { if reply == nil, problem.isEmpty { ProgressView() } }
         .disabled(busy)
         .searchable(text: $query, prompt: "Station or account")
@@ -502,6 +503,7 @@ struct FlightScheduleView: View {
             let empty = (reply?.unconfigured.list ?? []).filter { station.isEmpty || $0.station.text == station }
             if !empty.isEmpty, query.isEmpty { Section("No flights configured") { Text(empty.map { JSON.joined($0.station, $0.account) }.joined(separator: ", ")).font(.footnote).foregroundColor(.muted) } }
         }
+        .wavePage()
         .overlay { if reply == nil, problem.isEmpty { ProgressView() } }
         .searchable(text: $query, prompt: "Flight or account")
         .navigationTitle("Flight Schedule")

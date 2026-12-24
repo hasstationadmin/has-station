@@ -63,6 +63,7 @@ struct OpsDutiesForm: View {
                 direction(reply, "departure", "Departures")
             }
         }
+        .wavePage()
         .disabled(busy)
         .overlay { if reply == nil, problem.isEmpty { ProgressView() } }
         .navigationTitle("OPS duties").navigationBarTitleDisplayMode(.inline)

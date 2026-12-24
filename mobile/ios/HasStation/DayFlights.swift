@@ -143,6 +143,7 @@ struct DayFlightsView: View {
             }
             if editable { Button { adding = true } label: { Label("Add flight", systemImage: "plus") } }
         }
+        .wavePage()
         .disabled(busy)
         .overlay { if busy { ProgressView() } }
         .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
@@ -246,6 +247,7 @@ private struct AddDayFlightForm: View {
                 }
             } footer: { Text("A regular flight number fills in its usual time and aircraft.") }
         }
+        .wavePage()
         .disabled(busy)
         .navigationTitle("Add flight · \(title)").navigationBarTitleDisplayMode(.inline)
         .toolbar {

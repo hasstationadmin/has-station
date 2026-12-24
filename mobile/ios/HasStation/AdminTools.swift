@@ -153,6 +153,7 @@ struct StatisticsView: View {
                 } footer: { Text(metric.text) }
             }
         }
+        .wavePage()
         .navigationTitle("Statistics").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Menu(station.isEmpty ? "All stations" : station) {
@@ -201,6 +202,7 @@ private struct DriversView: View {
                 }
             }
         }
+        .wavePage()
         .navigationTitle("Valid PBB drivers").navigationBarTitleDisplayMode(.inline)
     }
 

@@ -67,6 +67,7 @@ struct ReportView: View {
                 }
             }
         }
+        .wavePage()
         .overlay { if context == nil, problem.isEmpty { ProgressView() } }
         .navigationTitle("Report")
         .toolbar { WorkspaceMenu() }
@@ -159,6 +160,7 @@ struct CellForm: View {
                 Section(group.title) { ForEach(group.fields) { row($0) } }
             }
         }
+        .wavePage()
         .disabled(saving)
         .navigationTitle(content.title).navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -252,6 +254,7 @@ struct NamePicker: View {
                 }
             }
         }
+        .wavePage()
         .searchable(text: $query, prompt: "Search employee")
         .navigationTitle("Employee").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
@@ -282,6 +285,7 @@ private struct SheetFrame<Content: View, Actions: View>: View {
                 history(sheet)
             }
         }
+        .wavePage()
         .disabled(store.busy)
         .overlay { if store.sheet == nil, store.problem.isEmpty { ProgressView() } }
         .navigationTitle(title).navigationBarTitleDisplayMode(.inline)

@@ -460,6 +460,7 @@ struct AccessForm: View {
             }
             if !problem.isEmpty { Notice(text: problem, error: true) }
         }
+        .wavePage()
         .disabled(busy)
         .navigationTitle(record == nil ? "Request New Access" : "Edit request").navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -534,6 +535,7 @@ struct PersonPicker: View {
                     }
                 }
             }
+            .wavePage()
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, employee ID, station or account")
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
         }

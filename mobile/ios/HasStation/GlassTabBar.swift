@@ -27,7 +27,7 @@ struct GlassTabs<Tag: Hashable, Pages: View>: View {
             TabView(selection: $selection) { pages() }
             if !typing { GlassTabBar(selection: $selection, items: items, again: again) }
         }
-        .background(Color(hex: 0xDDE9FB).ignoresSafeArea())
+        .background(PageBackground())
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
         .onChange(of: items) { now in

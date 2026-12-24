@@ -7,123 +7,106 @@ struct LoginView: View {
     @FocusState private var focus: Field?
     private enum Field { case email, password }
 
-    /// The same page as the website on a phone: the form on top, the globe below it.
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                Image("Logo").resizable().scaledToFit().frame(width: 156).padding(.top, 20).accessibilityLabel("Hallmark Aviation Services")
-                HStack(spacing: 18) {
+                Image("Logo").resizable().scaledToFit().frame(width: 150).padding(.top, 14).accessibilityLabel("Hallmark Aviation Services")
+                HStack(spacing: 14) {
                     shortLine
-                    Text("EMPLOYEE PORTAL").font(.system(size: 10, weight: .bold)).tracking(2.6).foregroundColor(Self.ink).fixedSize()
+                    Text("EMPLOYEE PORTAL").font(.system(size: 11.5, weight: .semibold)).tracking(3.4).foregroundColor(.navy).fixedSize()
                     shortLine
                 }
-                .padding(.top, 30)
+                .padding(.top, 22)
                 if case .verify(let state) = session.stage { VerifyPanel(state: state).padding(.top, 24) } else { form }
             }
-            .padding(.horizontal, 22)
-            .padding(.bottom, 330)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 24)
+            .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
-            .background(alignment: .bottom) { globe }
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(LinearGradient(stops: [.init(color: Color(hex: 0xEEF5FF), location: 0), .init(color: Color(hex: 0xD8E7FF), location: 0.3), .init(color: Color(hex: 0xEDF4FF), location: 0.6), .init(color: Color(hex: 0x1C5A9E), location: 1)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+        .background(PageBackground())
         .sheet(isPresented: $session.askForCode) { CodeSheet() }
-    }
-
-    private static let ink = Color(hex: 0x15306F)
-
-    private var globe: some View {
-        GeometryReader { area in
-            // The picture is centered a little right of its middle, as on the website.
-            SiteImage(name: "login-hallmark-network-v2.webp", folder: "/assets/", mode: .fill)
-                .frame(width: 690, height: 460)
-                .offset(x: area.size.width / 2 - 690 * 0.57)
-        }
-        .frame(height: 460)
-        .clipped()
-        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.32)], startPoint: .top, endPoint: .bottom))
-        .accessibilityHidden(true)
     }
 
     private var form: some View {
         VStack(spacing: 0) {
-            Text("Sign in").font(.system(size: 44, weight: .bold)).tracking(-1.5).foregroundColor(Color(hex: 0x122B69)).padding(.top, 12).accessibilityAddTraits(.isHeader)
-            Text("Welcome to Hallmark").font(.system(size: 16)).foregroundColor(.muted).padding(.top, 4)
-            Button { Task { await session.signInWithPasskey() } } label: {
-                HStack(spacing: 13) {
-                    Image(systemName: "faceid").font(.system(size: 29, weight: .light)).foregroundColor(Color(hex: 0x1D5CB8)).frame(width: 34)
-                    Rectangle().fill(Color(hex: 0xB8CFEA)).frame(width: 1, height: 52)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Face ID / device passcode").font(.system(size: 14.5, weight: .bold)).foregroundColor(Self.ink)
-                        Text("Use your passkey with Face ID, Touch ID, or your device passcode.").font(.system(size: 11.5)).foregroundColor(.muted).multilineTextAlignment(.leading)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 14).frame(minHeight: 78)
-                .background(LinearGradient(colors: [Color(hex: 0xEDF5FF), Color(hex: 0xD6E6FC)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white, lineWidth: 2))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).inset(by: -1).stroke(Color(hex: 0xB8CFEA), lineWidth: 1))
-                .shadow(color: Color.navy.opacity(0.1), radius: 9, y: 4)
+            Text("Sign in").font(.system(size: 40, weight: .semibold)).tracking(-0.8).foregroundColor(.navy).padding(.top, 8).accessibilityAddTraits(.isHeader)
+            Text("Welcome to Hallmark").font(.system(size: 16)).foregroundColor(.navy).padding(.top, 2)
+            VStack(spacing: 0) {
+                passkey
+                HStack(spacing: 16) { line; Text("OR").font(.system(size: 12)).foregroundColor(.navy); line }.padding(.top, 14)
+                fields.padding(.top, 14)
+                if !session.message.isEmpty { Notice(text: session.message, error: session.messageIsError).padding(.top, 12) }
+                Button(action: submit) { if session.busy { ProgressView().tint(.white) } else { Text("Sign in") } }
+                    .buttonStyle(FilledButton()).allowsHitTesting(!session.busy).padding(.top, 20)
+                help.padding(.top, 18)
+                Button { session.link = .privacy } label: { Text("Privacy Notice").underline().font(.system(size: 12)).foregroundColor(.navy).frame(minHeight: 40) }
             }
-            .buttonStyle(.plain).disabled(session.busy).padding(.top, 28)
-            HStack(spacing: 20) { line; Text("OR").font(.system(size: 11)).foregroundColor(.muted); line }.padding(.top, 22)
-            VStack(alignment: .leading, spacing: 7) {
-                label("Email address")
-                HStack(spacing: 10) {
-                    Image(systemName: "person").foregroundColor(.muted).frame(width: 20)
-                    TextField("Enter your email address", text: $session.email)
-                        .textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .focused($focus, equals: .email).submitLabel(.next).onSubmit { focus = .password }
-                }
-                .modifier(LoginField())
-                label("Password").padding(.top, 10)
-                HStack(spacing: 10) {
-                    Image(systemName: "lock").foregroundColor(.muted).frame(width: 20)
-                    Group { if visible { TextField("Enter your password", text: $password) } else { SecureField("Enter your password", text: $password) } }
-                        .textContentType(.password).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .focused($focus, equals: .password).submitLabel(.go).onSubmit(submit)
-                    Button { visible.toggle() } label: { Label(visible ? "Hide" : "Show", systemImage: visible ? "eye.slash" : "eye").font(.system(size: 12)).foregroundColor(Self.ink) }
-                        .frame(minHeight: 44).accessibilityLabel(visible ? "Hide password" : "Show password")
-                }
-                .modifier(LoginField())
-            }
+            .card(16)
             .padding(.top, 18)
-            if !session.message.isEmpty { Notice(text: session.message, error: session.messageIsError).padding(.top, 12) }
-            Button(action: submit) { if session.busy { ProgressView().tint(.white) } else { Text("Sign in") } }
-                .buttonStyle(FilledButton(colors: [Color(hex: 0x4A83CC), Color(hex: 0x173F86), Color(hex: 0x12296A)]))
-                .allowsHitTesting(!session.busy).padding(.top, 22)
-            Rectangle().fill(Color(hex: 0xC5D8F0)).frame(height: 1).padding(.top, 26)
-            HStack {
-                Button { session.link = .setup } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("First time here?").font(.system(size: 11)).foregroundColor(.muted)
-                        Text("Enter setup code").font(.system(size: 13, weight: .bold)).foregroundColor(Self.ink)
-                    }
-                    .frame(minHeight: 44)
-                }
-                Spacer()
-                Button { session.link = .help } label: {
-                    HStack(spacing: 16) {
-                        Image(systemName: "headphones").font(.system(size: 22)).foregroundColor(.brand)
-                        Text("Can't Login?").font(.system(size: 13, weight: .bold)).foregroundColor(Self.ink)
-                    }
-                    .frame(minHeight: 44)
-                }
-            }
-            .padding(.top, 18)
-            HStack(alignment: .firstTextBaseline, spacing: 9) {
-                Image(systemName: "lock").font(.system(size: 12))
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("Company employee access")
-                    Button { session.link = .privacy } label: { Text("Privacy Notice").underline() }
-                }
-            }
-            .font(.system(size: 11)).foregroundColor(.muted).tint(.muted).padding(.top, 12)
         }
     }
 
-    private func label(_ text: String) -> some View { Text(text).font(.system(size: 12, weight: .semibold)).foregroundColor(Color(hex: 0x193C74)) }
-    private var shortLine: some View { Rectangle().fill(Color(hex: 0x9DB9DD)).frame(width: 32, height: 1) }
+    private var passkey: some View {
+        Button { Task { await session.signInWithPasskey() } } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "faceid").font(.system(size: 31, weight: .regular)).foregroundColor(.brand).frame(width: 42)
+                Rectangle().fill(Color(hex: 0xA9BDD6)).frame(width: 1, height: 48)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Face ID / device passcode").font(.system(size: 15, weight: .semibold)).foregroundColor(.navy)
+                    Text("Use your passkey with Face ID, Touch ID, or your device passcode.").font(.system(size: 12)).foregroundColor(.navy.opacity(0.85)).multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 60).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(session.busy)
+    }
+
+    private var fields: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            label("Email address")
+            HStack(spacing: 10) {
+                Image(systemName: "person").foregroundColor(.navy).frame(width: 22)
+                TextField("Enter your email address", text: $session.email)
+                    .textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .focused($focus, equals: .email).submitLabel(.next).onSubmit { focus = .password }
+            }
+            .modifier(LoginField())
+            label("Password").padding(.top, 8)
+            HStack(spacing: 10) {
+                Image(systemName: "lock").foregroundColor(.navy).frame(width: 22)
+                Group { if visible { TextField("Enter your password", text: $password) } else { SecureField("Enter your password", text: $password) } }
+                    .textContentType(.password).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .focused($focus, equals: .password).submitLabel(.go).onSubmit(submit)
+                Button { visible.toggle() } label: {
+                    HStack(spacing: 6) { Image(systemName: visible ? "eye.slash" : "eye"); Text(visible ? "Hide" : "Show") }.font(.system(size: 13, weight: .medium)).foregroundColor(.navy)
+                }
+                .frame(minHeight: 44).accessibilityLabel(visible ? "Hide password" : "Show password")
+            }
+            .modifier(LoginField())
+        }
+    }
+
+    private var help: some View {
+        HStack(spacing: 0) {
+            helpButton("Enter setup code", "lock", .setup)
+            Rectangle().fill(Color(hex: 0xA9BDD6)).frame(width: 1, height: 20)
+            helpButton("Can't Login?", "headphones", .help)
+        }
+    }
+
+    private func helpButton(_ title: String, _ icon: String, _ target: SiteLink) -> some View {
+        Button { session.link = target } label: {
+            HStack(spacing: 8) { Image(systemName: icon).font(.system(size: 17)); Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85) }
+                .foregroundColor(.navy).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func label(_ text: String) -> some View { Text(text).font(.system(size: 13, weight: .semibold)).foregroundColor(.navy) }
+    private var shortLine: some View { Rectangle().fill(Color(hex: 0x7F97B8)).frame(width: 36, height: 1) }
     private var line: some View { Rectangle().fill(Color(hex: 0xB9CDE6)).frame(height: 1) }
 
     private func submit() {
@@ -139,8 +122,8 @@ private struct LoginField: ViewModifier {
     func body(content: Content) -> some View {
         content
             .padding(.horizontal, 14).frame(height: 48)
-            .background(Color.white.opacity(0.46), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color(hex: 0xB8CFEA), lineWidth: 1))
+            .background(Color.white.opacity(0.55), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color(hex: 0x9FB4CE), lineWidth: 1))
     }
 }
 
@@ -187,6 +170,7 @@ private struct CodeSheet: View {
             Spacer()
         }
         .padding(24).padding(.top, 12)
+        .background(PageBackground())
         .onAppear { typing = true }
         .presentationDetents([.large])
     }

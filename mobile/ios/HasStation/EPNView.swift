@@ -143,6 +143,7 @@ private struct EPNEditor: View {
                 }
                 if !problem.isEmpty { Notice(text: problem, error: true) }
             }
+            .wavePage()
             .navigationTitle(content.scope).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if fields == content.contacts { dismiss() } else { discard = true } } }

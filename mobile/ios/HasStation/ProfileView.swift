@@ -137,6 +137,7 @@ private struct ProfileEditor: View {
                 Section("Personal email") { TextField("Personal email", text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled() }
                 if !problem.isEmpty { Notice(text: problem, error: true) }
             }
+            .wavePage()
             .navigationTitle("Edit profile").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

@@ -41,10 +41,6 @@ struct HomeView: View {
         .refreshable { await session.loadProfile(); await inbox.load() }
         .task(id: session.profileReply?.state) { if session.profileReply?.state == "ready" { await inbox.load() } }
         .sheet(isPresented: $showInbox) { NotificationsView(inbox: inbox) { session.openPage = .request; tab = .workspace } }
-        .background(alignment: .bottom) {
-            SiteImage(name: "hero-globe-north-america-mobile-v1.webp", folder: "/assets/").frame(maxWidth: .infinity).opacity(0.9)
-                .mask(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .center)).accessibilityHidden(true)
-        }
         .background(PageBackground())
     }
 
@@ -66,10 +62,7 @@ struct HomeView: View {
                 Text(title).font(.headline).foregroundColor(primary ? .white : .navy).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, minHeight: 122)
-            .background(
-                LinearGradient(colors: primary ? [Color(hex: 0x55BDEB), Color(hex: 0x0B7FD6)] : [.white, Color(hex: 0xEEF5FE)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .shadow(color: Color.navy.opacity(0.08), radius: 10, y: 4)
+            .background { if primary { NavyPlate(radius: 22) } else { Color.clear.modifier(Card(padding: 0)) } }
         }
         .buttonStyle(.plain)
     }

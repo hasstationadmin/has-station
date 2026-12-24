@@ -22,6 +22,7 @@ struct EmployeeView: View {
             }
             if people?.isEmpty == true { Text("No employees match your search.").foregroundColor(.muted) }
         }
+        .wavePage()
         .overlay { if people == nil, problem.isEmpty { ProgressView() } }
         .searchable(text: $query, prompt: "Name or email")
         .refreshable { await load() }
@@ -76,6 +77,7 @@ struct EmployeeDetail: View {
             if !problem.isEmpty { Notice(text: problem, error: true) }
             if !saved.isEmpty { Label(saved, systemImage: "checkmark.circle.fill").foregroundColor(.good) }
         }
+        .wavePage()
         .disabled(busy)
         .navigationTitle("Employee profile").navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }

@@ -62,6 +62,7 @@ struct FlightConfigView: View {
             Picker("View", selection: $byDay) { Text("Flight Config").tag(false); Text("Modify Flights").tag(true) }.pickerStyle(.segmented).listRowBackground(Color.clear)
             if byDay { ModifyFlightsSection(scope: scope) } else { weekly }
         }
+        .wavePage()
         .disabled(busy)
         .navigationTitle("Flights · \(scope.label)").navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(pairs != original)

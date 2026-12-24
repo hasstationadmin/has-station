@@ -63,7 +63,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Report：General | Terrific Ten：名单、搜索员工、加减行、清空 | ✅ |
 | Report：Safety 和 HR | Incident Investigation、COS、PAF（含公司政策选择）、Record of Discussion，下载 Word | ✅ |
 
-全部页面已在 2026-12-23 编译通过（提交 8c73790），包括 Modify Flights、OPS 和新的底部按钮。之后的小改动（工时图表边距、Report 列表排版）跟下一批一起编译。
+全部页面已在 2026-12-23 编译通过（提交 8c73790）。2026-12-24 的新风格（登录页、背景、卡片、按钮）正在编译。
 
 ### ❌ 还不是原生
 
@@ -85,6 +85,7 @@ Daily Flight Activity（FIN 页）。等 LAKE 通知再做。
 | 文件 | 作用 |
 | --- | --- |
 | `HASApp.swift` | 入口和底部的 5 个页面 |
+| `Style.swift` | 全 app 的风格：波浪背景（`PageWaves`）、白色卡片、深蓝金边按钮 |
 | `GlassTabBar.swift` | 底部的玻璃按钮条，圆形高亮停在当前页面上 |
 | `API.swift` | 所有网络请求、登录令牌（存在 Keychain） |
 | `Session.swift` / `Passkey.swift` / `LoginView.swift` | 登录、自动退出、账号切换 |

@@ -69,6 +69,7 @@ struct AdminView: View {
                 } header: { Text("\(accounts.count) account\(accounts.count == 1 ? "" : "s")") }
             }
         }
+        .wavePage()
         .overlay { if reply == nil, problem.isEmpty { ProgressView() } }
         .searchable(text: $query, prompt: "Name, email, title or account")
         .navigationTitle("Admin")
@@ -305,6 +306,7 @@ private struct PasskeyResetForm: View {
             Section("Type the login email: \(state.email.text)") { TextField("Login email", text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled() }
             if !problem.isEmpty { Notice(text: problem, error: true) }
         }
+        .wavePage()
         .disabled(busy)
         .navigationTitle("Authorize passkey").navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -349,6 +351,7 @@ struct PendingView: View {
                 }
             }
         }
+        .wavePage()
         .overlay { if reply == nil, problem.isEmpty { ProgressView() } }
         .navigationTitle("Accounts").navigationBarTitleDisplayMode(.inline)
         .refreshable { await load(refresh: true) }
@@ -412,6 +415,7 @@ private struct AccountForm: View {
             if busy { ProgressView() }
             if !problem.isEmpty { Notice(text: problem, error: true) }
         }
+        .wavePage()
         .disabled(busy)
         .navigationTitle(user == nil ? "Create account" : "Assign account").navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -525,6 +529,7 @@ struct NotificationRulesView: View {
                 ForEach(Array(context.catalog.list.enumerated()), id: \.offset) { _, item in rule(item, reply) }
             } else if problem.isEmpty { ProgressView() }
         }
+        .wavePage()
         .disabled(busy)
         .navigationTitle("Notification rules").navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
@@ -582,6 +587,7 @@ private struct PositionPicker: View {
                 ForEach(options, id: \.self) { name in Toggle(name, isOn: Binding(get: { chosen.contains(name) }, set: { if $0 { chosen.insert(name) } else { chosen.remove(name) } })) }
             } footer: { Text("Choose none to include all eligible positions.") }
         }
+        .wavePage()
         .navigationTitle("Positions").navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Done") { dismiss(); Task { await save(options.filter { chosen.contains($0) }) } } }
     }
@@ -616,6 +622,7 @@ struct RemindersView: View {
                 }
             }
         }
+        .wavePage()
         .buttonStyle(.borderless)
         .overlay { if reply == nil, problem.isEmpty { ProgressView() } }
         .navigationTitle("Reminders").navigationBarTitleDisplayMode(.inline)
@@ -682,6 +689,7 @@ private struct ReminderForm: View {
             } footer: { Text("Times are in \(zone).") }
             if !problem.isEmpty { Notice(text: problem, error: true) }
         }
+        .wavePage()
         .disabled(busy)
         .navigationTitle(reminder.id.isEmpty ? "New reminder" : "Edit reminder").navigationBarTitleDisplayMode(.inline)
         .toolbar {

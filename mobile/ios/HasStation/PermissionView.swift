@@ -28,6 +28,7 @@ struct PermissionsView: View {
                 }
             }
         }
+        .wavePage()
         .searchable(text: $query, prompt: "Name, position or station")
         .navigationTitle("Permissions").navigationBarTitleDisplayMode(.inline)
     }
@@ -60,6 +61,7 @@ struct PermissionEditor: View {
             } else if problem.isEmpty { ProgressView() }
             if !problem.isEmpty { Notice(text: problem, error: true) }
         }
+        .wavePage()
         .disabled(busy)
         .navigationTitle(draft?.state.name.text ?? "Permissions").navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(draft?.changed == true && draft?.locked == false)
@@ -162,6 +164,7 @@ struct PermissionEditor: View {
             if !draft.isRole, draft.grantsNothing { Notice(text: "This employee will have no access to the registered features.", error: true) }
             if !problem.isEmpty { Notice(text: problem, error: true) }
         }
+        .wavePage()
         .disabled(busy)
         .navigationTitle("Review changes").navigationBarTitleDisplayMode(.inline)
         .interactiveDismissDisabled(busy)
@@ -263,6 +266,7 @@ private struct PagePermissionForm: View {
             } else if problem.isEmpty { ProgressView() }
             if !problem.isEmpty { Notice(text: problem, error: true) }
         }
+        .wavePage()
         .disabled(busy)
         .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
         .toolbar {

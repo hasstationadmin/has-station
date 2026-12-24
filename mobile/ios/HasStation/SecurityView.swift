@@ -33,6 +33,7 @@ struct SecurityView: View {
             if !problem.isEmpty { Notice(text: problem, error: true) }
             if !message.isEmpty { Notice(text: message) }
         }
+        .wavePage()
         .disabled(busy)
         .navigationTitle("Sign-in & security").navigationBarTitleDisplayMode(.inline)
         .task { await load() }

@@ -32,6 +32,7 @@ struct RechargeView: View {
                 Section("Days") { ForEach(1...ReportMonth.days(month), id: \.self) { day in line(state, day) } }
             }
         }
+        .wavePage()
         .buttonStyle(.borderless)
         .disabled(busy)
         .overlay { if state == nil, problem.isEmpty { ProgressView() } }
@@ -193,6 +194,7 @@ private struct ChargeForm: View {
             if draft.monthly { allocations }
             if !draft.id.isEmpty { Button("Delete charge", role: .destructive) { deleting = true } }
         }
+        .wavePage()
         .disabled(busy)
         .navigationTitle(draft.id.isEmpty ? "New charge" : "Edit charge").navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -319,6 +321,7 @@ private struct PersonHours: View {
                 }
             }
         }
+        .wavePage()
         .navigationTitle(person.name.isEmpty ? "Person" : person.name).navigationBarTitleDisplayMode(.inline)
     }
 
