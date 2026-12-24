@@ -48,7 +48,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Home | Jet Bridge，下面一行 Request、Config、Emergency contact，再下面是所选 account 整个月的 PBB 完成率和日历（有 PBB Dashboard 权限的人） | ✅ |
 | Emergency contact | 在 Home 里（和 Request、Config 排成一行），只给 Lead 及以上：紧急联系人、一键拨号（不显示号码）、编辑、PDF | ✅ |
 | Checklist | Emergency / Bomb Threat / Incident 文件预览和分享 | ✅ |
-| Profile | 底部标签，也可以从每页右上角头像进入；个人资料、头像（移动和缩放）、PBB 证件有效期、联系客服（打开 WhatsApp）、退出 | ✅ |
+| Profile | 底部标签，也可以从每页右上角头像进入；个人资料、直接修改头像（拍照、选照片、移动和缩放、删除）、直接修改密码（先核对现在的密码，改完重新登录）、PBB 证件有效期、联系客服（打开 WhatsApp）、退出 | ✅ |
 | Request | New Access 申请（员工已有账号时直接加第 2、第 3 account）、手动创建或关联账号后自动批准、Account Recovery、To review / Mine / Approved / All、审批、退回、转交 | ✅ |
 | 通知 | 铃铛消息列表、已读、iPhone 推送 | ✅ 推送已在真机上试过；登录后询问是否开启，选 Not Now 后 7 天内不再问；Jet Bridge 漏签会推送（30 分钟和 2 小时提醒本人，没人做的一半 1 小时后通知 Supervisor） |
 | Organization | 组织架构查看、搜索 | ✅ |
@@ -60,7 +60,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Admin | 只有系统管理员看得到：登录记录、登录问题处理（重发欢迎邮件、重设密码、重设 Passkey）、创建账号、待分配账号、定时提醒 | ✅ |
 | Admin 权限 | Permission：按员工或按职位设置，含修改记录 | ✅ |
 | Admin 其他 | Single Login、Re-Create、导出 Excel、创建记录和统计、通知开关规则 | ✅ |
-| 账号安全 | Passkeys 管理、发送修改密码的邮件 | ✅ |
+| 账号安全 | Passkeys 管理、发送修改密码的邮件（直接改密码在 Profile） | ✅ |
 | Report：Week & Month | DA（按天填写、缺的资料提示、加减行、LH / LX）、WWH（每周工时、说明；Month notes 已去掉）、Rechargeable Hours（每日收费、航班号、打印 PDF）、工时统计图表 | ✅ |
 | Report：General | Terrific Ten：名单、搜索员工、加减行、清空 | 已做好，先不显示（LAKE，2026-12-24） |
 | Report：Safety 和 HR | Incident Investigation、COS、PAF（含公司政策选择）、Record of Discussion，下载 Word | 已做好，先不显示（LAKE，2026-12-24） |

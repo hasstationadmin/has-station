@@ -348,6 +348,12 @@ final class Session: ObservableObject {
         show(text)
     }
 
+    /// Emails the person signed in a link to set or change their password.
+    func sendPasswordLink() async throws {
+        guard let address = api.signInEmail else { throw APIError(message: "Your login email is not available. Please sign in again.") }
+        _ = try await api.data("/auth-api/password-reset", body: ["email": address], signedIn: false)
+    }
+
     func signOut() async {
         await Push.shared.stop()
         Push.shared.askNextTime()

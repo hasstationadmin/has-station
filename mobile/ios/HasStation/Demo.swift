@@ -96,6 +96,8 @@ enum Demo {
         if let report = DemoReports.reply(path) { return report }
         switch path {
         case "/auth-api/status": return ["verified": true]
+        case "/__/firebase/init.json": return ["apiKey": "demo"]
+        case "/v2/passwordPolicy": return ["enforcementState": "ENFORCE", "customStrengthOptions": ["minPasswordLength": 8, "containsLowercaseCharacter": true, "containsNumericCharacter": true]]
         case "/account-mode-api": return ["qaOnly": false]
         case "/profile-api":
             return ["state": "ready", "revision": 1, "profile": employee.merging(["nickname": "Demo", "position": "Lead", "companyEmail": "demo.employee@company-example.com", "email": "", "phone": "(310) 555-0100"]) { $1 }]
@@ -197,11 +199,12 @@ extension PBBQuestions {
 
 /// Pages that sit deeper than one tap, opened directly for their screenshot.
 struct DemoPage: View {
-    static let names = ["notify", "config", "calendar", "tables", "existing", "crop", "level", "period", "permissions", "person", "account", "statistics", "rules", "hours", "modify", "day", "duties", "ops", "processing", "timeline", "newlogin"] + ReportKind.allCases.map(\.rawValue)
+    static let names = ["notify", "newpassword", "config", "calendar", "tables", "existing", "crop", "level", "period", "permissions", "person", "account", "statistics", "rules", "hours", "modify", "day", "duties", "ops", "processing", "timeline", "newlogin"] + ReportKind.allCases.map(\.rawValue)
     var body: some View {
         NavigationStack {
             if let kind = ReportKind(rawValue: Demo.step) { ReportPage(kind: kind, context: JSON()) } else { switch Demo.step {
             case "hours": ReportStatisticsView()
+            case "newpassword": ChangePasswordView()
             case "notify": Color.clear.sheet(isPresented: .constant(true)) { NotificationQuestion() }
             case "duties": OpsDutiesForm {}
             case "processing": RequestDetail(entry: RequestEntry(kind: .access, record: JSON(Demo.reviewed))) {}

@@ -128,6 +128,24 @@ final class API {
 
     func savePassword(_ password: String, code: String) async throws -> Bool { try await passwordLink(["oobCode": code, "newPassword": password]) != nil }
 
+    /// Checks the current password, then saves the new one. Every device has to sign in again afterwards.
+    func changePassword(from current: String, to password: String) async throws {
+        guard !previewing else { throw APIError(message: "Preview is read-only. Exit preview to save changes.", status: 403) }
+        _ = try await token()
+        guard let email = signInEmail else { throw APIError(message: "Your login email is not available. Please sign in again.") }
+        let service = "https://identitytoolkit.googleapis.com/v1/accounts:", fresh: [String: Any]
+        do { fresh = try await firebase(service + "signInWithPassword", ["email": email, "password": current, "returnSecureToken": true]) }
+        catch let error as APIError where error.code?.contains("INVALID_PASSWORD") == true || error.code?.contains("INVALID_LOGIN_CREDENTIALS") == true {
+            throw APIError(message: "Your current password is not correct.")
+        }
+        do { _ = try await firebase(service + "update", ["idToken": fresh["idToken"] ?? "", "password": password, "returnSecureToken": false]) }
+        catch let error as APIError where error.code?.contains("WEAK_PASSWORD") == true || error.code?.contains("PASSWORD_DOES_NOT_MEET_REQUIREMENTS") == true {
+            throw APIError(message: "Your new password does not meet the requirements.")
+        } catch let error as APIError where error.code?.hasPrefix("auth/") == true {
+            throw APIError(message: "Unable to change your password. Please try again.")
+        }
+    }
+
     func passwordRules() async throws -> [PasswordRule] {
         let url = URL(string: "https://identitytoolkit.googleapis.com/v2/passwordPolicy?key=" + (try await firebaseKey()))!
         guard let (data, response) = try? await session.data(from: url), (response as? HTTPURLResponse)?.statusCode == 200, let policy = try? JSONSerialization.jsonObject(with: data) else {

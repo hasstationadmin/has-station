@@ -37,10 +37,7 @@ struct CoverageCalendar: View {
         return VStack(spacing: 8) {
             totals(Array(arrivals.values) + Array(departures.values), month)
             HStack(spacing: 0) {
-                ForEach(["arrival", "departure"], id: \.self) { option in
-                    let all = (option == "arrival" ? arrivals : departures).values
-                    tab(option, note: "\(all.reduce(0) { $0 + $1.covered })/\(all.reduce(0) { $0 + $1.due })")
-                }
+                ForEach(["arrival", "departure"], id: \.self) { option in tab(option) }
             }
             .padding(2).background(Crystal(look: .track, radius: 20))
             grid(month.wrappedValue, type == "arrival" ? arrivals : departures, DayFlights(data: reply))
@@ -72,14 +69,14 @@ struct CoverageCalendar: View {
         }
     }
 
+    /// The colours of the ring and the days; the number itself is only read out.
     private func count(_ name: String, _ number: Int, _ color: UInt32) -> some View {
         HStack(spacing: 5) {
             Circle().fill(Color(hex: color)).frame(width: 9, height: 9)
             Text(name).lineLimit(1).minimumScaleFactor(0.75)
             Spacer(minLength: 0)
-            Text("\(number)").bold().monospacedDigit()
         }
-        .font(.caption).foregroundColor(.navy).accessibilityElement(children: .combine)
+        .font(.caption).foregroundColor(.navy).accessibilityElement(children: .ignore).accessibilityLabel("\(name), \(number)")
     }
 
     private var full: some View {
@@ -106,15 +103,12 @@ struct CoverageCalendar: View {
         .padding(2).background(Crystal(look: .track, radius: 23))
     }
 
-    private func tab(_ option: String, note: String = "") -> some View {
+    private func tab(_ option: String) -> some View {
         Button { withAnimation(.easeOut(duration: 0.2)) { type = option } } label: {
-            HStack(spacing: 6) {
-                Label(option.capitalized, systemImage: "airplane." + option)
-                if !note.isEmpty { Text(note).font(.caption.bold()).monospacedDigit() }
-            }
-            .font(.subheadline.weight(.semibold)).foregroundColor(type == option ? .navy : .muted).lineLimit(1).minimumScaleFactor(0.7)
-            .frame(maxWidth: .infinity, minHeight: compact ? 36 : 44).contentShape(Rectangle())
-            .background { if type == option { Crystal(look: .segment, radius: compact ? 18 : 21) } }
+            Label(option.capitalized, systemImage: "airplane." + option)
+                .font(.subheadline.weight(.semibold)).foregroundColor(type == option ? .navy : .muted).lineLimit(1).minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, minHeight: compact ? 36 : 44).contentShape(Rectangle())
+                .background { if type == option { Crystal(look: .segment, radius: compact ? 18 : 21) } }
         }
         .buttonStyle(.plain).accessibilityAddTraits(type == option ? .isSelected : [])
     }

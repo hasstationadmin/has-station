@@ -7,6 +7,7 @@ struct ProfileView: View {
     @State private var editing = false
     @State private var askSignOut = false
     @State private var showSecurity = false
+    @State private var changingPassword = false
     @ObservedObject private var push = Push.shared
 
     var body: some View {
@@ -28,6 +29,12 @@ struct ProfileView: View {
                         }
                     }
                     .card()
+                    HStack(spacing: 12) {
+                        ChangePhotoButton(profile: profile)
+                        Button { changingPassword = true } label: { Label("Change password", systemImage: "key.fill").lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity) }.buttonStyle(OutlineButton())
+                    }
+                    // The password belongs to the person signed in, not to the employee shown.
+                    .disabled(session.previewing)
                     contact(profile)
                     pbb(profile)
                     Button("Edit profile") { editing = true }.buttonStyle(FilledButton())
@@ -63,6 +70,7 @@ struct ProfileView: View {
         .sheet(isPresented: $showSecurity) {
             NavigationStack { SecurityView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showSecurity = false } } } }
         }
+        .sheet(isPresented: $changingPassword) { NavigationStack { ChangePasswordView() } }
         .sheet(isPresented: $editing) { if let profile = session.profile { ProfileEditor(profile: profile) } }
         .confirmationDialog("Sign out of HAS-Station?", isPresented: $askSignOut, titleVisibility: .visible) { Button("Sign out", role: .destructive) { Task { await session.signOut() } } }
     }
@@ -120,30 +128,70 @@ struct ProfileView: View {
     }
 }
 
-private struct ProfileEditor: View {
+/// Takes, chooses or removes the profile photo and saves it at once.
+private struct ChangePhotoButton: View {
     @EnvironmentObject private var session: Session
-    @Environment(\.dismiss) private var dismiss
     private struct Shot: Identifiable { let id = UUID(); var image: UIImage }
     var profile: Profile
-    @State private var nickname = ""
-    @State private var email = ""
+    @State private var asking = false
+    @State private var choosing = false
     @State private var picked: PhotosPickerItem?
-    @State private var photo: UIImage?
-    @State private var removed = false
     @State private var camera = false
     @State private var cropping: Shot?
     @State private var problem = ""
     @State private var busy = false
 
     var body: some View {
+        Button { asking = true } label: {
+            Group { if busy { ProgressView() } else { Label("Change photo", systemImage: "camera.fill").lineLimit(1).minimumScaleFactor(0.7) } }.frame(maxWidth: .infinity)
+        }
+        .buttonStyle(OutlineButton()).disabled(busy)
+        .confirmationDialog("Profile photo", isPresented: $asking, titleVisibility: .visible) {
+            if Camera.available { Button("Take photo") { camera = true } }
+            Button("Choose photo") { choosing = true }
+            if !(profile.avatar ?? "").isEmpty { Button("Remove photo", role: .destructive) { Task { await save(nil) } } }
+        }
+        .photosPicker(isPresented: $choosing, selection: $picked, matching: .images)
+        .fullScreenCover(isPresented: $camera) { Camera { image in
+            camera = false
+            // The crop page can only open once the camera has closed.
+            if let image { Task { try? await Task.sleep(nanoseconds: 700_000_000); cropping = Shot(image: image) } }
+        }.ignoresSafeArea() }
+        .sheet(item: $cropping) { shot in NavigationStack { PhotoCrop(image: shot.image) { photo in Task { await save(photo) } } } }
+        .onChange(of: picked) { item in
+            guard let item else { return }
+            Task { if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) { cropping = Shot(image: image) } else { problem = "Unable to open this photo. Please choose another one." }; picked = nil }
+        }
+        .alert(problem, isPresented: Binding(get: { !problem.isEmpty }, set: { if !$0 { problem = "" } })) { Button("OK") {} }
+    }
+
+    /// nil removes the photo.
+    private func save(_ photo: UIImage?) async {
+        busy = true
+        defer { busy = false }
+        do {
+            var avatar = ""
+            if let photo {
+                guard let data = Photo.dataURL(photo, side: 512, limit: 2_000_000) else { throw APIError(message: "Unable to use this photo. Please choose another one.") }
+                avatar = data
+            }
+            try await session.saveProfile(nickname: profile.nickname ?? "", email: profile.email ?? "", avatar: avatar)
+        } catch { problem = error.localizedDescription }
+    }
+}
+
+private struct ProfileEditor: View {
+    @EnvironmentObject private var session: Session
+    @Environment(\.dismiss) private var dismiss
+    var profile: Profile
+    @State private var nickname = ""
+    @State private var email = ""
+    @State private var problem = ""
+    @State private var busy = false
+
+    var body: some View {
         NavigationStack {
             Form {
-                Section("Photo") {
-                    HStack { Spacer(); Avatar(profile: removed ? nil : profile, size: 110, override: photo); Spacer() }
-                    if Camera.available { Button("Take photo") { camera = true } }
-                    PhotosPicker("Choose photo", selection: $picked, matching: .images)
-                    if photo != nil || !removed && !(profile.avatar ?? "").isEmpty { Button("Remove photo", role: .destructive) { photo = nil; removed = true } }
-                }
                 Section("Nickname") { TextField("Nickname", text: $nickname) }
                 Section("Personal email") { TextField("Personal email", text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled() }
                 if !problem.isEmpty { Notice(text: problem, error: true) }
@@ -158,23 +206,13 @@ private struct ProfileEditor: View {
         }
         .interactiveDismissDisabled(busy)
         .onAppear { nickname = profile.nickname ?? ""; email = profile.email ?? "" }
-        .fullScreenCover(isPresented: $camera) { Camera { image in
-            camera = false
-            // The crop page can only open once the camera has closed.
-            if let image { Task { try? await Task.sleep(nanoseconds: 700_000_000); cropping = Shot(image: image) } }
-        }.ignoresSafeArea() }
-        .sheet(item: $cropping) { shot in NavigationStack { PhotoCrop(image: shot.image) { photo = $0; removed = false } } }
-        .onChange(of: picked) { item in
-            Task { if let data = try? await item?.loadTransferable(type: Data.self), let image = UIImage(data: data) { cropping = Shot(image: image) }; picked = nil }
-        }
     }
 
     private func save() async {
         busy = true
         defer { busy = false }
         do {
-            let avatar = photo.flatMap { Photo.dataURL($0, side: 512, limit: 2_000_000) } ?? (removed ? "" : nil)
-            try await session.saveProfile(nickname: nickname, email: email.trimmingCharacters(in: .whitespacesAndNewlines), avatar: avatar)
+            try await session.saveProfile(nickname: nickname, email: email.trimmingCharacters(in: .whitespacesAndNewlines), avatar: nil)
             dismiss()
         } catch { problem = error.localizedDescription }
     }

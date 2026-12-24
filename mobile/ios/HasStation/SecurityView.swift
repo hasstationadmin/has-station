@@ -53,9 +53,8 @@ struct SecurityView: View {
     }
 
     private func sendLink() async {
-        guard let email = API.shared.signInEmail else { problem = "Your login email is not available. Please sign in again."; return }
         await perform {
-            _ = try await API.shared.data("/auth-api/password-reset", body: ["email": email], signedIn: false)
+            try await session.sendPasswordLink()
             message = "Check your inbox and spam folder for a link to change your password."
         }
     }
