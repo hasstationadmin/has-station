@@ -53,6 +53,7 @@ struct EPNContent {
 }
 
 struct EPNView: View {
+    @Environment(\.tabShown) private var shown
     @EnvironmentObject private var session: Session
     @State private var content: EPNContent?
     @State private var problem = ""
@@ -81,6 +82,7 @@ struct EPNView: View {
         .refreshable { await load() }
         .background(PageBackground())
         .task(id: session.workspace) { content = nil; await load() }
+        .onChange(of: shown) { now in if now { Task { await load() } } }
         .quickLookPreview($document)
         .sheet(isPresented: $editing) { if let content { EPNEditor(content: content) { Task { await load() } } } }
     }

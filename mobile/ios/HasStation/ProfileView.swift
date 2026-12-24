@@ -2,6 +2,7 @@ import SwiftUI
 import PhotosUI
 
 struct ProfileView: View {
+    @Environment(\.tabShown) private var shown
     @EnvironmentObject private var session: Session
     @State private var editing = false
     @State private var askSignOut = false
@@ -37,7 +38,7 @@ struct ProfileView: View {
                     if !push.problem.isEmpty { Notice(text: push.problem, error: true) }
                 }
                 .card()
-                .task { await push.refresh() }
+                .task(id: shown) { if shown { await push.refresh() } }
                 Button { showSecurity = true } label: { Text("Sign-in & security").frame(maxWidth: .infinity) }.buttonStyle(OutlineButton())
                 Button { askSignOut = true } label: { Text("Sign out").foregroundColor(.bad).frame(maxWidth: .infinity) }.buttonStyle(OutlineButton())
                 HStack {

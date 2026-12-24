@@ -6,6 +6,7 @@ import QuickLook
 struct PBBView: View {
     @StateObject private var store = PBBStore()
     @Environment(\.scenePhase) private var phase
+    @Environment(\.tabShown) private var shown
     @State private var askLeave = false
 
     var body: some View {
@@ -29,10 +30,10 @@ struct PBBView: View {
         .background(PageBackground())
         .task { if store.logic == nil { await store.load() } }
         .onChange(of: phase) { now in
-            if now == .active { Task { await store.returned() } } else if now == .background { store.stop() }
+            if now == .active { if shown { Task { await store.returned() } } } else if now == .background { store.stop() }
         }
         .onDisappear { store.stop() }
-        .onAppear { if store.logic != nil { Task { await store.returned() } } }
+        .onChange(of: shown) { now in if !now { store.stop() } else if store.logic != nil { Task { await store.returned() } } }
         .sheet(item: $store.noReport) { NoReportSheet(store: store, report: $0) }
         .quickLookPreview($store.document)
         .confirmationDialog("You have not signed yet. This checklist is not complete until you sign.", isPresented: $askLeave, titleVisibility: .visible) {

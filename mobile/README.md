@@ -86,7 +86,7 @@ Daily Flight Activity（FIN 页）。等 LAKE 通知再做。
 | --- | --- |
 | `HASApp.swift` | 入口和底部的 5 个页面 |
 | `Style.swift` | 全 app 的风格：波浪背景（`PageWaves`）、白色卡片、深蓝金边按钮 |
-| `GlassTabBar.swift` | 底部的玻璃按钮条，圆形高亮停在当前页面上 |
+| `GlassTabBar.swift` | 底部的玻璃按钮条和 5 个页面的切换。不用系统的 TabView：真机上 Workspace 会变成空白 |
 | `API.swift` | 所有网络请求、登录令牌（存在 Keychain） |
 | `Session.swift` / `Passkey.swift` / `LoginView.swift` | 登录、自动退出、账号切换 |
 | `HomeView.swift`（含 Workspace）`EPNView.swift` `ChecklistView.swift` `RequestView.swift` `NotificationsView.swift` `Push.swift` `OrganizationView.swift` `EmployeeView.swift` `FlightConfigView.swift` `DayFlights.swift`（按天修改航班） `OpsDuties.swift` `CoverageView.swift`（PBB Dashboard 和 QA）`SecurityView.swift` `AdminView.swift` `AdminTools.swift`（Single Login 和统计）`PermissionView.swift` `PreviewView.swift` `SignInHelpView.swift` `ProfileView.swift` | 各页面 |

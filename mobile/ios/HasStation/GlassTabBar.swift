@@ -7,29 +7,51 @@ struct TabItem<Tag: Hashable>: Identifiable, Equatable {
     var id: Tag { tag }
 }
 
-extension View {
-    /// One page of `GlassTabs`. The system tab bar stays hidden on it.
-    func glassTab<Tag: Hashable>(_ tag: Tag) -> some View {
-        self.toolbar(.hidden, for: .tabBar).tag(tag)
+private struct TabShownKey: EnvironmentKey { static let defaultValue = true }
+
+extension EnvironmentValues {
+    /// False while the page is kept in the background because another tab is open. Pages start and stop live work by it:
+    /// a page stays in place when another tab opens, so onAppear and onDisappear don't tell.
+    var tabShown: Bool {
+        get { self[TabShownKey.self] }
+        set { self[TabShownKey.self] = newValue }
     }
 }
 
 /// Pages with the glass bar below them. The bar has its own space, so it never covers a page's last row.
-struct GlassTabs<Tag: Hashable, Pages: View>: View {
+/// Not a TabView: on a real iPhone a tab came up empty after other tabs were added before it, once the person's access had loaded.
+/// A page is made when it is first opened and then kept, so nothing half done is lost.
+struct GlassTabs<Tag: Hashable, Page: View>: View {
     @Binding var selection: Tag
     var items: [TabItem<Tag>]
     var again: (Tag) -> Void
-    @ViewBuilder var pages: () -> Pages
+    @ViewBuilder var page: (Tag) -> Page
+    @State private var opened: Set<Tag> = []
     @State private var typing = false
 
     var body: some View {
         VStack(spacing: 0) {
-            TabView(selection: $selection) { pages() }
+            ZStack {
+                ForEach(items) { item in
+                    let shown = item.tag == selection
+                    if shown || opened.contains(item.tag) {
+                        page(item.tag)
+                            .environment(\.tabShown, shown)
+                            .opacity(shown ? 1 : 0)
+                            .allowsHitTesting(shown)
+                            .accessibilityHidden(!shown)
+                            .zIndex(shown ? 1 : 0)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             if !typing { GlassTabBar(selection: $selection, items: items, again: again) }
         }
         .background(PageBackground())
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
+        .onAppear { opened.insert(selection) }
+        .onChange(of: selection) { opened.insert($0) }
         .onChange(of: items) { now in
             if !now.contains(where: { $0.tag == selection }), let first = now.first { selection = first.tag }
         }

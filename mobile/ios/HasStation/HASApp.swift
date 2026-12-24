@@ -68,12 +68,14 @@ struct MainTabs: View {
         } else {
             GlassTabs(selection: $tab, items: items) { again in
                 if again == .workspace || again == .profile { restarts[again, default: 0] += 1 }
-            } pages: {
-                HomeView(tab: $tab).glassTab(AppTab.home)
-                if session.canUseEPN { EPNView().glassTab(AppTab.epn) }
-                if session.canUsePBB { PBBView().glassTab(AppTab.pbb) }
-                WorkspaceView(tab: $tab).id(restarts[.workspace, default: 0]).glassTab(AppTab.workspace)
-                ProfileView().id(restarts[.profile, default: 0]).glassTab(AppTab.profile)
+            } page: { page in
+                switch page {
+                case .home: HomeView(tab: $tab)
+                case .epn: EPNView()
+                case .pbb: PBBView()
+                case .workspace: WorkspaceView(tab: $tab).id(restarts[.workspace, default: 0])
+                case .profile: ProfileView().id(restarts[.profile, default: 0])
+                }
             }
             .onReceive(Push.shared.$tapped) { url in
                 guard let url else { return }
@@ -81,6 +83,8 @@ struct MainTabs: View {
                 Task { Push.shared.tapped = nil }
             }
             #if DEBUG
+            // Opens Workspace the way a person does: some time after Home and the other tabs came up.
+            .task { if Demo.step == "tabs" { try? await Task.sleep(nanoseconds: 6_000_000_000); tab = .workspace } }
             .onAppear { if let name = Demo.screen, let start = AppTab(rawValue: name) { tab = start } }
             .onChange(of: session.report) { _ in if let name = Demo.screen, let start = AppTab(rawValue: name) { tab = start } }
             #endif
@@ -108,10 +112,12 @@ private struct QAOnlyTabs: View {
     }
 
     var body: some View {
-        GlassTabs(selection: $tab, items: items) { _ in } pages: {
-            if access.canView.bool { page { CoverageView(qa: true) }.glassTab("pbb") }
-            if access.canViewFlightSchedule.bool { page { FlightScheduleView() }.glassTab("flights") }
-            NavigationStack { SecurityView() }.glassTab("security")
+        GlassTabs(selection: $tab, items: items) { _ in } page: { name in
+            switch name {
+            case "pbb": page { CoverageView(qa: true) }
+            case "flights": page { FlightScheduleView() }
+            default: NavigationStack { SecurityView() }
+            }
         }
         .task {
             access = (try? await API.shared.load("/has-pbb-api/dashboard/qa-access")) ?? JSON()

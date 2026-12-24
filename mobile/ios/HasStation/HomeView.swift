@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject private var session: Session
     @Binding var tab: AppTab
+    @Environment(\.tabShown) private var shown
     @StateObject private var inbox = Inbox()
     @State private var showInbox = false
 
@@ -39,7 +40,7 @@ struct HomeView: View {
             .padding(20)
         }
         .refreshable { await session.loadProfile(); await inbox.load() }
-        .task(id: session.profileReply?.state) { if session.profileReply?.state == "ready" { await inbox.load() } }
+        .task(id: "\(session.profileReply?.state ?? "")|\(shown)") { if shown, session.profileReply?.state == "ready" { await inbox.load() } }
         .sheet(isPresented: $showInbox) { NotificationsView(inbox: inbox) { session.openPage = .request; tab = .workspace } }
         .background(PageBackground())
     }
