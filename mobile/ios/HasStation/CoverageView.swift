@@ -191,6 +191,9 @@ struct CoverageView: View {
             if !reply.opsFlights.list.isEmpty { Text("Done by LAX/OPS: " + reply.opsFlights.list.map(\.flightNo.text).joined(separator: ", ")).font(.footnote).foregroundColor(.muted) }
         }
         .card()
+        CoverageCalendar(reply: reply, today: reply.drivers.today.text.isEmpty ? today : reply.drivers.today.text,
+                         period: Period(start: reply.start.text, end: reply.end.text.isEmpty ? Period.month(String(reply.start.text.prefix(7))).end : reply.end.text)) { day = PickedDay(date: $0) }
+            .id("calendar" + chartKey)
         FlightCompletion(reply: reply, today: reply.drivers.today.text.isEmpty ? today : reply.drivers.today.text).id("flights" + chartKey)
         let missing = reply.missing.list.filter { $0.date.text <= today }
         if !missing.isEmpty {
@@ -206,18 +209,6 @@ struct CoverageView: View {
                     }
                     .font(.subheadline).foregroundColor(.navy).frame(minHeight: 34)
                 }
-            }
-            .card()
-        }
-        if reply.offFlights.exists {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Flights by day").font(.headline).foregroundColor(.navy)
-                let shown = Period(start: reply.start.text, end: reply.end.text.isEmpty ? Period.month(String(reply.start.text.prefix(7))).end : reply.end.text)
-                ForEach(shown.months, id: \.self) { month in
-                    if shown.months.count > 1 { Text(ReportMonth.title(month)).font(.subheadline.bold()).foregroundColor(.navy) }
-                    DayFlightsCalendar(data: reply, month: month, today: today, period: shown) { day = PickedDay(date: $0) }
-                }
-                Text("Arrivals / departures each day." + (reply.canMarkFlights.bool ? " Tap a day to cancel or add a flight or change its aircraft." : "")).font(.footnote).foregroundColor(.muted)
             }
             .card()
         }

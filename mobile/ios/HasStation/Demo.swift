@@ -80,6 +80,18 @@ enum Demo {
          "profileReview": checked, "history": [["action": "submit", "name": "Demo Employee", "at": now], checked]]
     }
 
+    /// Every kind of day the coverage calendar can show.
+    static var calendar: [String: Any] {
+        let covered = [2, 2, 1, 0, 1, 2, 2], spotter = [0, 0, 1, 0, 0, 0, 0], driver = [0, 0, 0, 0, 1, 0, 0]
+        let daily: [[String: Any]] = (1...23).map { day in
+            let kind = day == 23 ? 2 : day % 7
+            return ["date": String(format: "2026-12-%02d", day), "expectedArrivals": day == 9 ? 12 : 2, "coveredArrivals": day == 9 ? 11 : covered[kind], "spotterArrivals": day == 9 ? 0 : covered[kind] + spotter[kind], "driverArrivals": day == 9 ? 0 : covered[kind] + driver[kind],
+                    "expectedDepartures": 1, "coveredDepartures": day < 23 ? 1 : 0, "spotterDepartures": 0, "driverDepartures": 0]
+        }
+        return ["daily": daily, "canMarkFlights": true, "records": [["date": "2026-12-08", "flightNo": "SQ12", "movement": "arrival", "completedAt": now, "submitTiming": ["delayMinutes": 400]]],
+                "extraFlights": [["date": "2026-12-12", "type": "arrival", "flightNo": "SQ14", "time": "07:30"]]]
+    }
+
     static func reply(_ path: String) -> Any? {
         if let report = DemoReports.reply(path) { return report }
         switch path {
@@ -184,7 +196,7 @@ extension PBBQuestions {
 
 /// Pages that sit deeper than one tap, opened directly for their screenshot.
 struct DemoPage: View {
-    static let names = ["notify", "config", "tables", "existing", "crop", "level", "period", "permissions", "person", "account", "statistics", "rules", "hours", "modify", "day", "duties", "ops", "processing", "timeline", "newlogin"] + ReportKind.allCases.map(\.rawValue)
+    static let names = ["notify", "config", "calendar", "tables", "existing", "crop", "level", "period", "permissions", "person", "account", "statistics", "rules", "hours", "modify", "day", "duties", "ops", "processing", "timeline", "newlogin"] + ReportKind.allCases.map(\.rawValue)
     var body: some View {
         NavigationStack {
             if let kind = ReportKind(rawValue: Demo.step) { ReportPage(kind: kind, context: JSON()) } else { switch Demo.step {
@@ -195,6 +207,7 @@ struct DemoPage: View {
             case "timeline": RequestDetail(entry: RequestEntry(kind: .access, record: JSON(Demo.finished))) {}
             case "newlogin": AccountForm(data: JSON(Demo.reply("/employee-admin-api/pending")), user: nil, request: JSON(Demo.reviewed)) {}
             case "ops": CoverageView(qa: false)
+            case "calendar": ScrollView { CoverageCalendar(reply: JSON(Demo.calendar), today: "2026-12-23", period: Period(start: "2026-12-01", end: "2026-12-31")) { _ in }.padding(16) }.background(PageBackground())
             case "config", "modify": FlightConfigView(scope: Workspace(station: "LAX", account: "SQ"))
             case "day": DayFlightsView(station: "LAX", account: "SQ", date: ReportStore.thisMonth + "-02", data: JSON(Demo.reply("/has-pbb-api/dashboard/flight-days"))) { nil }
             case "permissions": PermissionEditor(catalog: JSON(Demo.reply("/personal-access-api")), path: "/employee/", id: "E5")

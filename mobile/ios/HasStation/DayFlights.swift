@@ -74,8 +74,6 @@ struct DayFlightsCalendar: View {
     /// yyyy-MM
     var month: String
     var today: String
-    /// Days outside it were not loaded; nil means the whole month was.
-    var period: Period?
     var pick: (String) -> Void
 
     var body: some View {
@@ -90,11 +88,10 @@ struct DayFlightsCalendar: View {
 
     private func cell(_ flights: DayFlights, _ day: Int) -> some View {
         let date = month + "-" + String(format: "%02d", day), summary = flights.summary(date), changed = !summary.change.isEmpty
-        let outside = period.map { date < $0.start || date > $0.end } ?? false
         return Button { pick(date) } label: {
             VStack(spacing: 1) {
                 Text("\(day)").font(.subheadline.bold()).foregroundColor(.navy)
-                Text(outside ? " " : "\(summary.arrivals)/\(summary.departures)").font(.caption2.monospacedDigit()).foregroundColor(.muted)
+                Text("\(summary.arrivals)/\(summary.departures)").font(.caption2.monospacedDigit()).foregroundColor(.muted)
                 Text(summary.change.isEmpty ? " " : summary.change).font(.system(size: 9, weight: .bold)).foregroundColor(.amber).lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, minHeight: 50)
@@ -102,7 +99,6 @@ struct DayFlightsCalendar: View {
             .overlay { if date == today { RoundedRectangle(cornerRadius: 9).stroke(Color.brand, lineWidth: 2) } }
         }
         .buttonStyle(.plain)
-        .disabled(outside).opacity(outside ? 0.35 : 1)
         .accessibilityLabel("Day \(day), \(summary.arrivals) arrivals, \(summary.departures) departures" + (changed ? ", changed" : ""))
     }
 }
