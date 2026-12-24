@@ -110,9 +110,9 @@ struct NotificationQuestion: View {
             Image(systemName: "bell.badge.fill").font(.system(size: 46)).foregroundColor(.navy).padding(.top, 34).accessibilityHidden(true)
             Text("Turn on notifications?").font(.title2.bold()).foregroundColor(.navy)
             VStack(alignment: .leading, spacing: 12) {
-                Label("A Jet Bridge checklist is missing a signature", systemImage: "signature")
-                Label("A request needs your action", systemImage: "tray.full")
-                Label("Reminders and announcements", systemImage: "megaphone")
+                reason("A Jet Bridge checklist is missing a signature", icon: "signature")
+                reason("A request needs your action", icon: "tray.full")
+                reason("Reminders and announcements", icon: "megaphone")
             }
             .font(.subheadline).foregroundColor(.navy).frame(maxWidth: .infinity, alignment: .leading).card()
             Spacer(minLength: 0)
@@ -124,6 +124,13 @@ struct NotificationQuestion: View {
         .padding(20)
         .background(PageBackground())
         .interactiveDismissDisabled()
+    }
+
+    private func reason(_ text: String, icon: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).frame(width: 26).accessibilityHidden(true)
+            Text(text).multilineTextAlignment(.leading)
+        }
     }
 }
 
