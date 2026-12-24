@@ -31,7 +31,7 @@ struct HomeView: View {
                 PreviewPicker()
                 if !session.profileError.isEmpty { LoadProblem(text: session.profileError) { Task { await session.loadProfile() } } }
                 if session.profileReply?.state == "external" { Notice(text: "External employee account. Please use has-station.com in your browser.").card() }
-                if session.canUsePBB { tile("Jet Bridge", "airplane.arrival", .pbb, primary: true) }
+                if session.canUsePBB { tile("Jet Bridge", "JetBridge", .pbb, primary: true) }
                 HStack(spacing: 14) {
                     if session.profileReply?.state == "ready" { tile("Workspace", "square.grid.2x2.fill", .workspace) }
                     tile("Profile", "person.crop.circle", .profile)
@@ -59,7 +59,7 @@ struct HomeView: View {
     private func tile(_ title: String, _ icon: String, _ target: AppTab, primary: Bool = false) -> some View {
         Button { tab = target } label: {
             VStack(spacing: 12) {
-                Image(systemName: icon).font(.system(size: 30)).foregroundColor(primary ? .white : .brand)
+                AppIcon(name: icon, size: 30, assetHeight: 46).foregroundColor(primary ? .white : .brand)
                 Text(title).font(.headline).foregroundColor(primary ? .white : .navy).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, minHeight: 122)

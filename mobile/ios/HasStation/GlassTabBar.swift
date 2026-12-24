@@ -98,7 +98,7 @@ struct GlassTabBar<Tag: Hashable>: View {
             if on { again(item.tag) } else { selection = item.tag }
         } label: {
             VStack(spacing: 4) {
-                Image(systemName: item.icon).font(.system(size: 23, weight: .semibold)).frame(height: 28)
+                AppIcon(name: item.icon, size: 23, weight: .semibold, assetHeight: 26).frame(height: 28)
                 Text(item.title).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundColor(on ? Color(hex: 0x0A50D8) : Color(hex: 0x1C2B3F))
@@ -108,7 +108,23 @@ struct GlassTabBar<Tag: Hashable>: View {
         .buttonStyle(.plain)
         .accessibilityLabel(item.title)
         .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityShowsLargeContentViewer { Label(item.title, systemImage: item.icon) }
+        .accessibilityShowsLargeContentViewer { Label { Text(item.title) } icon: { AppIcon(name: item.icon, size: 60, assetHeight: 60) } }
+    }
+}
+
+/// The app's own jet bridge drawing, or a system symbol by its name. Both take the text colour around them.
+struct AppIcon: View {
+    var name: String
+    var size: CGFloat
+    var weight: Font.Weight = .regular
+    var assetHeight: CGFloat
+
+    var body: some View {
+        if name == "JetBridge" {
+            Image(name).resizable().scaledToFit().frame(height: assetHeight)
+        } else {
+            Image(systemName: name).font(.system(size: size, weight: weight))
+        }
     }
 }
 
