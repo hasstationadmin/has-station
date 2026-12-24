@@ -72,16 +72,19 @@ function registerAdminAccounts(app,options){
  const policy=require('./accountAccess');
  function personEntry(row,access,includeAvatar=true){if(access.pbbOnly)row=require('./stationPbbAccess').project(access.me,row);const memberships=[row,...(row.additionalAccounts||[])].filter(access.canScope);return {uid:'employee:'+row.id,employeeId:row.id,name:row.name,email:row.email||row.companyEmail||'',station:row.station,account:row.account,position:row.position,avatar:includeAvatar&&options.employees.db.prepare("SELECT name FROM sqlite_master WHERE name='employee_avatars'").get()?options.employees.db.prepare('SELECT data FROM employee_avatars WHERE employee_id=?').get(row.id)?.data||'':'',additionalAccounts:row.additionalAccounts||[],visibleMemberships:memberships.map(({station,account})=>({station,account})),accountSlots:[row,...(row.additionalAccounts||[])].map(({station,account})=>({station,account})),showAudit:false};}
  function people(access){return (options.employees.getAll?.()||options.employees.get()).employees.filter(row=>!row.mergedInto&&!row.createdForOrganization&&row.name&&access.canView(row));}
+ // Employee profiles that no login account belongs to. Managers see every profile, so the owner's People & Access list shows these too.
+ // They stay out of `accounts`, which the login statistics and the Excel export count.
+ function withoutLogin(accounts,access,includeAvatar){const linked=new Set(accounts.map(row=>row.employeeId).filter(Boolean));return people(access).filter(row=>!linked.has(row.id)).map(row=>noLoginEntry(row,access,includeAvatar));}
+ function noLoginEntry(row,access,includeAvatar=true){return {...personEntry(row,access,includeAvatar),noLoginAccount:true,showAudit:true};}
+ function profile(access,uid){const id=uid.startsWith('employee:')?uid.slice(9):null,row=id&&people(access).find(row=>row.id===id);if(!row)throw Object.assign(Error('Employee not found in your account.'),{status:404});return row;}
  app.use('/admin-accounts-api',async(req,res,next)=>{res.set('Cache-Control','private, no-store');try{const user=req.loginUser||await options.authenticate(req),access=policy.accountAccess(options,user);if(!access.owner&&!access.scopes.length)return res.status(403).json({error:'Account View permission is required in your assigned account.'});req.accountAccess=access;next();}catch{return res.status(401).json({error:'Sign in required.'});}});
  const handle=fn=>async(req,res)=>{try{res.json(await fn(req));}catch(error){res.status(error.status||503).json({error:error.status?error.message:'Account information is temporarily unavailable. Refresh to retry.'});}};
  app.get('/admin-accounts-api/access',handle(req=>({access:{canViewAccount:true,isServerOwner:req.accountAccess.owner===true,...(req.accountAccess.pbbOnly?{pbbOnly:true}:{})}})));
  app.get('/admin-accounts-api/:uid/avatar',handle(async req=>{
-  if(req.accountAccess.owner)return {avatar:await service.avatar(req.params.uid)};
-  const row=people(req.accountAccess).find(row=>'employee:'+row.id===req.params.uid);
-  if(!row)throw Object.assign(Error('Employee not found in your account.'),{status:404});
-  return {avatar:personEntry(row,req.accountAccess).avatar};
+  if(req.accountAccess.owner&&!req.params.uid.startsWith('employee:'))return {avatar:await service.avatar(req.params.uid)};
+  return {avatar:personEntry(profile(req.accountAccess,req.params.uid),req.accountAccess).avatar};
  }));
- app.get('/admin-accounts-api',handle(async req=>{const access=req.accountAccess;if(access.owner){const result=await service.list(req.query.refresh==='1',{includeAvatars:req.query.summary!=='1'});return {...result,showAudit:true,accounts:result.accounts.map(row=>({...row,showAudit:true}))};}return {accounts:people(access).map(row=>personEntry(row,access,req.query.summary!=='1')),pbbOnly:access.pbbOnly===true,showAudit:false,updatedAt:new Date().toISOString()};}));
+ app.get('/admin-accounts-api',handle(async req=>{const access=req.accountAccess;if(access.owner){const result=await service.list(req.query.refresh==='1',{includeAvatars:req.query.summary!=='1'});return {...result,showAudit:true,accounts:result.accounts.map(row=>({...row,showAudit:true})),withoutLogin:withoutLogin(result.accounts,access,req.query.summary!=='1')};}return {accounts:people(access).map(row=>personEntry(row,access,req.query.summary!=='1')),pbbOnly:access.pbbOnly===true,showAudit:false,updatedAt:new Date().toISOString()};}));
  app.get('/admin-accounts-api/lookup',handle(async req=>{
   if(!req.accountAccess.owner)throw Object.assign(Error('Only the system owner can view login account status.'),{status:403});
   const employeeId=typeof req.query.employeeId==='string'?req.query.employeeId:'',email=typeof req.query.email==='string'?normal(req.query.email):'';
@@ -101,6 +104,6 @@ function registerAdminAccounts(app,options){
   const buffer=await require('./adminAccountExport').workbook(selected,{station,account});
   res.set('Content-Type','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');res.set('Content-Disposition','attachment; filename="HAS-Admin-'+new Date().toISOString().slice(0,10)+'.xlsx"');res.send(Buffer.from(buffer));
  }catch{res.status(503).json({error:'Excel download is temporarily unavailable. Refresh to retry.'});}});
- app.get('/admin-accounts-api/:uid',handle(async req=>{const access=req.accountAccess;if(access.owner)return {...await service.detail(req.params.uid),showAudit:true};const id=req.params.uid.startsWith('employee:')?req.params.uid.slice(9):null,row=people(access).find(row=>row.id===id);if(!row)throw Object.assign(Error('Employee not found in your account.'),{status:404});return personEntry(row,access);}));return service;
+ app.get('/admin-accounts-api/:uid',handle(async req=>{const access=req.accountAccess;const uid=req.params.uid;if(access.owner)return uid.startsWith('employee:')?noLoginEntry(profile(access,uid),access):{...await service.detail(uid),showAudit:true};return personEntry(profile(access,uid),access);}));return service;
 }
 module.exports={createAdminAccountDirectory,registerAdminAccounts};
