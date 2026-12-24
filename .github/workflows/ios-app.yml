@@ -60,10 +60,10 @@ jobs:
           xcrun simctl install "$DEVICE" "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/HasStation.app"
           mkdir -p "$RUNNER_TEMP/shots"
           # The pages that show each kind of layout; every -demo name in Demo.swift works here.
-          for screen in tabs home pbb gate question processing timeline newlogin admin request report wwh profile; do
+          for screen in home pbb gate question request admin; do
             date; echo "$screen"
             xcrun simctl launch --terminate-running-process "$DEVICE" com.has-station.app -demo $screen
-            sleep 14
+            sleep 40
             xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/shots/$screen.png"
           done
       - uses: actions/upload-artifact@v4

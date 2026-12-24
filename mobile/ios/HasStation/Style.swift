@@ -132,7 +132,8 @@ private struct SearchBox: View {
         .onTapGesture { typing = true }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(Color(hex: 0xEAF2FD).opacity(0.94))
+        // Not into the safe area: the color would cover the page title above.
+        .background(Color(hex: 0xEAF2FD).opacity(0.94), ignoresSafeAreaEdges: [])
     }
 }
 

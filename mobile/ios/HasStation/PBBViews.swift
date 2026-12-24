@@ -250,7 +250,7 @@ private struct GateScreen: View {
             Button { Task { await store.openBridge(name) } } label: {
                 VStack(spacing: 6) {
                     Text(name).font(.title.bold())
-                    if done { Label("Done", systemImage: "checkmark").font(.subheadline.bold()) }
+                    if done { Label("Done", systemImage: "checkmark.circle.fill").font(.subheadline.bold()) }
                     else if progress { Text("In Progress").font(.caption.bold()) }
                     else { Text(" ").font(.caption) }
                 }
