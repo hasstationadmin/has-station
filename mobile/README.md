@@ -47,7 +47,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Jet Bridge | Gate、L1–L3、检查题、NO 拍照说明、移动、停靠、签名、PDF、多人实时同步、未完成自动继续 | ✅ |
 | ENP | 紧急联系人、一键拨号、编辑、PDF | ✅ |
 | Checklist | Emergency / Bomb Threat / Incident 文件预览和分享 | ✅ |
-| Profile | 个人资料、头像、PBB 证件有效期、退出 | ✅ |
+| Profile | 从 Home 右上角头像进入；个人资料、头像、PBB 证件有效期、退出 | ✅ |
 | Request | New Access 申请、手动创建或关联账号后自动批准、Account Recovery、To review / Mine / Approved / All、审批、退回、转交 | ✅ |
 | 通知 | 铃铛消息列表、已读、iPhone 推送 | ✅ 推送还差服务器上的 APNs 密钥 |
 | Organization | 组织架构查看、搜索 | ✅ |
@@ -59,9 +59,9 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Admin 权限 | Permission：按员工或按职位设置，含修改记录 | ✅ |
 | Admin 其他 | Single Login、Re-Create、导出 Excel、创建记录和统计、通知开关规则 | ✅ |
 | 账号安全 | Passkeys 管理、发送修改密码的邮件 | ✅ |
-| Report：Week & Month | DA（按天填写、缺的资料提示、加减行、LH / LX）、WWH（每周工时、备注、说明）、Rechargeable Hours（每日收费、航班号、打印 PDF）、工时统计图表 | ✅ |
-| Report：General | Terrific Ten：名单、搜索员工、加减行、清空 | ✅ |
-| Report：Safety 和 HR | Incident Investigation、COS、PAF（含公司政策选择）、Record of Discussion，下载 Word | ✅ |
+| Report：Week & Month | DA（按天填写、缺的资料提示、加减行、LH / LX）、WWH（每周工时、说明；Month notes 已去掉）、Rechargeable Hours（每日收费、航班号、打印 PDF）、工时统计图表 | ✅ |
+| Report：General | Terrific Ten：名单、搜索员工、加减行、清空 | 已做好，先不显示（LAKE，2026-12-24） |
+| Report：Safety 和 HR | Incident Investigation、COS、PAF（含公司政策选择）、Record of Discussion，下载 Word | 已做好，先不显示（LAKE，2026-12-24） |
 
 全部页面已编译通过，新风格（登录页、背景、卡片、按钮）在 TestFlight 1.0.0 (20) 里（2026-12-24）。
 
@@ -84,7 +84,7 @@ Daily Flight Activity（FIN 页）。等 LAKE 通知再做。
 
 | 文件 | 作用 |
 | --- | --- |
-| `HASApp.swift` | 入口和底部的 5 个页面 |
+| `HASApp.swift` | 入口和底部的 5 个页面（Home、ENP、Jet Bridge、Request、Workspace） |
 | `Style.swift` | 全 app 的风格：波浪背景（`PageWaves`）、白色卡片、深蓝金边按钮 |
 | `GlassTabBar.swift` | 底部的玻璃按钮条和 5 个页面的切换。不用系统的 TabView：真机上 Workspace 会变成空白 |
 | `API.swift` | 所有网络请求、登录令牌（存在 Keychain） |

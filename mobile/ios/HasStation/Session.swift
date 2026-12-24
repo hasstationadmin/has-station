@@ -38,7 +38,7 @@ struct ReportContext: Codable, Equatable {
     var canEpn: Bool?
     var canDashboard: Bool?
     var permissions: [String: Bool]?
-    var canReport: Bool { canDashboard == true || ReportKind.allCases.contains { permissions?[$0.rawValue] == true } }
+    var canReport: Bool { canDashboard == true || ReportKind.groups.flatMap(\.kinds).contains { permissions?[$0.rawValue] == true } }
 }
 
 struct SignInState: Codable, Equatable {
@@ -57,7 +57,6 @@ struct SignInState: Codable, Equatable {
 final class Session: ObservableObject {
     enum Stage: Equatable { case starting, signIn, verify(SignInState), signedIn }
 
-    @Published var openPage: WorkspacePage?
     /// A page opened from an email, or from the sign-in page.
     @Published var link: SiteLink?
     /// An account the server limits to the QA pages.

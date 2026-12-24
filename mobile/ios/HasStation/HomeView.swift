@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject private var session: Session
     @Binding var tab: AppTab
+    @Binding var showProfile: Bool
     @Environment(\.tabShown) private var shown
     @StateObject private var inbox = Inbox()
     @State private var showInbox = false
@@ -15,6 +16,14 @@ struct HomeView: View {
     }
 
     var body: some View {
+        NavigationStack {
+            page
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(isPresented: $showProfile) { ProfileView().navigationBarTitleDisplayMode(.inline) }
+        }
+    }
+
+    private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
@@ -22,7 +31,7 @@ struct HomeView: View {
                     Spacer()
                     WorkspaceMenu()
                     if session.profileReply?.state == "ready" { bell }
-                    Button { tab = .profile } label: { Avatar(profile: session.profile, size: 46) }.accessibilityLabel("Open profile")
+                    Button { showProfile = true } label: { Avatar(profile: session.profile, size: 46) }.accessibilityLabel("Open profile")
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(greeting).font(.title.bold()).foregroundColor(.navy)
@@ -33,15 +42,15 @@ struct HomeView: View {
                 if session.profileReply?.state == "external" { Notice(text: "External employee account. Please use has-station.com in your browser.").card() }
                 if session.canUsePBB { tile("Jet Bridge", "JetBridge", .pbb, primary: true) }
                 HStack(spacing: 14) {
+                    if session.canUseRequest { tile("Request", "tray.full.fill", .request) }
                     if session.profileReply?.state == "ready" { tile("Workspace", "square.grid.2x2.fill", .workspace) }
-                    tile("Profile", "person.crop.circle", .profile)
                 }
             }
             .padding(20)
         }
         .refreshable { await session.loadProfile(); await inbox.load() }
         .task(id: "\(session.profileReply?.state ?? "")|\(shown)") { if shown, session.profileReply?.state == "ready" { await inbox.load() } }
-        .sheet(isPresented: $showInbox) { NotificationsView(inbox: inbox) { session.openPage = .request; tab = .workspace } }
+        .sheet(isPresented: $showInbox) { NotificationsView(inbox: inbox) { tab = .request } }
         .background(PageBackground())
     }
 
@@ -90,7 +99,7 @@ struct WorkspaceMenu: View {
     }
 }
 
-enum WorkspacePage: String, Hashable { case checklist, report, request, organization, employee, coverage, flights, qa, schedule, admin }
+enum WorkspacePage: String, Hashable { case checklist, report, organization, employee, coverage, flights, qa, schedule, admin }
 
 /// Everything that is not used many times a day, one tap further away.
 struct WorkspaceView: View {
@@ -107,8 +116,7 @@ struct WorkspaceView: View {
                 VStack(spacing: 14) {
                     let role = session.previewRole
                     if session.report?.canChecklist == true, role?.checklist(session.workspace) != false { link(.checklist, "Checklist", "Safety essentials and employee forms", "checklist") }
-                    if session.report?.canReport == true, role?.report(nil, session.workspace) != false { link(.report, "Report", "Weekly & monthly, general, safety and HR", "doc.text.fill") }
-                    if session.profileReply?.state == "ready", session.profile?.canViewForm != false, role?.request(session.workspace) != false { link(.request, "Request", "New access, account recovery and approvals", "tray.full.fill") }
+                    if session.report?.canReport == true, role?.report(nil, session.workspace) != false { link(.report, "Report", "Weekly and monthly reports", "doc.text.fill") }
                     if access.organization.body.canAccess.bool { link(.organization, "Organization", "Reporting lines by account", "person.3.fill") }
                     if access.employee.body.canAccess.bool, role == nil { link(.employee, "Employee", "Profiles, PBB settings and accounts", "person.text.rectangle.fill") }
                     if pbb.dashboard.bool, role?.dashboard != false { link(.coverage, "PBB Dashboard", "Jet Bridge checklist coverage", "chart.pie.fill") }
@@ -126,7 +134,6 @@ struct WorkspaceView: View {
                 switch page {
                 case .checklist: ChecklistView(tab: $tab)
                 case .report: ReportView()
-                case .request: RequestView()
                 case .organization: OrganizationView()
                 case .employee: EmployeeView()
                 case .coverage: CoverageView(qa: false)
@@ -145,17 +152,9 @@ struct WorkspaceView: View {
             access = first ?? access
             pbb = second ?? JSON()
         }
-        .onAppear(perform: openRequested)
-        .onChange(of: session.openPage) { _ in openRequested() }
         #if DEBUG
         .onAppear { if let page = Demo.argument.flatMap(WorkspacePage.init) { path = [page] } }
         #endif
-    }
-
-    private func openRequested() {
-        guard let page = session.openPage else { return }
-        path = [page]
-        session.openPage = nil
     }
 
     private func link(_ page: WorkspacePage, _ title: String, _ text: String, _ icon: String) -> some View {

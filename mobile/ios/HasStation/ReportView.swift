@@ -38,8 +38,8 @@ enum ReportKind: String, CaseIterable, Hashable {
         case .discussion: return "bubble.left.and.bubble.right"
         }
     }
-    /// The website's menu.
-    static let groups: [(title: String, kinds: [ReportKind])] = [("Weekly & Monthly", [.da, .wwh, .rechargeable]), ("General", [.terrific]), ("Safety", [.investigation]), ("HR", [.cos, .paf, .discussion])]
+    /// The pages the menu shows. General (.terrific), Safety (.investigation) and HR (.cos, .paf, .discussion) work, but are left out for now.
+    static let groups: [(title: String, kinds: [ReportKind])] = [("Weekly & Monthly", [.da, .wwh, .rechargeable])]
 }
 
 struct ReportView: View {
@@ -486,7 +486,6 @@ struct WorkedHoursView: View {
                     }
                 }
             }
-            Section("Month notes") { ForEach(notes) { item in Button { form = item } label: { RowLine(title: item.title, detail: summary(sheet, item)) } } }
         } actions: {
             Button { reading = true } label: { Label("Instructions", systemImage: "questionmark.circle") }
         }
@@ -501,23 +500,6 @@ struct WorkedHoursView: View {
         let groups = Self.week.map { group in CellGroup(title: group.0, fields: group.1.map { CellField(label: $0.1, address: "\($0.0)\(row)") }) }
         let comments = CellGroup(title: "Comments", fields: [CellField(label: "Comments", address: "B\(row + 8)"), CellField(label: "Training completed and names of trainees", address: "B\(row + 15)")])
         return CellFormContent(title: "Week \(row - 4) · " + sheet.cells["B\(row)"].value.text, groups: groups + [comments])
-    }
-
-    private var notes: [CellFormContent] {
-        func table(_ rows: ClosedRange<Int>, _ columns: [(String, String)]) -> [CellGroup] { rows.enumerated().map { index, row in CellGroup(title: "Entry \(index + 1)", fields: columns.map { CellField(label: $0.1, address: "\($0.0)\(row)") }) } }
-        func comments(_ address: String) -> CellGroup { CellGroup(title: "Comments", fields: [CellField(label: "Comments", address: address)]) }
-        return [
-            CellFormContent(title: "Flights handled", groups: [comments("A32")]),
-            CellFormContent(title: "Delays caused by Hallmark", groups: table(35...37, [("B", "Station"), ("C", "Date"), ("D", "Flight"), ("E", "Duration"), ("F", "Reason"), ("J", "Corrective action")]) + [comments("A39")]),
-            CellFormContent(title: "Safety", groups: table(42...46, [("B", "Station"), ("C", "Date"), ("D", "Incident description"), ("F", "Reason"), ("J", "Corrective action")]) + [comments("A48")]),
-            CellFormContent(title: "Equipment", groups: [comments("A51")]),
-            CellFormContent(title: "Other operational issues", groups: [comments("B54")])
-        ]
-    }
-
-    private func summary(_ sheet: JSON, _ item: CellFormContent) -> String {
-        let text = item.groups.flatMap(\.fields).map { ReportCell.shown(sheet, $0.address) }.filter { !$0.isEmpty }.joined(separator: " · ")
-        return text.isEmpty ? "Nothing entered" : String(text.prefix(120))
     }
 }
 

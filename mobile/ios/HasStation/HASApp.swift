@@ -35,20 +35,24 @@ struct RootView: View {
     }
 }
 
-enum AppTab: String { case home, pbb, epn, workspace, profile }
+enum AppTab: String { case home, pbb, epn, request, workspace }
 
 struct MainTabs: View {
     @EnvironmentObject private var session: Session
     @State private var tab = AppTab.home
     /// Tapping the current tab again goes back to its first page.
     @State private var restarts: [AppTab: Int] = [:]
+    /// Profile opens on top of Home, from the picture at its top right.
+    @State private var showProfile = false
+    /// A request notification was tapped before the person's access had loaded.
+    @State private var wantsRequest = false
 
     private var items: [TabItem<AppTab>] {
         var list = [TabItem(tag: AppTab.home, title: "Home", icon: "house.fill")]
         if session.canUseEPN { list.append(TabItem(tag: .epn, title: "ENP", icon: "light.beacon.max.fill")) }
         if session.canUsePBB { list.append(TabItem(tag: .pbb, title: "Jet Bridge", icon: "JetBridge")) }
+        if session.canUseRequest { list.append(TabItem(tag: .request, title: "Request", icon: "tray.full.fill")) }
         list.append(TabItem(tag: .workspace, title: "Workspace", icon: "square.grid.2x2.fill"))
-        list.append(TabItem(tag: .profile, title: "Profile", icon: "person.crop.circle.fill"))
         return list
     }
 
@@ -67,22 +71,24 @@ struct MainTabs: View {
             })
         } else {
             GlassTabs(selection: $tab, items: items) { again in
-                if again == .workspace || again == .profile { restarts[again, default: 0] += 1 }
+                if again == .home { showProfile = false } else if again == .workspace || again == .request { restarts[again, default: 0] += 1 }
             } page: { page in
                 switch page {
-                case .home: HomeView(tab: $tab)
+                case .home: HomeView(tab: $tab, showProfile: $showProfile)
                 case .epn: EPNView()
                 case .pbb: PBBView()
                 case .workspace: WorkspaceView(tab: $tab).id(restarts[.workspace, default: 0])
-                case .profile: ProfileView().id(restarts[.profile, default: 0])
+                case .request: NavigationStack { RequestView() }.id(restarts[.request, default: 0])
                 }
             }
             .onReceive(Push.shared.$tapped) { url in
                 guard let url else { return }
-                if url.hasPrefix("/has-form") { session.openPage = .request; tab = .workspace } else { tab = .home }
+                if !url.hasPrefix("/has-form") { tab = .home } else if session.canUseRequest { tab = .request } else { wantsRequest = true }
                 Task { Push.shared.tapped = nil }
             }
+            .onChange(of: session.canUseRequest) { can in if can, wantsRequest { wantsRequest = false; tab = .request } }
             #if DEBUG
+            .onAppear { if Demo.step == "profile" { showProfile = true } }
             // Opens Workspace the way a person does: some time after Home and the other tabs came up.
             .task { if Demo.step == "tabs" { try? await Task.sleep(nanoseconds: 6_000_000_000); tab = .workspace } }
             .onAppear { if let name = Demo.screen, let start = AppTab(rawValue: name) { tab = start } }
@@ -94,6 +100,7 @@ struct MainTabs: View {
 
 extension Session {
     var canUsePBB: Bool { profileReply?.state == "ready" && profile?.homeModules?["pbb"] != false && previewRole?.pbb(workspace) != false }
+    var canUseRequest: Bool { profileReply?.state == "ready" && profile?.canViewForm != false && previewRole?.request(workspace) != false }
     var canUseEPN: Bool { report?.canEpn == true && previewRole?.checklist(workspace) != false }
 }
 
