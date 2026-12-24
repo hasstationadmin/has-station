@@ -147,6 +147,7 @@ html body .request-manager .new-access-report>p:empty{display:none}
 html body .request-manager .new-access-report>p>strong{font-size:14px!important;font-weight:600;color:var(--app-brand)!important}
 html body .request-manager .new-access-report .request-delete-button{position:absolute;top:4px;right:0;margin:0!important}
 html body .request-manager .new-access-report [data-access-form]{background:var(--app-glass);border:1px solid #fffffff2;border-radius:20px;box-shadow:var(--app-glass-shadow);padding:22px 24px;margin:0 0 18px}
+html body .request-manager .request-mailbox-messages>*{flex:none!important}
 html body .request-manager .new-access-fields{align-items:start}
 html body .request-manager .new-access-fields :is(input,select){height:46px!important;min-height:46px!important;box-sizing:border-box!important;margin:0!important}
 html body .request-manager .new-access-fields [data-access-account-check]{margin:0!important;padding:0!important;font-size:12px!important}
