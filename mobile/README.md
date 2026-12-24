@@ -32,7 +32,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 
 ## 哪些已经原生，哪些不是
 
-更新：2026-12-23。范围由 LAKE 决定：网站现有功能都做成原生；**包括 Report（2026-12-23 起从第二阶段提前）；FIN 暂停（standby）**。
+更新：2026-12-23。范围由 LAKE 决定：网站现有功能都做成原生；**包括 Report（2026-12-23 起从第二阶段提前）；不包括 Finance / FIN（2026-12-24 去掉）**。
 
 “已原生”指画面和操作都用 SwiftUI 写好了，app 里没有任何内嵌网页。**所有页面都还没有在真机上用真账号试过。**编译一栏：✅ 云端 Mac 编译通过；⏳ 写好了，等云端编译。每次编译后更新这张表。
 
@@ -68,16 +68,13 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 
 ### ❌ 还不是原生
 
-只剩 FIN（暂停）。Report 里 Finance 发来的修改要求属于 FIN，也一起等。Expense 不在网站的 Report 菜单里，所以没有做。
+没有了。Expense 不在网站的 Report 菜单里，所以没有做。
 
 邮件里的链接（设置密码、验证邮箱、重设 Passkey）会直接用 app 打开：网站的 `/.well-known/apple-app-site-association` 已加上 `applinks`（2026-12-23 上线，代码在 `server/station.js`）。没装 app 的人照旧打开网页。还没有在真机上试过。
 
-### ⏸ 暂停：FIN（不是原生）
-
-Daily Flight Activity（FIN 页）。等 LAKE 通知再做。
-
 ### 🚫 不做
 
+- Finance / FIN（Daily Flight Activity、Finance 退回修改的提示、权限设置里的 Finance 一栏）：LAKE 决定不放进 app（2026-12-24）。网站不变。
 - Briefing、Read & Sign、Schedule、Attendance、旧 Finance：在 has-station.com 上已经停用（见 `server/retired-modules.js` 和 `server/station.js`）。
 - Uniform、Incident、Expense、Terrific Ten 申请：has-station.com 现在没有开放。
 - 网页操作教程（guided tour）和 Report 表格的单元格格式（对齐、颜色）：只适合网页大屏幕，app 里没有。

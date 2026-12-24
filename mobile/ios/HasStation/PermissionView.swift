@@ -109,7 +109,8 @@ struct PermissionEditor: View {
     }
 
     private func groups(_ draft: PermissionDraft) -> some View {
-        let names = draft.features.reduce(into: [String]()) { if !$0.contains($1.group) { $0.append($1.group) } }
+        // Finance is not part of the app (LAKE). Its saved settings stay in the draft and are sent back unchanged.
+        let names = draft.features.reduce(into: [String]()) { if !$0.contains($1.group), $1.group != "Finance" { $0.append($1.group) } }
         return ForEach(names, id: \.self) { name in
             let members = draft.features.filter { $0.group == name }
             Section {
