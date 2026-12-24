@@ -79,7 +79,7 @@ struct MainTabs: View {
                 case .home: HomeView(tab: $tab, showEmergency: $showEmergency, openRequest: openRequest)
                 case .pbb: PBBView()
                 case .workspace: WorkspaceView(wantsRequest: $wantsRequest).id(restarts[.workspace, default: 0])
-                case .organization: NavigationStack { OrganizationView().toolbar { ToolbarItem(placement: .navigationBarTrailing) { ProfileButton(size: 34) } } }.id(restarts[.organization, default: 0])
+                case .organization: NavigationStack { OrganizationView(isTab: true) }.id(restarts[.organization, default: 0])
                 case .profile: ProfileView()
                 }
             }

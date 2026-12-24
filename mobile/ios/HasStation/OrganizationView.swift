@@ -56,6 +56,8 @@ private func portrait(_ person: JSON, _ size: CGFloat) -> Avatar {
 
 /// The reporting line of one person from the top down, then the people below. Tapping someone who has reports moves the chart to them.
 struct OrganizationView: View {
+    /// On its own tab the page shows the person's picture, and only its own large title.
+    var isTab = false
     private struct Listing: Identifiable {
         var id: String
         var title: String
@@ -115,13 +117,16 @@ struct OrganizationView: View {
         .background(PageBackground(picture: "WingPage"))
         .onAppear { setPicture("WingPage") }
         .onDisappear { setPicture(nil) }
-        .navigationTitle("Organization").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(isTab ? "" : "Organization").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                if scopes.count > 1 {
-                    Menu(scope?.label ?? "Account") {
-                        ForEach(scopes, id: \.self) { option in Button(option.label) { scope = option; draw() } }
+                HStack(spacing: 10) {
+                    if scopes.count > 1 {
+                        Menu(scope?.label ?? "Account") {
+                            ForEach(scopes, id: \.self) { option in Button(option.label) { scope = option; draw() } }
+                        }
                     }
+                    if isTab { ProfileButton(size: 34) }
                 }
             }
         }
