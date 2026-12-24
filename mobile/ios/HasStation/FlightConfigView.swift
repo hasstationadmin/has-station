@@ -37,6 +37,8 @@ private struct FlightPair: Identifiable, Equatable {
 struct FlightConfigView: View {
     var scope: Workspace
     var inSheet = false
+    var inWorkspace = false
+    @State var part = Self.firstPart
     var saved: () async -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @State private var reply: JSON?
@@ -46,13 +48,12 @@ struct FlightConfigView: View {
     @State private var message = ""
     @State private var busy = false
     @State private var askDiscard = false
-    @State private var part = Self.firstPart
     #if DEBUG
-    private static let firstPart = Demo.step == "modify" ? Part.days : Demo.step == "config" ? .employees : .flights
+    static let firstPart = Demo.step == "modify" ? Part.days : Demo.step == "config" ? .employees : .flights
     #else
-    private static let firstPart = Part.flights
+    static let firstPart = Part.flights
     #endif
-    private enum Part { case employees, flights, days }
+    enum Part { case employees, flights, days }
     private static let dayNames = ["M", "T", "W", "TH", "F", "SA", "SU"]
     private static let dayTitles = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -76,7 +77,7 @@ struct FlightConfigView: View {
         .wavePage()
         .disabled(busy)
         .navigationTitle("Config · \(scope.label)").navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(pairs != original)
+        .modifier(ConfigBar(title: scope.label, inWorkspace: inWorkspace, changed: pairs != original))
         .interactiveDismissDisabled(pairs != original)
         .toolbar {
             if pairs != original { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { askDiscard = true } } }
@@ -157,5 +158,16 @@ struct FlightConfigView: View {
             message = "Flight schedule saved."
             await saved()
         } catch { problem = error.localizedDescription }
+    }
+}
+
+private struct ConfigBar: ViewModifier {
+    var title: String
+    var inWorkspace: Bool
+    var changed: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if inWorkspace { content.modifier(WorkspaceCrumb(parent: "Config", title: title, canLeave: !changed)) }
+        else { content.navigationBarBackButtonHidden(changed) }
     }
 }

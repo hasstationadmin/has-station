@@ -38,58 +38,8 @@ enum ReportKind: String, CaseIterable, Hashable {
         case .discussion: return "bubble.left.and.bubble.right"
         }
     }
-    /// The pages the menu shows. General (.terrific), Safety (.investigation) and HR (.cos, .paf, .discussion) work, but are left out for now.
+    /// The pages Workspace shows. General (.terrific), Safety (.investigation) and HR (.cos, .paf, .discussion) work, but are left out for now.
     static let groups: [(title: String, kinds: [ReportKind])] = [("Weekly & Monthly", [.da, .wwh, .rechargeable])]
-}
-
-struct ReportView: View {
-    @EnvironmentObject private var session: Session
-    @State private var context: JSON?
-    @State private var problem = ""
-
-    var body: some View {
-        List {
-            if !problem.isEmpty { LoadProblem(text: problem) { Task { await load() } } }
-            if let context {
-                let groups = shownGroups(context)
-                if groups.isEmpty { Text("Report access is unavailable for this account.").foregroundColor(.muted) }
-                ForEach(groups, id: \.title) { group in
-                    Section(group.title) {
-                        ForEach(group.kinds, id: \.self) { kind in
-                            NavigationLink { ReportPage(kind: kind, context: context) } label: {
-                                Label { HStack { Text(kind.title); Spacer(); Text(kind.short).font(.caption.bold()).foregroundColor(.muted) } } icon: { Image(systemName: kind.icon) }
-                            }
-                        }
-                    }
-                }
-                if context.canDashboard.bool, session.previewRole?.report("dashboard", session.workspace) != false {
-                    Section { NavigationLink { ReportStatisticsView() } label: { Label("Hours statistics", systemImage: "chart.bar.xaxis") } }
-                }
-            }
-        }
-        .wavePage()
-        .overlay { if context == nil, problem.isEmpty { ProgressView() } }
-        .navigationTitle("Report")
-        .toolbar { WorkspaceMenu() }
-        .refreshable { await load() }
-        .task(id: session.workspace) { context = nil; await load() }
-    }
-
-    private func shownGroups(_ context: JSON) -> [(title: String, kinds: [ReportKind])] {
-        var shown: [(title: String, kinds: [ReportKind])] = []
-        for group in ReportKind.groups {
-            let kinds = group.kinds.filter { allowed($0, context) }
-            if !kinds.isEmpty { shown.append((title: group.title, kinds: kinds)) }
-        }
-        return shown
-    }
-
-    private func allowed(_ kind: ReportKind, _ context: JSON) -> Bool { context.permissions[kind.rawValue].bool && session.previewRole?.report(kind == .rechargeable ? "recharge" : kind.rawValue, session.workspace) != false }
-
-    private func load() async {
-        do { context = try await API.shared.load("/has-report-api/context"); problem = "" }
-        catch { if !Task.isCancelled { problem = error.localizedDescription } }
-    }
 }
 
 struct ReportPage: View {

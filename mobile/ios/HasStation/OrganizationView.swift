@@ -117,8 +117,6 @@ struct OrganizationView: View {
         .onDisappear { setPicture(nil) }
         .navigationTitle("Organization").navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // The title stands next to the search button instead.
-            ToolbarItem(placement: .principal) { Text("").accessibilityHidden(true) }
             ToolbarItem(placement: .navigationBarTrailing) {
                 if scopes.count > 1 {
                     Menu(scope?.label ?? "Account") {

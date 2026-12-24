@@ -10,6 +10,8 @@ private struct ChecklistReply: Codable {
 struct ChecklistView: View {
     @EnvironmentObject private var session: Session
     @Binding var tab: AppTab
+    /// The one group of files to show.
+    var category: String
     @State private var reply: ChecklistReply?
     @State private var problem = ""
     @State private var opening: String?
@@ -18,12 +20,11 @@ struct ChecklistView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Safety essentials and employee forms, ready when you need them.").font(.subheadline).foregroundColor(.muted)
+                Text("Ready when you need them.").font(.subheadline).foregroundColor(.muted)
                 if let reply {
-                    ForEach(reply.categories, id: \.name) { category in
-                        Text(category.name).font(.caption.bold()).tracking(2).foregroundColor(.muted)
-                        ForEach(category.items) { card($0) }
-                    }
+                    let items = reply.categories.first { $0.name == category }?.items ?? []
+                    ForEach(items) { card($0) }
+                    if items.isEmpty { Notice(text: "Nothing is available for this account.").card() }
                 } else if problem.isEmpty { ProgressView().frame(maxWidth: .infinity, minHeight: 200) }
                 if !problem.isEmpty { LoadProblem(text: problem) { Task { await load() } } }
             }
@@ -31,9 +32,14 @@ struct ChecklistView: View {
         }
         .refreshable { await load() }
         .background(PageBackground())
-        .navigationTitle("Checklist")
+        .navigationTitle(Self.title(category))
         .task(id: session.workspace) { reply = nil; await load() }
         .quickLookPreview($document)
+    }
+
+    /// The server calls the group SAFETY.
+    static func title(_ category: String) -> String {
+        category == "SAFETY" ? "Safety essentials" : category == category.uppercased() ? category.prefix(1) + category.dropFirst().lowercased() : category
     }
 
     private func card(_ item: ChecklistReply.Item) -> some View {
