@@ -20,6 +20,16 @@ extension EnvironmentValues {
     }
 }
 
+private struct SetPagePictureKey: EnvironmentKey { static let defaultValue: (String?) -> Void = { _ in } }
+
+extension EnvironmentValues {
+    /// A page with its own background picture gives its name here, so the bar below continues the same picture; nil ends it.
+    var setPagePicture: (String?) -> Void {
+        get { self[SetPagePictureKey.self] }
+        set { self[SetPagePictureKey.self] = newValue }
+    }
+}
+
 /// Pages with the glass bar below them. The bar has its own space, so it never covers a page's last row.
 /// Not a TabView: on a real iPhone a tab came up empty after other tabs were added before it, once the person's access had loaded.
 /// A page is made when it is first opened and then kept, so nothing half done is lost.
@@ -30,6 +40,9 @@ struct GlassTabs<Tag: Hashable, Page: View>: View {
     @ViewBuilder var page: (Tag) -> Page
     @State private var opened: Set<Tag> = []
     @State private var typing = false
+    @State private var pictures: [Tag: String] = [:]
+
+    private var picture: String { pictures[selection] ?? items.first { $0.tag == selection }?.picture ?? "PageWaves" }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -39,6 +52,7 @@ struct GlassTabs<Tag: Hashable, Page: View>: View {
                     if shown || opened.contains(item.tag) {
                         page(item.tag)
                             .environment(\.tabShown, shown)
+                            .environment(\.setPagePicture, { pictures[item.tag] = $0 })
                             .opacity(shown ? 1 : 0)
                             .allowsHitTesting(shown)
                             .accessibilityHidden(!shown)
@@ -49,7 +63,7 @@ struct GlassTabs<Tag: Hashable, Page: View>: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             if !typing { GlassTabBar(selection: $selection, items: items, again: again) }
         }
-        .background(PageBackground(picture: items.first { $0.tag == selection }?.picture ?? "PageWaves"))
+        .background(PageBackground(picture: picture))
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
         .onAppear { opened.insert(selection) }

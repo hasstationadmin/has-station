@@ -114,9 +114,11 @@ struct InputBox: ViewModifier {
     }
 }
 
-private struct SearchBox: View {
+struct SearchBox: View {
     @Binding var text: String
     var prompt: String
+    /// Opens the keyboard at once, for a field that a search button shows.
+    var focused = false
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -130,6 +132,7 @@ private struct SearchBox: View {
         .modifier(InputBox())
         .contentShape(Rectangle())
         .onTapGesture { typing = true }
+        .onAppear { if focused { typing = true } }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         // Not into the safe area: the color would cover the page title above.

@@ -34,84 +34,251 @@ private struct ChartNode: Identifiable {
     var id: String
     var people: [JSON]
     var children: [ChartNode]
+
+    var reports: [JSON] { children.flatMap(\.people) }
+
+    /// The nodes from this one down to the wanted one.
+    func trail(where wanted: (ChartNode) -> Bool) -> [ChartNode]? {
+        if wanted(self) { return [self] }
+        for child in children { if let rest = child.trail(where: wanted) { return [self] + rest } }
+        return nil
+    }
 }
 
+private func reportCount(_ count: Int) -> String { "\(count) direct report\(count == 1 ? "" : "s")" }
+private func displayName(_ person: JSON) -> String {
+    let name = JSON.first(person.name, person.nickname)
+    return name.isEmpty ? "Vacant" : name
+}
+private func portrait(_ person: JSON, _ size: CGFloat) -> Avatar {
+    Avatar(profile: Profile(name: JSON.first(person.name, person.nickname), avatar: person.avatar.text), size: size)
+}
+
+/// The reporting line of one person from the top down, then the people below. Tapping someone who has reports moves the chart to them.
 struct OrganizationView: View {
+    private struct Listing: Identifiable {
+        var id: String
+        var title: String
+        var nodes: [ChartNode]
+    }
+
     @EnvironmentObject private var session: Session
+    @Environment(\.setPagePicture) private var setPicture
     @State private var reply: JSON?
     @State private var scope: Workspace?
     @State private var nodes: [ChartNode] = []
     @State private var problem = ""
     @State private var query = ""
-    @State private var closed: Set<String> = []
+    @State private var searching = false
+    /// The node the chart was moved to; nil shows the reader's own line.
+    @State private var chosen: String?
+    @State private var listing: Listing?
+
+    /// The middle of the portraits above the fork, from the left edge of the chart.
+    private let axis: CGFloat = 96
 
     private var scopes: [Workspace] { (reply?.accounts.list ?? []).map { Workspace(station: $0.station.text, account: $0.account.text) } }
+    private var myID: String { reply?.access.employeeId.text ?? "" }
+
+    private var trail: [ChartNode] {
+        let mine = myID
+        var line: [ChartNode] = []
+        for root in nodes where line.isEmpty { line = root.trail { chosen == nil ? $0.people.contains { $0.id == mine } : $0.id == chosen } ?? [] }
+        if line.isEmpty { line = nodes.first.map { [$0] } ?? [] }
+        while let last = line.last, last.children.count == 1 { line.append(last.children[0]) }
+        return line
+    }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                if !problem.isEmpty { LoadProblem(text: problem) { Task { await load() } } }
-                else if reply == nil { ProgressView().frame(maxWidth: .infinity, minHeight: 200) }
-                if !query.isEmpty {
-                    let found = (reply?.employees.list ?? []).filter { person in
-                        let text = JSON.joined(person.name, person.nickname, person.position, person.station, person.account, by: " ").lowercased()
-                        return query.lowercased().split(separator: " ").allSatisfy { text.contains($0) }
+        VStack(spacing: 0) {
+            HStack {
+                Text("Organization").font(.largeTitle.bold()).foregroundColor(.navy).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button { searching.toggle(); query = "" } label: {
+                    Image(systemName: searching ? "xmark" : "magnifyingglass").font(.title3.weight(.semibold)).foregroundColor(.navy)
+                        .frame(width: 46, height: 46).background(Crystal(look: .neutral, radius: 23))
+                }
+                .buttonStyle(.plain).accessibilityLabel(searching ? "Close search" : "Search")
+            }
+            .padding(.horizontal, 20).padding(.bottom, 6)
+            if searching { SearchBox(text: $query, prompt: "Search name or title", focused: true) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if !problem.isEmpty { LoadProblem(text: problem) { Task { await load() } } }
+                    else if reply == nil { ProgressView().frame(maxWidth: .infinity, minHeight: 200) }
+                    if !query.isEmpty { results } else if reply != nil { chart }
+                }
+                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
+            }
+            .refreshable { await load() }
+        }
+        .background(PageBackground(picture: "WingPage"))
+        .onAppear { setPicture("WingPage") }
+        .onDisappear { setPicture(nil) }
+        .navigationTitle("Organization").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // The title stands next to the search button instead.
+            ToolbarItem(placement: .principal) { Text("").accessibilityHidden(true) }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                if scopes.count > 1 {
+                    Menu(scope?.label ?? "Account") {
+                        ForEach(scopes, id: \.self) { option in Button(option.label) { scope = option; draw() } }
                     }
-                    if found.isEmpty { Text("No people match your search.").foregroundColor(.muted) }
-                    LazyVStack(spacing: 10) { ForEach(found) { person($0, place: true).card(14) } }
-                } else if reply != nil {
-                    if nodes.isEmpty { Text("No employees are available in this account.").foregroundColor(.muted) }
-                    ForEach(nodes) { branch($0, depth: 0) }
                 }
             }
-            .padding(16)
         }
-        .searchBox($query, "Search name or title")
-        .refreshable { await load() }
-        .background(PageBackground())
-        .navigationTitle("Organization")
-        .toolbar {
-            if scopes.count > 1 {
-                Menu(scope?.label ?? "Account") {
-                    ForEach(scopes, id: \.self) { option in Button(option.label) { scope = option; draw() } }
-                }
+        .sheet(item: $listing) { list in
+            PeopleList(title: list.title, nodes: list.nodes, mine: myID) { node in
+                listing = nil
+                move(to: node.id)
             }
         }
         .task(id: session.workspace) { await load() }
     }
 
-    private func branch(_ node: ChartNode, depth: Int) -> AnyView {
-        AnyView(VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 12) {
-                if node.people.count > 1 { Text((node.people[0].position.text + " team").uppercased()).font(.caption.bold()).tracking(1.5).foregroundColor(.muted) }
-                ForEach(node.people) { person($0) }
-                if !node.children.isEmpty {
-                    let count = node.children.reduce(0) { $0 + $1.people.count }
-                    Button { if closed.remove(node.id) == nil { closed.insert(node.id) } } label: {
-                        Label("\(count) direct report\(count == 1 ? "" : "s")", systemImage: closed.contains(node.id) ? "chevron.right" : "chevron.down").font(.footnote.weight(.semibold)).frame(minHeight: 44)
-                    }
-                }
-            }
-            .card(14)
-            if !closed.contains(node.id) { ForEach(node.children) { branch($0, depth: depth + 1) }.padding(.leading, depth < 4 ? 18 : 0) }
-        })
+    private func move(to node: String) { withAnimation(.easeInOut(duration: 0.25)) { chosen = node } }
+
+    // MARK: Search
+
+    @ViewBuilder private var results: some View {
+        let words = query.lowercased().split(separator: " ")
+        let found = (reply?.employees.list ?? []).filter { person in
+            let text = JSON.joined(person.name, person.nickname, person.position, person.station, person.account, by: " ").lowercased()
+            return words.allSatisfy { text.contains($0) }
+        }
+        if found.isEmpty { Text("No people match your search.").foregroundColor(.muted) }
+        LazyVStack(spacing: 10) { ForEach(found) { PersonRow(person: $0, mine: $0.id == myID, place: true).card(14) } }
     }
 
-    private func person(_ row: JSON, place: Bool = false) -> some View {
-        let mine = row.id == reply?.access.employeeId.text
-        let name = JSON.first(row.name, row.nickname)
-        return HStack(spacing: 12) {
-            Avatar(profile: Profile(name: name, avatar: row.avatar.text), size: 44)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack {
-                    Text(name.isEmpty ? "Vacant" : name).font(.headline).foregroundColor(.navy)
-                    if mine { Text("YOU").font(.caption2.bold()).foregroundColor(.white).padding(.horizontal, 7).padding(.vertical, 2).background(Color.brand, in: Capsule()) }
-                }
-                Text(row.position.text).font(.subheadline).foregroundColor(.muted)
-                if place { Text(JSON.joined(row.station, row.account)).font(.footnote).foregroundColor(.muted) }
+    // MARK: Chart
+
+    @ViewBuilder private var chart: some View {
+        let line = trail
+        if line.isEmpty {
+            Text("No employees are available in this account.").foregroundColor(.muted)
+        } else {
+            if chosen != nil {
+                pill("Back to start", icon: "arrow.uturn.backward") { withAnimation(.easeInOut(duration: 0.25)) { chosen = nil } }
             }
-            Spacer(minLength: 0)
+            VStack(spacing: 0) {
+                ForEach(Array(line.enumerated()), id: \.element.id) { place, node in
+                    row(node, first: place == 0, last: place == line.count - 1 && node.children.isEmpty)
+                }
+                if let end = line.last, end.children.count > 1 { fork(end) }
+            }
+            if let end = line.last, end.children.count > 2 {
+                pill("View all \(end.reports.count) reports", icon: "person.3") { show(end) }
+            }
+            let others = nodes.filter { $0.id != line[0].id }
+            if !others.isEmpty {
+                pill("Other reporting lines (\(others.count))", icon: "list.bullet.indent") { listing = Listing(id: "others", title: "Other reporting lines", nodes: others) }
+            }
         }
+    }
+
+    private func show(_ node: ChartNode) {
+        listing = Listing(id: node.id, title: "\(node.reports.count) reports", nodes: node.children)
+    }
+
+    private func pill(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                Text(title)
+                Image(systemName: "chevron.right").font(.footnote.bold())
+            }
+            .font(.subheadline.weight(.semibold)).foregroundColor(.brand).padding(.horizontal, 22).frame(minHeight: 48)
+            .background(Crystal(look: .neutral, radius: 24))
+        }
+        .buttonStyle(.plain).frame(maxWidth: .infinity)
+    }
+
+    private func stem(_ visible: Bool) -> some View {
+        Capsule().fill(visible ? Color(hex: 0x2B5EAB) : Color.clear).frame(width: 1.8).frame(minHeight: 16, maxHeight: .infinity)
+    }
+
+    private func row(_ node: ChartNode, first: Bool, last: Bool) -> some View {
+        let mine = node.people.first { $0.id == myID }
+        let main = mine ?? node.people[0], large = mine != nil || node.id == chosen
+        return HStack(spacing: 14) {
+            VStack(spacing: 3) {
+                stem(!first)
+                portrait(main, large ? 104 : 68)
+                    .padding(large ? 5 : 3)
+                    .background(Circle().fill(Color.white.opacity(0.75)).shadow(color: Color(hex: 0x4E7097).opacity(0.28), radius: 7, y: 4))
+                    .overlay(Circle().stroke(large ? Color(hex: 0x6FA3E0) : Color.white, lineWidth: large ? 2 : 1))
+                stem(!last)
+            }
+            .frame(width: axis * 2 - 60)
+            .padding(.leading, 30)
+            VStack(alignment: .leading, spacing: 3) {
+                names(node, main: main, mine: mine != nil, large: large)
+                Text(main.position.text).font(.subheadline).foregroundColor(.muted)
+                reports(node)
+            }
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private func names(_ node: ChartNode, main: JSON, mine: Bool, large: Bool) -> some View {
+        HStack(spacing: 8) {
+            Text(displayName(main)).font(large ? .title3.bold() : .headline).foregroundColor(.navy).lineLimit(3).minimumScaleFactor(0.75)
+            if mine { YouBadge() }
+        }
+        if node.people.count > 1 {
+            // A team shares its reports: one stands in the line, the others are one tap away.
+            Button { listing = Listing(id: "team", title: main.position.text + " team", nodes: node.people.map { ChartNode(id: $0.id, people: [$0], children: []) }) } label: {
+                Text("+ \(node.people.count - 1) more in this team").font(.footnote.weight(.semibold)).foregroundColor(.brand).frame(minHeight: 32)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    @ViewBuilder private func reports(_ node: ChartNode) -> some View {
+        let count = node.reports.count
+        if node.children.count > 1 {
+            Button { show(node) } label: {
+                HStack(spacing: 10) { Text(reportCount(count)); Image(systemName: "chevron.down").font(.caption.bold()).foregroundColor(.navy) }
+                    .font(.subheadline.weight(.semibold)).foregroundColor(.brand).padding(.horizontal, 14).frame(height: 34)
+                    .background(Crystal(look: .segment, radius: 17))
+                    .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        } else if count > 0 {
+            Text(reportCount(count)).font(.footnote.weight(.semibold)).foregroundColor(.navy).padding(.horizontal, 12).frame(height: 26)
+                .background(Crystal(look: .neutral, radius: 13)).padding(.top, 4)
+        }
+    }
+
+    // MARK: The two people under the line
+
+    private func fork(_ node: ChartNode) -> some View {
+        VStack(spacing: 4) {
+            ForkLines(axis: axis).stroke(Color(hex: 0x2B5EAB), style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round)).frame(height: 44).accessibilityHidden(true)
+            HStack(alignment: .top, spacing: 0) { ForEach(Array(node.children.prefix(2)), content: leaf) }
+        }
+    }
+
+    private func leaf(_ node: ChartNode) -> some View {
+        let person = node.people.first { $0.id == myID } ?? node.people[0]
+        return Button { move(to: node.id) } label: {
+            HStack(spacing: 10) {
+                portrait(person, 58).padding(3)
+                    .background(Circle().fill(Color.white.opacity(0.75)).shadow(color: Color(hex: 0x4E7097).opacity(0.26), radius: 5, y: 3))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(displayName(person)).font(.subheadline.bold()).foregroundColor(.navy).lineLimit(3).minimumScaleFactor(0.7)
+                    if person.id == myID { YouBadge() }
+                    Text(node.people.count > 1 ? person.position.text + " team" : person.position.text).font(.footnote).foregroundColor(.muted)
+                    if !node.children.isEmpty { Text(reportCount(node.reports.count)).font(.caption.weight(.semibold)).foregroundColor(.brand) }
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).allowsHitTesting(!node.children.isEmpty).frame(maxWidth: .infinity)
     }
 
     private func load() async {
@@ -125,6 +292,7 @@ struct OrganizationView: View {
     }
 
     private func draw() {
+        chosen = nil
         guard let scope, let people = reply?.employees.raw as? [Any] else { nodes = []; return }
         let byID = Dictionary((reply?.employees.list ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let lines = ReportingRules.chart(people, scope)
@@ -146,5 +314,88 @@ struct OrganizationView: View {
         }
         nodes = order.filter { parent[$0].map { members[$0] == nil } ?? true }.compactMap(build)
         nodes += order.compactMap(build)
+    }
+}
+
+/// From the portrait above down to the two portraits below.
+private struct ForkLines: Shape {
+    var axis: CGFloat
+    func path(in rect: CGRect) -> Path {
+        let left = rect.minX + 32, right = rect.midX + 32, stem = rect.minX + axis, bar = rect.midY, bend: CGFloat = 14
+        var path = Path()
+        for end in [left, right] {
+            let side: CGFloat = end < stem ? -1 : 1
+            path.move(to: CGPoint(x: stem, y: rect.minY))
+            path.addLine(to: CGPoint(x: stem, y: bar - bend))
+            path.addQuadCurve(to: CGPoint(x: stem + side * bend, y: bar), control: CGPoint(x: stem, y: bar))
+            path.addLine(to: CGPoint(x: end - side * bend, y: bar))
+            path.addQuadCurve(to: CGPoint(x: end, y: bar + bend), control: CGPoint(x: end, y: bar))
+            path.addLine(to: CGPoint(x: end, y: rect.maxY))
+        }
+        return path
+    }
+}
+
+private struct YouBadge: View {
+    var body: some View {
+        Text("YOU").font(.caption.bold()).foregroundColor(.white).padding(.horizontal, 10).padding(.vertical, 4).background(Color.brand, in: Capsule()).fixedSize()
+    }
+}
+
+private struct PersonRow: View {
+    var person: JSON
+    var mine: Bool
+    var place = false
+    var note = ""
+
+    var body: some View {
+        HStack(spacing: 12) {
+            portrait(person, 48)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text(displayName(person)).font(.headline).foregroundColor(.navy).multilineTextAlignment(.leading)
+                    if mine { YouBadge() }
+                }
+                Text(person.position.text).font(.subheadline).foregroundColor(.muted)
+                if place { Text(JSON.joined(person.station, person.account)).font(.footnote).foregroundColor(.muted) }
+                if !note.isEmpty { Text(note).font(.footnote.weight(.semibold)).foregroundColor(.brand) }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// Everyone below one person. Those with reports of their own open in the chart.
+private struct PeopleList: View {
+    var title: String
+    var nodes: [ChartNode]
+    var mine: String
+    var open: (ChartNode) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(spacing: 10) { ForEach(nodes, content: group) }.padding(16)
+            }
+            .background(PageBackground())
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+        }
+    }
+
+    private func group(_ node: ChartNode) -> some View {
+        Button { open(node) } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(node.people) { person in
+                        PersonRow(person: person, mine: person.id == mine, note: node.children.isEmpty || person.id != node.people.last?.id ? "" : reportCount(node.reports.count))
+                    }
+                }
+                if !node.children.isEmpty { Image(systemName: "chevron.right").foregroundColor(.muted) }
+            }
+            .card(14)
+        }
+        .buttonStyle(.plain).allowsHitTesting(!node.children.isEmpty)
     }
 }

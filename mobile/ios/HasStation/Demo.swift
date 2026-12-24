@@ -94,8 +94,8 @@ enum Demo {
         case "/navigation-api/access": return ["hr": ["status": 200, "body": ["access": ["canViewAccount": true]]], "organization": ["status": 200, "body": ["canAccess": true]], "employee": ["status": 200, "body": ["canAccess": true]], "qa": ["status": 200, "body": ["canView": true, "canViewFlightSchedule": true]]]
         case "/notification-api/messages": return ["messages": [["id": "m1", "title": "Demo reminder", "body": "Weekly report is due today.", "at": now]]]
         case "/organization-api":
-            let team = [("E9", "Morgan Manager", "Business Manager"), ("E8", "Dana Duty", "Duty Manager"), ("E7", "Sky Supervisor", "Supervisor"), ("E6", "Sam Supervisor", "Supervisor"), ("E1", "Demo Employee", "Agent"), ("E5", "Alex Sample", "Agent")]
-            return ["accounts": [scope], "access": ["employeeId": "E1"], "employees": team.map { ["id": $0.0, "name": $0.1, "position": $0.2, "station": "LAX", "account": "SQ", "reportsTo": ""] }]
+            let team = [("E10", "Nora North", "General Manager", ""), ("E1", "Demo Employee", "Business Manager", "E10"), ("E7", "Sky Supervisor", "Supervisor", "E1"), ("E5", "Alex Sample", "Lead", "E7"), ("E6", "Robin Sample", "Lead", "E7"), ("E2", "Sam Sample", "Agent", "E7"), ("E3", "Kim Sample", "Agent", "E7")]
+            return ["accounts": [scope, ["station": "LAX", "account": "EK"]], "access": ["employeeId": "E1"], "employees": team.map { ["id": $0.0, "name": $0.1, "position": $0.2, "station": "LAX", "account": "SQ", "reportsTo": $0.3] }]
         case "/employee-api/people":
             return ["people": [["id": "E5", "name": "Alex Sample", "position": "Agent", "station": "LAX", "account": "SQ"], ["id": "E7", "name": "Sky Supervisor", "position": "Supervisor", "station": "LAX", "account": "SQ"]]]
         case "/has-pbb-api/dashboard":
