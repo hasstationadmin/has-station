@@ -25,6 +25,8 @@ struct PBBView: View {
                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.interactively)
+            // Without a navigation bar a scrolled page would run under the clock.
+            .clipped()
             .onChange(of: store.logic?.screen) { _ in withAnimation { scroll.scrollTo("top", anchor: .top) } }
         }
         .background(PageBackground(picture: "PlatinumPage"))
@@ -299,7 +301,7 @@ private struct ChecklistScreen: View {
             case .sign:
                 SignPanel(store: store, logic: logic, record: record)
                 if logic.role == .spotter { ready(record) }
-                if logic.role == .spotter, record.kind == "departure" { MovementCard(title: "Spotter position", text: "Observe detachment and keep the travel path clear until wheels are inside the stow box.", departure: true) }
+                if logic.role == .spotter, record.kind == "departure" { spotterPosition }
             case .startMovement: startMovement(record)
             case .moving: moving(record)
             }
@@ -377,9 +379,17 @@ private struct ChecklistScreen: View {
         .frame(maxWidth: .infinity).card()
     }
 
+    private var spotterPosition: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Spotter position").font(.title3.bold()).foregroundColor(.navy)
+            Text("Observe detachment and keep the travel path clear until wheels are inside the stow box.").font(.subheadline).foregroundColor(.navy)
+            MovementCard(departure: true)
+        }
+    }
+
     @ViewBuilder private func moving(_ record: PBBRecord) -> some View {
         let departure = record.kind == "departure"
-        MovementCard(title: "Moving…", text: departure ? "Jet bridge is retracting to the stow box." : "Jet bridge is moving to the aircraft.", departure: departure)
+        MovementCard(departure: departure)
         Button { Task { await store.dock() } } label: {
             HStack(spacing: 14) {
                 Image(systemName: "checkmark.seal.fill").font(.title)
@@ -485,9 +495,8 @@ private struct StepBar: View {
     }
 }
 
+/// Reference photos while the bridge moves.
 private struct MovementCard: View {
-    var title: String
-    var text: String
     var departure: Bool
     @State private var page = 0
     @Environment(\.accessibilityReduceMotion) private var still
@@ -500,25 +509,16 @@ private struct MovementCard: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.largeTitle.bold())
-                Text(text).font(.subheadline)
-            }
-            .foregroundColor(.white).frame(maxWidth: .infinity, minHeight: 120, alignment: .leading).padding(20)
-            .background(ZStack { SiteImage(name: "has-movement-night-v1.webp", mode: .fill); Color.black.opacity(0.35) }.accessibilityHidden(true))
-            .clipped()
-            TabView(selection: $page) {
-                ForEach(references.indices, id: \.self) { index in
-                    VStack(spacing: 8) {
-                        SiteImage(name: references[index].photo).clipShape(RoundedRectangle(cornerRadius: 12))
-                        Text(references[index].label).font(.subheadline.bold()).foregroundColor(.navy)
-                    }
-                    .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 44).tag(index)
+        TabView(selection: $page) {
+            ForEach(references.indices, id: \.self) { index in
+                VStack(spacing: 8) {
+                    SiteImage(name: references[index].photo).clipShape(RoundedRectangle(cornerRadius: 12))
+                    Text(references[index].label).font(.subheadline.bold()).foregroundColor(.navy)
                 }
+                .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 44).tag(index)
             }
-            .tabViewStyle(.page).indexViewStyle(.page(backgroundDisplayMode: .always)).frame(height: 380)
         }
+        .tabViewStyle(.page).indexViewStyle(.page(backgroundDisplayMode: .always)).frame(height: 380)
         .background(Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .onReceive(timer) { _ in if !still { withAnimation { page = (page + 1) % references.count } } }

@@ -48,6 +48,8 @@ struct HomeView: View {
             }
             .padding(20)
         }
+        // Without a navigation bar a scrolled page would run under the clock.
+        .clipped()
         .refreshable { await session.loadProfile(); await inbox.load() }
         .task(id: "\(session.profileReply?.state ?? "")|\(shown)") { if shown, session.profileReply?.state == "ready" { await inbox.load() } }
         .sheet(isPresented: $showInbox) { NotificationsView(inbox: inbox) { tab = .request } }

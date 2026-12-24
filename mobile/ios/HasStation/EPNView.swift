@@ -79,6 +79,8 @@ struct EPNView: View {
             }
             .padding(16)
         }
+        // Without a navigation bar a scrolled page would run under the clock.
+        .clipped()
         .refreshable { await load() }
         .background(PageBackground())
         .task(id: session.workspace) { content = nil; await load() }

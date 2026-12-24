@@ -13,7 +13,7 @@ cp "$SITE/assets/fonts/has-gate-poppins-extrabold.ttf" "$OUT/"
 for name in checklist-resource-icon-v1.webp; do
   cp "$SITE/assets/$name" "$OUT/"
 done
-for name in has-movement-night-v1.webp floor-level-lax-v2.webp fuselage-gap-lax-v2.webp \
+for name in floor-level-lax-v2.webp fuselage-gap-lax-v2.webp \
   departure-spotter-between-has-v1.webp departure-spotter-engine-has-v1.webp departure-spotter-box-v2.png; do
   cp "$SITE/assets/pbb/$name" "$OUT/"
 done
