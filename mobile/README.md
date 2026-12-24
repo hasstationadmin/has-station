@@ -48,14 +48,14 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | ENP | 紧急联系人、一键拨号、编辑、PDF | ✅ |
 | Checklist | Emergency / Bomb Threat / Incident 文件预览和分享 | ✅ |
 | Profile | 个人资料、头像、PBB 证件有效期、退出 | ✅ |
-| Request | New Access 申请、Account Recovery、To review / Mine / Approved / All、审批、退回、转交 | ✅ |
+| Request | New Access 申请、手动创建或关联账号后自动批准、Account Recovery、To review / Mine / Approved / All、审批、退回、转交 | ✅ |
 | 通知 | 铃铛消息列表、已读、iPhone 推送 | ✅ 推送还差服务器上的 APNs 密钥 |
 | Organization | 组织架构查看、搜索 | ✅ |
 | Flight Configuration | 航班设置；Modify Flights 月历：取消、新增某一天的航班，改当天机型 | ✅ |
 | PBB Dashboard | OPS 自己的页面（OPS 的 Business Manager 和 Supervisor）、每个航班的完成情况、完成率、记录、PDF、按天修改航班、页面权限设置 | ✅ |
 | Employee | 员工列表、资料、PBB 设置和账号修改 | ✅ |
 | QA | OPS 框、OPS duties 设置（只有 LAKE；分工存在服务器，app 不写死）、PBB coverage、按天修改航班、Flight Schedule、更新航班、Accounts shown in QA、页面权限设置 | ✅ |
-| Admin | 账号列表、登录问题处理（重发欢迎邮件、重设密码、重设 Passkey）、创建账号、待分配账号、定时提醒 | ✅ |
+| Admin | 账号列表（含没有登录账号的员工）、登录问题处理（重发欢迎邮件、重设密码、重设 Passkey）、创建账号、待分配账号、定时提醒 | ✅ |
 | Admin 权限 | Permission：按员工或按职位设置，含修改记录 | ✅ |
 | Admin 其他 | Single Login、Re-Create、导出 Excel、创建记录和统计、通知开关规则 | ✅ |
 | 账号安全 | Passkeys 管理、发送修改密码的邮件 | ✅ |

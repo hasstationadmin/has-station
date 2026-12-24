@@ -14,13 +14,15 @@ struct AdminView: View {
     @State private var document: URL?
     @State private var exporting = false
 
-    private enum AccountState: String, CaseIterable { case all = "Any status", neverSignedIn = "No recorded login", unverified = "Email unverified", noPasskey = "No passkey", disabled = "Disabled" }
+    private enum AccountState: String, CaseIterable { case all = "Any status", neverSignedIn = "No recorded login", unverified = "Email unverified", noPasskey = "No passkey", disabled = "Disabled", noAccount = "No login account" }
     private enum AccountOrder: String, CaseIterable { case name = "Name", lastSignIn = "Last sign-in", created = "Created", requested = "Requested by" }
     private var owner: Bool { reply?.showAudit.bool == true }
+    /// Everyone, also people without a login account, as managers see them.
+    private var everyone: [JSON] { (reply?.accounts.list ?? []) + (reply?.withoutLogin.list ?? []) }
 
     private var shown: [JSON] {
         let words = query.lowercased().split(separator: " ")
-        let rows = (reply?.accounts.list ?? []).filter { row in
+        let rows = everyone.filter { row in
             let text = JSON.joined(row.name, row.email, row.position, row.station, row.account, row.requestedBy, by: " ").lowercased()
             return (station.isEmpty || AccountStatistics.stations(row).contains(station)) && matches(row) && words.allSatisfy { text.contains($0) }
         }
@@ -33,8 +35,10 @@ struct AdminView: View {
     }
 
     private func matches(_ row: JSON) -> Bool {
+        if row.noLoginAccount.bool { return state == .all || state == .noAccount }
         switch state {
         case .all: return true
+        case .noAccount: return false
         case .neverSignedIn: return !row.lastHasLogin.exists
         case .unverified: return !row.emailVerified.bool
         case .noPasskey: return row.passkeyCount.int == 0
@@ -61,7 +65,7 @@ struct AdminView: View {
                     if owner {
                         Picker("Status", selection: $state) { ForEach(AccountState.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
                         Picker("Sort by", selection: $order) { ForEach(AccountOrder.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-                        Button { Task { await export(accounts) } } label: { HStack { Label("Download Excel", systemImage: "arrow.down.doc"); if exporting { Spacer(); ProgressView() } } }.disabled(exporting || accounts.isEmpty)
+                        Button { Task { await export(accounts) } } label: { HStack { Label("Download Excel", systemImage: "arrow.down.doc"); if exporting { Spacer(); ProgressView() } } }.disabled(exporting || !accounts.contains { !$0.noLoginAccount.bool })
                     }
                     ForEach(Array(accounts.enumerated()), id: \.offset) { _, row in
                         NavigationLink { AccountDetail(account: row, catalog: catalog) } label: { line(row) }
@@ -76,7 +80,7 @@ struct AdminView: View {
         .toolbar {
             Menu(station.isEmpty ? "All stations" : station) {
                 Button("All stations") { station = "" }
-                ForEach(Array(Set((reply?.accounts.list ?? []).flatMap(AccountStatistics.stations))).sorted(), id: \.self) { name in Button(name) { station = name } }
+                ForEach(Array(Set(everyone.flatMap(AccountStatistics.stations))).sorted(), id: \.self) { name in Button(name) { station = name } }
             }
         }
         .quickLookPreview($document)
@@ -90,7 +94,7 @@ struct AdminView: View {
             HStack {
                 Text(row.name.text).font(.headline).foregroundColor(.navy)
                 Spacer()
-                if row.missingAccount.bool { StateBadge(text: "Removed") } else if row.disabled.bool { StateBadge(text: "Disabled") }
+                if row.noLoginAccount.bool { StateBadge(text: "No login account") } else if row.missingAccount.bool { StateBadge(text: "Removed") } else if row.disabled.bool { StateBadge(text: "Disabled") }
             }
             Text(JSON.joined(row.position, row.station, row.account, by: " · ")).font(.subheadline).foregroundColor(.muted)
             if !row.email.text.isEmpty { Text(row.email.text).font(.footnote).foregroundColor(.muted) }
@@ -109,7 +113,7 @@ struct AdminView: View {
         problem = ""
         do {
             let day = ISO8601DateFormatter().string(from: Date()).prefix(10)
-            document = try await API.shared.file("/admin-accounts-api/export", body: ["uids": rows.map(\.uid.text), "station": station, "account": ""], name: "HAS-Admin-\(day).xlsx")
+            document = try await API.shared.file("/admin-accounts-api/export", body: ["uids": rows.filter { !$0.noLoginAccount.bool }.map(\.uid.text), "station": station, "account": ""], name: "HAS-Admin-\(day).xlsx")
         } catch { problem = error.localizedDescription }
     }
 }
@@ -366,10 +370,12 @@ struct PendingView: View {
 }
 
 /// Creates a login (user is nil) or links a waiting login to an employee profile.
-private struct AccountForm: View {
+struct AccountForm: View {
     @Environment(\.dismiss) private var dismiss
     var data: JSON
     var user: JSON?
+    /// The new access request this account is for. It fills the form and is recorded with the account.
+    var request: JSON?
     var saved: () async -> Void
     /// Kept for the whole form, so trying again never creates a second account.
     @State private var operation = UUID().uuidString.lowercased()
@@ -394,6 +400,7 @@ private struct AccountForm: View {
                     PersonPicker(title: "Employee", people: data.employees.list) { choose($0) }
                 } label: { LabeledContent("Employee profile", value: data.employees.list.first { $0.id == employee }?.name.text ?? "Create new") }
                 if !employee.isEmpty { Button("Create a new profile instead") { employee = "" } }
+                else if let twin { Text("\(twin.name.text) (\(JSON.joined(twin.position, twin.station, twin.account))) already has a profile. Choose it above if this is the same person.").font(.footnote).foregroundColor(.amber) }
             }
             Section {
                 TextField("Full name", text: $name)
@@ -422,9 +429,28 @@ private struct AccountForm: View {
             guard !ready else { return }
             ready = true
             name = user?.displayName.text ?? ""
+            if let request { fill(request.fields) }
             if let match = data.employees.list.first(where: { !$0.id.isEmpty && $0.id == user?.suggestedEmployeeId.text }) { choose(match) }
         }
         .task(id: "\(scope?.label ?? "")|\(position)|\(employee)") { await loadManagers() }
+    }
+
+    /// A profile with the same name, while a new one would be created.
+    private var twin: JSON? {
+        let wanted = name.lowercased().split(separator: " ").sorted()
+        return wanted.isEmpty ? nil : data.employees.list.first { $0.name.text.lowercased().split(separator: " ").sorted() == wanted }
+    }
+
+    private func fill(_ fields: JSON) {
+        email = fields.email.text
+        name = fields.name.text
+        if data.positions.list.contains(where: { $0.text == fields.position.text }) { position = fields.position.text }
+        if data.accounts.list.contains(where: { $0.station.text == fields.station.text && $0.account.text == fields.account.text }) {
+            scope = Workspace(station: fields.station.text, account: fields.account.text)
+        }
+        let wanted = email.lowercased()
+        let matches = data.employees.list.filter { person in [person.loginId.text, person.username.text, person.email.text].contains { $0.lowercased() == wanted } }
+        if !wanted.isEmpty, matches.count == 1 { choose(matches[0]) }
     }
 
     private func choose(_ person: JSON) {
@@ -456,6 +482,7 @@ private struct AccountForm: View {
         var body: [String: Any] = ["revision": data.revision.int, "name": name.trimmingCharacters(in: .whitespaces), "position": position, "station": scope.station, "account": scope.account, "reportsTo": manager]
         if !employee.isEmpty { body["employeeId"] = employee }
         if let user { body["uid"] = user.uid.text } else { body["operationId"] = operation; body["email"] = email.trimmingCharacters(in: .whitespaces) }
+        if user == nil, let request { body["requestId"] = request.id }
         do {
             _ = try await API.shared.load("/employee-admin-api/pending/" + (user == nil ? "create" : "assign"), body: body)
             await saved()

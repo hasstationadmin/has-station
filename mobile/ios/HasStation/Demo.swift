@@ -52,6 +52,14 @@ enum Demo {
         ["key": "pbb.dashboard", "group": "PBB", "label": "PBB Dashboard", "description": "See coverage", "requires": [String]()],
         ["key": "request.newAccess", "group": "Request", "label": "Request New Access", "description": "Ask for a new account", "requires": [String]()]]
 
+    /// A new access request whose account has to be made by hand.
+    static var reviewed: [String: Any] {
+        ["id": "n9", "title": "LAX/SQ Request New Access", "status": "pending", "revision": 2, "canReview": true, "employee": employee, "updatedAt": now, "approvals": [Any](),
+         "fields": ["name": "Robin Sample", "position": "Agent", "eid": "0009", "email": "robin@example.com", "station": "LAX", "account": "SQ"],
+         "automation": ["status": "manual", "reason": "No clear reporting manager was found for this title and account. Choose Reports to in Processing."],
+         "profileReview": ["at": now], "history": [["action": "submit", "name": "Demo Employee", "at": now]]]
+    }
+
     static func reply(_ path: String) -> Any? {
         if let report = DemoReports.reply(path) { return report }
         switch path {
@@ -122,6 +130,12 @@ enum Demo {
             return ["canCreate": true, "canManageRequests": true, "employee": employee, "requests": [
                 ["id": "n1", "title": "LAX/SQ Request New Access", "status": "pending", "revision": 1, "canReview": true, "employee": employee, "fields": fields, "updatedAt": now, "history": [Any](), "approvals": [Any]()],
                 ["id": "n2", "title": "LAX/SQ Request New Access", "status": "completed", "revision": 3, "employee": employee, "fields": fields, "updatedAt": now, "history": [Any](), "approvals": [["employeeId": "E1", "action": "approve"]]]]]
+        case "/new-access-api/n9": return reviewed
+        case "/new-access-api/check-account": return ["exists": false]
+        case "/employee-admin-api/pending":
+            return ["revision": 1, "accounts": [scope], "positions": ["Agent", "Lead", "Supervisor"], "employees": [["id": "E5", "name": "Alex Sample", "position": "Agent", "station": "LAX", "account": "SQ"]], "pending": [Any]()]
+        case "/employee-admin-api/pending/managers":
+            return ["defaultReportsTo": "E7", "managers": [["id": "E7", "name": "Sky Supervisor", "position": "Supervisor"], ["id": "E8", "name": "Dana Duty", "position": "Duty Manager"]]]
         case "/account-recovery-api": return ["requests": [["id": "a1", "reference": "HAS-DEMO", "status": "pending", "revision": 1, "canReview": true, "employee": ["name": "Sam Sample", "station": "LAX", "account": "SQ"], "fields": ["name": "Sam Sample", "issue": "Lost passkey"], "updatedAt": now]]]
         case "/has-pbb-api/context": return context
         case "/has-pbb-api/records": return ["pbb", "gate"].contains(step) ? [Any]() : [record]
@@ -138,12 +152,14 @@ extension PBBQuestions {
 
 /// Pages that sit deeper than one tap, opened directly for their screenshot.
 struct DemoPage: View {
-    static let names = ["permissions", "account", "statistics", "rules", "hours", "modify", "day", "duties", "ops"] + ReportKind.allCases.map(\.rawValue)
+    static let names = ["permissions", "account", "statistics", "rules", "hours", "modify", "day", "duties", "ops", "processing", "newlogin"] + ReportKind.allCases.map(\.rawValue)
     var body: some View {
         NavigationStack {
             if let kind = ReportKind(rawValue: Demo.step) { ReportPage(kind: kind, context: JSON()) } else { switch Demo.step {
             case "hours": ReportStatisticsView()
             case "duties": OpsDutiesForm {}
+            case "processing": RequestDetail(entry: RequestEntry(kind: .access, record: JSON(Demo.reviewed))) {}
+            case "newlogin": AccountForm(data: JSON(Demo.reply("/employee-admin-api/pending")), user: nil, request: JSON(Demo.reviewed)) {}
             case "ops": CoverageView(qa: false)
             case "modify": FlightConfigView(scope: Workspace(station: "LAX", account: "SQ"))
             case "day": DayFlightsView(station: "LAX", account: "SQ", date: ReportStore.thisMonth + "-02", data: JSON(Demo.reply("/has-pbb-api/dashboard/flight-days"))) { nil }

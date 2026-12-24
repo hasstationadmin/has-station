@@ -174,6 +174,12 @@ private struct HistoryCard: View {
 
 // MARK: - One request
 
+private struct AccountTask: Identifiable {
+    let id = UUID()
+    var data: JSON
+    var user: JSON?
+}
+
 struct RequestDetail: View {
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
@@ -186,6 +192,10 @@ struct RequestDetail: View {
     @State private var editing = false
     @State private var askDelete = false
     @State private var people: [JSON]?
+    // New access: the sign-in account this request asks for
+    @State private var account = JSON()
+    @State private var pending: JSON?
+    @State private var assigning: AccountTask?
     // Account recovery review
     @State private var targets: [JSON] = []
     @State private var target = ""
@@ -223,6 +233,12 @@ struct RequestDetail: View {
         .background(PageBackground())
         .navigationTitle("Case details").navigationBarTitleDisplayMode(.inline)
         .task { await refresh() }
+        .sheet(item: $assigning) { task in
+            NavigationStack {
+                AccountForm(data: task.data, user: task.user, request: record) { await accountMade() }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { assigning = nil } } }
+            }
+        }
         .sheet(isPresented: $editing) { NavigationStack { AccessForm(record: record) { latest in entry.record = latest; await changed() } } }
         .sheet(isPresented: Binding(get: { people != nil }, set: { if !$0 { people = nil } })) { PersonPicker(title: "Transfer to", people: people ?? []) { person in Task { await transfer(person) } } }
         .confirmationDialog("Delete this request? It will be removed from requests and approvals.", isPresented: $askDelete, titleVisibility: .visible) {
@@ -239,15 +255,16 @@ struct RequestDetail: View {
     }
 
     @ViewBuilder private var accessActions: some View {
-        if record.automation.status.text == "manual" { Notice(text: record.automation.reason.text).card() }
+        if record.automation.status.text == "manual", !accountReady { Notice(text: record.automation.reason.text).card() }
         if record.canEdit.bool { Button("Edit and resubmit") { editing = true }.buttonStyle(FilledButton()).disabled(busy) }
         if record.canReview.bool {
             let reviewed = record.profileReview.exists
+            if reviewed { accountStep }
             VStack(alignment: .leading, spacing: 14) {
                 Text("Your review").font(.headline).foregroundColor(.navy)
                 Text(reviewed ? "Review and approve this request." : record.fields.eid.text.isEmpty ? "Return for revision to request the employee EID." : "Check the employee name and EID against employee records, then review the requested sign-in ID.").font(.subheadline).foregroundColor(.muted)
                 TextField("Review remarks", text: $note, axis: .vertical).lineLimit(2...6).padding(.vertical, 12).modifier(InputBox())
-                if reviewed { Button("Approve") { Task { await approveAccess() } }.buttonStyle(FilledButton()) }
+                if reviewed, accountReady || pending == nil { Button("Approve") { Task { await approveAccess() } }.buttonStyle(FilledButton()) }
                 else if !record.fields.eid.text.isEmpty { Button("Confirm profile reviewed") { decide("review-profile") }.buttonStyle(FilledButton()) }
                 HStack {
                     Button("Return") { decide("return", noteNeeded: true) }.buttonStyle(OutlineButton())
@@ -259,10 +276,53 @@ struct RequestDetail: View {
         }
     }
 
+    private var accountReady: Bool { account.exists_.bool && !account.disabled.bool && waiting == nil }
+    /// The login exists, but belongs to no employee profile yet.
+    private var waiting: JSON? {
+        let email = record.fields.email.text.lowercased()
+        return pending?.pending.list.first { $0.email.text.lowercased() == email }
+    }
+
+    /// Creating the account by hand, as Processing on has-station.com does.
+    @ViewBuilder private var accountStep: some View {
+        if accountReady {
+            let created = account.createdAt.pacificTime
+            Notice(text: "The sign-in account is ready" + (created.isEmpty ? "." : ", created \(created).") + " Approve to finish this request.").card()
+        } else if account.exists_.bool, account.disabled.bool {
+            Notice(text: "The sign-in account exists but is not active yet. Pull down to refresh; if it stays like this, review it in Admin.").card()
+        } else if account.exists, let pending {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(waiting == nil ? "Create account" : "Assign account").font(.headline).foregroundColor(.navy)
+                Text(waiting == nil ? "Check the title, main account and reporting manager. A welcome email is sent, and this request is approved." : "This login exists but has no employee profile. Link it to finish this request.").font(.subheadline).foregroundColor(.muted)
+                Button(waiting == nil ? "Create account" : "Assign account") { assigning = AccountTask(data: pending, user: waiting) }.buttonStyle(FilledButton())
+            }
+            .disabled(busy).card()
+        }
+    }
+
+    /// Only people who may create logins get the list; for others the step stays hidden.
+    private func loadAccount() async {
+        guard record.canReview.bool, record.profileReview.exists else { return }
+        pending = try? await API.shared.load("/employee-admin-api/pending?refresh=1")
+        do { account = try await API.shared.load("/new-access-api/check-account", body: ["identifier": record.fields.email.text, "requestId": record.id]) }
+        catch { if !Task.isCancelled { problem = error.localizedDescription } }
+    }
+
+    private func accountMade() async {
+        await perform { entry.record = try await API.shared.load(entry.kind.api + "/" + record.id) }
+        guard problem.isEmpty, record.status.text == "pending" else { return }
+        await save("/decision", ["action": "approve", "note": note.isEmpty ? "Account created; approved automatically." : note])
+        if !problem.isEmpty { problem = "The account is ready, but approval did not finish. " + problem }
+        await loadAccount()
+    }
+
     private func decide(_ action: String, noteNeeded: Bool = false) {
         let remark = note.trimmingCharacters(in: .whitespacesAndNewlines)
         if noteNeeded, remark.isEmpty { problem = "Enter a reason for rejection or return."; return }
-        Task { await save("/decision", ["action": action, "note": remark]) }
+        Task {
+            await save("/decision", ["action": action, "note": remark])
+            if action == "review-profile" { await loadAccount() }
+        }
     }
 
     /// Approving finishes the request, so the sign-in account has to exist first.
@@ -271,7 +331,7 @@ struct RequestDetail: View {
         await perform {
             let account = try await API.shared.load("/new-access-api/check-account", body: ["identifier": record.fields.email.text])
             if account.disabled.bool { throw APIError(message: "This sign-in account is disabled. Review it in Admin before approving.") }
-            if !account.exists_.bool { throw APIError(message: "The sign-in account does not exist yet. Create it on has-station.com (Request → Processing), then approve.") }
+            if !account.exists_.bool { throw APIError(message: "The sign-in account does not exist yet. Someone who can create accounts has to create it first.") }
             ready = true
         }
         if ready { await save("/decision", ["action": "approve", "note": note.isEmpty ? "Approve" : note]) }
@@ -417,7 +477,7 @@ struct RequestDetail: View {
         guard !busy else { return }
         do {
             entry.record = try await API.shared.load(entry.kind.api + "/" + record.id)
-            if entry.kind == .access { if note.isEmpty { note = record.reviewDraft.note.text }; return }
+            if entry.kind == .access { if note.isEmpty { note = record.reviewDraft.note.text }; await loadAccount(); return }
             if newEmail.isEmpty { newEmail = record.fields.email.text }
             if record.canReview.bool, picksEmployee { targets = try await API.shared.load(entry.kind.api + "/" + record.id + "/targets").employees.list }
             await loadLookup()
