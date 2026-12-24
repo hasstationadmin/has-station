@@ -138,6 +138,7 @@ enum Demo {
             }
             let record: [String: Any] = ["id": "r1", "date": "2026-12-22", "flightNo": "SQ12", "movement": "arrival", "gate": "152", "bridge": "L1", "completedAt": now, "pdfAvailable": true, "pdfPart": "full", "operators": ["driver": "Demo Employee", "spotter": "Alex Sample"], "signedAt": ["driver": now, "spotter": now]]
             return argument == "qa" ? ["station": "ALL", "account": "ALL", "byScope": [one, one.merging(["station": "SFO", "coveredFlights": 38, "untimelyCovered": 0]) { $1 }]]
+                : argument == "home" ? calendar.merging(["accountFlights": [["type": "arrival", "flightNo": "SQ12", "time": "19:10", "days": [1, 2, 3, 4, 5, 6, 7]]]]) { $1 }
                 : ["station": "LAX", "account": "SQ", "byScope": [one], "canEditFlights": true, "records": [record], "accountFlights": [["type": "arrival", "flightNo": "SQ12", "time": "19:10", "aircraftType": "A350-900", "days": [1, 2, 3, 4, 5, 6, 7]]]]
         case "/has-pbb-api/dashboard/ops-duty":
             let flight: [String: Any] = ["account": "BR", "type": "arrival", "flightNo": "BR12", "time": "18:40"]
@@ -207,7 +208,7 @@ struct DemoPage: View {
             case "timeline": RequestDetail(entry: RequestEntry(kind: .access, record: JSON(Demo.finished))) {}
             case "newlogin": AccountForm(data: JSON(Demo.reply("/employee-admin-api/pending")), user: nil, request: JSON(Demo.reviewed)) {}
             case "ops": CoverageView(qa: false)
-            case "calendar": ScrollView { CoverageCalendar(reply: JSON(Demo.calendar), today: "2026-12-23", period: Period(start: "2026-12-01", end: "2026-12-31")) { _ in }.padding(16) }.background(PageBackground())
+            case "calendar": ScrollView { CoverageCalendar(reply: JSON(Demo.calendar), today: "2026-12-23", period: Period(start: "2026-12-01", end: "2026-12-31"), month: nil) { _ in }.padding(16) }.background(PageBackground())
             case "config", "modify": FlightConfigView(scope: Workspace(station: "LAX", account: "SQ"))
             case "day": DayFlightsView(station: "LAX", account: "SQ", date: ReportStore.thisMonth + "-02", data: JSON(Demo.reply("/has-pbb-api/dashboard/flight-days"))) { nil }
             case "permissions": PermissionEditor(catalog: JSON(Demo.reply("/personal-access-api")), path: "/employee/", id: "E5")

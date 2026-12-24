@@ -45,6 +45,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Home | 问候、快捷入口、切换账号 | ✅ |
 | 身份预览 | 以其他职位或员工的身份看 app（只读，仅系统管理员） | ✅ |
 | Jet Bridge | Gate、L1–L3、检查题、NO 拍照说明、移动、停靠、签名、PDF、多人实时同步、未完成自动继续 | ✅ |
+| Home | Jet Bridge，下面一行 Request、Config、Emergency contact，再下面是所选 account 整个月的 PBB 完成率和日历（有 PBB Dashboard 权限的人） | ✅ |
 | Emergency contact | 在 Home 里（和 Request、Config 排成一行），只给 Lead 及以上：紧急联系人、一键拨号（不显示号码）、编辑、PDF | ✅ |
 | Checklist | Emergency / Bomb Threat / Incident 文件预览和分享 | ✅ |
 | Profile | 底部标签，也可以从每页右上角头像进入；个人资料、头像（移动和缩放）、PBB 证件有效期、联系客服（打开 WhatsApp）、退出 | ✅ |
@@ -89,7 +90,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | `GlassTabBar.swift` | 底部的玻璃按钮条和 5 个页面的切换。不用系统的 TabView：真机上 Workspace 会变成空白 |
 | `API.swift` | 所有网络请求、登录令牌（存在 Keychain） |
 | `Session.swift` / `Passkey.swift` / `LoginView.swift` | 登录、自动退出、账号切换 |
-| `HomeView.swift` `WorkspaceView.swift`（左边图标栏、分组模块、打开后的路径栏） `EPNView.swift` `ChecklistView.swift` `RequestView.swift` `NotificationsView.swift` `Push.swift` `OrganizationView.swift` `EmployeeView.swift` `PeopleAccessView.swift` `PeriodPicker.swift`（日期范围和图表动画） `FlightConfigView.swift` `DayFlights.swift`（按天修改航班） `OpsDuties.swift` `CoverageView.swift`（PBB Dashboard 和 QA） `CoverageCalendar.swift`（一个 account 的圆环月历，Arrival / Departure 切换）`SecurityView.swift` `AdminView.swift` `AdminTools.swift`（Single Login 和统计）`PermissionView.swift` `PreviewView.swift` `SignInHelpView.swift` `ProfileView.swift` | 各页面 |
+| `HomeView.swift` `HomeCoverage.swift` `WorkspaceView.swift`（左边图标栏、分组模块、打开后的路径栏） `EPNView.swift` `ChecklistView.swift` `RequestView.swift` `NotificationsView.swift` `Push.swift` `OrganizationView.swift` `EmployeeView.swift` `PeopleAccessView.swift` `PeriodPicker.swift`（日期范围和图表动画） `FlightConfigView.swift` `DayFlights.swift`（按天修改航班） `OpsDuties.swift` `CoverageView.swift`（PBB Dashboard 和 QA） `CoverageCalendar.swift`（一个 account 的圆环月历，Arrival / Departure 切换）`SecurityView.swift` `AdminView.swift` `AdminTools.swift`（Single Login 和统计）`PermissionView.swift` `PreviewView.swift` `SignInHelpView.swift` `ProfileView.swift` | 各页面 |
 | `ReportView.swift`（DA、WWH、Terrific Ten）`RechargeView.swift` `WordFormView.swift` `ReportStatisticsView.swift` | Report 的画面 |
 | `ReportStore.swift` / `ReportLogic.swift` | Report 的读取、保存、实时同步和规则；公式全部由服务器计算 |
 | `PBBEmployees.swift` | Config 里的 Employees |

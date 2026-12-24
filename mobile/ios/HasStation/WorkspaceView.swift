@@ -71,7 +71,7 @@ struct WorkspaceView: View {
     @AppStorage("workspace.last") private var last = ""
 
     private func allowed(_ page: WorkspacePage) -> Bool {
-        let role = session.previewRole, access = session.access, pbb = session.pbbAccess
+        let role = session.previewRole, access = session.access
         switch page {
         case .request: return session.canUseRequest
         case .checklist: return session.report?.canChecklist == true && role?.checklist(session.workspace) != false
@@ -81,7 +81,7 @@ struct WorkspaceView: View {
         case .admin: return access.hr.body.access.isServerOwner.bool && role?.admin != false
         case .organization: return access.organization.body.canAccess.bool
         case .employee: return access.employee.body.canAccess.bool && role == nil
-        case .coverage: return pbb.dashboard.bool && role?.dashboard != false
+        case .coverage: return session.canUseDashboard
         case .flights: return session.canConfigure
         case .qa: return access.qa.body.canView.bool && role?.qa != false
         case .schedule: return access.qa.body.canViewFlightSchedule.bool && role?.schedule != false

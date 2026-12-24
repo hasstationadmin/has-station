@@ -1,7 +1,7 @@
 import SwiftUI
 import QuickLook
 
-private struct Coverage {
+struct Coverage {
     var expected = 0, covered = 0, spotter = 0, driver = 0, untimely = 0
     /// Rounded like the website; nil when nothing was scheduled.
     var rate: Int? { expected > 0 ? min(100, Int((Double(covered) / Double(expected) * 100).rounded())) : nil }
@@ -417,7 +417,7 @@ private struct FlightCompletion: View {
 }
 
 /// The website's ring: blocks of blue (completed), orange (Spotter only) and green (Driver only), with the untimely share inside.
-private struct Ring: View {
+struct Ring: View {
     var value: Coverage
     var size: CGFloat
     private static let blocks: CGFloat = 24

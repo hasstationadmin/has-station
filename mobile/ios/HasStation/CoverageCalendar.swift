@@ -5,6 +5,8 @@ struct CoverageCalendar: View {
     var reply: JSON
     var today: String
     var period: Period
+    /// The small version for Home: the month's totals and its days on one card. The arrows change this month.
+    var month: Binding<String>?
     var pick: (String) -> Void
     @State private var type = "arrival"
 
@@ -24,9 +26,65 @@ struct CoverageCalendar: View {
         }
     }
 
-    var body: some View {
-        let days = self.days(), flights = DayFlights(data: reply)
-        VStack(alignment: .leading, spacing: 16) {
+    private var compact: Bool { month != nil }
+
+    @ViewBuilder var body: some View {
+        if let month { small(month) } else { full }
+    }
+
+    private func small(_ month: Binding<String>) -> some View {
+        let arrivals = days("arrival"), departures = days("departure")
+        return VStack(spacing: 8) {
+            totals(Array(arrivals.values) + Array(departures.values), month)
+            HStack(spacing: 0) {
+                ForEach(["arrival", "departure"], id: \.self) { option in
+                    let all = (option == "arrival" ? arrivals : departures).values
+                    tab(option, note: "\(all.reduce(0) { $0 + $1.covered })/\(all.reduce(0) { $0 + $1.due })")
+                }
+            }
+            .padding(2).background(Crystal(look: .track, radius: 20))
+            grid(month.wrappedValue, type == "arrival" ? arrivals : departures, DayFlights(data: reply))
+        }
+        .card(12)
+    }
+
+    private func totals(_ days: [Day], _ month: Binding<String>) -> some View {
+        let total = Coverage(expected: days.reduce(0) { $0 + $1.due }, covered: days.reduce(0) { $0 + $1.covered }, spotter: days.reduce(0) { $0 + $1.spotter },
+                             driver: days.reduce(0) { $0 + $1.driver }, untimely: days.reduce(0) { $0 + $1.untimely })
+        return HStack(spacing: 12) {
+            // Drawn anew when other numbers arrive, so it fills up again.
+            Ring(value: total, size: 84).id("\(month.wrappedValue)|\(total.expected)|\(total.covered)")
+            VStack(spacing: 4) {
+                HStack(spacing: 0) {
+                    Button { month.wrappedValue = ReportMonth.step(month.wrappedValue, -1) } label: { Image(systemName: "chevron.left").frame(width: 40, height: 36).contentShape(Rectangle()) }.accessibilityLabel("Previous month")
+                    Text(ReportMonth.title(month.wrappedValue)).font(.subheadline.bold()).foregroundColor(.navy).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+                    Button { month.wrappedValue = ReportMonth.step(month.wrappedValue, 1) } label: { Image(systemName: "chevron.right").frame(width: 40, height: 36).contentShape(Rectangle()) }
+                        .disabled(month.wrappedValue >= String(today.prefix(7))).accessibilityLabel("Next month")
+                }
+                .buttonStyle(.borderless)
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 6) {
+                    count("Completed", total.covered, 0x258BE8)
+                    count("Untimely", total.untimely, 0xE5484D)
+                    count("Spotter only", total.spotter, 0xF7B23B)
+                    count("Driver only", total.driver, 0x2FB67C)
+                }
+            }
+        }
+    }
+
+    private func count(_ name: String, _ number: Int, _ color: UInt32) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(Color(hex: color)).frame(width: 9, height: 9)
+            Text(name).lineLimit(1).minimumScaleFactor(0.75)
+            Spacer(minLength: 0)
+            Text("\(number)").bold().monospacedDigit()
+        }
+        .font(.caption).foregroundColor(.navy).accessibilityElement(children: .combine)
+    }
+
+    private var full: some View {
+        let days = self.days(type), flights = DayFlights(data: reply)
+        return VStack(alignment: .leading, spacing: 16) {
             tabs
             rates(days)
             ForEach(period.months, id: \.self) { month in
@@ -42,16 +100,23 @@ struct CoverageCalendar: View {
     private var tabs: some View {
         HStack(spacing: 0) {
             ForEach(["arrival", "departure"], id: \.self) { option in
-                Button { withAnimation(.easeOut(duration: 0.2)) { type = option } } label: {
-                    Label(option.capitalized, systemImage: "airplane." + option)
-                        .font(.subheadline.weight(.semibold)).foregroundColor(type == option ? .navy : .muted)
-                        .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
-                        .background { if type == option { Crystal(look: .segment, radius: 21) } }
-                }
-                .buttonStyle(.plain).accessibilityAddTraits(type == option ? .isSelected : [])
+                tab(option)
             }
         }
         .padding(2).background(Crystal(look: .track, radius: 23))
+    }
+
+    private func tab(_ option: String, note: String = "") -> some View {
+        Button { withAnimation(.easeOut(duration: 0.2)) { type = option } } label: {
+            HStack(spacing: 6) {
+                Label(option.capitalized, systemImage: "airplane." + option)
+                if !note.isEmpty { Text(note).font(.caption.bold()).monospacedDigit() }
+            }
+            .font(.subheadline.weight(.semibold)).foregroundColor(type == option ? .navy : .muted).lineLimit(1).minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, minHeight: compact ? 36 : 44).contentShape(Rectangle())
+            .background { if type == option { Crystal(look: .segment, radius: compact ? 18 : 21) } }
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(type == option ? .isSelected : [])
     }
 
     private func rates(_ days: [String: Day]) -> some View {
@@ -78,7 +143,7 @@ struct CoverageCalendar: View {
     // MARK: Days
 
     private func grid(_ month: String, _ days: [String: Day], _ flights: DayFlights) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: compact ? 3 : 4), count: 7), spacing: compact ? 3 : 4) {
             // The operating week starts on Friday, as in the reports.
             ForEach(["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu"], id: \.self) { Text($0).font(.caption2.bold()).foregroundColor(.muted) }
             ForEach(0..<((DayFlights.weekday(month + "-01") + 2) % 7), id: \.self) { index in Color.clear.frame(height: 1).id("blank\(index)") }
@@ -92,20 +157,24 @@ struct CoverageCalendar: View {
         let added = planned.filter { $0.extra && flights.off(date, $0) == nil }
         let change = [off.isEmpty ? "" : "−\(off.count)", added.isEmpty ? "" : "+\(added.count)"].filter { !$0.isEmpty }.joined(separator: " ")
         return Button { pick(date) } label: {
-            VStack(spacing: 3) {
-                HStack(spacing: 2) {
-                    Text("\(number)").font(.caption.weight(shown ? .bold : .regular)).foregroundColor(shown ? .navy : .muted)
+            if compact {
+                smallCell(date, number, day, shown, changed: !change.isEmpty)
+            } else {
+                VStack(spacing: 3) {
+                    HStack(spacing: 2) {
+                        Text("\(number)").font(.caption.weight(shown ? .bold : .regular)).foregroundColor(shown ? .navy : .muted)
+                        Spacer(minLength: 0)
+                        if !change.isEmpty { Text(change).font(.system(size: 9, weight: .bold)).foregroundColor(.amber).lineLimit(1).minimumScaleFactor(0.7) }
+                    }
+                    .padding(.horizontal, 5)
+                    if let day, shown { DayRing(expected: day.expected, covered: day.covered, spotter: day.spotter, driver: day.driver, untimely: day.untimely, inProgress: day.inProgress).id(type + date) }
                     Spacer(minLength: 0)
-                    if !change.isEmpty { Text(change).font(.system(size: 9, weight: .bold)).foregroundColor(.amber).lineLimit(1).minimumScaleFactor(0.7) }
                 }
-                .padding(.horizontal, 5)
-                if let day, shown { DayRing(expected: day.expected, covered: day.covered, spotter: day.spotter, driver: day.driver, untimely: day.untimely, inProgress: day.inProgress).id(type + date) }
-                Spacer(minLength: 0)
+                .padding(.top, 5).padding(.bottom, 3)
+                .frame(maxWidth: .infinity, minHeight: 64)
+                .background(Color.brand.opacity(0.05), in: RoundedRectangle(cornerRadius: 9))
+                .overlay { if date == today { RoundedRectangle(cornerRadius: 9).stroke(Color.brand, lineWidth: 1.5) } }
             }
-            .padding(.top, 5).padding(.bottom, 3)
-            .frame(maxWidth: .infinity, minHeight: 64)
-            .background(Color.brand.opacity(0.05), in: RoundedRectangle(cornerRadius: 9))
-            .overlay { if date == today { RoundedRectangle(cornerRadius: 9).stroke(Color.brand, lineWidth: 1.5) } }
         }
         .buttonStyle(.plain)
         .disabled(outside).opacity(outside ? 0.5 : 1)
@@ -114,8 +183,23 @@ struct CoverageCalendar: View {
         .accessibilityAddTraits(.isButton)
     }
 
+    /// The date in the corner beside its ring, so a whole month fits under the buttons of Home.
+    private func smallCell(_ date: String, _ number: Int, _ day: Day?, _ shown: Bool, changed: Bool) -> some View {
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 8).fill(Color.brand.opacity(0.05))
+            Text("\(number)").font(.system(size: 10, weight: shown ? .bold : .regular)).foregroundColor(changed ? .amber : shown ? .navy : .muted).padding(.leading, 3).padding(.top, 2)
+            if let day, shown {
+                DayRing(expected: day.expected, covered: day.covered, spotter: day.spotter, driver: day.driver, untimely: day.untimely, inProgress: day.inProgress, size: 32, width: 3.4).id(type + date)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(1.5)
+            }
+        }
+        .frame(maxWidth: .infinity).frame(height: 41)
+        .overlay { if date == today { RoundedRectangle(cornerRadius: 8).stroke(Color.brand, lineWidth: 1.5) } }
+        .contentShape(Rectangle())
+    }
+
     /// The days up to today, counted like the website.
-    private func days() -> [String: Day] {
+    private func days(_ type: String) -> [String: Day] {
         let leg = type == "arrival" ? "Arrivals" : "Departures"
         var late: [String: Set<String>] = [:]
         for record in reply.records.list where !record.outsideDuty.bool && JSON.first(record.movement, record.type, JSON("arrival")) == type {
@@ -161,7 +245,7 @@ struct CoverageCalendar: View {
 private struct DayRing: View {
     var expected: Int, covered: Int, spotter: Int, driver: Int, untimely: Int
     var inProgress: Bool
-    private let size: CGFloat = 38, width: CGFloat = 4
+    var size: CGFloat = 38, width: CGFloat = 4
 
     var body: some View {
         Charging { progress in
@@ -176,7 +260,7 @@ private struct DayRing: View {
                 }
                 .mask { Circle().stroke(style: StrokeStyle(lineWidth: width + 1, dash: [block * 0.84, block * 0.16])).rotationEffect(.degrees(-90)) }
                 arc(Double(untimely) / total * progress, 0xE5484D, 1.8).padding(width + 0.5)
-                (Text("\(covered)").font(.system(size: 13, weight: .bold)).foregroundColor(.navy) + Text("/\(expected)").font(.system(size: 9, weight: .semibold)).foregroundColor(.muted))
+                (Text("\(covered)").font(.system(size: size * 0.34, weight: .bold)).foregroundColor(.navy) + Text("/\(expected)").font(.system(size: size * 0.24, weight: .semibold)).foregroundColor(.muted))
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, width + 2)
             }
             .padding(width / 2)
