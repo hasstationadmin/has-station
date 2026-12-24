@@ -598,6 +598,8 @@ struct AccessForm: View {
     @State private var reference = UUID().uuidString.lowercased()
     @State private var check = ""
     @State private var taken = false
+    /// The employee who already uses this sign-in ID; further accounts can be added to them directly.
+    @State private var existing: JSON?
     @State private var problem = ""
     @State private var busy = false
 
@@ -612,6 +614,7 @@ struct AccessForm: View {
                 TextField("Hallmark email or email", text: field("email")).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                 if !check.isEmpty { Text(check).font(.footnote).foregroundColor(taken ? .bad : .muted) }
             }
+            if let existing { ExistingAccounts(match: existing, identifier: (fields["email"] ?? "").trimmingCharacters(in: .whitespaces)).id(existing.employee.id) }
             Section {
                 TextField("Station", text: field("station")).textInputAutocapitalization(.characters).autocorrectionDisabled()
                 TextField("Main account", text: field("account")).textInputAutocapitalization(.characters).autocorrectionDisabled()
@@ -648,10 +651,13 @@ struct AccessForm: View {
     private func checkAccount() async {
         check = ""
         taken = false
+        existing = nil
         let identifier = (fields["email"] ?? "").trimmingCharacters(in: .whitespaces)
         guard identifier.count >= 3, (try? await Task.sleep(nanoseconds: 500_000_000)) != nil else { return }
         guard let result = try? await API.shared.load("/new-access-api/check-account", body: ["identifier": identifier, "requestId": reference]), !Task.isCancelled else { return }
         taken = result.exists_.bool
+        // A request being corrected keeps its own person.
+        existing = taken && record == nil && result.employee.exists ? result : nil
         let created = result.createdAt.pacificTime
         check = !taken ? "No existing sign-in account found."
             : result.disabled.bool ? "This sign-in account already exists and is disabled. Contact an administrator."
@@ -669,6 +675,59 @@ struct AccessForm: View {
             let result = try await API.shared.load("/new-access-api", body: body)
             await saved(result)
             dismiss()
+        } catch { problem = error.localizedDescription }
+    }
+}
+
+/// Someone who already has a login: shows their accounts and adds a 2nd or 3rd one without a request.
+struct ExistingAccounts: View {
+    @State var match: JSON
+    var identifier: String
+    @State private var added: [Workspace] = []
+    @State private var message = ""
+    @State private var problem = ""
+    @State private var busy = false
+
+    private var current: [Workspace] { match.employee.accounts.list.map(Self.place) }
+    private static func place(_ row: JSON) -> Workspace { Workspace(station: row.station.text, account: row.account.text) }
+
+    var body: some View {
+        let slots = current + added
+        Section {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(match.employee.name.text).font(.headline).foregroundColor(.navy)
+                Text(match.employee.position.text).font(.footnote).foregroundColor(.muted)
+            }
+            ForEach(Array(slots.enumerated()), id: \.offset) { index, place in
+                HStack {
+                    LabeledContent(["Main account", "2nd account", "3rd account"][min(index, 2)], value: place.label)
+                    if index >= current.count { Button { added.remove(at: index - current.count) } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.borderless).accessibilityLabel("Remove \(place.label)") }
+                }
+            }
+            if match.canAddAccounts.bool {
+                if slots.count < 3 {
+                    Menu {
+                        ForEach(match.accountChoices.list.map(Self.place).filter { !slots.contains($0) }, id: \.self) { place in Button(place.label) { message = ""; added.append(place) } }
+                    } label: { Label(slots.count == 1 ? "Add 2nd account" : "Add 3rd account", systemImage: "plus.circle") }
+                }
+                if !added.isEmpty { Button("Save accounts") { Task { await save() } }.disabled(busy) }
+            }
+            if !message.isEmpty { Label(message, systemImage: "checkmark.circle.fill").foregroundColor(.good) }
+            if !problem.isEmpty { Notice(text: problem, error: true) }
+        } header: { Text("Existing employee") } footer: {
+            if !match.canAddAccounts.bool { Text("You can view the existing employee. Account assignment requires additional access.") }
+        }
+    }
+
+    private func save() async {
+        busy = true
+        defer { busy = false }
+        problem = ""
+        do {
+            let accounts = (current + added).map { ["station": $0.station, "account": $0.account] }
+            match = try await API.shared.load("/new-access-api/existing-accounts", body: ["identifier": identifier, "employeeId": match.employee.id, "revision": match.revision.int, "accounts": accounts])
+            added = []
+            message = "Accounts saved."
         } catch { problem = error.localizedDescription }
     }
 }

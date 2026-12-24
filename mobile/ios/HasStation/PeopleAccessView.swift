@@ -31,7 +31,13 @@ private enum PeopleRules {
           const reports = rows.filter(value => model.reportingManagers(value, rows).some(manager => manager.id === id)).map(value => ({ id: value.id, name: value.name || value.nickname || 'Vacant', position: value.position }));
           const mayMerge = access.mode === 'admin' && access.canManagePending && !row.createdForOrganization && !row.isInserted && !row.isAdministrator && !row.isServerOwner && id !== access.employeeId;
           const vacant = !!row.createdForOrganization && !String(row.name || '').trim();
+          // A level goes above one person, or above a whole team of the same title, as on the website's chart.
+          const target = model.teamTitles.includes(positions.normalize(row.position)) ? model.memberTeam(row) : id;
+          const levels = title || secondary || access.pbbOnly || access.readOnly ? [] : positions.selectablePositions.filter(value => { try { model.insertionPlan(target, value, 'New employee', access, data.employees); return true; } catch { return false; } });
+          let removable = false;
+          if (row.isInserted) try { model.removalPlan(id, access, data.employees); removable = true; } catch {}
           return JSON.stringify({
+            level: { target, titles: levels, team: target !== id }, removable, placeholder: !!row.createdForOrganization,
             memberships: membershipsOf(row), secondary, admin: access.mode === 'admin', profile, reporting: editable && inList(access.profileEditableEmployeeIds),
             pbb: access.pbbOnly ? (access.pbbEditableEmployeeIds || []).includes(id) : profile || mine,
             titles: [...new Set([positions.normalize(row.position), ...model.titlesFor(row, access, data.employees)])], managers, reports, reportsTo: shown.reportsTo || '', vacant,
@@ -345,6 +351,8 @@ struct PersonView: View {
     @State private var target: JSON?
     @State private var deleting = false
     @State private var askReset = false
+    @State private var inserting = false
+    @State private var removingLevel = false
     @State private var authorization: JSON?
 
     private var person: JSON { store.person(id) }
@@ -376,6 +384,7 @@ struct PersonView: View {
         .navigationTitle("Employee profile").navigationBarTitleDisplayMode(.inline)
         .task { await start() }
         .sheet(isPresented: $picking) { picker }
+        .sheet(isPresented: $inserting) { NavigationStack { InsertLevelForm(store: store, level: rules.level, below: rules.level.team.bool ? "all \(person.position.text)s" : person.name.text, manager: managerName) { show(); message = $0 + " added above in the reporting line." } } }
         .sheet(isPresented: Binding(get: { authorization != nil }, set: { if !$0 { authorization = nil } })) {
             NavigationStack { PasskeyResetForm(employee: id, state: authorization ?? JSON()) { message = "Passkey setup authorized. Ask the employee to sign in with email and password and create a new passkey." } }
         }
@@ -442,6 +451,13 @@ struct PersonView: View {
                 }
                 .pickerStyle(.navigationLink)
             } else { LabeledContent("Reports to", value: rules.managers.list.first { $0.id == manager }.map(managerLabel) ?? "Not assigned") }
+            if !rules.level.titles.list.isEmpty, !edited { Button { message = ""; inserting = true } label: { Label("Insert a level above", systemImage: "arrow.up.and.line.horizontal.and.arrow.down") } }
+            if rules.removable.bool {
+                Button("Remove this level", role: .destructive) { removingLevel = true }
+                    .confirmationDialog("Remove this level?", isPresented: $removingLevel, titleVisibility: .visible) {
+                        Button("Remove this level", role: .destructive) { Task { await removeLevel() } }
+                    } message: { Text("Direct reports will reconnect to \(managerName)." + (rules.placeholder.bool ? " This added placeholder will be removed." : " The employee’s real profile will remain without a manager.")) }
+            }
         }
     }
 
@@ -669,6 +685,16 @@ struct PersonView: View {
         }
     }
 
+    private var managerName: String { rules.managers.list.first { $0.id == rules.reportsTo.text }?.name.text ?? "the manager above" }
+
+    private func removeLevel() async {
+        await perform {
+            try await store.save(PeopleStore.root + "/remove", ["id": id])
+            await store.load()
+            dismiss()
+        }
+    }
+
     private func assign(_ choice: JSON) async {
         await perform {
             try await store.save(PeopleStore.root + "/assign", ["id": id, "employeeId": choice.id])
@@ -703,6 +729,51 @@ struct PersonView: View {
         catch let error as APIError {
             needsPasskey = ["PASSKEY_REAUTH_REQUIRED", "REAUTH_REQUIRED", "PASSKEY_REQUIRED"].contains(error.code)
             problem = error.message
+        } catch { problem = error.localizedDescription }
+    }
+}
+
+/// A new person between an employee, or a whole team, and their manager.
+struct InsertLevelForm: View {
+    @Environment(\.dismiss) private var dismiss
+    var store: PeopleStore
+    var level: JSON
+    var below: String
+    var manager: String
+    var added: (String) -> Void
+    @State private var name = ""
+    @State private var title = ""
+    @State private var problem = ""
+    @State private var busy = false
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Title", selection: $title) { ForEach(level.titles.list.map(\.text), id: \.self) { Text($0).tag($0) } }.pickerStyle(.navigationLink)
+                TextField("Employee name", text: $name).textContentType(.name).autocorrectionDisabled()
+            } footer: { Text("\(manager) → new level → \(below)") }
+            if !problem.isEmpty { Notice(text: problem, error: true) }
+        }
+        .wavePage()
+        .disabled(busy)
+        .navigationTitle("Insert a level").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) { Button("Insert") { Task { await save() } }.disabled(busy || title.isEmpty || clean.isEmpty) }
+        }
+        .onAppear { if title.isEmpty { title = level.titles.list.first?.text ?? "" } }
+    }
+
+    private var clean: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func save() async {
+        busy = true
+        defer { busy = false }
+        do {
+            try await store.save(PeopleStore.root + "/insert", ["targetId": level.target.text, "position": title, "name": clean])
+            await store.load()
+            added(clean)
+            dismiss()
         } catch { problem = error.localizedDescription }
     }
 }

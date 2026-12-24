@@ -47,15 +47,15 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Jet Bridge | Gate、L1–L3、检查题、NO 拍照说明、移动、停靠、签名、PDF、多人实时同步、未完成自动继续 | ✅ |
 | ENP | 紧急联系人、一键拨号、编辑、PDF | ✅ |
 | Checklist | Emergency / Bomb Threat / Incident 文件预览和分享 | ✅ |
-| Profile | 从 Home 右上角头像进入；个人资料、头像、PBB 证件有效期、退出 | ✅ |
-| Request | New Access 申请、手动创建或关联账号后自动批准、Account Recovery、To review / Mine / Approved / All、审批、退回、转交 | ✅ |
+| Profile | 从 Home 右上角头像进入；个人资料、头像（移动和缩放）、PBB 证件有效期、联系客服（打开 WhatsApp）、退出 | ✅ |
+| Request | New Access 申请（员工已有账号时直接加第 2、第 3 account）、手动创建或关联账号后自动批准、Account Recovery、To review / Mine / Approved / All、审批、退回、转交 | ✅ |
 | 通知 | 铃铛消息列表、已读、iPhone 推送 | ✅ 推送还差服务器上的 APNs 密钥 |
 | Organization | 组织架构查看、搜索 | ✅ |
 | Flight Configuration | 航班设置；Modify Flights 月历：取消、新增某一天的航班，改当天机型 | ✅ |
-| PBB Dashboard | 日期范围选择、圆环动画、OPS 自己的页面（OPS 的 Business Manager 和 Supervisor）、每个航班的完成情况、完成率、记录、PDF、按天修改航班、页面权限设置 | ✅ |
+| PBB Dashboard | 日期范围选择、圆环动画、OPS 自己的页面（OPS 的 Business Manager 和 Supervisor）、每个航班的完成情况、每日明细、各 account 明细、完成率、记录、PDF、按天修改航班、页面权限设置 | ✅ |
 | Employee | 员工列表、资料、PBB 设置和账号修改 | ✅ |
 | QA | 日期范围选择、圆环动画、OPS 框、OPS duties 设置（只有 LAKE；分工存在服务器，app 不写死）、PBB coverage、按天修改航班、Flight Schedule、更新航班、Accounts shown in QA、页面权限设置 | ✅ |
-| People & Access | 员工和 account 列表、按 station / account / 登录状态筛选、改资料和汇报线、第二第三账号的汇报线、分配 station 和 account、PBB 设置、PBB history、Permission、重设密码和 Passkey、合并或删除员工、填补空缺职位、新增或删除 account | ✅ |
+| People & Access | 员工和 account 列表、按 station / account / 登录状态筛选、改资料和汇报线、第二第三账号的汇报线、分配 station 和 account、PBB 设置、PBB history、Permission、重设密码和 Passkey、合并或删除员工、填补空缺职位、在汇报线中插入或移除一级、新增或删除 account | ✅ |
 | Admin | 只有系统管理员看得到：登录记录、登录问题处理（重发欢迎邮件、重设密码、重设 Passkey）、创建账号、待分配账号、定时提醒 | ✅ |
 | Admin 权限 | Permission：按员工或按职位设置，含修改记录 | ✅ |
 | Admin 其他 | Single Login、Re-Create、导出 Excel、创建记录和统计、通知开关规则 | ✅ |
@@ -80,6 +80,7 @@ Daily Flight Activity（FIN 页）。等 LAKE 通知再做。
 
 - Briefing、Read & Sign、Schedule、Attendance、旧 Finance：在 has-station.com 上已经停用（见 `server/retired-modules.js` 和 `server/station.js`）。
 - Uniform、Incident、Expense、Terrific Ten 申请：has-station.com 现在没有开放。
+- 网页操作教程（guided tour）和 Report 表格的单元格格式（对齐、颜色）：只适合网页大屏幕，app 里没有。
 
 ## 代码在哪
 

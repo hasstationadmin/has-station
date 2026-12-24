@@ -43,6 +43,8 @@ struct ProfileView: View {
                 Button { askSignOut = true } label: { Text("Sign out").foregroundColor(.bad).frame(maxWidth: .infinity) }.buttonStyle(OutlineButton())
                 HStack {
                     Button("Privacy Notice") { session.link = .privacy }
+                    // The website's own support chat.
+                    Link("Contact support", destination: URL(string: "https://wa.me/16268891216")!).padding(.leading, 12)
                     Spacer()
                     Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))").foregroundColor(.muted)
                 }
@@ -115,6 +117,7 @@ struct ProfileView: View {
 private struct ProfileEditor: View {
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
+    private struct Shot: Identifiable { let id = UUID(); var image: UIImage }
     var profile: Profile
     @State private var nickname = ""
     @State private var email = ""
@@ -122,6 +125,7 @@ private struct ProfileEditor: View {
     @State private var photo: UIImage?
     @State private var removed = false
     @State private var camera = false
+    @State private var cropping: Shot?
     @State private var problem = ""
     @State private var busy = false
 
@@ -148,22 +152,15 @@ private struct ProfileEditor: View {
         }
         .interactiveDismissDisabled(busy)
         .onAppear { nickname = profile.nickname ?? ""; email = profile.email ?? "" }
-        .fullScreenCover(isPresented: $camera) { Camera { image in if let image { use(image) }; camera = false }.ignoresSafeArea() }
+        .fullScreenCover(isPresented: $camera) { Camera { image in
+            camera = false
+            // The crop page can only open once the camera has closed.
+            if let image { Task { try? await Task.sleep(nanoseconds: 700_000_000); cropping = Shot(image: image) } }
+        }.ignoresSafeArea() }
+        .sheet(item: $cropping) { shot in NavigationStack { PhotoCrop(image: shot.image) { photo = $0; removed = false } } }
         .onChange(of: picked) { item in
-            Task { if let data = try? await item?.loadTransferable(type: Data.self), let image = UIImage(data: data) { use(image) } }
+            Task { if let data = try? await item?.loadTransferable(type: Data.self), let image = UIImage(data: data) { cropping = Shot(image: image) }; picked = nil }
         }
-    }
-
-    /// The website keeps square photos, so the middle of the picture is used.
-    private func use(_ image: UIImage) {
-        let side = min(image.size.width, image.size.height)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        photo = UIGraphicsImageRenderer(size: CGSize(width: 512, height: 512), format: format).image { _ in
-            let ratio = 512 / side, width = image.size.width * ratio, height = image.size.height * ratio
-            image.draw(in: CGRect(x: (512 - width) / 2, y: (512 - height) / 2, width: width, height: height))
-        }
-        removed = false
     }
 
     private func save() async {
@@ -174,5 +171,80 @@ private struct ProfileEditor: View {
             try await session.saveProfile(nickname: nickname, email: email.trimmingCharacters(in: .whitespacesAndNewlines), avatar: avatar)
             dismiss()
         } catch { problem = error.localizedDescription }
+    }
+}
+
+/// Move and zoom a photo until the face fits the frame; the website keeps square photos.
+struct PhotoCrop: View {
+    @Environment(\.dismiss) private var dismiss
+    var image: UIImage
+    var done: (UIImage) -> Void
+    @State private var zoom: CGFloat = 1
+    @State private var offset = CGSize.zero
+    @GestureState private var pinch: CGFloat = 1
+    @GestureState private var drag = CGSize.zero
+    private let side: CGFloat = 300
+
+    private var scale: CGFloat { min(5, max(1, zoom * pinch)) }
+    private var place: CGSize { limited(CGSize(width: offset.width + drag.width, height: offset.height + drag.height), scale) }
+
+    /// The picture at this zoom, always covering the frame.
+    private func size(_ scale: CGFloat) -> CGSize {
+        let ratio = side / max(1, min(image.size.width, image.size.height)) * scale
+        return CGSize(width: image.size.width * ratio, height: image.size.height * ratio)
+    }
+    private func limited(_ move: CGSize, _ scale: CGFloat) -> CGSize {
+        let full = size(scale), x = (full.width - side) / 2, y = (full.height - side) / 2
+        return CGSize(width: min(x, max(-x, move.width)), height: min(y, max(-y, move.height)))
+    }
+
+    var body: some View {
+        let full = size(scale)
+        VStack(spacing: 20) {
+            Text("Move and zoom the photo to fit your face inside the frame.").font(.subheadline).foregroundColor(.muted).multilineTextAlignment(.center)
+            Image(uiImage: image).resizable().frame(width: full.width, height: full.height).offset(place)
+                .frame(width: side, height: side).clipped().contentShape(Rectangle())
+                .overlay(Circle().stroke(Color.white, lineWidth: 3))
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .gesture(DragGesture().updating($drag) { value, state, _ in state = value.translation }.onEnded { value in
+                    offset = limited(CGSize(width: offset.width + value.translation.width, height: offset.height + value.translation.height), zoom)
+                })
+                .simultaneousGesture(MagnificationGesture().updating($pinch) { value, state, _ in state = value }.onEnded { value in resize(zoom * value) })
+                .accessibilityLabel("Photo crop preview")
+            HStack {
+                Image(systemName: "minus.magnifyingglass")
+                Slider(value: Binding(get: { zoom }, set: { resize($0) }), in: 1...5).accessibilityLabel("Zoom")
+                Image(systemName: "plus.magnifyingglass")
+            }
+            .foregroundColor(.muted)
+            Button("Reset") { zoom = 1; offset = .zero }
+            Spacer()
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity)
+        .background(PageBackground())
+        .navigationTitle("Crop photo").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) { Button("Use photo") { done(cut()); dismiss() } }
+        }
+        .interactiveDismissDisabled()
+    }
+
+    /// Zooming keeps the middle of the frame where it is.
+    private func resize(_ value: CGFloat) {
+        let next = min(5, max(1, value)), ratio = next / zoom
+        zoom = next
+        offset = limited(CGSize(width: offset.width * ratio, height: offset.height * ratio), next)
+    }
+
+    private func cut() -> UIImage {
+        let output: CGFloat = 512, ratio = output / side, full = size(zoom), move = limited(offset, zoom)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: output, height: output), format: format).image { _ in
+            let width = full.width * ratio, height = full.height * ratio
+            image.draw(in: CGRect(x: (output - width) / 2 + move.width * ratio, y: (output - height) / 2 + move.height * ratio, width: width, height: height))
+        }
     }
 }

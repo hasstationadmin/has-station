@@ -47,6 +47,15 @@ struct CoverageView: View {
                     summary(reply).id("totals" + chartKey)
                     if !oneAccount, reply.station.text == "LAX", reply.canManageOpsDuty.bool { Button("OPS duties") { settingDuties = true }.buttonStyle(OutlineButton()) }
                     if oneAccount { accountPage(reply) } else { groups(reply).id("groups" + chartKey) }
+                    // QA shows charts instead of these tables.
+                    if !qa {
+                        CoverageTables(reply: reply)
+                        if !oneAccount {
+                            Text("Checklist details").font(.headline).foregroundColor(.navy)
+                            if reply.records.list.isEmpty { Text("No checklists for these dates.").foregroundColor(.muted) }
+                            ForEach(reply.records.list.reversed()) { record in recordCard(record) }
+                        }
+                    }
                 } else if problem.isEmpty { ProgressView().frame(maxWidth: .infinity, minHeight: 200) }
             }
             .padding(16)
@@ -242,7 +251,7 @@ struct CoverageView: View {
                 Spacer()
                 StateBadge(text: state)
             }
-            Text([record.airline.text == record.account.text ? "" : record.airline.text, record.date.text, "Gate " + record.gate.text, record.bridge.text].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundColor(.muted)
+            Text([oneAccount ? "" : record.station.text + " / " + record.account.text, record.airline.text == record.account.text ? "" : record.airline.text, record.date.text, "Gate " + record.gate.text, record.bridge.text].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundColor(.muted)
             if record.outsideDuty.bool { Text("Not an OPS duty · not counted").font(.footnote.bold()).foregroundColor(.amber) }
             ForEach(["driver", "spotter"], id: \.self) { role in
                 let name = record.operators[role].text, waiting = record.pendingOperators[role].name.text, other = record.otherRoles[role].text
@@ -290,6 +299,51 @@ struct CoverageView: View {
             _ = try await API.shared.load("/has-pbb-api/dashboard/flight-off", body: ["station": reply.station.text, "account": reply.account.text, "date": flight.date.text, "type": flight.type.text, "flightNo": flight.flightNo.text, "reason": reason ?? NSNull()])
             await load()
         } catch { problem = error.localizedDescription }
+    }
+}
+
+/// The dashboard's daily numbers, and the numbers of each account.
+struct CoverageTables: View {
+    var reply: JSON
+    @State var showDays = false
+    @State var showAccounts = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            DisclosureGroup(isExpanded: $showDays) {
+                ForEach(Array(reply.daily.list.enumerated()), id: \.offset) { _, row in day(row) }
+            } label: { Text("Daily submissions").font(.headline).foregroundColor(.navy) }
+            Divider()
+            DisclosureGroup(isExpanded: $showAccounts) {
+                ForEach(Array(reply.byScope.list.enumerated()), id: \.offset) { _, row in account(row) }
+            } label: { Text("By station and account").font(.headline).foregroundColor(.navy) }
+        }
+        .card()
+    }
+
+    private func day(_ row: JSON) -> some View {
+        let expected = row.expectedFlights.int
+        let rate = expected > 0 ? "\(Int((Double(row.coveredFlights.int) / Double(expected) * 100).rounded()))% covered" : "—"
+        return line(row.date.text, rate, "Arrivals \(pair(row.submittedArrivals, row.expectedArrivals)) · Departures \(pair(row.submittedDepartures, row.expectedDepartures))", row)
+    }
+
+    private func account(_ row: JSON) -> some View {
+        line(row.station.text + " / " + row.account.text, "\(row.weeklyArrivals.int) arr · \(row.weeklyDepartures.int) dep a week", "Flights \(pair(row.submittedFlights, row.expectedFlights))", row)
+    }
+
+    /// Submitted of expected; a dash where the server has no schedule to compare with.
+    private func pair(_ done: JSON, _ expected: JSON) -> String {
+        (done.text.isEmpty ? "—" : done.text) + " of " + (expected.text.isEmpty ? "—" : expected.text)
+    }
+
+    private func line(_ title: String, _ note: String, _ flights: String, _ row: JSON) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack { Text(title).font(.subheadline.bold()).monospacedDigit(); Spacer(); Text(note).foregroundColor(.muted) }
+            Text(flights)
+            Text("\(row.submittedChecklists.int) checklists submitted · \(row.pending.int) in progress").foregroundColor(.muted)
+        }
+        .font(.footnote).foregroundColor(.navy)
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6)
     }
 }
 

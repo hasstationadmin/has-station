@@ -48,6 +48,13 @@ enum Demo {
         return record.merging(["id": "done-" + bridge, "bridge": bridge, "movingAt": now, "dockedAt": now, "completedAt": now, "signatures": ["driver": signature, "spotter": signature]]) { $1 }
     }
 
+    static let existing: [String: Any] = ["exists": true, "canAddAccounts": true, "revision": 4, "employee": ["id": "E5", "name": "Alex Sample", "position": "Agent", "accounts": [scope]], "accountChoices": [["station": "LAX", "account": "EK"]]]
+    static var tables: [String: Any] {
+        let day: [String: Any] = ["date": "2026-12-22", "expectedFlights": 4, "coveredFlights": 3, "submittedArrivals": 2, "expectedArrivals": 2, "submittedDepartures": 1, "expectedDepartures": 2, "submittedChecklists": 6, "pending": 1]
+        let place: [String: Any] = ["station": "LAX", "account": "SQ", "weeklyArrivals": 14, "weeklyDepartures": 14, "submittedFlights": 24, "expectedFlights": 28, "submittedChecklists": 60, "pending": 2]
+        return ["daily": [day, day.merging(["date": "2026-12-23"]) { $1 }], "byScope": [place, place.merging(["account": "EK"]) { $1 }]]
+    }
+
     static var accounts: [[String: Any]] {
         [["uid": "u5", "employeeId": "E5", "name": "Alex Sample", "email": "alex@example.com", "position": "Agent", "station": "LAX", "account": "SQ", "showAudit": true, "emailVerified": true, "lastHasLogin": now, "passkeyCount": 1,
           "pbbChecklistCount": 4, "pbbLicenses": [["id": "12345", "terminal": "TBIT", "expiry": "2099-08-31"]], "createdAt": now, "requestedBy": "Sky Supervisor"],
@@ -172,7 +179,7 @@ extension PBBQuestions {
 
 /// Pages that sit deeper than one tap, opened directly for their screenshot.
 struct DemoPage: View {
-    static let names = ["period", "permissions", "person", "account", "statistics", "rules", "hours", "modify", "day", "duties", "ops", "processing", "timeline", "newlogin"] + ReportKind.allCases.map(\.rawValue)
+    static let names = ["tables", "existing", "crop", "level", "period", "permissions", "person", "account", "statistics", "rules", "hours", "modify", "day", "duties", "ops", "processing", "timeline", "newlogin"] + ReportKind.allCases.map(\.rawValue)
     var body: some View {
         NavigationStack {
             if let kind = ReportKind(rawValue: Demo.step) { ReportPage(kind: kind, context: JSON()) } else { switch Demo.step {
@@ -187,6 +194,10 @@ struct DemoPage: View {
             case "permissions": PermissionEditor(catalog: JSON(Demo.reply("/personal-access-api")), path: "/employee/", id: "E5")
             case "period": PeriodPicker(period: .week) { _ in }
             case "person": PersonDemo()
+            case "tables": ScrollView { CoverageTables(reply: JSON(Demo.tables), showDays: true, showAccounts: true).padding(16) }.background(PageBackground())
+            case "existing": Form { ExistingAccounts(match: JSON(Demo.existing), identifier: "alex@example.com") }.wavePage()
+            case "crop": PhotoCrop(image: UIImage(named: "PageWaves") ?? UIImage()) { _ in }
+            case "level": InsertLevelForm(store: PeopleStore(), level: JSON(["target": "E5", "titles": ["Lead", "Supervisor"]]), below: "Alex Sample", manager: "Sky Supervisor") { _ in }
             case "account": AccountDetail(account: JSON(Demo.accounts[0]))
             case "statistics": StatisticsView(rows: Demo.accounts.map { JSON($0) })
             default: NotificationRulesView(context: JSON(Demo.reply("/notification-admin-api/context")))
