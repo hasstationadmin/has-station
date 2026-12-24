@@ -10,13 +10,6 @@ struct HomeView: View {
     @State private var showInbox = false
     @State private var configuring: Workspace?
 
-    private var greeting: String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
-        let hour = calendar.component(.hour, from: Date()), name = session.profile?.shortName ?? ""
-        return name.isEmpty ? "Welcome" : "Good \(hour < 12 ? "Morning" : hour < 18 ? "Afternoon" : "Evening"), \(name)"
-    }
-
     var body: some View {
         NavigationStack {
             page
@@ -34,10 +27,6 @@ struct HomeView: View {
                     WorkspaceMenu()
                     if session.profileReply?.state == "ready" { bell }
                     ProfileButton(size: 46)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(greeting).font(.title.bold()).foregroundColor(.navy)
-                    Text("Let’s get started").foregroundColor(.navy)
                 }
                 PreviewPicker()
                 if !session.profileError.isEmpty { LoadProblem(text: session.profileError) { Task { await session.loadProfile() } } }
