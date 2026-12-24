@@ -76,6 +76,8 @@ final class Push: NSObject, ObservableObject {
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        // The app draws its own bar (GlassTabBar); without this the system bar can flash when the pages change.
+        UITabBar.appearance().isHidden = true
         UINavigationBar.appearance().largeTitleTextAttributes = [.foregroundColor: UIColor(Color.navy)]
         UINavigationBar.appearance().titleTextAttributes = [.foregroundColor: UIColor(Color.navy)]
         return true

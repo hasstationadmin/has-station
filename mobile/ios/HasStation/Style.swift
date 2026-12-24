@@ -74,7 +74,8 @@ struct FilledButton: ButtonStyle {
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background {
-                if colors.isEmpty { NavyPlate() }
+                if colors.isEmpty, !enabled { RoundedRectangle(cornerRadius: 17, style: .continuous).fill(Color(hex: 0x2A4C7D)) }
+                else if colors.isEmpty { NavyPlate() }
                 else { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)) }
             }
             .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.45)
