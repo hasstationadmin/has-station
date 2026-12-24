@@ -136,16 +136,16 @@ html body .mobile-home-bottom-nav a[aria-current=page]>svg{fill:var(--app-brand)
 html body .mobile-home-card--primary{background:var(--app-plate)!important;box-shadow:var(--app-gold)!important;border-color:transparent!important}
 html body .mobile-home-card--primary,html body .mobile-home-card--primary *{color:#fff!important}
 html body .passkey-dialog-continue{background:var(--app-plate)!important;box-shadow:var(--app-gold)!important;color:#fff!important}
-/* ---------- Requests window: one readable column of cards, nothing glued to an edge ---------- */
-html body .request-manager .request-manager-detail-body>*{max-width:1040px;margin-inline:auto!important}
+/* ---------- Requests window: cards across the whole window, nothing glued to an edge ---------- */
+html body .request-manager .request-manager-detail-body>*{max-width:none!important}
 html body .request-manager #uniform-content>.profile-panel{background:var(--app-glass)!important;border:1px solid #fffffff2!important;border-radius:20px!important;box-shadow:var(--app-glass-shadow)!important;padding:24px 26px!important;box-sizing:border-box}
 html body .request-manager #uniform-content>.new-access-report{position:relative;scroll-margin-top:26px;background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
-html body .request-manager .new-access-report>.profile-panel-title{border:0!important;margin:0 0 4px!important;padding:0 150px 0 4px!important}
+html body .request-manager .new-access-report>.profile-panel-title{border:0!important;margin:0 0 4px!important;padding:0 190px 0 4px!important}
 html body .request-manager .new-access-report>.profile-panel-title h2{font-size:21px!important;font-weight:700!important;color:var(--app-navy)!important}
 html body .request-manager .new-access-report>p{margin:0 4px 16px!important}
 html body .request-manager .new-access-report>p:empty{display:none}
 html body .request-manager .new-access-report>p>strong{font-size:14px!important;font-weight:600;color:var(--app-brand)!important}
-html body .request-manager .new-access-report .request-delete-button{position:absolute;top:4px;right:0;margin:0!important}
+html body .request-manager .new-access-report .request-delete-button{position:absolute;top:4px;right:46px;margin:0!important}
 html body .request-manager .new-access-report [data-access-form]{background:var(--app-glass);border:1px solid #fffffff2;border-radius:20px;box-shadow:var(--app-glass-shadow);padding:22px 24px;margin:0 0 18px}
 html body .request-manager .request-mailbox-messages>*{flex:none!important}
 html body .request-manager .new-access-fields{align-items:start}
@@ -159,6 +159,7 @@ html body .request-manager .uniform-progress-panel.new-access-progress{margin:0!
 html body.workspace-glass .request-manager .current-approval{max-width:none!important;background:var(--app-glass)!important;border-color:#fffffff2!important;border-radius:20px;box-shadow:var(--app-glass-shadow)!important}
 html body .request-manager .request-manager-views button[aria-pressed=true]{background:var(--app-plate)!important;color:#fff!important;border-color:transparent!important}
 html body .request-manager .request-manager-views button:focus-visible{outline:2px solid #7fb0ee!important;outline-offset:1px!important;box-shadow:none!important}
-@media(max-width:1560px){html body .request-manager .new-access-report .request-delete-button{right:46px}html body .request-manager .new-access-report>.profile-panel-title{padding-right:190px!important}}
+@media(min-width:1300px){html body .request-manager .new-access-fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:761px){html body .request-manager .recovery-review-details>div{display:grid;grid-template-columns:200px minmax(0,1fr)}html body .request-manager .recovery-review-details dd{text-align:left}}
 @media(max-width:760px){html body .request-manager #uniform-content>.profile-panel{padding:18px 16px!important}html body .request-manager .new-access-report [data-access-form],html body .request-manager .new-access-report>section.profile-panel{padding:16px!important}html body .request-manager .new-access-report>.profile-panel-title{padding-right:4px!important}html body .request-manager .new-access-report .request-delete-button{position:static;margin:0 0 14px!important}}
 }
