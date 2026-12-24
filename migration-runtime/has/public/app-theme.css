@@ -40,7 +40,8 @@ html body .account-workspace :is(.account-stations,.account-people){background:#
 html body .org-card{background:var(--app-glass)!important}
 html body :is(.home-overview,.profile-hero)::before,html body :is(.home-overview,.profile-hero)::after{display:none!important}
 html body :is(.home-overview,.home-overview .home-hero,.profile-hero){background-image:var(--app-glass)!important}
-html body .home-overview .home-hero{background:none!important}
+html body .home-overview{display:none!important}
+@media(min-width:761px){html body.home-page .home-panels{margin-top:8px!important}html body.home-page .sidebar-collapse{top:248px!important}html body .app-frame{overflow:visible!important}}
 html body .hero-caption{color:var(--app-muted)!important}
 html body .home-overview .home-hero{min-height:0!important}
 html body.workspace-glass .profile-shell .profile-hero{min-height:0!important;height:auto!important;padding-block:26px!important}
