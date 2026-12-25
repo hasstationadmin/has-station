@@ -224,7 +224,7 @@ struct RechargeMonthTable: View {
                     HStack(spacing: 0) {
                         box("", 130, Color(hex: 0xEDF3FF))
                         ForEach(0..<roles.count * 4, id: \.self) { index in
-                            box(String(format: "%.2f", days.reduce(0.0) { sum, day in let values = state.totals["\(day)"].list; return sum + (values.indices.contains(index) ? Self.number(values[index]) : 0) }), Self.hours, color(index / 4), bold: true)
+                            box(total(days, index), Self.hours, color(index / 4), bold: true)
                         }
                     }
                 }
@@ -236,6 +236,13 @@ struct RechargeMonthTable: View {
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(hex: 0xC6D6EC), lineWidth: 1))
     }
 
+    private func total(_ days: [Int], _ index: Int) -> String {
+        let hours: [Double] = days.map { day in
+            let values = state.totals["\(day)"].list
+            return values.indices.contains(index) ? Self.number(values[index]) : 0
+        }
+        return String(format: "%.2f", hours.reduce(0, +))
+    }
     private func text(_ value: Double) -> String { value == 0 ? "" : String(format: "%.2f", value) }
     private func color(_ index: Int) -> Color {
         let colors: [UInt32] = locked ? [0xFFFF00, 0xCCFFFF, 0xFFC000, 0xCCFFCC] : [0xBFBFBF, 0xCCFFFF, 0xCCFFCC]
@@ -437,7 +444,7 @@ struct DailyLog: View {
                         }
                     }
                     HStack(spacing: 0) {
-                        ForEach(0..<remarks, id: \.self) { index in head(String(format: "%.2f", draft.people.reduce(0) { $0 + (RechargeDraft.number($1.hours[index] ?? "") ?? 0) }), Self.hours, tint(index / 4), Self.row) }
+                        ForEach(0..<remarks, id: \.self) { index in head(total(index), Self.hours, tint(index / 4), Self.row) }
                         head("", 190, 0xEDF3FF, Self.row)
                     }
                 }
@@ -446,6 +453,11 @@ struct DailyLog: View {
         .background(Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(hex: 0xA4B2C2), lineWidth: 1))
+    }
+
+    private func total(_ index: Int) -> String {
+        let hours: [Double] = draft.people.map { person in RechargeDraft.number(person.hours[index] ?? "") ?? 0 }
+        return String(format: "%.2f", hours.reduce(0, +))
     }
 
     private func tint(_ role: Int) -> UInt32 {
