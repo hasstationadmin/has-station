@@ -209,7 +209,7 @@ struct RechargeMonthTable: View {
                         ForEach(roles.indices, id: \.self) { index in
                             let label = JSON.first(labels.indices.contains(index) ? labels[index] : JSON(), roles[index])
                             VStack(spacing: 0) {
-                                Button { role(index, label) } label: { box(label, Self.hours * 4, color(index), bold: true, icon: !locked) }.disabled(locked).accessibilityHint(locked ? "" : "Changes the heading")
+                                Button { role(index, label) } label: { box(label, Self.hours * 4, color(index), bold: true, icon: !locked) }.allowsHitTesting(!locked).accessibilityHint(locked ? "" : "Changes the heading")
                                 HStack(spacing: 0) { ForEach(RechargeDraft.categories, id: \.self) { box($0, Self.hours, color(index), bold: true) } }
                             }
                         }

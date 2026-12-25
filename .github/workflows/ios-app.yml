@@ -60,7 +60,7 @@ jobs:
           xcrun simctl install "$DEVICE" "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/HasStation.app"
           mkdir -p "$RUNNER_TEMP/shots"
           # The pages that show each kind of layout; every -demo name in Demo.swift works here.
-          for screen in login verify; do
+          for screen in login verify month; do
             date; echo "$screen"
             xcrun simctl launch --terminate-running-process "$DEVICE" com.has-station.app -demo $screen
             sleep 60
