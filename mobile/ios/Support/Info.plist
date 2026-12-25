@@ -24,6 +24,8 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>HAS-Station uses Face ID to sign you in.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>HAS-Station uses the camera to photograph a jet bridge problem for your checklist, or to take your profile photo.</string>
 	<key>UIAppFonts</key>

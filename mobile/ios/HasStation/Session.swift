@@ -85,28 +85,15 @@ final class Session: ObservableObject {
     private let api = API.shared
     private var lastActivity = Date.distantPast
     private var watcher: Task<Void, Never>?
-    private var passkeySaved: Bool {
-        get { UserDefaults.standard.bool(forKey: "passkey-saved") }
-        set { UserDefaults.standard.set(newValue, forKey: "passkey-saved") }
-    }
-    /// The passkeys that worked on this iPhone.
-    private var passkeyIDs: [String] {
-        get { UserDefaults.standard.stringArray(forKey: "passkey-ids") ?? [] }
-        set { UserDefaults.standard.set(newValue, forKey: "passkey-ids") }
-    }
     /// Face ID was tried after the password and did not work, so setting it up again is offered.
     @Published private(set) var faceIDFailed = false
 
-    private func remember(_ response: [String: Any]) {
-        passkeySaved = true
-        if let id = response["id"] as? String, !passkeyIDs.contains(id) { passkeyIDs.append(id) }
-    }
-
-    /// Whether this iPhone already has a passkey of the account that is signing in.
+    /// Whether this iPhone already has a sign-in key of the account that is signing in.
     func hasFaceID(_ state: SignInState) -> Bool {
-        guard state.enrolled == true else { return false }
-        // Older versions only noted that some passkey was saved.
-        return passkeyIDs.isEmpty ? passkeySaved : state.credentialIds?.contains(where: passkeyIDs.contains) == true
+        #if DEBUG
+        if Demo.screen != nil { return Demo.step == "verify" }
+        #endif
+        return state.enrolled == true && FaceKey.saved(among: state.credentialIds ?? []) != nil
     }
 
     var profile: Profile? { profileReply?.profile }
@@ -141,7 +128,6 @@ final class Session: ObservableObject {
         #if DEBUG
         if let demo = Demo.screen {
             if Demo.step.hasPrefix("verify") {
-                passkeyIDs = Demo.step == "verify" ? ["demo"] : ["other"]
                 stage = .verify(SignInState(enrolled: true, passwordEnrollmentAllowed: true, emailCodeAvailable: true, credentialIds: ["demo"]))
             } else if demo == "login" { stage = .signIn; link = Demo.links[Demo.step] } else { await enter() }
             return
@@ -157,26 +143,25 @@ final class Session: ObservableObject {
             } catch {}
         }
         stage = .signIn
-        if passkeySaved { await signInWithPasskey() }
+        if !FaceKey.saved.isEmpty { await signInWithFaceID() }
     }
 
     private func status() async throws -> SignInState { try await api.get(SignInState.self, "/auth-api/status") }
 
-    func signInWithPasskey() async {
+    func signInWithFaceID() async {
         await perform {
             show("")
+            guard let key = FaceKey.saved.first else { return show("Sign in with your password once. Then you can set up Face ID on this iPhone.") }
             let request = try await api.json("/auth-api/login/options", body: [:], signedIn: false)
-            let response = try await Passkey.signIn(request["options"] as? [String: Any] ?? [:])
+            let response = try await FaceKey.signIn(key, request["options"] as? [String: Any] ?? [:])
             let result: [String: Any]
             do { result = try await api.json("/auth-api/login/verify", body: ["requestId": request["requestId"] ?? "", "response": response], signedIn: false) }
             catch let error as APIError where error.code == "PASSKEY_NOT_REGISTERED" {
-                passkeySaved = false
-                passkeyIDs.removeAll { $0 == response["id"] as? String }
-                throw APIError(message: "This passkey is no longer linked. Sign in with your password, then set up Face ID again.")
+                FaceKey.forget(key.id)
+                throw APIError(message: "Face ID on this iPhone is no longer linked. Sign in with your password, then set up Face ID again.")
             }
             guard let token = result["customToken"] as? String else { throw APIError(message: "Unable to sign in with this passkey.") }
             try await api.signIn(customToken: token)
-            remember(response)
             try await continueSignIn()
         }
     }
@@ -215,11 +200,15 @@ final class Session: ObservableObject {
     /// Also used before sensitive steps, when the server asks for Face ID again.
     func confirmPasskey() async throws {
         let request = try await api.json("/auth-api/authenticate/options", body: [:])
+        let options = request["options"] as? [String: Any] ?? [:]
+        let ids = (options["allowCredentials"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
+        let key = FaceKey.saved(among: ids)
         let response: [String: Any]
-        do { response = try await Passkey.signIn(request["options"] as? [String: Any] ?? [:]) }
+        // Without a key on this iPhone, the system offers a passkey made elsewhere.
+        do { if let key { response = try await FaceKey.signIn(key, options) } else { response = try await Passkey.signIn(options) } }
         catch is Passkey.Cancelled where stage == .signedIn { throw APIError(message: "Face ID was cancelled. Please try again.") }
         try await verifyStep("/authenticate/verify", ["requestId": request["requestId"] ?? "", "response": response])
-        remember(response)
+        if let key { FaceKey.use(key) }
     }
 
     func usePasskey() async {
@@ -231,9 +220,14 @@ final class Session: ObservableObject {
 
     private func register(_ path: String) async throws {
         let request = try await api.json("/auth-api" + path + "/options", body: [:])
-        let response = try await Passkey.create(request["options"] as? [String: Any] ?? [:])
-        try await verifyStep(path + "/verify", ["requestId": request["requestId"] ?? "", "response": response, "name": "iPhone app"])
-        remember(response)
+        let response = try await FaceKey.create(request["options"] as? [String: Any] ?? [:])
+        do { try await verifyStep(path + "/verify", ["requestId": request["requestId"] ?? "", "response": response, "name": "iPhone app"]) }
+        catch let error as APIError {
+            // After a lost connection the server may have saved the key, so it stays.
+            if error.code != "NETWORK" { FaceKey.forget(response["id"] as? String ?? "") }
+            throw error
+        }
+        FaceKey.keep(response["id"] as? String ?? "")
     }
 
     /// Adds this iPhone from the security page, after sign-in.

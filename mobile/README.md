@@ -90,7 +90,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | `Platinum.swift` | Jet Bridge 首页的 A1 Platinum 玻璃样式，照 LAKE 的 SVG 素材包原生画；背景图是 `PlatinumPage` |
 | `GlassTabBar.swift` | 底部的玻璃按钮条和 5 个页面的切换。不用系统的 TabView：真机上 Workspace 会变成空白 |
 | `API.swift` | 所有网络请求、登录令牌（存在 Keychain） |
-| `Session.swift` / `Passkey.swift` / `LoginView.swift` | 登录、自动退出、账号切换 |
+| `Session.swift` / `FaceKey.swift`（这台 iPhone 的登录钥匙，直接扫脸）/ `KeyReply.swift` / `Passkey.swift`（别的设备上的 passkey）/ `LoginView.swift` | 登录、自动退出、账号切换 |
 | `HomeView.swift` `WorkspaceView.swift`（左边图标栏、分组模块、打开后的路径栏） `EPNView.swift` `ChecklistView.swift` `RequestView.swift` `NotificationsView.swift` `Push.swift` `OrganizationView.swift` `EmployeeView.swift` `PeopleAccessView.swift` `PeriodPicker.swift`（日期范围和图表动画） `FlightConfigView.swift` `DayFlights.swift`（按天修改航班） `OpsDuties.swift` `CoverageView.swift`（PBB Dashboard 和 QA） `CoverageCalendar.swift`（一个 account 的圆环月历，Arrival / Departure 切换）`SecurityView.swift` `AdminView.swift` `AdminTools.swift`（Single Login 和统计）`PermissionView.swift` `PreviewView.swift` `SignInHelpView.swift` `ProfileView.swift` | 各页面 |
 | `SheetPages.swift`（DA、WWH）`SheetGrid.swift`（表格格子和输入栏）`ReportView.swift`（Terrific Ten 和共用部分）`RechargeView.swift` `WordFormView.swift` `ReportStatisticsView.swift` | Report 的画面 |
 | `ReportStore.swift` / `ReportLogic.swift` / `SheetMath.swift` | Report 的读取、自动保存、实时同步和规则；公式直接用网站的 `has-report-math.js` 计算 |

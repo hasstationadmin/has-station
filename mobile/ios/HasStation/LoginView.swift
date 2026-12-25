@@ -48,13 +48,13 @@ struct LoginView: View {
     }
 
     private var passkey: some View {
-        Button { Task { await session.signInWithPasskey() } } label: {
+        Button { Task { await session.signInWithFaceID() } } label: {
             HStack(spacing: 14) {
                 Image(systemName: "faceid").font(.system(size: 31, weight: .regular)).foregroundColor(.brand).frame(width: 42)
                 Rectangle().fill(Color(hex: 0xA9BDD6)).frame(width: 1, height: 48)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Face ID / device passcode").font(.system(size: 15, weight: .semibold)).foregroundColor(.navy)
-                    Text("Use your passkey with Face ID, Touch ID, or your device passcode.").font(.system(size: 12)).foregroundColor(.navy.opacity(0.85)).multilineTextAlignment(.leading)
+                    Text("Sign in with Face ID, Touch ID, or your device passcode.").font(.system(size: 12)).foregroundColor(.navy.opacity(0.85)).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
             }

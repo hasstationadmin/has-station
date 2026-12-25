@@ -12,7 +12,8 @@ extension Data {
     }
 }
 
-/// Runs one Face ID / passkey prompt with the options the server sent, and returns the reply it expects.
+/// For a passkey made on another device or by an older version; this iPhone's own key is in FaceKey.
+/// Runs one passkey prompt with the options the server sent, and returns the reply it expects.
 @MainActor
 final class Passkey: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
     struct Cancelled: Error {}
@@ -32,20 +33,6 @@ final class Passkey: NSObject, ASAuthorizationControllerDelegate, ASAuthorizatio
             "authenticatorData": result.rawAuthenticatorData.base64URL,
             "signature": result.signature.base64URL,
             "userHandle": result.userID.base64URL,
-        ])
-    }
-
-    static func create(_ options: [String: Any]) async throws -> [String: Any] {
-        let user = options["user"] as? [String: Any] ?? [:]
-        guard let id = (user["id"] as? String).flatMap({ Data(base64URL: $0) }) else { throw APIError(message: "Unable to create a passkey. Please try again.") }
-        let request = provider(options).createCredentialRegistrationRequest(challenge: try challenge(options), name: user["name"] as? String ?? "HAS-Station", userID: id)
-        request.userVerificationPreference = .required
-        guard let result = try await run(request).credential as? ASAuthorizationPlatformPublicKeyCredentialRegistration,
-              let attestation = result.rawAttestationObject else { throw Cancelled() }
-        return reply(result.credentialID, [
-            "clientDataJSON": result.rawClientDataJSON.base64URL,
-            "attestationObject": attestation.base64URL,
-            "transports": ["internal", "hybrid"],
         ])
     }
 
