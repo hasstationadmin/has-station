@@ -26,6 +26,11 @@ struct SheetNotes: View {
             else if editor.active == nil { store.editing = false }
             if now?.address != draft?.address { draft = nil }
         }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                if spot != nil { Spacer(); Button("Done") { spot = nil } }
+            }
+        }
         .onDisappear { if draft != nil { draft = nil; if editor.active == nil { store.editing = false } } }
         .confirmationDialog("Remove the last row and its text?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { address in
             Button("Remove", role: .destructive) { drop(address) }
