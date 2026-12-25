@@ -65,7 +65,7 @@ dialog.querySelectorAll('[data-remove-pair]').forEach(b=>b.onclick=()=>{b.closes
  const monthScope=()=>{const query=new URLSearchParams(configPath.split('?')[1]||'');return {station:query.get('station')||currentScope.station||'',account:query.get('account')||currentScope.account||''};};
  async function loadMonth(){
   const generation=++monthLoad,scope=monthScope();$('config-days-account').textContent=scope.station+' / '+scope.account;$('flight-month-status').textContent=monthData?'':'Loading flights…';
-  try{const data=await apiJson('/has-pbb-api/dashboard/flight-days?'+new URLSearchParams({...scope,...(monthShown?{month:monthShown}:{})}));if(generation!==monthLoad)return;monthData=data;monthShown=data.month;drawMonth();$('flight-month-status').textContent=data.canMarkFlights?'Click a day to cancel or add a flight or change its aircraft. Changes also show in QA · PBB.':'Only the Business Manager of this account or an administrator can change flights.';}
+  try{const data=await apiJson('/has-pbb-api/dashboard/flight-days?'+new URLSearchParams({...scope,...(monthShown?{month:monthShown}:{})}));if(generation!==monthLoad)return;monthData=data;monthShown=data.month;drawMonth();$('flight-month-status').textContent=data.canMarkFlights?'Click a day to cancel or add a flight or change its aircraft. Changes also show in QA · PBB.':'Only a Supervisor or above of this account or an administrator can change flights.';}
   catch(error){if(generation!==monthLoad)return;monthData=null;$('flight-month').replaceChildren();$('flight-month-status').textContent=error.message;}
  }
  function drawMonth(){

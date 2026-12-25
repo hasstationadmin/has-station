@@ -471,12 +471,14 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   res.write(`event: gates\ndata: ${JSON.stringify(gateState(req.hasEmployee))}\n\n`);
   const timer=setInterval(()=>{try{const current=employee(sub.user,sub.scope);if(!same(current,sub.scope)||!pbbAccess(current))return res.end();res.write(': keep-alive\n\n');}catch{res.end();}},15000);timer.unref();res.on('close',()=>{clearInterval(timer);streams.delete(sub);});
  }));
- // Only the account's Business Manager and administrators may take a flight out of the statistics (LAKE, 2026-12-22). Senior Supervisor is not included.
- const flightMarker=(user,scope)=>{const row=profiles.linked(user);if(row?.accountDisabled||row?.accountStatusPending)return false;return require('./workspaceScope').isWorkspaceAdmin(user,row)||!!row&&employeePositions.normalize(row.position)==='Business Manager'&&ownAccounts(row).some(allowed=>same(allowed,scope));};
+ // Supervisors and every higher station title may change the flights of their own accounts, and so may administrators (2026-12-25).
+ // LAX/OPS covers every LAX airline, so there it stays with the Business Manager.
+ const flightTitles=employeePositions.groups[0].positions.slice(0,employeePositions.groups[0].positions.indexOf('Supervisor')+1);
+ const flightMarker=(user,scope)=>{const row=profiles.linked(user);if(row?.accountDisabled||row?.accountStatusPending)return false;return require('./workspaceScope').isWorkspaceAdmin(user,row)||!!row&&(isOps(row)?['Business Manager']:flightTitles).includes(employeePositions.normalize(row.position))&&ownAccounts(row).some(allowed=>same(allowed,scope));};
  app.post('/has-pbb-api/dashboard/flight-off',route((req,res)=>{
   profiles.status(req.hasUser);
   const scope=employeeAccounts.scope({station:String(req.body?.station||''),account:String(req.body?.account||'')});
-  if(!flightMarker(req.hasUser,scope))fail('Only the Business Manager of this account or an administrator can change this.',403);
+  if(!flightMarker(req.hasUser,scope))fail('Only a Supervisor or above of this account or an administrator can change this.',403);
   const {date,type}=req.body,flightNo=String(req.body.flightNo||'').trim().toUpperCase(),reason=req.body.reason??null;
   if(typeof date!=='string'||!validDate(date)||!['arrival','departure'].includes(type)||![null,'none','cancelled','direct'].includes(reason))fail('Select a flight, a date and a reason.');
   const leg=type==='arrival'?'inbound':'outbound',weekday=new Date(date+'T12:00:00Z').getUTCDay()||7;
@@ -498,7 +500,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  app.post('/has-pbb-api/dashboard/flight-extra',route((req,res)=>{
   profiles.status(req.hasUser);
   const scope=employeeAccounts.scope({station:String(req.body?.station||''),account:String(req.body?.account||'')});
-  if(!flightMarker(req.hasUser,scope))fail('Only the Business Manager of this account or an administrator can change this.',403);
+  if(!flightMarker(req.hasUser,scope))fail('Only a Supervisor or above of this account or an administrator can change this.',403);
   const {date,type}=req.body,flightNo=String(req.body.flightNo||'').replace(/\s+/g,'').toUpperCase(),removed=req.body.remove===true,pairs=schedule().pairs;
   if(typeof date!=='string'||!validDate(date)||!['arrival','departure'].includes(type))fail('Select a date and a direction.');
   if(![...(employees.get().accounts||[]),...pairs].some(known=>same(employeeAccounts.scope(known),scope)))fail('Station / account not found.',404);
@@ -519,7 +521,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  app.post('/has-pbb-api/dashboard/flight-aircraft',route((req,res)=>{
   profiles.status(req.hasUser);
   const scope=employeeAccounts.scope({station:String(req.body?.station||''),account:String(req.body?.account||'')});
-  if(!flightMarker(req.hasUser,scope))fail('Only the Business Manager of this account or an administrator can change this.',403);
+  if(!flightMarker(req.hasUser,scope))fail('Only a Supervisor or above of this account or an administrator can change this.',403);
   const {date,type}=req.body,flightNo=String(req.body.flightNo||'').trim().toUpperCase(),leg=type==='arrival'?'inbound':'outbound',pairs=schedule().pairs;
   if(typeof date!=='string'||!validDate(date)||!['arrival','departure'].includes(type))fail('Select a flight and a date.');
   const name=aircraftName(req.body.aircraftType),f={...scope,date,type,flightNo},regular=flightExtra.regular(pairs,f);
