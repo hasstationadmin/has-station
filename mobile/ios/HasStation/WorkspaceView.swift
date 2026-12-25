@@ -184,7 +184,10 @@ struct WorkspaceView: View {
                     WorkspaceRow(title: page.title, icon: page.icon, marked: page == marked) { choose(page) }
                 }
             }
-            if groups.isEmpty { ProgressView().frame(maxWidth: .infinity, minHeight: 160) }
+            if groups.isEmpty {
+                if session.access.exists, session.pbbAccess.exists, session.report != nil { Notice(text: "Nothing is available for this account.").padding(8) }
+                else { ProgressView().frame(maxWidth: .infinity, minHeight: 160) }
+            }
         }
     }
 
