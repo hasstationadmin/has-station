@@ -133,6 +133,8 @@ struct ProfileButton: View {
 extension Session {
     var canUsePBB: Bool { profileReply?.state == "ready" && profile?.homeModules?["pbb"] != false && previewRole?.pbb(workspace) != false }
     var canConfigure: Bool { pbbAccess.canConfigure.bool && workspace != nil && previewRole?.pbb(workspace) != false }
+    /// Modify Flights can be granted without the rest of Config.
+    var canModifyFlights: Bool { canConfigure || (pbbAccess.canModifyFlights.bool && workspace != nil && previewRole?.pbb(workspace) != false) }
     var canUseDashboard: Bool { pbbAccess.dashboard.bool && previewRole?.dashboard != false }
     var canUseRequest: Bool { profileReply?.state == "ready" && profile?.canViewForm != false && previewRole?.request(workspace) != false }
     /// Emergency contact is for Lead and above. CSA is the older name of Agent.

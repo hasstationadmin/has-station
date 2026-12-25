@@ -42,7 +42,7 @@ struct PBBView: View {
         .sheet(item: $store.noReport) { NoReportSheet(store: store, report: $0) }
         .quickLookPreview($store.document)
         // Flights or PBB IDs may have changed: show them at once.
-        .sheet(item: $configuring, onDismiss: { Task { await store.returned() } }) { scope in NavigationStack { FlightConfigView(scope: scope, inSheet: true) } }
+        .sheet(item: $configuring, onDismiss: { Task { await store.returned() } }) { scope in NavigationStack { FlightConfigView(scope: scope, inSheet: true, daysOnly: store.logic?.context.canConfigure != true) } }
         .sheet(isPresented: $showsDashboard) {
             NavigationStack {
                 CoverageView(qa: false).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showsDashboard = false } } }
@@ -74,7 +74,7 @@ struct PBBView: View {
                     .accessibilityElement(children: .combine)
                 }
                 Spacer(minLength: 0)
-                if let context = store.logic?.context, context.canConfigure == true {
+                if let context = store.logic?.context, context.canConfigure == true || context.canModifyFlights == true {
                     shortcut("Config", "gearshape.fill") { configuring = context.employee.scope }
                 }
                 if store.logic?.context.dashboard == true, session.previewRole?.dashboard != false {
