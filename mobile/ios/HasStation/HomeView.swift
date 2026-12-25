@@ -39,7 +39,7 @@ struct HomeView: View {
         // Without a navigation bar a scrolled page would run under the clock.
         .clipped()
         .refreshable { await session.loadProfile(); await session.loadAccess(); await inbox.load() }
-        .sheet(item: $configuring) { scope in NavigationStack { FlightConfigView(scope: scope, inSheet: true) } }
+        .sheet(item: $configuring) { scope in NavigationStack { FlightConfigView(scope: scope, inSheet: true, daysOnly: !session.canConfigure) } }
         .task(id: "\(session.profileReply?.state ?? "")|\(shown)") { if shown, session.profileReply?.state == "ready" { await inbox.load() } }
         .sheet(isPresented: $showInbox) { NotificationsView(inbox: inbox, openRequests: openRequest) }
         .background(PageBackground())
@@ -58,10 +58,10 @@ struct HomeView: View {
 
     /// Request, Config and Emergency contact in one row, each only for those who may open it.
     @ViewBuilder private var shortcuts: some View {
-        if session.canUseRequest || session.canConfigure || session.canUseEPN {
+        if session.canUseRequest || session.canModifyFlights || session.canUseEPN {
             HStack(spacing: 10) {
                 if session.canUseRequest { small("Request", "tray.full.fill", action: openRequest) }
-                if session.canConfigure { small("Config", "gearshape.fill") { configuring = session.workspace } }
+                if session.canModifyFlights { small("Config", "gearshape.fill") { configuring = session.workspace } }
                 if session.canUseEPN { small("Emergency contact", "light.beacon.max.fill", tint: .bad) { showEmergency = true } }
             }
             .fixedSize(horizontal: false, vertical: true)

@@ -16,6 +16,6 @@ function createOpsPbbAccess({employees}){
  const manager=row=>{const person=original(row),titles=require('../public/employee-positions').groups[0].positions,index=titles.indexOf(require('../public/employee-positions').normalize(person?.position));return !!person&&isOps(person)&&!person.accountDisabled&&!person.accountStatusPending&&index>=0&&index<=titles.indexOf('Supervisor');};
  const canConfigure=(row,scope)=>manager(row)&&airline(scope)&&!denied(original(row),scope,'pbb.configure');
  const canEditPbb=(row,target)=>manager(row)&&isOps(target)&&!target.accountDisabled&&!target.accountStatusPending&&!target.mergedInto&&!require('./serverOwners').isOwner(target.loginId)&&!require('./employees').ADMIN_EMAILS.has(String(target.loginId||'').toLowerCase());
- return {original,member,allows,manager,canConfigure,canEditPbb,configAccounts:row=>employees.get().accounts.filter(scope=>canConfigure(row,scope)),accounts:row=>employees.get().accounts.filter(scope=>allows(row,scope))};
+ return {denied,original,member,allows,manager,canConfigure,canEditPbb,configAccounts:row=>employees.get().accounts.filter(scope=>canConfigure(row,scope)),accounts:row=>employees.get().accounts.filter(scope=>allows(row,scope))};
 }
 module.exports={createOpsPbbAccess};

@@ -38,6 +38,8 @@ struct FlightConfigView: View {
     var scope: Workspace
     var inSheet = false
     var inWorkspace = false
+    /// Only Modify Flights, for people without the flight configuration permission.
+    var daysOnly = false
     @State var part = Self.firstPart
     var saved: () async -> Void = {}
     @Environment(\.dismiss) private var dismiss
@@ -62,13 +64,15 @@ struct FlightConfigView: View {
 
     var body: some View {
         Form {
-            Picker("View", selection: $part) {
-                Text("Employees").tag(Part.employees)
-                Text("Flight Config").tag(Part.flights)
-                Text("Modify Flights").tag(Part.days)
+            if !daysOnly {
+                Picker("View", selection: $part) {
+                    Text("Employees").tag(Part.employees)
+                    Text("Flight Config").tag(Part.flights)
+                    Text("Modify Flights").tag(Part.days)
+                }
+                .pickerStyle(.segmented).listRowBackground(Color.clear)
             }
-            .pickerStyle(.segmented).listRowBackground(Color.clear)
-            switch part {
+            switch daysOnly ? .days : part {
             case .employees: PBBEmployeesSection(scope: scope, saved: saved)
             case .flights: weekly
             case .days: ModifyFlightsSection(scope: scope)
@@ -85,7 +89,7 @@ struct FlightConfigView: View {
             if editable, part == .flights || pairs != original { ToolbarItem(placement: .confirmationAction) { Button("Save") { Task { await save(season: nil) } }.disabled(busy || pairs == original) } }
         }
         .confirmationDialog("Discard unsaved schedule changes?", isPresented: $askDiscard, titleVisibility: .visible) { Button("Discard", role: .destructive) { dismiss() } }
-        .task(id: scope) { await load() }
+        .task(id: scope) { if !daysOnly { await load() } }
     }
 
     @ViewBuilder private var weekly: some View {

@@ -12,3 +12,13 @@ test('Config dialog loads and posts independent arrival and departure aircraft t
  const input=document.querySelector('[data-leg=outbound] input[name=aircraftType]');assert(input.getAttribute('list'));let validity='';input.setCustomValidity=message=>{validity=message;};input.value='CRJ900';input.oninput();assert.equal(validity,'');input.value='B737-800';input.onchange();assert.equal(input.value,'B737-800');assert.equal(validity,'');input.value='b737-800';input.onchange();assert.equal(validity,'');assert.equal(input.value,'B737-800');assert.equal(document.querySelector('datalist option[value="CRJ900"]'),null);assert.equal(document.querySelector('datalist option[value="A330-200 / A330-300"]'),null);await document.getElementById('schedule-form').onsubmit({preventDefault(){}});
  assert.equal(posted.pairs[0].inbound.aircraftType,'B777-300ER');assert.equal(posted.pairs[0].outbound.aircraftType,'B737-800');assert.deepEqual(posted.pairs[0].inbound.days,[1]);
 });
+test('With Modify Flights but not flight configuration, Config opens on that page alone',async()=>{
+ const {window,document}=parseHTML(fs.readFileSync(new URL('../migration-runtime/has/public/has-pbb.html',import.meta.url),'utf8')),scope={station:'LAX',account:'MU'},asked=[];
+ const dialog=document.getElementById('schedule-dialog');dialog.showModal=()=>{dialog.open=true;};
+ const button=document.getElementById('has-config-button');Object.assign(button.dataset,scope,{daysOnly:'1'});
+ const apiJson=async path=>{asked.push(path);return {...scope,month:'2026-12',today:'2026-12-24',canMarkFlights:true,accountFlights:[],offFlights:[],extraFlights:[],dayAircraft:[]};};
+ vm.runInNewContext(fs.readFileSync(new URL('../migration-runtime/has/public/has-pbb-config.js',import.meta.url),'utf8'),{document,window,escapeHtml:String,apiJson,pbbDayFlights:{flightsOn:()=>[]},crypto:{randomUUID:()=>''},confirm:()=>true,URLSearchParams,localStorage:{setItem(){}},Event:window.Event});
+ await button.onclick();
+ assert.equal(asked.length,1);assert.match(asked[0],/flight-days/);assert.equal(document.getElementById('config-days').hidden,false);assert.equal(document.getElementById('config-flights').hidden,true);
+ assert.deepEqual([...document.querySelectorAll('[data-config-tab]')].filter(tab=>!tab.hidden).map(tab=>tab.dataset.configTab),['days']);
+});

@@ -82,7 +82,7 @@ struct WorkspaceView: View {
         case .organization: return access.organization.body.canAccess.bool
         case .employee: return access.employee.body.canAccess.bool && role == nil
         case .coverage: return session.canUseDashboard
-        case .flights: return session.canConfigure
+        case .flights: return session.canModifyFlights
         case .qa: return access.qa.body.canView.bool && role?.qa != false
         case .schedule: return access.qa.body.canViewFlightSchedule.bool && role?.schedule != false
         }
@@ -195,7 +195,7 @@ struct WorkspaceView: View {
         case .report(let kind): WorkspaceReport(kind: kind).modifier(WorkspaceCrumb(parent: "Report", title: kind == .rechargeable ? "Rechargeable" : kind.short))
         case .hours: ReportStatisticsView().modifier(WorkspaceCrumb(parent: "Report", title: "Hours statistics"))
         // Config adds its own bar, which gives way to Cancel while there are unsaved changes.
-        case .config(let part): if let scope = session.workspace { FlightConfigView(scope: scope, inWorkspace: true, part: part) }
+        case .config(let part): if let scope = session.workspace { FlightConfigView(scope: scope, inWorkspace: true, daysOnly: !session.canConfigure, part: part) }
         }
     }
 
@@ -262,9 +262,10 @@ private struct WorkspaceEntries: View {
                 if context.canDashboard.bool, role?.report("dashboard", session.workspace) != false { list.append(Entry(title: "Hours statistics", icon: "chart.bar.xaxis", route: .hours)) }
                 found = list
             default:
-                found = [Entry(title: "Employees", icon: "person.text.rectangle", route: .config(.employees)),
+                let days = Entry(title: "Modify Flights", icon: "calendar", route: .config(.days))
+                found = !session.canConfigure ? [days] : [Entry(title: "Employees", icon: "person.text.rectangle", route: .config(.employees)),
                          Entry(title: "Flight Config", icon: "airplane", route: .config(.flights)),
-                         Entry(title: "Modify Flights", icon: "calendar", route: .config(.days))]
+                         days]
             }
             // Another module or account may have been chosen meanwhile.
             if !Task.isCancelled { entries = found }

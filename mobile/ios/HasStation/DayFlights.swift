@@ -292,7 +292,7 @@ struct ModifyFlightsSection: View {
             if let reply { DayFlightsCalendar(data: reply, month: month, today: reply.today.text) { day = PickedDay(date: $0) } }
             else if problem.isEmpty { ProgressView().frame(maxWidth: .infinity, minHeight: 200) }
         } footer: {
-            if let reply { Text("Arrivals / departures each day. " + (reply.canMarkFlights.bool ? "Tap a day to cancel or add a flight or change its aircraft. Changes also show in QA." : "Only a Supervisor or above of this account or an administrator can change flights.")) }
+            if let reply { Text("Arrivals / departures each day. " + (reply.canMarkFlights.bool ? "Tap a day to cancel or add a flight or change its aircraft. Changes also show in QA." : "You need the Modify Flights permission for this account to change flights.")) }
         }
         .task(id: month + scope.label) { reply = nil; _ = await load() }
         .sheet(item: $day) { picked in if let reply { NavigationStack { DayFlightsView(station: scope.station, account: scope.account, date: picked.date, data: reply) { await load() } } } }
