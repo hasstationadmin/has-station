@@ -482,7 +482,7 @@ struct RequestDetail: View {
                     NavigationLink {
                         PersonPicker(title: "Employee account", people: targets) { target = $0.id; Task { await loadLookup() } }
                     } label: {
-                        HStack { Text(targets.first { $0.id == target }.map { JSON.joined($0.name, $0.eid, by: " · ") } ?? "Select employee account"); Spacer(); Image(systemName: "chevron.right") }.foregroundColor(.navy).modifier(InputBox())
+                        HStack { Text(targets.first { $0.id == target }.map { $0.shownName } ?? "Select employee account"); Spacer(); Image(systemName: "chevron.right") }.foregroundColor(.navy).modifier(InputBox())
                     }
                     if issue == "email-access" {
                         TextField("New login email", text: $newEmail).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().modifier(InputBox())
@@ -750,8 +750,8 @@ struct PersonPicker: View {
             List(shown) { person in
                 Button { picked(person); dismiss() } label: {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(person.name.text).font(.headline).foregroundColor(.navy)
-                        Text(JSON.joined(person.position, person.station, person.account, person.eid, person.email, by: " · ")).font(.footnote).foregroundColor(.muted)
+                        Text(person.shownName).font(.headline).foregroundColor(.navy)
+                        Text(JSON.joined(person.position, person.station, person.account, person.email, by: " · ")).font(.footnote).foregroundColor(.muted)
                     }
                 }
             }

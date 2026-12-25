@@ -69,7 +69,7 @@ struct PBBView: View {
                 if !store.status.isEmpty {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Circle().fill(store.status.hasPrefix("Connection") ? Color.amber : Color.good).frame(width: 8, height: 8)
-                        Text(store.status).font(.footnote).foregroundColor(.muted)
+                        Text(store.status).font(.footnote).foregroundColor(.muted).lineLimit(2).minimumScaleFactor(0.7)
                     }
                     .accessibilityElement(children: .combine)
                 }
@@ -217,7 +217,7 @@ private struct GateScreen: View {
         HStack(spacing: 12) {
             Capsule().fill(LinearGradient(colors: [Color(hex: 0xDCE8F5), Color(hex: 0x8FAFD0)], startPoint: .top, endPoint: .bottom)).frame(width: 5).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(logic.context.employee.name).font(.headline).foregroundColor(.navy)
+                Text(logic.context.employee.displayName ?? logic.context.employee.name).font(.headline).foregroundColor(.navy)
                 LicenseLines(lines: logic.licenseLines)
             }
         }
@@ -306,6 +306,7 @@ struct LicenseLines: View {
 // MARK: - Open checklist
 
 private struct ChecklistScreen: View {
+    @ObservedObject private var nicknames = Nicknames.shared
     @ObservedObject var store: PBBStore
     var logic: PBBLogic
     var leave: () -> Void
@@ -478,7 +479,7 @@ private struct ChecklistScreen: View {
     }
 
     private func signer(_ title: String, _ signature: PBBSignature?) -> some View {
-        row(title, "\(signature?.name ?? "—") · EID \(signature?.eid ?? "—")")
+        row(title, signature?.name.map { nicknames.shown($0) } ?? "—")
     }
     private func row(_ title: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {

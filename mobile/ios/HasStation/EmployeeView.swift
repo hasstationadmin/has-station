@@ -14,7 +14,7 @@ struct EmployeeView: View {
                     HStack(spacing: 12) {
                         Avatar(profile: Profile(name: person.name.text, avatar: person.avatar.text), size: 44)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(person.name.text).font(.headline).foregroundColor(.navy)
+                            Text(person.shownName).font(.headline).foregroundColor(.navy)
                             Text(JSON.joined(person.position, person.station, person.account, by: " · ")).font(.subheadline).foregroundColor(.muted)
                         }
                     }
@@ -65,7 +65,7 @@ struct EmployeeDetail: View {
                     HStack(spacing: 14) {
                         Avatar(profile: Profile(name: person.name.text, avatar: person.avatar.text), size: 60)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(person.name.text).font(.title3.bold()).foregroundColor(.navy)
+                            Text(person.shownName).font(.title3.bold()).foregroundColor(.navy)
                             Text(person.position.text).foregroundColor(.muted)
                         }
                     }

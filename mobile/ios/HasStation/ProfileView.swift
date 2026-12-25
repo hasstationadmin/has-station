@@ -23,7 +23,7 @@ struct ProfileView: View {
                         Avatar(profile: profile, size: 84)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(profile.shortName).font(.title2.bold()).foregroundColor(.navy)
-                            Text(profile.name ?? "").font(.subheadline).foregroundColor(.navy)
+                            if profile.name != profile.shortName { Text(profile.name ?? "").font(.subheadline).foregroundColor(.navy) }
                             Text([profile.station, profile.account].compactMap { $0 }.joined(separator: " / ")).font(.footnote).foregroundColor(.muted)
                             if let position = profile.position { Text(position).font(.footnote).foregroundColor(.muted) }
                         }
@@ -78,9 +78,9 @@ struct ProfileView: View {
     private func contact(_ profile: Profile) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Contact").font(.headline).foregroundColor(.navy)
-            row("Company email", profile.companyEmail)
-            row("Personal email", profile.email)
-            row("Phone", profile.phone)
+            row("Nickname", profile.nickname)
+            HiddenEmail(title: "Company email", email: profile.companyEmail ?? "")
+            HiddenEmail(title: "Personal email", email: profile.email ?? "")
         }
         .card()
     }
@@ -125,6 +125,27 @@ struct ProfileView: View {
             Text(value.flatMap { $0.isEmpty ? nil : $0 } ?? "—").foregroundColor(color).lineLimit(1).minimumScaleFactor(0.6).textSelection(.enabled)
         }
         .font(.subheadline)
+    }
+}
+
+/// An email that stays hidden until it is tapped, and hides again with another tap.
+private struct HiddenEmail: View {
+    var title: String
+    var email: String
+    @State private var shown = false
+
+    var body: some View {
+        Button { shown.toggle() } label: {
+            HStack(spacing: 8) {
+                Text(title).foregroundColor(.muted).fixedSize()
+                Spacer(minLength: 12)
+                Text(email.isEmpty ? "—" : shown ? email : "***").foregroundColor(.navy).lineLimit(1).minimumScaleFactor(0.6)
+                if !email.isEmpty { Image(systemName: shown ? "eye.slash" : "eye").foregroundColor(.brand) }
+            }
+            .font(.subheadline).frame(minHeight: 32).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(email.isEmpty)
+        .accessibilityLabel(email.isEmpty ? "\(title), none" : shown ? "\(title), \(email)" : "\(title), hidden").accessibilityHint(shown ? "Hides the email" : "Shows the email")
     }
 }
 

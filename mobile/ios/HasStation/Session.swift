@@ -322,6 +322,7 @@ final class Session: ObservableObject {
         guard !Task.isCancelled else { return }
         access = first ?? access
         pbbAccess = second ?? JSON()
+        if access.organization.body.canAccess.bool, let people = try? await api.load("/organization-api"), !Task.isCancelled { Nicknames.shared.learn(people.employees.list) }
     }
 
     private func clear() {
@@ -329,6 +330,7 @@ final class Session: ObservableObject {
         pbbAccess = JSON()
         watcher?.cancel()
         Push.shared.signedOut()
+        Nicknames.shared.forget()
         api.forgetLogin()
         askForCode = false
         profileReply = nil

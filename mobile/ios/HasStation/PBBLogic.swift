@@ -78,7 +78,6 @@ struct PBBItem: Codable, Equatable, Identifiable {
 struct PBBSignature: Codable, Equatable {
     var employeeId: String?
     var name: String?
-    var eid: String?
 }
 
 struct PBBEvidence: Codable, Equatable {

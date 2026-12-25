@@ -27,11 +27,13 @@ struct RootView: View {
                 #endif
             }
         }
+        .overlay { UpdateCard() }
         .background(TouchWatcher { session.touched() })
         .task { await session.start() }
+        .task { await UpdateNotice.shared.check() }
         .onOpenURL { session.open($0) }
         .sheet(item: $session.link) { LinkSheet(link: $0) }
-        .onChange(of: phase) { now in if now == .active { Task { await session.check(); await Push.shared.resumed() } } }
+        .onChange(of: phase) { now in if now == .active { Task { await session.check(); await Push.shared.resumed(); await UpdateNotice.shared.check() } } }
     }
 }
 

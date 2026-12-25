@@ -12,7 +12,7 @@ struct PBBEmployeesSection: View {
     private var people: [JSON] {
         let wanted = query.trimmingCharacters(in: .whitespaces)
         let all = reply?.employees.list ?? []
-        return wanted.isEmpty ? all : all.filter { JSON.joined($0.name, $0.station, $0.account, $0.pbbId, $0.pbbMscId, by: " ").localizedCaseInsensitiveContains(wanted) }
+        return wanted.isEmpty ? all : all.filter { JSON.joined($0.name, $0.nickname, $0.station, $0.account, $0.pbbId, $0.pbbMscId, by: " ").localizedCaseInsensitiveContains(wanted) }
     }
 
     var body: some View {
@@ -41,7 +41,7 @@ struct PBBEmployeesSection: View {
         HStack(alignment: .top, spacing: 12) {
             Avatar(profile: Profile(name: person.name.text, avatar: person.avatar.text), size: 44)
             VStack(alignment: .leading, spacing: 4) {
-                Text(person.name.text).font(.headline).foregroundColor(.navy)
+                Text(person.shownName).font(.headline).foregroundColor(.navy)
                 Text(JSON.joined(person.position, person.station, person.account, by: " · ")).font(.subheadline).foregroundColor(.muted)
                 if PBBLicenses.isTrainingStation(person.station.text) {
                     Text(PBBEmployeeForm.trained(person) ? "Training completion confirmed." : "Training completion not confirmed").font(.footnote).foregroundColor(PBBEmployeeForm.trained(person) ? .good : .muted)
@@ -107,7 +107,7 @@ struct PBBEmployeeForm: View {
         Form {
             Section {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(person.name.text).font(.title3.bold()).foregroundColor(.navy)
+                    Text(person.shownName).font(.title3.bold()).foregroundColor(.navy)
                     Text(JSON.joined(person.position, person.station, person.account, by: " · ")).foregroundColor(.muted)
                 }
             }

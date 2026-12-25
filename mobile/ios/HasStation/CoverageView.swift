@@ -13,6 +13,7 @@ struct Coverage {
 
 /// Jet Bridge checklist coverage. The dashboard shows this person's accounts; QA shows every account they may audit.
 struct CoverageView: View {
+    @ObservedObject private var nicknames = Nicknames.shared
     var qa: Bool
     @EnvironmentObject private var session: Session
     /// The last seven days first, as on the website.
@@ -221,7 +222,7 @@ struct CoverageView: View {
                 Text("Valid PBB drivers").font(.headline).foregroundColor(.navy)
                 ForEach(reply.drivers["list"].list) { driver in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(driver.name.text).font(.subheadline.bold()).foregroundColor(.navy)
+                        Text(driver.shownName).font(.subheadline.bold()).foregroundColor(.navy)
                         Text(driver.licenses.list.map { license in
                             license.expiry.text == "9999-12-31" ? "Training completion confirmed." : JSON.joined(license.terminal, license.expiry, by: " ")
                         }.joined(separator: " · ")).font(.footnote).foregroundColor(.muted)
@@ -246,11 +247,11 @@ struct CoverageView: View {
             Text([oneAccount ? "" : record.station.text + " / " + record.account.text, record.airline.text == record.account.text ? "" : record.airline.text, record.date.text, "Gate " + record.gate.text, record.bridge.text].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundColor(.muted)
             if record.outsideDuty.bool { Text("Not an OPS duty · not counted").font(.footnote.bold()).foregroundColor(.amber) }
             ForEach(["driver", "spotter"], id: \.self) { role in
-                let name = record.operators[role].text, waiting = record.pendingOperators[role].name.text, other = record.otherRoles[role].text
+                let name = nicknames.shown(record.operators[role].text), waiting = nicknames.shown(record.pendingOperators[role].name.text), other = record.otherRoles[role].text
                 HStack {
                     Text(role.capitalized).foregroundColor(.muted)
                     Spacer()
-                    Text(!other.isEmpty ? "Done by " + other : !name.isEmpty ? JSON.joined(record.operators[role], JSON(record.signedAt[role].pacificTime), by: " · ") : waiting.isEmpty ? "—" : waiting + " — not signed").foregroundColor(.navy).multilineTextAlignment(.trailing)
+                    Text(!other.isEmpty ? "Done by " + other : !name.isEmpty ? JSON.joined(JSON(name), JSON(record.signedAt[role].pacificTime), by: " · ") : waiting.isEmpty ? "—" : waiting + " — not signed").foregroundColor(.navy).multilineTextAlignment(.trailing)
                 }
                 .font(.footnote)
             }
