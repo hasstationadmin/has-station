@@ -11,7 +11,7 @@ enum Demo {
         return list[index + 1]
     }()
     /// The tab to open; every Jet Bridge step lives on the same tab.
-    static let screen: String? = argument.map { $0 == "tabs" ? "home" : WorkspacePage(rawValue: $0) != nil ? "workspace" : $0 == "epn" ? "home" : ["login", "home", "workspace", "profile"].contains($0) ? $0 : $0 == "orgtab" ? "organization" : $0 == "opened" ? "workspace" : links[$0] != nil || $0.hasPrefix("verify") ? "login" : DemoPage.names.contains($0) ? "home" : "pbb" }
+    static let screen: String? = argument.map { $0 == "tabs" ? "home" : WorkspacePage(rawValue: $0) != nil ? "workspace" : $0 == "epn" || $0 == "update" ? "home" : ["login", "home", "workspace", "profile"].contains($0) ? $0 : $0 == "orgtab" ? "organization" : $0 == "opened" ? "workspace" : links[$0] != nil || $0.hasPrefix("verify") ? "login" : DemoPage.names.contains($0) ? "home" : "pbb" }
     static let links: [String: SiteLink] = ["help": .help, "setup": .setup, "password": .password(code: "demo"), "privacy": .privacy]
 
     static let now = ISO8601DateFormatter().string(from: Date())
@@ -38,13 +38,13 @@ enum Demo {
         record["answers"] = ["driver": answers, "spotter": [String: Any]()]
         if stage > 1 { record["movingAt"] = now }
         if stage > 2 { record["dockedAt"] = now }
-        if stage == 4 { record["signatures"] = ["driver": ["employeeId": "E1", "name": "Demo Employee", "eid": "0001"]] }
+        if stage == 4 { record["signatures"] = ["driver": ["employeeId": "E1", "name": "Demo Employee"]] }
         return record
     }
 
     /// A finished checklist of one jet bridge.
     private static func signed(_ bridge: String) -> [String: Any] {
-        let signature: [String: Any] = ["employeeId": "E1", "name": "Demo Employee", "eid": "0001"]
+        let signature: [String: Any] = ["employeeId": "E1", "name": "Demo Employee"]
         return record.merging(["id": "done-" + bridge, "bridge": bridge, "movingAt": now, "dockedAt": now, "completedAt": now, "signatures": ["driver": signature, "spotter": signature]]) { $1 }
     }
 
@@ -121,8 +121,8 @@ enum Demo {
                     "employees": team.map { ["id": $0.0, "name": $0.1, "position": $0.2, "station": "LAX", "account": "SQ", "reportsTo": $0.3, "username": "demo@example.com", "companyEmail": "demo@example.com", "pbbId": "12345", "pbbExpiry": "2099-08-31"] }]
         case "/pbb-history-api": return ["entries": [["role": "driver", "at": now, "account": "SQ", "bridge": "L1", "operation": "arrival", "gate": "134", "flight": "SQ12"], ["role": "driver", "at": now, "account": "SQ", "bridge": "L2", "operation": "departure", "gate": "134", "flight": "SQ11"]]]
         case "/organization-api":
-            let team = [("E10", "Nora North", "General Manager", ""), ("E1", "Demo Employee", "Business Manager", "E10"), ("E7", "Sky Supervisor", "Supervisor", "E1"), ("E5", "Alex Sample", "Lead", "E7"), ("E6", "Robin Sample", "Lead", "E7"), ("E2", "Sam Sample", "Agent", "E7"), ("E3", "Kim Sample", "Agent", "E7")]
-            return ["accounts": [scope, ["station": "LAX", "account": "EK"]], "access": ["employeeId": "E1"], "employees": team.map { ["id": $0.0, "name": $0.1, "position": $0.2, "station": "LAX", "account": "SQ", "reportsTo": $0.3] }]
+            let team = [("E10", "Nora North", "General Manager", ""), ("E1", "Demo Employee", "Business Manager", "E10"), ("E7", "Sky Supervisor", "Supervisor", "E1"), ("E5", "Alex Sample", "Lead", "E7"), ("E6", "Robin Sample", "Lead", "E7"), ("E2", "Sam Sample", "Agent", "E7"), ("E3", "Kim Sample", "Agent", "E7")] + (20..<37).map { ("E\($0)", "Person \($0) Sample", "Agent", "E7") }
+            return ["accounts": [scope, ["station": "LAX", "account": "EK"]], "access": ["employeeId": "E1"], "employees": team.map { ["id": $0.0, "name": $0.1, "nickname": $0.0 == "E1" ? "Demo" : $0.0 == "E2" ? "Sammy" : "", "position": $0.2, "station": "LAX", "account": "SQ", "reportsTo": $0.3] }]
         case "/employee-admin-api/pbb":
             return ["revision": 1, "canViewMsc": true, "employees": [
                 ["id": "E5", "name": "Alex Sample", "position": "Lead", "station": "LAX", "account": "SQ", "pbbId": "12345", "pbbExpiry": "2099-08-31", "pbbMscId": "67890", "pbbMscExpiry": "2099-03-30", "canEdit": true],
