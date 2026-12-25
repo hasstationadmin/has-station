@@ -2,8 +2,6 @@
  const labels=['Main account','2nd account','3rd account'];
  const key=scope=>scope?JSON.stringify([scope.station,scope.account]):'';
  const same=(a,b)=>key(a)===key(b);
- // LAX/OPS is an extra account for people of another account, never a new Main account.
- const extraOnly=scope=>scope?.station==='LAX'&&scope.account==='OPS';
  const el=(tag,text,className)=>{
   const node=document.createElement(tag);
   if(text!==undefined)node.textContent=text;
@@ -42,7 +40,6 @@
    if(index>slots.length){status.textContent='Fill the 2nd account first.';return;}
    const existing=slots.findIndex(a=>same(a,scope));
    if(existing===index)return;
-   if(index===0&&extraOnly(scope)||existing===0&&extraOnly(slots[index])){status.textContent='LAX / OPS can only be the 2nd or 3rd account.';return;}
    if(existing>=0){
     if(!slots[index]||!canEditSlot(existing)){status.textContent='This account is already in another slot.';return;}
     slots[existing]=slots[index];

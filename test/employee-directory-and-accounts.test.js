@@ -55,7 +55,7 @@ test('Employee directory, existing sign-in account assignment and independent re
   grant('manager',three,[['employee.access','allow']]);
   const accountRoute='/employee-api/people/cross/accounts';
   const cross=await (await call('/employee-api/people/cross',{as:'manager'})).json();
-  // Assignment is station-based: any account at a station both people are assigned to, except CBS and HQ. OPS is only an extra account.
+  // Assignment is station-based: any account at a station both people are assigned to, except CBS and HQ.
   assert.equal(cross.assignment.canChangeMain,false);assert.deepEqual(cross.assignment.available,[three,ci,mu]);
   const change={revision:cross.revision,stations:['LAX'],accounts:[ci,three]};
   assert.equal((await call(accountRoute,{as:'manager',body:{...change,accounts:[three,ci]}})).status,403);
@@ -67,9 +67,10 @@ test('Employee directory, existing sign-in account assignment and independent re
   assert.equal((await call(accountRoute,{as:'manager',body:change})).status,409);
   store.changeAccount({revision:store.get().revision,...ops},{uid:'owner',email:'lake@mu.com'});
   const withOps=await (await call('/employee-api/people/cross')).json();assert.ok(withOps.assignment.available.some(scope=>scope.account==='OPS'));
-  response=await call(accountRoute,{body:{revision:withOps.revision,stations:['LAX'],accounts:[ops,ci]}});assert.equal(response.status,400);assert.match((await response.json()).error,/2nd or 3rd/);
   response=await call(accountRoute,{body:{revision:withOps.revision,stations:['LAX'],accounts:[ci,ops,three]}});assert.equal(response.status,200,await response.clone().text());
-  assert.deepEqual((await response.json()).employee.additionalAccounts,[ops,three]);
+  let updated=await response.json();assert.deepEqual(updated.employee.additionalAccounts,[ops,three]);
+  // OPS may be the Main account as well.
+  response=await call(accountRoute,{body:{revision:updated.revision,stations:['LAX'],accounts:[ops,ci]}});assert.equal(response.status,200,await response.clone().text());assert.equal((await response.json()).employee.account,'OPS');
   const admin=await (await call('/employee-api/people/agent')).json();assert.equal(admin.assignment.canChangeMain,true);
   const move={revision:admin.revision,stations:['LAX'],accounts:[three,mu]};
   response=await call('/employee-api/people/agent/accounts',{body:move});assert.equal(response.status,200,await response.clone().text());

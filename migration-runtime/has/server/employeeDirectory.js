@@ -198,9 +198,6 @@ function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange
    const mainChanged=!groups.same(old[0],nextAccounts[0]);
 
 
-   if(mainChanged&&groups.same(nextAccounts[0],{station:'LAX',account:'OPS'}))fail('LAX / OPS can only be the 2nd or 3rd account.');
-
-
    if(mainChanged&&!settings.canChangeMain)fail('Only an administrator can change the Main account.',403);
 
 
