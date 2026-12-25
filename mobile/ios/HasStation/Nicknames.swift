@@ -25,7 +25,7 @@ final class Nicknames: ObservableObject {
 extension JSON {
     /// A person's name on screen: the nickname when there is one.
     @MainActor var shownName: String {
-        let own = nickname.text.trimmingCharacters(in: .whitespaces)
-        return own.isEmpty ? Nicknames.shared.shown(name.text) : own
+        let own = self.nickname.text.trimmingCharacters(in: .whitespaces)
+        return own.isEmpty ? Nicknames.shared.shown(self.name.text) : own
     }
 }
