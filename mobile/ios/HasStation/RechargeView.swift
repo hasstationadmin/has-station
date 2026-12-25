@@ -28,7 +28,7 @@ struct RechargeView: View {
                 if let state {
                     summary(state)
                     if asTable { RechargeMonthTable(state: state, month: month, open: { open($0) }, flights: { ask(.day($0), $1) }, role: { ask(.role($0), $1) }) } else { dates(state) }
-                    Text("ST straight time · T5 overtime ×1.5 · DT double time ×2 · TRAIN training. These hours go into WWH.").font(.footnote).foregroundColor(.muted).frame(maxWidth: .infinity, alignment: .leading)
+                    Text("ST regular (straight) time · T5 overtime ×1.5 · DT double time ×2 · TRAIN training. These hours go into WWH.").font(.footnote).foregroundColor(.muted).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .padding(.horizontal, 12).padding(.vertical, 10)
@@ -75,17 +75,42 @@ struct RechargeView: View {
     }
 
     private func summary(_ state: JSON) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Month total").font(.caption).foregroundColor(Color(hex: 0x4E7098))
-                Text(hours((1...ReportMonth.days(month)).map { total(state, $0) }.reduce(0, +))).font(.title3.weight(.bold)).foregroundColor(Color(hex: 0x153F6D))
+        VStack(spacing: 10) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Month total").font(.caption).foregroundColor(Color(hex: 0x4E7098))
+                    Text(hours((1...ReportMonth.days(month)).map { total(state, $0) }.reduce(0, +))).font(.title3.weight(.bold)).foregroundColor(Color(hex: 0x153F6D))
+                }
+                Spacer()
+                Button(asTable ? "Show dates" : "Show table") { asTable.toggle() }.buttonStyle(OutlineButton())
             }
-            Spacer()
-            Button(asTable ? "Show dates" : "Show table") { asTable.toggle() }.buttonStyle(OutlineButton())
+            HStack(spacing: 7) {
+                ForEach(Self.kinds.indices, id: \.self) { index in
+                    VStack(spacing: 3) {
+                        Text(Self.kinds[index]).font(.caption.weight(.semibold)).foregroundColor(Color(hex: 0x4E7098))
+                        Text(hours(monthTotal(state, index))).font(.subheadline.weight(.bold).monospacedDigit()).foregroundColor(Color(hex: 0x153F6D)).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 8).padding(.horizontal, 4)
+                    .background(Color.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 9))
+                    .accessibilityElement(children: .combine)
+                }
+            }
         }
         .padding(12)
         .background(Color(hex: 0xEAF3FF), in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(hex: 0xD4E4F9), lineWidth: 1))
+    }
+
+    /// In the order of RechargeDraft.categories.
+    private static let kinds = ["Reg", "OT", "DT", "Training"]
+
+    /// The month's hours of one kind, for all roles together. Each day lists the four kinds role by role.
+    private func monthTotal(_ state: JSON, _ kind: Int) -> Double {
+        var sum = 0.0
+        for day in 1...ReportMonth.days(month) {
+            for (index, value) in state.totals["\(day)"].list.enumerated() where index % 4 == kind { sum += RechargeMonthTable.number(value) }
+        }
+        return sum
     }
 
     private func dates(_ state: JSON) -> some View {
