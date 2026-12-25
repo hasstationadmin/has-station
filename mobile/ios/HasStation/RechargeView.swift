@@ -356,21 +356,25 @@ struct DailyLog: View {
     // MARK: Flights and reason
 
     private var meta: some View {
-        let same = draft.id.isEmpty ? [] : state.entries.list.filter { $0.day.int == opened.day }
+        let same: [JSON] = draft.id.isEmpty ? [] : state.entries.list.filter { $0.day.int == opened.day }
         return VStack(alignment: .leading, spacing: 10) {
             Text("Account / Location: \(state.scope.account.text) · \(state.scope.station.text)").font(.subheadline.weight(.bold)).foregroundColor(.navy)
             LabeledContent("Date") { Picker("Date", selection: $draft.day) { ForEach(1...ReportMonth.days(draft.month), id: \.self) { Text(RechargeMonthTable.date(draft.month, $0)).tag($0) } }.labelsHidden() }.disabled(draft.monthly)
             if same.count > 1 {
                 LabeledContent("Charge") {
-                    Picker("Charge for this date", selection: Binding(get: { draft.id }, set: { id in
-                        guard id != draft.id, let next = same.first(where: { $0.id.text == id }) else { return }
-                        if changed { other = next; leaving = true } else { show(next) }
-                    })) { ForEach(Array(same.enumerated()), id: \.offset) { index, entry in Text("Charge \(index + 1) · " + entry.flight.text).tag(entry.id.text) } }.labelsHidden()
+                    Picker("Charge for this date", selection: Binding(get: { draft.id }, set: { choose($0, same) })) {
+                        ForEach(same.indices, id: \.self) { index in Text("Charge \(index + 1) · \(same[index].flight.text)").tag(same[index].id) }
+                    }.labelsHidden()
                 }
             }
             Toggle(isOn: $draft.monthly) { Text("Monthly charge: show on last day and allocate across WWH periods").font(.footnote) }
         }
         .foregroundColor(.navy).card(14)
+    }
+
+    private func choose(_ id: String, _ entries: [JSON]) {
+        guard id != draft.id, let next = entries.first(where: { $0.id == id }) else { return }
+        if changed { other = next; leaving = true } else { show(next) }
     }
 
     private func show(_ entry: JSON) {
@@ -438,7 +442,7 @@ struct DailyLog: View {
                     ForEach($draft.people) { $person in
                         HStack(spacing: 0) {
                             ForEach(0..<remarks, id: \.self) { index in
-                                entry(Binding(get: { person.hours[index] ?? "" }, set: { person.hours[index] = $0.isEmpty ? nil : $0 }), Self.hours, Spot(row: person.id, column: index), roleLabel(index / 4) + " " + RechargeDraft.categories[index % 4], .center)
+                                entry(typed($person, index), Self.hours, Spot(row: person.id, column: index), "\(roleLabel(index / 4)) \(RechargeDraft.categories[index % 4])", .center)
                             }
                             entry($person.remark, 190, Spot(row: person.id, column: remarks), "Remarks", .leading)
                         }
@@ -453,6 +457,10 @@ struct DailyLog: View {
         .background(Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(hex: 0xA4B2C2), lineWidth: 1))
+    }
+
+    private func typed(_ person: Binding<RechargeDraft.Person>, _ index: Int) -> Binding<String> {
+        Binding(get: { person.wrappedValue.hours[index] ?? "" }, set: { person.wrappedValue.hours[index] = $0.isEmpty ? nil : $0 })
     }
 
     private func total(_ index: Int) -> String {
