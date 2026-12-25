@@ -9,7 +9,6 @@ struct HomeView: View {
     @StateObject private var inbox = Inbox()
     @State private var showInbox = false
     @State private var configuring: Workspace?
-    @State private var refreshes = 0
 
     var body: some View {
         NavigationStack {
@@ -21,7 +20,7 @@ struct HomeView: View {
 
     private var page: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Image("Logo").resizable().scaledToFit().frame(width: 92).accessibilityLabel("Hallmark Aviation Services")
                     Spacer()
@@ -34,14 +33,13 @@ struct HomeView: View {
                 if session.profileReply?.state == "external" { Notice(text: "External employee account. Please use has-station.com in your browser.").card() }
                 if session.canUsePBB { tile("Jet Bridge", "JetBridge", primary: true) { tab = .pbb } }
                 shortcuts
-                if session.canUseDashboard, let scope = session.workspace { HomeCoverage(scope: scope).id("\(scope.label)|\(refreshes)") }
             }
             .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 10)
         }
         // Without a navigation bar a scrolled page would run under the clock.
         .clipped()
-        .refreshable { await session.loadProfile(); await session.loadAccess(); await inbox.load(); refreshes += 1 }
-        .sheet(item: $configuring, onDismiss: { refreshes += 1 }) { scope in NavigationStack { FlightConfigView(scope: scope, inSheet: true) } }
+        .refreshable { await session.loadProfile(); await session.loadAccess(); await inbox.load() }
+        .sheet(item: $configuring) { scope in NavigationStack { FlightConfigView(scope: scope, inSheet: true) } }
         .task(id: "\(session.profileReply?.state ?? "")|\(shown)") { if shown, session.profileReply?.state == "ready" { await inbox.load() } }
         .sheet(isPresented: $showInbox) { NotificationsView(inbox: inbox, openRequests: openRequest) }
         .background(PageBackground())
@@ -77,7 +75,7 @@ struct HomeView: View {
                 Text(title).font(.subheadline.weight(.semibold)).foregroundColor(.navy).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.75)
                     .frame(minHeight: 34)
             }
-            .padding(.horizontal, 6).padding(.vertical, 8)
+            .padding(.horizontal, 6).padding(.vertical, 14)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .modifier(Card(padding: 0))
         }
@@ -87,10 +85,10 @@ struct HomeView: View {
     private func tile(_ title: String, _ icon: String, primary: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                AppIcon(name: icon, size: 30, assetHeight: 46).foregroundColor(primary ? .white : .brand)
+                AppIcon(name: icon, size: 38, assetHeight: 60).foregroundColor(primary ? .white : .brand)
                 Text(title).font(.headline).foregroundColor(primary ? .white : .navy).multilineTextAlignment(.center)
             }
-            .frame(maxWidth: .infinity, minHeight: 92)
+            .frame(maxWidth: .infinity, minHeight: 128)
             .background { if primary { NavyPlate(radius: 22) } else { Color.clear.modifier(Card(padding: 0)) } }
         }
         .buttonStyle(.plain)
