@@ -121,8 +121,8 @@ enum Demo {
                     "employees": team.map { ["id": $0.0, "name": $0.1, "position": $0.2, "station": "LAX", "account": "SQ", "reportsTo": $0.3, "username": "demo@example.com", "companyEmail": "demo@example.com", "pbbId": "12345", "pbbExpiry": "2099-08-31"] }]
         case "/pbb-history-api": return ["entries": [["role": "driver", "at": now, "account": "SQ", "bridge": "L1", "operation": "arrival", "gate": "134", "flight": "SQ12"], ["role": "driver", "at": now, "account": "SQ", "bridge": "L2", "operation": "departure", "gate": "134", "flight": "SQ11"]]]
         case "/organization-api":
-            let team = [("E10", "Nora North", "General Manager", ""), ("E1", "Demo Employee", "Business Manager", "E10"), ("E7", "Sky Supervisor", "Supervisor", "E1"), ("E5", "Alex Sample", "Lead", "E7"), ("E6", "Robin Sample", "Lead", "E7"), ("E2", "Sam Sample", "Agent", "E7"), ("E3", "Kim Sample", "Agent", "E7")] + (20..<37).map { ("E\($0)", "Person \($0) Sample", "Agent", "E7") }
-            return ["accounts": [scope, ["station": "LAX", "account": "EK"]], "access": ["employeeId": "E1"], "employees": team.map { ["id": $0.0, "name": $0.1, "nickname": $0.0 == "E1" ? "Demo" : $0.0 == "E2" ? "Sammy" : "", "position": $0.2, "station": "LAX", "account": "SQ", "reportsTo": $0.3] }]
+            let team = [("E10", "Nora North", "General Manager", ""), ("E1", "Demo Employee", "Business Manager", "E10"), ("E7", "Sky Supervisor", "Supervisor", "E1"), ("E9", "Sunny Senior", "Senior Supervisor", "E1"), ("E8", "Second Supervisor", "Supervisor", ""), ("E5", "Alex Sample", "Lead", "E7"), ("E6", "Robin Sample", "Lead", "E7"), ("E2", "Sam Sample", "Agent", "E7"), ("E3", "Kim Sample", "Agent", "E7")] + (20..<37).map { ("E\($0)", "Person \($0) Sample", "Agent", "E7") }
+            return ["accounts": [scope, ["station": "LAX", "account": "EK"]], "access": ["employeeId": "E1"], "employees": team.map { colleague($0.0, $0.1, $0.2, $0.3) }]
         case "/employee-admin-api/pbb":
             return ["revision": 1, "canViewMsc": true, "employees": [
                 ["id": "E5", "name": "Alex Sample", "position": "Lead", "station": "LAX", "account": "SQ", "pbbId": "12345", "pbbExpiry": "2099-08-31", "pbbMscId": "67890", "pbbMscExpiry": "2099-03-30", "canEdit": true],
@@ -252,3 +252,11 @@ final class DemoServer: URLProtocol {
     override func stopLoading() {}
 }
 #endif
+
+/// Someone in the demo organization. E8 and E3 have the shown account as their 2nd, E2 as the 3rd.
+private func colleague(_ id: String, _ name: String, _ position: String, _ manager: String) -> [String: Any] {
+    let shown = ["station": "LAX", "account": "SQ"], other = ["station": "LAX", "account": "OH"]
+    let extra: [[String: String]] = id == "E2" ? [other, shown] : ["E8", "E3"].contains(id) ? [shown] : []
+    return ["id": id, "name": name, "nickname": id == "E1" ? "Demo" : id == "E2" ? "Sammy" : "", "position": position,
+            "station": "LAX", "account": extra.isEmpty ? "SQ" : "EK", "reportsTo": manager, "additionalAccounts": extra]
+}
