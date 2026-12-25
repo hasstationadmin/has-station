@@ -42,3 +42,31 @@ test('An OPS employee must select a destination and keeps their signature on the
   assert.equal(f.db.prepare('SELECT count(*) AS n FROM has_pbb_records WHERE account=?').get('OPS').n,0);
  }finally{await f.close();}
 });
+
+test('LAX/OPS as 2nd account: sign for every LAX airline, open on the Main account, and see the OPS dashboard only while OPS is chosen',async()=>{
+ const f=await fixture();f.data.accounts.push(lax('OPS'),lax('EK'),lax('BR'),lax('CBS'));
+ const add=(id,position,extra=[lax('OPS')])=>f.data.employees.push({id,name:'Example '+id,position,...lax('EK'),additionalAccounts:extra,loginId:id+'@example.test'});
+ add('agent2','Agent');add('plain','Agent',[]);add('sup','Supervisor');add('supPlain','Supervisor',[]);add('bm','Business Manager');
+ const json=async(path,options)=>{const res=await f.call(path,options);assert.equal(res.status,200,path+' '+await res.clone().text());return res.json();},status=async(path,options)=>(await f.call(path,options)).status;
+ const at=account=>'?station=LAX&account='+account,body={role:'spotter',type:'departure',flightNo:'BR11',gate:'131',bridge:'L1'};
+ try{
+  const context=await json('/has-pbb-api/context',{as:'agent2'});assert.equal(context.employee.account,'EK');assert.equal(context.allAccountAccess,false);
+  assert.deepEqual(context.accounts.map(a=>a.account),['EK','OPS','MU','QF','BR']);
+  assert.deepEqual((await json('/has-pbb-api/context',{as:'plain'})).accounts.map(a=>a.account),['EK']);
+  let res=await f.call('/has-pbb-api/records'+at('BR'),{as:'agent2',body});assert.equal(res.status,201,await res.clone().text());assert.equal((await res.json()).account,'BR');
+  assert.equal(await status('/has-pbb-api/records'+at('BR'),{as:'plain',body}),403);
+  assert.equal(await status('/has-pbb-api/records'+at('OPS'),{as:'agent2',body}),400);
+  assert.equal(await status('/has-pbb-api/records',{as:'agent2',scope:lax('OPS'),body}),400);
+  assert.equal(await status('/has-pbb-api/dashboard',{as:'agent2',scope:lax('OPS')}),await status('/has-pbb-api/dashboard',{as:'plain'}));
+  // Signing for an airline gives no say over its flight setup.
+  assert.equal((await json('/has-pbb-api/context'+at('BR'),{as:'sup'})).canConfigure,false);assert.equal((await json('/has-pbb-api/context'+at('EK'),{as:'sup'})).canConfigure,true);
+  assert.equal(await status('/has-pbb-api/dashboard/config'+at('BR'),{as:'sup'}),403);
+  f.db.prepare('INSERT INTO has_pbb_ops_duty VALUES(?,?,?,?)').run(1,JSON.stringify([{account:'BR',type:'arrival',role:'driver',flights:null}]),'test','2026-11-11');
+  for(const as of ['sup','bm']){
+   const own=await json('/has-pbb-api/dashboard',{as,scope:as==='sup'?lax('OPS'):undefined});assert.equal(own.account,as==='sup'?'OPS':'EK');
+   assert.equal((await json('/has-pbb-api/dashboard',{as,scope:lax('OPS')})).account,'OPS');
+   assert.equal(await status('/has-pbb-api/dashboard',{as,scope:lax('BR')}),403);
+  }
+  assert.equal(await status('/has-pbb-api/dashboard',{as:'supPlain',scope:lax('OPS')}),403);
+ }finally{await f.close();}
+});

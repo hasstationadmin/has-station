@@ -64,7 +64,7 @@ function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange
 
 
  function assignmentInfo(row,user,me){
-  if(require('./stationPbbAccess').enabled(me)){const allowed=stationAssign(user,me,row);return {stations:[groups.normalize(me.station)],available:allowed?employees.get().accounts.filter(scope=>require('./stationPbbAccess').sameStation(me,scope)&&!groups.isHeadquarter(scope)&&!(scope.station==='LAX'&&['OPS','CBS'].includes(scope.account))):[],canChangeMain:allowed,canChangeStations:false};}
+  if(require('./stationPbbAccess').enabled(me)){const allowed=stationAssign(user,me,row);return {stations:[groups.normalize(me.station)],available:allowed?employees.get().accounts.filter(scope=>require('./stationPbbAccess').sameStation(me,scope)&&!groups.isHeadquarter(scope)&&!(scope.station==='LAX'&&scope.account==='CBS')):[],canChangeMain:allowed,canChangeStations:false};}
   // Describe the employee’s normal assignment controls during a read-only preview.
   if(user.previewEmployeeId)user={...user,previewEmployeeId:undefined};
 
@@ -87,7 +87,7 @@ function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange
   const assignmentStations=allowed&&!administrator?new Set(choices(user,row).map(scope=>scope.station)):new Set();
 
 
-  const available=allowed?employees.get().accounts.filter(scope=>!(scope.station==='HQ'&&scope.account==='HQ')&&!(scope.station==='LAX'&&['OPS','CBS'].includes(scope.account))&&(administrator||assigned.includes(scope.station)&&assignmentStations.has(scope.station))):[];
+  const available=allowed?employees.get().accounts.filter(scope=>!(scope.station==='HQ'&&scope.account==='HQ')&&!(scope.station==='LAX'&&scope.account==='CBS')&&(administrator||assigned.includes(scope.station)&&assignmentStations.has(scope.station))):[];
 
 
   return {stations:assigned,available,canChangeMain:administrator,canChangeStations:administrator};
@@ -196,6 +196,9 @@ function registerEmployeeDirectory(app,{employees,profiles,authenticate,onChange
 
 
    const mainChanged=!groups.same(old[0],nextAccounts[0]);
+
+
+   if(mainChanged&&groups.same(nextAccounts[0],{station:'LAX',account:'OPS'}))fail('LAX / OPS can only be the 2nd or 3rd account.');
 
 
    if(mainChanged&&!settings.canChangeMain)fail('Only an administrator can change the Main account.',403);
