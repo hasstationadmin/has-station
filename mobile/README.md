@@ -52,7 +52,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Request | New Access 申请（员工已有账号时直接加第 2、第 3 account）、手动创建或关联账号后自动批准、Account Recovery、To review / Mine / Approved / All、审批、退回、转交 | ✅ |
 | 通知 | 铃铛消息列表、已读、iPhone 推送 | ✅ 推送已在真机上试过；登录后询问是否开启，选 Not Now 后 7 天内不再问；Jet Bridge 漏签会推送（30 分钟和 2 小时提醒本人，没人做的一半 1 小时后通知 Supervisor） |
 | 新版本提示 | 打开 app 时读网站的 `app-version.json`；版本比它旧就提示更新，文字跟手机语言。每次上传新版后要改这个文件里的 build 号 | ✅ |
-| Organization | 组织架构查看、搜索；每个人都有完整卡片，按团队分组，不是主账户的标 2nd Acc 或 3rd Acc | ✅ |
+| Organization | 组织架构查看、搜索；一条连线从上到下，每个人都显示，不是主账户的标 2nd Acc 或 3rd Acc | ✅ |
 | Config | Jet Bridge 页右上方的按钮（旁边是 Dashboard），Workspace 里也有。Employees：PBB ID 和有效期；Flight Config：航班设置；Modify Flights 月历：取消、新增某一天的航班，改当天机型 | ✅ |
 | PBB Dashboard | 日期范围选择、圆环动画、OPS 自己的页面（OPS 的 Business Manager 和 Supervisor）、每个航班的完成情况、每日明细、各 account 明细、完成率、记录、PDF、按天修改航班、页面权限设置 | ✅ |
 | Employee | 员工列表、资料、PBB 设置和账号修改 | ✅ |

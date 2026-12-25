@@ -67,10 +67,9 @@ private struct ChartNode {
     var children: [ChartNode]
 }
 
-/// One level of the chart: a person, or a panel of people.
+/// One level of the chart: a person, or people side by side.
 private struct ChartBlock: Identifiable {
     var id: String
-    var label: String
     var people: [Member]
     /// True when the level right above is the one these people report to.
     var joined: Bool
@@ -86,7 +85,7 @@ private func portrait(_ person: JSON, _ size: CGFloat) -> Avatar {
     Avatar(profile: Profile(name: JSON.first(person.nickname, person.name), avatar: person.avatar.text), size: size)
 }
 
-/// Everyone in the chosen account from the top down, level by level, as on the website.
+/// Everyone in the chosen account from the top down, along one line.
 struct OrganizationView: View {
     /// On its own tab the page shows the person's picture, and only its own large title.
     var isTab = false
@@ -162,35 +161,88 @@ struct OrganizationView: View {
 
     // MARK: Chart
 
+    /// Where the line runs down the page.
+    private let axis: CGFloat = 96
+
     @ViewBuilder private var chart: some View {
         if blocks.isEmpty { Text("No employees are available in this account.").foregroundColor(.muted) }
         LazyVStack(spacing: 0) {
-            ForEach(blocks) { block in
-                if block.joined { Capsule().fill(Color(hex: 0x2B5EAB)).frame(width: 1.8, height: 26).accessibilityHidden(true) }
-                else if block.id != blocks.first?.id {
-                    Text(block.manager.isEmpty ? "Other reporting lines" : "Reports to \(block.manager)").font(.footnote.weight(.semibold)).foregroundColor(.muted).multilineTextAlignment(.center).padding(.top, 26).padding(.bottom, 8)
+            ForEach(Array(blocks.enumerated()), id: \.element.id) { index, block in
+                let last = index + 1 == blocks.count || !blocks[index + 1].joined
+                if !block.joined, index > 0 {
+                    Text(block.manager.isEmpty ? "Other reporting lines" : "Reports to \(block.manager)").font(.footnote.weight(.semibold)).foregroundColor(.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 30).padding(.bottom, 12)
                 }
-                level(block)
+                if block.people.count == 1 { row(block.people[0], first: !block.joined, last: last) } else { group(block, last: last) }
             }
         }
     }
 
-    @ViewBuilder private func level(_ block: ChartBlock) -> some View {
-        if block.label.isEmpty, block.people.count == 1 { MemberCard(member: block.people[0], mine: block.people[0].id == myID).frame(width: 210) }
-        else {
-            VStack(spacing: 12) {
-                Text(block.label).font(.caption.bold()).tracking(1.2).foregroundColor(Color(hex: 0x3F6FA8)).accessibilityAddTraits(.isHeader)
-                if block.people.count == 1 { MemberCard(member: block.people[0], mine: block.people[0].id == myID).frame(width: 210) }
-                else {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                        ForEach(block.people) { MemberCard(member: $0, mine: $0.id == myID) }
-                    }
-                }
+    private func stem(_ visible: Bool) -> some View {
+        Capsule().fill(visible ? Color(hex: 0x2B5EAB) : Color.clear).frame(width: 1.8).frame(minHeight: 16, maxHeight: .infinity)
+    }
+
+    /// One person on the line.
+    private func row(_ member: Member, first: Bool, last: Bool) -> some View {
+        let mine = member.id == myID
+        return HStack(spacing: 14) {
+            VStack(spacing: 3) {
+                stem(!first)
+                portrait(member.person, mine ? 104 : 68)
+                    .padding(mine ? 5 : 3)
+                    .background(Circle().fill(Color.white.opacity(0.75)).shadow(color: Color(hex: 0x4E7097).opacity(0.28), radius: 7, y: 4))
+                    .overlay(Circle().stroke(mine ? Color(hex: 0x6FA3E0) : Color.white, lineWidth: mine ? 2 : 1))
+                stem(!last)
             }
-            .padding(12).frame(maxWidth: .infinity)
-            .background(Color(hex: 0xE3EEFD).opacity(0.75), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color(hex: 0xC2D9F5), lineWidth: 1))
+            .frame(width: axis * 2 - 60)
+            .padding(.leading, 30)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(displayName(member.person)).font(mine ? .title3.bold() : .headline).foregroundColor(.navy).lineLimit(3).minimumScaleFactor(0.75)
+                Text(member.person.position.text).font(.subheadline).foregroundColor(.muted)
+                badges(member)
+            }
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Everyone on one level, two in a row. The lines come together again when others report to them.
+    private func group(_ block: ChartBlock, last: Bool) -> some View {
+        VStack(spacing: 4) {
+            if block.joined { ForkLines(axis: axis).stroke(Color(hex: 0x2B5EAB), style: Self.line).frame(height: 44).accessibilityHidden(true) }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 0, alignment: .top), GridItem(.flexible(), spacing: 0, alignment: .top)], spacing: 18) { ForEach(block.people, content: leaf) }
+            if !last { ForkLines(axis: axis, merges: true, both: block.people.count % 2 == 0).stroke(Color(hex: 0x2B5EAB), style: Self.line).frame(height: 44).accessibilityHidden(true) }
+        }
+    }
+
+    private static let line = StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round)
+
+    private func leaf(_ member: Member) -> some View {
+        HStack(spacing: 10) {
+            portrait(member.person, 58).padding(3)
+                .background(Circle().fill(Color.white.opacity(0.75)).shadow(color: Color(hex: 0x4E7097).opacity(0.26), radius: 5, y: 3))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(displayName(member.person)).font(.subheadline.bold()).foregroundColor(.navy).lineLimit(3).minimumScaleFactor(0.7)
+                Text(member.person.position.text).font(.footnote).foregroundColor(.muted)
+                badges(member)
+            }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func badges(_ member: Member) -> some View {
+        if member.unassigned { Text("Manager to be assigned").font(.caption).foregroundColor(.muted) }
+        if member.slot > 0 {
+            Text(member.slot == 1 ? "2nd Acc" : "3rd Acc").font(.caption2.bold()).foregroundColor(.white).padding(.horizontal, 8).padding(.vertical, 3)
+                .background(member.slot == 1 ? Color.brand : Color(hex: 0x7A4FC9), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .fixedSize().padding(.top, 2).accessibilityLabel(member.slot == 1 ? "2nd account" : "3rd account")
+        }
+        if member.id == myID { YouBadge() }
     }
 
     private func load() async {
@@ -223,19 +275,18 @@ struct OrganizationView: View {
 
         var list: [ChartBlock] = []
         func add(_ node: ChartNode, manager: String, joined: Bool) {
-            list.append(ChartBlock(id: node.id, label: node.label, people: node.people, joined: joined, manager: manager))
+            list.append(ChartBlock(id: node.id, people: node.people, joined: joined, manager: manager))
             let name = node.people.count == 1 ? displayName(node.people[0].person) : node.label.capitalized
             spread(node.children, manager: name, under: node.id)
         }
-        /// People without reports share one panel; everyone else starts a part of their own.
+        /// People without reports stand side by side; everyone else starts a part of their own.
         func spread(_ nodes: [ChartNode], manager: String, under id: String) {
             func alone(_ node: ChartNode) -> Bool { node.children.isEmpty && node.label.isEmpty && node.people.count == 1 }
             let single = nodes.filter { alone($0) }, parts = nodes.filter { !alone($0) }
             let joins = !id.isEmpty
             if !single.isEmpty {
                 let people = single.flatMap(\.people)
-                let label = single.count == 1 && parts.isEmpty ? "" : Self.title(people.map(\.person))
-                list.append(ChartBlock(id: id + "/people", label: label, people: people, joined: joins, manager: manager))
+                list.append(ChartBlock(id: id + "/people", people: people, joined: joins, manager: manager))
             }
             for (index, part) in parts.enumerated() { add(part, manager: manager, joined: joins && single.isEmpty && index == 0) }
         }
@@ -246,42 +297,26 @@ struct OrganizationView: View {
         spread(roots, manager: "", under: "")
         blocks = list
     }
-
-    private static func title(_ people: [JSON]) -> String {
-        let titles = Set(people.map(\.position.text))
-        if titles.isSubset(of: ["Agent", "Lead", "CSA"]) { return "AGENT & LEAD TEAM" }
-        return titles.count == 1 ? (titles.first ?? "").uppercased() + " TEAM" : "TEAM"
-    }
 }
 
-/// A person in the chart. A tag tells when this is not their main account.
-private struct MemberCard: View {
-    var member: Member
-    var mine: Bool
-
-    var body: some View {
-        VStack(spacing: 4) {
-            portrait(member.person, 54).padding(2)
-                .background(Circle().fill(Color.white.opacity(0.75)).shadow(color: Color(hex: 0x4E7097).opacity(0.26), radius: 5, y: 3))
-                .padding(.bottom, 3)
-            Text(displayName(member.person)).font(.subheadline.bold()).foregroundColor(.navy).lineLimit(3).minimumScaleFactor(0.75)
-            Text(member.person.position.text).font(.footnote).foregroundColor(.muted)
-            if member.unassigned { Text("Manager to be assigned").font(.caption).foregroundColor(.muted) }
-            if mine { YouBadge() }
+/// From the portrait above down to the two columns below, or from the columns back to the line.
+private struct ForkLines: Shape {
+    var axis: CGFloat
+    var merges = false
+    var both = true
+    func path(in rect: CGRect) -> Path {
+        let left = rect.minX + 32, right = rect.midX + 32, stem = rect.minX + axis, bar = rect.midY, bend: CGFloat = 14
+        var path = Path()
+        for end in both ? [left, right] : [left] {
+            let side: CGFloat = end < stem ? -1 : 1
+            path.move(to: CGPoint(x: stem, y: rect.minY))
+            path.addLine(to: CGPoint(x: stem, y: bar - bend))
+            path.addQuadCurve(to: CGPoint(x: stem + side * bend, y: bar), control: CGPoint(x: stem, y: bar))
+            path.addLine(to: CGPoint(x: end - side * bend, y: bar))
+            path.addQuadCurve(to: CGPoint(x: end, y: bar + bend), control: CGPoint(x: end, y: bar))
+            path.addLine(to: CGPoint(x: end, y: rect.maxY))
         }
-        .multilineTextAlignment(.center)
-        .padding(.horizontal, 8).padding(.vertical, 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Crystal(look: .neutral, radius: 18))
-        .overlay { if mine { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color(hex: 0x6FA3E0), lineWidth: 2) } }
-        .overlay(alignment: .topLeading) {
-            if member.slot > 0 {
-                Text(member.slot == 1 ? "2nd Acc" : "3rd Acc").font(.caption2.bold()).foregroundColor(.white).padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(member.slot == 1 ? Color.brand : Color(hex: 0x7A4FC9), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .fixedSize().padding(6).accessibilityLabel(member.slot == 1 ? "2nd account" : "3rd account")
-            }
-        }
-        .accessibilityElement(children: .combine)
+        return merges ? path.applying(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: rect.minY + rect.maxY)) : path
     }
 }
 
