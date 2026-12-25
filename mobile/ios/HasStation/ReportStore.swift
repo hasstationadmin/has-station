@@ -133,8 +133,9 @@ final class ReportStore: ObservableObject {
     }
     func filled(_ address: String) -> Bool { cells[address].map { !ReportCell.isEmpty($0.value) } ?? false }
 
+    /// `typing` saves while the person types: the whole text is then one step to undo.
     /// Throws what is wrong with the entry; the cell then stays as it was.
-    func enter(_ address: String, _ typed: String) throws {
+    func enter(_ address: String, _ typed: String, typing: Bool = false) throws {
         guard let cell = cells[address], cell.editable.bool else { throw APIError(message: "This cell cannot be edited.") }
         guard typed.count <= (cell.maxLength.exists ? cell.maxLength.int : 4000) else { throw APIError(message: "This text is too long.") }
         if cell.webOnly.bool, !typed.isEmpty, (Int(typed) ?? -1) < 0 { throw APIError(message: "Wheelchair counts must be non-negative whole numbers.") }
@@ -142,7 +143,7 @@ final class ReportStore: ObservableObject {
         try put(address, typed)
         let after = cells[address]?.value.raw ?? ""
         guard !Self.same(before, after) else { return }
-        done.append((address, before, after))
+        if typing, let last = done.last, last.address == address { done[done.count - 1].after = after } else { done.append((address, before, after)) }
         undone = []
         (canUndo, canRedo) = (true, false)
         touched(address)

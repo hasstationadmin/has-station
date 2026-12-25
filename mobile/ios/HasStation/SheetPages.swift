@@ -157,8 +157,8 @@ struct WorkedHoursView: View {
     @StateObject private var store: ReportStore
     @StateObject private var editor: SheetEditor
     @State private var reading = false
-    @State private var comments = false
-    @State private var training = false
+    @State private var comments = true
+    @State private var training = true
 
     init() {
         let store = ReportStore(kind: "wwh")
@@ -179,11 +179,11 @@ struct WorkedHoursView: View {
             let hidden = Set(sheet.hiddenColumns.list.map(\.int))
             let columns = Self.columns.filter { !hidden.contains($0.number) }
             table(columns)
-            SheetCard(title: "Comments", open: $comments) { notes(13) }
-            SheetCard(title: "Training Comments", open: $training) { notes(20) }
+            SheetCard(title: "Comments", open: $comments) { SheetNotes(store: store, editor: editor, title: "Comments", first: 13) }
+            SheetCard(title: "Training Comments", open: $training) { SheetNotes(store: store, editor: editor, title: "Training Comments", first: 20) }
         } actions: { Button { reading = true } label: { Label("Instructions", systemImage: "questionmark.circle") } }
         .onAppear {
-            editor.order = { ((5...11).flatMap { row in Self.columns.map { "\($0.id)\(row)" } } + (comments ? (13...18).map { "B\($0)" } : []) + (training ? (20...25).map { "B\($0)" } : [])).filter { store.cells[$0]?.editable.bool == true } }
+            editor.order = { (5...11).flatMap { row in Self.columns.map { "\($0.id)\(row)" } }.filter { store.cells[$0]?.editable.bool == true } }
             editor.naming = { name($0) }
         }
         .sheet(isPresented: $reading) { NavigationStack { InstructionsView() } }
@@ -214,30 +214,8 @@ struct WorkedHoursView: View {
         .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color(hex: 0xD1DFF3), lineWidth: 1))
     }
 
-    private func notes(_ first: Int) -> some View {
-        VStack(spacing: 0) {
-            ForEach(first..<first + 6, id: \.self) { row in
-                HStack(spacing: 0) {
-                    Text("Week \(row - first + 1)").font(.footnote.weight(.semibold)).foregroundColor(.muted).frame(width: 70)
-                    GeometryReader { area in SheetCell(store: store, editor: editor, address: "B\(row)", width: area.size.width, alignment: .leading, lines: nil) }
-                        .frame(minHeight: height("B\(row)"))
-                }
-                .overlay(alignment: .bottom) { Rectangle().fill(Color(hex: 0xE3EAF5)).frame(height: 1) }
-            }
-        }
-    }
-
-    /// Room for a comment of several lines, about 34 letters each on the smallest iPhone.
-    private func height(_ address: String) -> CGFloat {
-        let text = editor.active == address ? editor.text : store.shown(address)
-        let lines = text.components(separatedBy: "\n").reduce(0) { $0 + max(1, ($1.count + 33) / 34) }
-        return max(46, CGFloat(lines) * 18 + 16)
-    }
-
     private func name(_ address: String) -> String {
         let row = Int(address.drop { $0.isLetter }) ?? 0, column = String(address.prefix { $0.isLetter })
-        if (13...18).contains(row) { return "Week \(row - 12) · Comments" }
-        if (20...25).contains(row) { return "Week \(row - 19) · Training Comments" }
         return (row == 11 ? "Total" : "Week \(row - 4)") + " · " + (Self.columns.first { $0.id == column }?.label ?? column)
     }
 }

@@ -71,7 +71,7 @@ enum DemoReports {
         for column in ["D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "T", "U", "V", "W", "X", "Y", "Z", "AA"] {
             cells["\(column)11"] = cell(0, formula: "SUM(\(column)5:\(column)10)", numFmt: ["Y", "Z", "AA"].contains(column) ? "0" : "0.00", editable: false)
         }
-        for row in Array(13...18) + Array(20...25) { cells["B\(row)"] = cell(row == 13 ? "Two extra agents for a delayed flight." : "", multiline: true) }
+        for row in Array(13...18) + Array(20...25) { cells["B\(row)"] = cell(row == 13 ? "Two extra agents for a delayed flight.\nGate change on Dec 2." : "", multiline: true) }
         return sheet(["cells": cells, "calculated": [String: Any](), "hiddenColumns": [16, 17, 18, 19, 28, 29], "updatedBy": "Demo Employee", "updatedAt": Demo.now])
     }
 
