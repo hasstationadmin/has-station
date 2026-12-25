@@ -10,7 +10,7 @@ struct LoginView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                Image("Logo").resizable().scaledToFit().frame(width: 150).padding(.top, 14).accessibilityLabel("Hallmark Aviation Services")
+                Image("Logo").resizable().scaledToFit().frame(width: 190).padding(.top, 14).accessibilityLabel("HAS-Station")
                 HStack(spacing: 14) {
                     shortLine
                     Text("EMPLOYEE PORTAL").font(.system(size: 11.5, weight: .semibold)).tracking(3.4).foregroundColor(.navy).fixedSize()

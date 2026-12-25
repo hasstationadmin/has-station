@@ -17,7 +17,7 @@ struct RootView: View {
         Group {
             switch session.stage {
             case .starting:
-                ZStack { PageBackground(); Image("Logo").resizable().scaledToFit().frame(width: 200) }
+                ZStack { PageBackground(); Image("Logo").resizable().scaledToFit().frame(width: 230) }
             case .signIn, .verify: LoginView()
             case .signedIn:
                 #if DEBUG

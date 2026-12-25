@@ -22,7 +22,7 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Image("Logo").resizable().scaledToFit().frame(width: 92).accessibilityLabel("Hallmark Aviation Services")
+                    Image("Logo").resizable().scaledToFit().frame(width: 104).accessibilityLabel("HAS-Station")
                     Spacer()
                     WorkspaceMenu()
                     if session.profileReply?.state == "ready" { bell }
