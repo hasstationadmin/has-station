@@ -213,7 +213,11 @@ struct OrganizationView: View {
         VStack(spacing: 4) {
             if block.joined { ForkLines(axis: axis).stroke(Color(hex: 0x2B5EAB), style: Self.line).frame(height: 44).accessibilityHidden(true) }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 0, alignment: .top), GridItem(.flexible(), spacing: 0, alignment: .top)], spacing: 18) { ForEach(block.people, content: leaf) }
-            if !last { ForkLines(axis: axis, merges: true, both: block.people.count % 2 == 0).stroke(Color(hex: 0x2B5EAB), style: Self.line).frame(height: 44).accessibilityHidden(true) }
+                .background {
+                    // The right column's line passes the empty place beside the last person.
+                    if !last, block.people.count % 2 == 1 { PassingLine().stroke(Color(hex: 0x2B5EAB), style: Self.line).accessibilityHidden(true) }
+                }
+            if !last { ForkLines(axis: axis, merges: true).stroke(Color(hex: 0x2B5EAB), style: Self.line).frame(height: 44).accessibilityHidden(true) }
         }
     }
 
@@ -303,11 +307,10 @@ struct OrganizationView: View {
 private struct ForkLines: Shape {
     var axis: CGFloat
     var merges = false
-    var both = true
     func path(in rect: CGRect) -> Path {
         let left = rect.minX + 32, right = rect.midX + 32, stem = rect.minX + axis, bar = rect.midY, bend: CGFloat = 14
         var path = Path()
-        for end in both ? [left, right] : [left] {
+        for end in [left, right] {
             let side: CGFloat = end < stem ? -1 : 1
             path.move(to: CGPoint(x: stem, y: rect.minY))
             path.addLine(to: CGPoint(x: stem, y: bar - bend))
@@ -317,6 +320,16 @@ private struct ForkLines: Shape {
             path.addLine(to: CGPoint(x: end, y: rect.maxY))
         }
         return merges ? path.applying(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: rect.minY + rect.maxY)) : path
+    }
+}
+
+/// Down the right column to the bottom edge, as high as one row.
+private struct PassingLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX + 32, y: max(rect.minY, rect.maxY - 58)))
+        path.addLine(to: CGPoint(x: rect.midX + 32, y: rect.maxY + 4))
+        return path
     }
 }
 
