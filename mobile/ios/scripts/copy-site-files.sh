@@ -6,7 +6,7 @@ SITE="$SRCROOT/../../migration-runtime/has/public"
 OUT="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Site"
 rm -rf "$OUT"
 mkdir -p "$OUT"
-cp "$SITE/has-pbb-data.js" "$SITE/privacy.html" "$SITE/has-report.html" "$SITE/paf-company-policies.js" "$OUT/"
+cp "$SITE/has-pbb-data.js" "$SITE/privacy.html" "$SITE/has-report.html" "$SITE/paf-company-policies.js" "$SITE/has-report-math.js" "$OUT/"
 # The reporting-line rules behind the Organization page.
 cp "$SITE/employee-positions.js" "$SITE/employee-account-groups.js" "$SITE/organization-model.js" "$OUT/"
 cp "$SITE/assets/fonts/has-gate-poppins-extrabold.ttf" "$OUT/"

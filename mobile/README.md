@@ -51,7 +51,8 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Profile | 底部标签，也可以从每页右上角头像进入；个人资料、直接修改头像（拍照、选照片、移动和缩放、删除）、直接修改密码（先核对现在的密码，改完重新登录）、PBB 证件有效期、联系客服（打开 WhatsApp）、退出 | ✅ |
 | Request | New Access 申请（员工已有账号时直接加第 2、第 3 account）、手动创建或关联账号后自动批准、Account Recovery、To review / Mine / Approved / All、审批、退回、转交 | ✅ |
 | 通知 | 铃铛消息列表、已读、iPhone 推送 | ✅ 推送已在真机上试过；登录后询问是否开启，选 Not Now 后 7 天内不再问；Jet Bridge 漏签会推送（30 分钟和 2 小时提醒本人，没人做的一半 1 小时后通知 Supervisor） |
-| Organization | 组织架构查看、搜索 | ✅ |
+| 新版本提示 | 打开 app 时读网站的 `app-version.json`；版本比它旧就提示更新，文字跟手机语言。每次上传新版后要改这个文件里的 build 号 | ✅ |
+| Organization | 组织架构查看、搜索；下面所有的人都显示，名字优先用 nickname | ✅ |
 | Config | Jet Bridge 页右上方的按钮（旁边是 Dashboard），Workspace 里也有。Employees：PBB ID 和有效期；Flight Config：航班设置；Modify Flights 月历：取消、新增某一天的航班，改当天机型 | ✅ |
 | PBB Dashboard | 日期范围选择、圆环动画、OPS 自己的页面（OPS 的 Business Manager 和 Supervisor）、每个航班的完成情况、每日明细、各 account 明细、完成率、记录、PDF、按天修改航班、页面权限设置 | ✅ |
 | Employee | 员工列表、资料、PBB 设置和账号修改 | ✅ |
@@ -61,7 +62,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Admin 权限 | Permission：按员工或按职位设置，含修改记录 | ✅ |
 | Admin 其他 | Single Login、Re-Create、导出 Excel、创建记录和统计、通知开关规则 | ✅ |
 | 账号安全 | Passkeys 管理、发送修改密码的邮件（直接改密码在 Profile） | ✅ |
-| Report：Week & Month | DA（按天填写、缺的资料提示、加减行、LH / LX）、WWH（每周工时、说明；Month notes 已去掉）、Rechargeable Hours（每日收费、航班号、打印 PDF）、工时统计图表 | ✅ |
+| Report：Week & Month | 照网页重做（2026-12-25）：DA（每天一张卡片，里面是表格）、WWH（每周表格、Comments、说明；Month notes 已去掉）都可以直接点格子输入，公式即时计算，1 秒后自动保存，可以撤销、设粗体、颜色和对齐；Rechargeable Hours（日期列表或整月表格、Daily Log 工时表、打印 PDF）；工时统计图表 | ⏳ |
 | Report：General | Terrific Ten：名单、搜索员工、加减行、清空 | 已做好，先不显示（LAKE，2026-12-24） |
 | Report：Safety 和 HR | Incident Investigation、COS、PAF（含公司政策选择）、Record of Discussion，下载 Word | 已做好，先不显示（LAKE，2026-12-24） |
 
@@ -78,7 +79,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 - Finance / FIN（Daily Flight Activity、Finance 退回修改的提示、权限设置里的 Finance 一栏）：LAKE 决定不放进 app（2026-12-24）。网站不变。
 - Briefing、Read & Sign、Schedule、Attendance、旧 Finance：在 has-station.com 上已经停用（见 `server/retired-modules.js` 和 `server/station.js`）。
 - Uniform、Incident、Expense、Terrific Ten 申请：has-station.com 现在没有开放。
-- 网页操作教程（guided tour）和 Report 表格的单元格格式（对齐、颜色）：只适合网页大屏幕，app 里没有。
+- 网页操作教程（guided tour）：只适合网页大屏幕，app 里没有。Report 表格一次只能选一个格子，不能像电脑上那样拖选一大块。
 
 ## 代码在哪
 
@@ -91,8 +92,8 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | `API.swift` | 所有网络请求、登录令牌（存在 Keychain） |
 | `Session.swift` / `Passkey.swift` / `LoginView.swift` | 登录、自动退出、账号切换 |
 | `HomeView.swift` `WorkspaceView.swift`（左边图标栏、分组模块、打开后的路径栏） `EPNView.swift` `ChecklistView.swift` `RequestView.swift` `NotificationsView.swift` `Push.swift` `OrganizationView.swift` `EmployeeView.swift` `PeopleAccessView.swift` `PeriodPicker.swift`（日期范围和图表动画） `FlightConfigView.swift` `DayFlights.swift`（按天修改航班） `OpsDuties.swift` `CoverageView.swift`（PBB Dashboard 和 QA） `CoverageCalendar.swift`（一个 account 的圆环月历，Arrival / Departure 切换）`SecurityView.swift` `AdminView.swift` `AdminTools.swift`（Single Login 和统计）`PermissionView.swift` `PreviewView.swift` `SignInHelpView.swift` `ProfileView.swift` | 各页面 |
-| `ReportView.swift`（DA、WWH、Terrific Ten）`RechargeView.swift` `WordFormView.swift` `ReportStatisticsView.swift` | Report 的画面 |
-| `ReportStore.swift` / `ReportLogic.swift` | Report 的读取、保存、实时同步和规则；公式全部由服务器计算 |
+| `SheetPages.swift`（DA、WWH）`SheetGrid.swift`（表格格子和输入栏）`ReportView.swift`（Terrific Ten 和共用部分）`RechargeView.swift` `WordFormView.swift` `ReportStatisticsView.swift` | Report 的画面 |
+| `ReportStore.swift` / `ReportLogic.swift` / `SheetMath.swift` | Report 的读取、自动保存、实时同步和规则；公式直接用网站的 `has-report-math.js` 计算 |
 | `PBBEmployees.swift` | Config 里的 Employees |
 | `PBBLogic.swift` | Jet Bridge 的全部规则，对应网站 `has-pbb-client.js` |
 | `PermissionLogic.swift` / `SiteLink.swift` | 权限设置的规则；邮件链接和 Privacy Notice 的读取 |

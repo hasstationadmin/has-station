@@ -77,10 +77,16 @@ enum ReportMonth {
 }
 
 /// One daily charge of Rechargeable hours while it is edited (has-recharge.js).
-struct RechargeDraft {
+struct RechargeDraft: Equatable {
     static let categories = ["ST", "T5", "DT", "TRAIN"]
     static let legs = [["B9", "F9", "I9", "B10", "F10", "I10"], ["M9", "P9", "S9", "M10", "P10", "S10"], ["B12", "F12", "I12", "B13", "F13", "I13"], ["M12", "P12", "S12", "M13", "P13", "S13"]]
     static let legLabels = ["Flight No.", "STA", "STD", "Delay code", "ATA", "ATD"]
+
+    /// Never edited here, so it makes no difference between two drafts.
+    struct Kept: Equatable {
+        let value: JSON
+        static func == (_: Kept, _: Kept) -> Bool { true }
+    }
 
     struct Person: Identifiable, Equatable {
         /// The line on the printed form, 23 to 59.
@@ -97,6 +103,8 @@ struct RechargeDraft {
     let roles: [String]
     let fieldNames: [String]
     let lastRow: Int
+    /// Bold, colors and alignment set on the website, kept as they are.
+    let formats: Kept
     var day: Int
     var monthly: Bool
     var reason: String
@@ -113,6 +121,7 @@ struct RechargeDraft {
         self.day = entry.day.exists ? entry.day.int : day
         monthly = entry.monthly.bool
         reason = entry.reason.text
+        formats = Kept(value: entry.formats)
         let used = entry.lines.list + entry.rows.list
         lastRow = state.scope.station.text == "LAX" && state.scope.account.text == "SQ" && !used.contains { $0.row.int == 59 } ? 58 : 59
         var values: [String: String] = [:]
@@ -176,13 +185,14 @@ struct RechargeDraft {
             }
         }
         let amounts = try allocations.map { try $0.map(Self.hours) }
-        return [
+        let body: [String: Any] = [
             "day": monthly ? ReportMonth.days(month) : day, "monthly": monthly, "reason": reason, "lines": lines,
             "flight": ["B9", "M9", "B12", "M12"].compactMap { fields[$0] }.filter { !$0.isEmpty }.joined(separator: "/"),
             "fields": Dictionary(uniqueKeysWithValues: fieldNames.map { ($0, fields[$0] ?? "") }),
             "rows": people.filter { !$0.name.isEmpty || !$0.remark.isEmpty }.map { ["row": $0.id, "name": $0.name, "reason": $0.remark] as [String: Any] },
             "allocations": Dictionary(uniqueKeysWithValues: zip(Self.categories, amounts))
         ]
+        return formats.value.exists ? body.merging(["formats": formats.value.raw ?? [String: Any]()]) { $1 } : body
     }
 }
 

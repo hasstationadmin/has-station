@@ -13,6 +13,7 @@ struct RechargeView: View {
     @State private var editing: Charge?
     @State private var naming: Naming?
     @State private var name = ""
+    @State private var asTable = false
 
     private struct Charge: Identifiable { var day: Int; var entry: JSON; var id: String { "\(day)|\(entry.id)" } }
     private enum Naming { case all, day(Int), role(Int) }
@@ -20,19 +21,19 @@ struct RechargeView: View {
     private var query: String { target.isEmpty ? "" : "?targetAccount=" + (target.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? target) }
 
     var body: some View {
-        List {
-            Section {
-                ReportMonthBar(month: $month, disabled: busy)
-                let accounts = state?.departmentAccounts.list.map(\.text) ?? []
-                if !accounts.isEmpty { Picker("Account", selection: $target) { ForEach(accounts, id: \.self) { Text("LAX / " + $0).tag($0) } } }
+        ScrollView {
+            VStack(spacing: 12) {
+                heading
                 if !problem.isEmpty { LoadProblem(text: problem) { Task { await load() } } }
+                if let state {
+                    summary(state)
+                    if asTable { RechargeMonthTable(state: state, month: month, open: { open($0) }, flights: { ask(.day($0), $1) }, role: { ask(.role($0), $1) }) } else { dates(state) }
+                    Text("ST straight time · T5 overtime ×1.5 · DT double time ×2 · TRAIN training. These hours go into WWH.").font(.footnote).foregroundColor(.muted).frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
-            if let state {
-                totals(state)
-                Section("Days") { ForEach(1...ReportMonth.days(month), id: \.self) { day in line(state, day) } }
-            }
+            .padding(.horizontal, 12).padding(.vertical, 10)
         }
-        .wavePage()
+        .background(PageBackground())
         .buttonStyle(.borderless)
         .disabled(busy)
         .overlay { if state == nil, problem.isEmpty { ProgressView() } }
@@ -47,10 +48,10 @@ struct RechargeView: View {
         }
         .refreshable { await load() }
         .task(id: "\(month)|\(target)|\(session.workspace?.label ?? "")") { await load() }
-        .sheet(item: $editing) { charge in
-            if let state { NavigationStack { ChargeForm(state: state, path: path, query: query, draft: RechargeDraft(state: state, day: charge.day, entry: charge.entry)) { await load() } } }
+        .fullScreenCover(item: $editing) { charge in
+            if let state { NavigationStack { DailyLog(state: state, path: path, query: query, entry: charge.entry, day: charge.day) { await load() } } }
         }
-        .alert(heading, isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }), presenting: naming) { item in
+        .alert(question, isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }), presenting: naming) { item in
             TextField(isRole(item) ? "Heading" : "SQ12/SQ11", text: $name).textInputAutocapitalization(.characters)
             Button("Save") { Task { await save(item) } }
             Button("Cancel", role: .cancel) {}
@@ -58,8 +59,64 @@ struct RechargeView: View {
         .quickLookPreview($document)
     }
 
+    private var heading: some View {
+        VStack(spacing: 8) {
+            ReportMonthBar(month: $month, disabled: busy)
+            let accounts = state?.departmentAccounts.list.map(\.text) ?? []
+            HStack(spacing: 7) {
+                Text("Account:").foregroundColor(Color(hex: 0x355779))
+                if accounts.isEmpty { Text(JSON.joined(state?.scope.station ?? JSON(), state?.scope.account ?? JSON(), by: "/")).fontWeight(.bold).foregroundColor(Color(hex: 0x17304E)).padding(.horizontal, 9).padding(.vertical, 3).background(Color(hex: 0xFFDF60), in: RoundedRectangle(cornerRadius: 6)) }
+                else { Picker("Account", selection: $target) { ForEach(accounts, id: \.self) { Text("LAX / " + $0).tag($0) } }.pickerStyle(.menu) }
+                Spacer()
+            }
+            .font(.subheadline)
+        }
+        .card(12)
+    }
+
+    private func summary(_ state: JSON) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Month total").font(.caption).foregroundColor(Color(hex: 0x4E7098))
+                Text(hours((1...ReportMonth.days(month)).map { total(state, $0) }.reduce(0, +))).font(.title3.weight(.bold)).foregroundColor(Color(hex: 0x153F6D))
+            }
+            Spacer()
+            Button(asTable ? "Show dates" : "Show table") { asTable.toggle() }.buttonStyle(OutlineButton())
+        }
+        .padding(12)
+        .background(Color(hex: 0xEAF3FF), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(hex: 0xD4E4F9), lineWidth: 1))
+    }
+
+    private func dates(_ state: JSON) -> some View {
+        LazyVStack(spacing: 7) {
+            ForEach(1...ReportMonth.days(month), id: \.self) { day in
+                let count = state.entries.list.filter { $0.day.int == day }.count, flights = RechargeMonthTable.flights(state, day)
+                Button { open(day) } label: {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(RechargeMonthTable.date(month, day)).font(.subheadline.weight(.bold)).foregroundColor(Color(hex: 0x244B76))
+                            Text(flights.isEmpty && count == 0 ? "No charge" : [flights, count == 0 ? "" : "\(count) charge\(count == 1 ? "" : "s")"].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundColor(Color(hex: 0x53769B)).multilineTextAlignment(.leading)
+                        }
+                        Spacer(minLength: 4)
+                        Text(hours(total(state, day))).font(.subheadline.weight(.semibold).monospacedDigit()).foregroundColor(Color(hex: 0x244B76))
+                        Image(systemName: "chevron.right").font(.footnote).foregroundColor(Color(hex: 0x6D95BF))
+                    }
+                    .padding(.horizontal, 12).frame(minHeight: 54)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(hex: 0xD5E4F6), lineWidth: 1))
+                    .contentShape(Rectangle())
+                }
+                .contextMenu { Button("Edit flight numbers") { ask(.day(day), flights) } }
+            }
+        }
+    }
+
+    private func open(_ day: Int) { editing = Charge(day: day, entry: state?.entries.list.first { $0.day.int == day } ?? JSON()) }
+    private func total(_ state: JSON, _ day: Int) -> Double { state.totals["\(day)"].list.map(RechargeMonthTable.number).reduce(0, +) }
+
     private var today: Int { month == String(AccountStatistics.today.prefix(7)) ? Int(AccountStatistics.today.suffix(2)) ?? 1 : 1 }
-    private var heading: String {
+    private var question: String {
         switch naming {
         case .day(let day): return "Flights on day \(day)"
         case .role: return "Role heading"
@@ -68,62 +125,7 @@ struct RechargeView: View {
     }
     private func isRole(_ item: Naming) -> Bool { if case .role = item { return true } else { return false } }
     private func ask(_ item: Naming, _ text: String) { name = text; naming = item }
-    private func hours(_ value: Double) -> String { String(format: "%.2f h", value) }
-
-    private func totals(_ state: JSON) -> some View {
-        let days: [[Double]] = (1...ReportMonth.days(month)).map { day in state.totals["\(day)"].list.map(Self.number) }
-        let sums: [Double] = (0..<max(1, state.roles.list.count * 4)).map { index in days.reduce(0.0) { result, day in day.indices.contains(index) ? result + day[index] : result } }
-        let locked = state.scope.station.text == "LAX" && state.scope.account.text == "SQ"
-        return Section {
-            LabeledContent("Month total", value: hours(sums.reduce(0, +))).font(.headline)
-            ForEach(Array(state.roles.list.enumerated()), id: \.offset) { index, role in roleTotals(state, index, role, sums, locked) }
-        } footer: { Text("ST straight time · T5 overtime ×1.5 · DT double time ×2 · TRAIN training. These hours go into WWH.") }
-    }
-
-    private func roleTotals(_ state: JSON, _ index: Int, _ role: JSON, _ sums: [Double], _ locked: Bool) -> some View {
-        let labels = state.roleLabels.list, title = JSON.first(labels.indices.contains(index) ? labels[index] : JSON(), role)
-        let parts: [String] = RechargeDraft.categories.enumerated().map { offset, name in name + " " + String(format: "%.2f", sums[index * 4 + offset]) }
-        return VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(title).foregroundColor(.navy)
-                if !locked { Button { ask(.role(index), title) } label: { Image(systemName: "pencil") }.accessibilityLabel("Edit heading") }
-            }
-            Text(parts.joined(separator: " · ")).font(.footnote.monospacedDigit()).foregroundColor(.muted)
-        }
-    }
-
-    private func line(_ state: JSON, _ day: Int) -> some View {
-        let entries = state.entries.list.filter { $0.day.int == day }, flights = state.dayFlights["\(day)"].text
-        let total = state.totals["\(day)"].list.map(Self.number).reduce(0, +)
-        return Group {
-            if entries.count > 1 {
-                DisclosureGroup { ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
-                    Button(chargeTitle(index, entry)) { editing = Charge(day: day, entry: entry) }
-                } } label: { label(day, flights, "\(entries.count) charges", total) }
-            } else {
-                Button { editing = Charge(day: day, entry: entries.first ?? JSON()) } label: { label(day, flights, entries.isEmpty ? "" : "1 charge", total) }
-            }
-        }
-        .swipeActions(edge: .leading) { Button("Flights") { ask(.day(day), flights) } }
-        .contextMenu { Button("Edit flight numbers") { ask(.day(day), flights) } }
-    }
-
-    private static func number(_ value: JSON) -> Double { (value.raw as? NSNumber)?.doubleValue ?? 0 }
-
-    private func chargeTitle(_ index: Int, _ entry: JSON) -> String {
-        let total = entry.lines.list.map { Self.number($0.hours) }.reduce(0, +), flight = JSON.first(entry.flight, JSON("No flight"))
-        return "Charge \(index + 1) · \(flight) · \(hours(total))"
-    }
-
-    private func label(_ day: Int, _ flights: String, _ charges: String, _ total: Double) -> some View {
-        HStack {
-            Text("\(day)").font(.headline).foregroundColor(.navy).frame(width: 30, alignment: .leading)
-            Text(JSON.first(JSON([flights, charges].filter { !$0.isEmpty }.joined(separator: " · ")), JSON("No charge"))).font(.subheadline).foregroundColor(.muted).multilineTextAlignment(.leading)
-            Spacer()
-            Text(hours(total)).font(.subheadline.monospacedDigit()).foregroundColor(total > 0 ? .navy : .muted)
-        }
-        .contentShape(Rectangle())
-    }
+    private func hours(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0...2))) + " h" }
 
     private func load() async {
         let wanted = path + query
@@ -165,114 +167,342 @@ struct RechargeView: View {
     }
 }
 
-/// One daily log: flights, reason and each person's hours.
-private struct ChargeForm: View {
+/// The month as one table, as on the website's computer page: dates, flight numbers and the hours by role.
+struct RechargeMonthTable: View {
+    var state: JSON
+    var month: String
+    var open: (Int) -> Void
+    var flights: (Int, String) -> Void
+    var role: (Int, String) -> Void
+
+    private static let row: CGFloat = 40
+    private static let hours: CGFloat = 66
+    static func number(_ value: JSON) -> Double { (value.raw as? NSNumber)?.doubleValue ?? 0 }
+
+    static func date(_ month: String, _ day: Int) -> String {
+        guard let date = try? Date(month + String(format: "-%02dT12:00:00Z", day), strategy: .iso8601) else { return "\(day)" }
+        var style = Date.FormatStyle(locale: Locale(identifier: "en_US")).weekday(.abbreviated).month(.abbreviated).day()
+        style.timeZone = TimeZone(identifier: "UTC") ?? .current
+        return date.formatted(style)
+    }
+
+    static func flights(_ state: JSON, _ day: Int) -> String {
+        if state.dayFlights["\(day)"].exists { return state.dayFlights["\(day)"].text }
+        let named = state.entries.list.filter { $0.day.int == day }.map(\.flight.text).filter { !$0.isEmpty }
+        return named.isEmpty ? state.defaultFlight.text : named.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: " / ")
+    }
+
+    private var locked: Bool { state.scope.station.text == "LAX" && state.scope.account.text == "SQ" }
+
+    var body: some View {
+        let days = Array(1...ReportMonth.days(month)), roles = state.roles.list, labels = state.roleLabels.list
+        HStack(alignment: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                box("Date", 56, Color(hex: 0xEDF3FF), height: Self.row * 2, bold: true)
+                ForEach(days, id: \.self) { day in Button { open(day) } label: { box("\(day)", 56, Color(hex: 0xF7FAFE), bold: true) }.accessibilityLabel(Self.date(month, day)) }
+                box("TOTAL", 56, Color(hex: 0xEDF3FF), bold: true)
+            }
+            ScrollView(.horizontal, showsIndicators: true) {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 0) {
+                        box("Flt #s", 130, Color(hex: 0xEDF3FF), height: Self.row * 2, bold: true)
+                        ForEach(roles.indices, id: \.self) { index in
+                            let label = JSON.first(labels.indices.contains(index) ? labels[index] : JSON(), roles[index])
+                            VStack(spacing: 0) {
+                                Button { role(index, label) } label: { box(label, Self.hours * 4, color(index), bold: true, icon: !locked) }.disabled(locked).accessibilityHint(locked ? "" : "Changes the heading")
+                                HStack(spacing: 0) { ForEach(RechargeDraft.categories, id: \.self) { box($0, Self.hours, color(index), bold: true) } }
+                            }
+                        }
+                    }
+                    ForEach(days, id: \.self) { day in
+                        let named = Self.flights(state, day), values = state.totals["\(day)"].list.map(Self.number)
+                        HStack(spacing: 0) {
+                            Button { flights(day, named) } label: { box(named, 130, .white) }.accessibilityLabel("Flight numbers, " + Self.date(month, day)).accessibilityValue(named)
+                            Button { open(day) } label: { HStack(spacing: 0) { ForEach(0..<roles.count * 4, id: \.self) { box(text(values.indices.contains($0) ? values[$0] : 0), Self.hours, .white) } } }
+                        }
+                    }
+                    HStack(spacing: 0) {
+                        box("", 130, Color(hex: 0xEDF3FF))
+                        ForEach(0..<roles.count * 4, id: \.self) { index in
+                            box(String(format: "%.2f", days.reduce(0.0) { sum, day in let values = state.totals["\(day)"].list; return sum + (values.indices.contains(index) ? Self.number(values[index]) : 0) }), Self.hours, color(index / 4), bold: true)
+                        }
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(hex: 0xC6D6EC), lineWidth: 1))
+    }
+
+    private func text(_ value: Double) -> String { value == 0 ? "" : String(format: "%.2f", value) }
+    private func color(_ index: Int) -> Color {
+        let colors: [UInt32] = locked ? [0xFFFF00, 0xCCFFFF, 0xFFC000, 0xCCFFCC] : [0xBFBFBF, 0xCCFFFF, 0xCCFFCC]
+        return Color(hex: colors[index % colors.count])
+    }
+
+    private func box(_ text: String, _ width: CGFloat, _ fill: Color, height: CGFloat = Self.row, bold: Bool = false, icon: Bool = false) -> some View {
+        HStack(spacing: 4) {
+            Text(text).font(.system(size: 13, weight: bold ? .semibold : .regular).monospacedDigit()).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
+            if icon { Image(systemName: "pencil").font(.caption2) }
+        }
+        .foregroundColor(Color(hex: 0x17304E))
+        .padding(.horizontal, 3)
+        .frame(width: width, height: height)
+        .background(fill)
+        .overlay(alignment: .trailing) { Rectangle().fill(Color(hex: 0xA4B2C2).opacity(0.6)).frame(width: 0.7) }
+        .overlay(alignment: .bottom) { Rectangle().fill(Color(hex: 0xA4B2C2).opacity(0.6)).frame(height: 0.7) }
+        .contentShape(Rectangle())
+    }
+}
+
+/// Daily Log – Rechargeable Hours: flights, reason and the hours table, as on the website.
+struct DailyLog: View {
     @Environment(\.dismiss) private var dismiss
     var state: JSON
     var path: String
     var query: String
-    @State var draft: RechargeDraft
     var saved: () async -> Void
-    @State private var changed = false
+    @State private var draft: RechargeDraft
+    /// The log as it was opened, to know whether something changed.
+    @State private var opened: RechargeDraft
     @State private var leaving = false
+    @State private var other: JSON?
     @State private var deleting = false
     @State private var busy = false
     @State private var problem = ""
     @State private var document: URL?
-    @State private var legs = 1
+    @State private var legs: Int
+    @FocusState private var spot: Spot?
 
+    /// A cell of the hours table. Column -1 is the name, `remarks` the last one.
+    struct Spot: Hashable { var row: Int; var column: Int }
+    private static let hours: CGFloat = 66
+    private static let row: CGFloat = 46
+
+    init(state: JSON, path: String, query: String, entry: JSON, day: Int, saved: @escaping () async -> Void) {
+        (self.state, self.path, self.query, self.saved) = (state, path, query, saved)
+        let draft = Self.ready(state, entry, day)
+        _draft = State(initialValue: draft)
+        _opened = State(initialValue: draft)
+        _legs = State(initialValue: Self.used(draft))
+    }
+
+    /// Always with one line to type in, as on the website.
+    private static func ready(_ state: JSON, _ entry: JSON, _ day: Int) -> RechargeDraft {
+        var draft = RechargeDraft(state: state, day: day, entry: entry)
+        if draft.people.isEmpty { _ = draft.addPerson() }
+        return draft
+    }
+    private static func used(_ draft: RechargeDraft) -> Int { (RechargeDraft.legs.lastIndex { names in names.contains { draft.fields[$0]?.isEmpty == false } } ?? 0) + 1 }
+
+    private var changed: Bool { draft != opened }
+    private var remarks: Int { draft.roles.count * 4 }
     private func roleLabel(_ index: Int) -> String { state.roleLabels.list.indices.contains(index) ? state.roleLabels.list[index].text : draft.roles[index] }
 
     var body: some View {
-        Form {
-            if !problem.isEmpty { Notice(text: problem, error: true) }
-            dateSection
-            ForEach(0..<legs, id: \.self) { leg in legSection(leg) }
-            if legs < 4 { Button { legs += 1 } label: { Label("Add flight", systemImage: "plus") } }
-            reasonSection
-            peopleSection
-            if draft.monthly { allocations }
-            if !draft.id.isEmpty { Button("Delete charge", role: .destructive) { deleting = true } }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if !problem.isEmpty { Notice(text: problem, error: true) }
+                meta
+                ForEach(0..<legs, id: \.self) { flight($0) }
+                if legs < 4 { add("Add flight") { legs += 1 } }
+                reason
+                Text("Hours · " + String(format: "%.2f h", draft.total)).font(.headline).foregroundColor(.navy)
+                table
+                add("Add person") { if let row = draft.addPerson() { spot = Spot(row: row, column: -1) } else { problem = "This daily log is full. Add another charge for the same date." } }
+                if draft.monthly { allocations }
+                if !draft.id.isEmpty { Button("Delete charge", role: .destructive) { deleting = true }.frame(maxWidth: .infinity, minHeight: 44) }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 10)
         }
-        .wavePage()
+        .background(PageBackground())
+        .buttonStyle(.borderless)
         .disabled(busy)
-        .navigationTitle(draft.id.isEmpty ? "New charge" : "Edit charge").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(draft.id.isEmpty ? "Daily Log" : "Edit charge").navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { if changed { leaving = true } else { dismiss() } } }
+            ToolbarItem(placement: .cancellationAction) { Button("Close") { if changed { leaving = true } else { dismiss() } } }
             ToolbarItemGroup(placement: .confirmationAction) {
                 if busy { ProgressView() } else {
                     Button { Task { await run(printPage) } } label: { Image(systemName: "printer") }.accessibilityLabel("Print for signature")
-                    Button("Save") { Task { await run(save) } }
+                    Button("Save") { Task { await run(save) } }.fontWeight(.semibold)
                 }
             }
+            ToolbarItemGroup(placement: .keyboard) {
+                if spot != nil {
+                    Button { step(-1) } label: { Image(systemName: "chevron.left") }.accessibilityLabel("Previous cell")
+                    Button { step(1) } label: { Image(systemName: "chevron.right") }.accessibilityLabel("Next cell")
+                    Button { below() } label: { Image(systemName: "chevron.down") }.accessibilityLabel("Cell below")
+                }
+                Spacer()
+                Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+            }
         }
-        .interactiveDismissDisabled(changed)
-        .onAppear { legs = max(legs, usedLegs()) }
-        .onChange(of: draft.people) { _ in changed = true }
-        .onChange(of: draft.fields) { _ in changed = true }
-        .onChange(of: draft.reason) { _ in changed = true }
-        .onChange(of: draft.day) { _ in changed = true }
-        .onChange(of: draft.allocations) { _ in changed = true }
-        .onChange(of: draft.monthly) { on in changed = true; if on { draft.day = ReportMonth.days(draft.month) } }
-        .confirmationDialog("Discard unsaved charge changes?", isPresented: $leaving, titleVisibility: .visible) { Button("Discard", role: .destructive) { dismiss() } }
+        .onChange(of: draft.monthly) { on in if on { draft.day = ReportMonth.days(draft.month) } }
+        .confirmationDialog("Discard unsaved charge changes?", isPresented: $leaving, titleVisibility: .visible) { Button("Discard", role: .destructive) { if let other { show(other) } else { dismiss() } } }
+        .onChange(of: leaving) { asking in if !asking { Task { other = nil } } }
         .confirmationDialog("Delete this charge and update WWH?", isPresented: $deleting, titleVisibility: .visible) { Button("Delete charge", role: .destructive) { Task { await run(remove) } } }
         .quickLookPreview($document)
     }
 
-    private var dateSection: some View {
-        let title = ReportMonth.title(draft.month)
-        return Section {
-            Picker("Date", selection: $draft.day) { ForEach(1...ReportMonth.days(draft.month), id: \.self) { day in Text("\(title) \(day)").tag(day) } }.disabled(draft.monthly)
-            Toggle("Monthly charge", isOn: $draft.monthly)
-        } footer: { Text(draft.monthly ? "Shown on the last day and divided over the WWH periods below." : "Turn on to divide one charge over the WWH periods.") }
+    // MARK: Flights and reason
+
+    private var meta: some View {
+        let same = draft.id.isEmpty ? [] : state.entries.list.filter { $0.day.int == opened.day }
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Account / Location: \(state.scope.account.text) · \(state.scope.station.text)").font(.subheadline.weight(.bold)).foregroundColor(.navy)
+            LabeledContent("Date") { Picker("Date", selection: $draft.day) { ForEach(1...ReportMonth.days(draft.month), id: \.self) { Text(RechargeMonthTable.date(draft.month, $0)).tag($0) } }.labelsHidden() }.disabled(draft.monthly)
+            if same.count > 1 {
+                LabeledContent("Charge") {
+                    Picker("Charge for this date", selection: Binding(get: { draft.id }, set: { id in
+                        guard id != draft.id, let next = same.first(where: { $0.id.text == id }) else { return }
+                        if changed { other = next; leaving = true } else { show(next) }
+                    })) { ForEach(Array(same.enumerated()), id: \.offset) { index, entry in Text("Charge \(index + 1) · " + entry.flight.text).tag(entry.id.text) } }.labelsHidden()
+                }
+            }
+            Toggle(isOn: $draft.monthly) { Text("Monthly charge: show on last day and allocate across WWH periods").font(.footnote) }
+        }
+        .foregroundColor(.navy).card(14)
     }
 
-    private func legSection(_ leg: Int) -> some View {
-        let names: [String] = RechargeDraft.legs[leg]
-        return Section("Flight \(leg + 1)") {
-            ForEach(names.indices, id: \.self) { index in
-                LabeledContent(RechargeDraft.legLabels[index]) {
-                    TextField(index == 0 ? "SQ12" : "", text: field(names[index])).multilineTextAlignment(.trailing).autocorrectionDisabled().textInputAutocapitalization(.characters)
+    private func show(_ entry: JSON) {
+        let next = Self.ready(state, entry, entry.day.int)
+        (draft, opened, legs, problem) = (next, next, Self.used(next), "")
+    }
+
+    private func flight(_ leg: Int) -> some View {
+        let names = RechargeDraft.legs[leg]
+        return VStack(alignment: .leading, spacing: 9) {
+            Text("Flight \(leg + 1)").font(.subheadline.weight(.bold)).foregroundColor(Color(hex: 0x284E79))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 9) {
+                ForEach(names.indices, id: \.self) { index in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(RechargeDraft.legLabels[index]).font(.caption).foregroundColor(Color(hex: 0x3A6087))
+                        TextField("", text: field(names[index])).font(.subheadline).autocorrectionDisabled().textInputAutocapitalization(.characters)
+                            .keyboardType([1, 2, 4, 5].contains(index) ? .numbersAndPunctuation : .default)
+                            .padding(.horizontal, 8).frame(minHeight: 40).modifier(LogBox()).accessibilityLabel("Flight \(leg + 1), " + RechargeDraft.legLabels[index])
+                    }
                 }
             }
         }
+        .padding(11)
+        .background(Color(hex: 0xF4F8FF), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(hex: 0xD5E3F5), lineWidth: 1))
     }
 
-    private var reasonSection: some View {
-        Section {
-            TextField("Reason for delay / recharge", text: $draft.reason, axis: .vertical).lineLimit(2...8)
-        } header: { Text("Reason for delay / recharge") } footer: { Text("STA and STD become the default for other dates. Later changes apply only to this date.") }
-    }
-
-    private var peopleSection: some View {
-        let roles: [String] = draft.roles.indices.map { roleLabel($0) }
-        return Section("Hours · " + String(format: "%.2f h", draft.total)) {
-            ForEach($draft.people) { $person in
-                NavigationLink { PersonHours(person: $person, roles: roles) } label: { LabeledContent(person.name.isEmpty ? "Name missing" : person.name, value: String(format: "%.2f h", person.total)) }
-            }
-            .onDelete { draft.people.remove(atOffsets: $0) }
-            Button { if draft.addPerson() == nil { problem = "This daily log is full. Add another charge for the same date." } } label: { Label("Add person", systemImage: "person.badge.plus") }
+    private var reason: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Reason for Delay / Recharge").font(.subheadline.weight(.bold)).foregroundColor(Color(hex: 0x284E79))
+            TextField("", text: $draft.reason, axis: .vertical).font(.subheadline).lineLimit(3...10).padding(9).modifier(LogBox()).accessibilityLabel("Reason for Delay / Recharge")
+            Text("STA and STD fill other dates as defaults. Later edits apply only to this date.").font(.caption).foregroundColor(.muted)
         }
     }
 
-    /// How many flights the saved charge already uses.
-    private func usedLegs() -> Int {
-        var used = 1
-        for (index, names) in RechargeDraft.legs.enumerated() where names.contains(where: { draft.fields[$0]?.isEmpty == false }) { used = index + 1 }
-        return used
+    private func add(_ title: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) { Label(title, systemImage: "plus").font(.subheadline.weight(.semibold)).foregroundColor(Color(hex: 0x265D96)).padding(.horizontal, 14).frame(minHeight: 40).background(Color(hex: 0xEDF5FF), in: RoundedRectangle(cornerRadius: 9)).overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color(hex: 0xB9D4F0), lineWidth: 1)) }
+    }
+
+    // MARK: Hours
+
+    /// Names stay in view while the hours move sideways.
+    private var table: some View {
+        HStack(alignment: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                head("Name", 122, 0xEDF3FF, Self.row * 1.5)
+                ForEach($draft.people) { $person in
+                    entry($person.name, 122, Spot(row: person.id, column: -1), "Name", .leading)
+                        .contextMenu { Button("Remove person", role: .destructive) { draft.people.removeAll { $0.id == person.id } } }
+                }
+                head("TOTAL", 122, 0xEDF3FF, Self.row)
+            }
+            .overlay(alignment: .trailing) { Rectangle().fill(Color(hex: 0xA4B2C2)).frame(width: 1) }
+            ScrollView(.horizontal, showsIndicators: true) {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 0) {
+                        ForEach(draft.roles.indices, id: \.self) { role in
+                            VStack(spacing: 0) {
+                                head(roleLabel(role), Self.hours * 4, tint(role), Self.row * 0.75)
+                                HStack(spacing: 0) { ForEach(RechargeDraft.categories, id: \.self) { head($0, Self.hours, tint(role), Self.row * 0.75) } }
+                            }
+                        }
+                        head("Remarks", 190, 0xEDF3FF, Self.row * 1.5)
+                    }
+                    ForEach($draft.people) { $person in
+                        HStack(spacing: 0) {
+                            ForEach(0..<remarks, id: \.self) { index in
+                                entry(Binding(get: { person.hours[index] ?? "" }, set: { person.hours[index] = $0.isEmpty ? nil : $0 }), Self.hours, Spot(row: person.id, column: index), roleLabel(index / 4) + " " + RechargeDraft.categories[index % 4], .center)
+                            }
+                            entry($person.remark, 190, Spot(row: person.id, column: remarks), "Remarks", .leading)
+                        }
+                    }
+                    HStack(spacing: 0) {
+                        ForEach(0..<remarks, id: \.self) { index in head(String(format: "%.2f", draft.people.reduce(0) { $0 + (RechargeDraft.number($1.hours[index] ?? "") ?? 0) }), Self.hours, tint(index / 4), Self.row) }
+                        head("", 190, 0xEDF3FF, Self.row)
+                    }
+                }
+            }
+        }
+        .background(Color.white)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(hex: 0xA4B2C2), lineWidth: 1))
+    }
+
+    private func tint(_ role: Int) -> UInt32 {
+        let colors: [UInt32] = state.scope.station.text == "LAX" && state.scope.account.text == "SQ" ? [0xFFFF00, 0xCCFFFF, 0xFFC000, 0xCCFFCC] : [0xBFBFBF, 0xCCFFFF, 0xCCFFCC]
+        return colors[role % colors.count]
+    }
+
+    private func head(_ text: String, _ width: CGFloat, _ fill: UInt32, _ height: CGFloat) -> some View {
+        Text(text).font(.system(size: 12, weight: .semibold).monospacedDigit()).foregroundColor(Color(hex: 0x17304E)).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
+            .padding(.horizontal, 3).frame(width: width, height: height).background(Color(hex: fill))
+            .overlay(alignment: .trailing) { Rectangle().fill(Color(hex: 0xA4B2C2).opacity(0.6)).frame(width: 0.7) }
+            .overlay(alignment: .bottom) { Rectangle().fill(Color(hex: 0xA4B2C2).opacity(0.6)).frame(height: 0.7) }
+    }
+
+    private func entry(_ text: Binding<String>, _ width: CGFloat, _ cell: Spot, _ label: String, _ alignment: TextAlignment) -> some View {
+        let hours = (0..<remarks).contains(cell.column)
+        return TextField("", text: text).font(.system(size: 14)).multilineTextAlignment(alignment).foregroundColor(Color(hex: 0x111111))
+            .keyboardType(hours ? .decimalPad : .default).autocorrectionDisabled()
+            .focused($spot, equals: cell).submitLabel(.next).onSubmit { step(1) }
+            .padding(.horizontal, 5).frame(width: width, height: Self.row)
+            .background(spot == cell ? Color(hex: 0xF1F7FF) : .white)
+            .overlay(alignment: .trailing) { Rectangle().fill(Color(hex: 0xA4B2C2).opacity(0.6)).frame(width: 0.7) }
+            .overlay(alignment: .bottom) { Rectangle().fill(Color(hex: 0xA4B2C2).opacity(0.6)).frame(height: 0.7) }
+            .overlay { if spot == cell { Rectangle().strokeBorder(Color(hex: 0x458DE9), lineWidth: 2) } }
+            .accessibilityLabel(label)
+    }
+
+    private func step(_ by: Int) {
+        guard let spot, let person = draft.people.firstIndex(where: { $0.id == spot.row }) else { return }
+        let width = remarks + 2, next = person * width + spot.column + 1 + by
+        guard next >= 0, next < draft.people.count * width else { return }
+        self.spot = Spot(row: draft.people[next / width].id, column: next % width - 1)
+    }
+
+    private func below() {
+        guard let spot, let person = draft.people.firstIndex(where: { $0.id == spot.row }), person + 1 < draft.people.count else { return }
+        self.spot = Spot(row: draft.people[person + 1].id, column: spot.column)
     }
 
     private var allocations: some View {
-        ForEach(0..<4, id: \.self) { category in
-            Section {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("WWH period allocations (raw hours)").font(.subheadline.weight(.bold)).foregroundColor(.navy)
+            Text("Distribute the charged hours across the WWH periods. The allocated total must match each category's charge total.").font(.footnote).foregroundColor(.muted)
+            ForEach(0..<4, id: \.self) { category in
+                let given = draft.allocated(category), charged = draft.charged(category)
+                Text(RechargeDraft.categories[category] + String(format: ": %.2f / %.2f hours allocated", given, charged)).font(.footnote.weight(.semibold)).foregroundColor(abs(given - charged) < 0.005 ? .good : .bad)
                 ForEach(Array(state.periods.list.enumerated()), id: \.offset) { index, period in
-                    LabeledContent(period.label.text) { TextField("0", text: $draft.allocations[category][index]).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+                    LabeledContent(period.label.text) { TextField("0", text: $draft.allocations[category][index]).keyboardType(.decimalPad).multilineTextAlignment(.trailing).padding(.horizontal, 8).frame(width: 100, height: 38).modifier(LogBox()) }.font(.subheadline)
                 }
-            } header: { Text(RechargeDraft.categories[category] + " by WWH period") } footer: { Text(String(format: "%.2f of %.2f hours divided", draft.allocated(category), draft.charged(category))) }
+            }
         }
+        .card(14)
     }
 
     private func field(_ name: String) -> Binding<String> { Binding(get: { draft.fields[name] ?? "" }, set: { draft.fields[name] = $0 }) }
+
+    // MARK: Saving
 
     private func run(_ work: () async throws -> Void) async {
         guard !busy else { return }
@@ -306,24 +536,8 @@ private struct ChargeForm: View {
     }
 }
 
-private struct PersonHours: View {
-    @Binding var person: RechargeDraft.Person
-    var roles: [String]
-
-    var body: some View {
-        Form {
-            Section { TextField("Name", text: $person.name).textContentType(.name).autocorrectionDisabled(); TextField("Remarks", text: $person.remark, axis: .vertical) }
-            ForEach(roles.indices, id: \.self) { role in
-                Section(roles[role]) {
-                    ForEach(0..<4, id: \.self) { category in
-                        LabeledContent(["Straight time", "Overtime", "Double time", "Training"][category]) { TextField("0", text: hours(role * 4 + category)).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
-                    }
-                }
-            }
-        }
-        .wavePage()
-        .navigationTitle(person.name.isEmpty ? "Person" : person.name).navigationBarTitleDisplayMode(.inline)
+private struct LogBox: ViewModifier {
+    func body(content: Content) -> some View {
+        content.background(Color.white, in: RoundedRectangle(cornerRadius: 7)).overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color(hex: 0xC3D5EC), lineWidth: 1))
     }
-
-    private func hours(_ index: Int) -> Binding<String> { Binding(get: { person.hours[index] ?? "" }, set: { person.hours[index] = $0.isEmpty ? nil : $0 }) }
 }
