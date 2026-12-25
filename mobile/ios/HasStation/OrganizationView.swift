@@ -211,7 +211,10 @@ struct OrganizationView: View {
         var used: Set<String> = []
         func build(_ line: JSON) -> ChartNode? {
             guard used.insert(line.id).inserted else { return nil }
-            let members = line.people.list.compactMap { row in byID[row.id].map { Member(person: $0, slot: row.slot.int, unassigned: row.unassigned.bool) } }
+            var members: [Member] = []
+            for row in line.people.list {
+                if let person = byID[row.id] { members.append(Member(person: person, slot: row.slot.int, unassigned: row.unassigned.bool)) }
+            }
             return ChartNode(id: line.id, label: line.label.text, people: members, children: (below[line.id] ?? []).compactMap(build))
         }
         var roots = lines.filter { !known.contains($0.parent.text) }.compactMap(build)
@@ -226,9 +229,14 @@ struct OrganizationView: View {
         }
         /// People without reports share one panel; everyone else starts a part of their own.
         func spread(_ nodes: [ChartNode], manager: String, under id: String) {
-            let single = nodes.filter { $0.children.isEmpty && $0.people.count == 1 && $0.label.isEmpty }, parts = nodes.filter { !($0.children.isEmpty && $0.people.count == 1 && $0.label.isEmpty) }
+            func alone(_ node: ChartNode) -> Bool { node.children.isEmpty && node.label.isEmpty && node.people.count == 1 }
+            let single = nodes.filter { alone($0) }, parts = nodes.filter { !alone($0) }
             let joins = !id.isEmpty
-            if !single.isEmpty { list.append(ChartBlock(id: id + "/people", label: single.count == 1 && parts.isEmpty ? "" : Self.title(single.map { $0.people[0].person }), people: single.flatMap(\.people), joined: joins, manager: manager)) }
+            if !single.isEmpty {
+                let people = single.flatMap(\.people)
+                let label = single.count == 1 && parts.isEmpty ? "" : Self.title(people.map(\.person))
+                list.append(ChartBlock(id: id + "/people", label: label, people: people, joined: joins, manager: manager))
+            }
             for (index, part) in parts.enumerated() { add(part, manager: manager, joined: joins && single.isEmpty && index == 0) }
         }
         if let first = roots.first(where: { !$0.children.isEmpty }) {
