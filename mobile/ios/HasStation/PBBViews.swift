@@ -346,7 +346,7 @@ private struct ChecklistScreen: View {
         let title = phase == "pre" ? "Pre-movement · \(logic.role.title)" : record.kind == "departure" ? "After retraction" : "After docking"
         return VStack(alignment: .leading, spacing: 14) {
             Text(title).font(.title3.bold()).foregroundColor(.navy)
-            Text(item.text).font(.headline).foregroundColor(.navy).fixedSize(horizontal: false, vertical: true)
+            questionText(item.text).foregroundColor(.navy)
             if let saved = record.evidence?[logic.role.rawValue]?[item.id] {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Reported problem").font(.subheadline.bold()).foregroundColor(.bad)
@@ -370,6 +370,17 @@ private struct ChecklistScreen: View {
             }
         }
         .card()
+    }
+
+    /// On one line where a slightly smaller size allows it; the longest questions wrap at the normal size.
+    private func questionText(_ text: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            Text(text).font(.headline).lineLimit(1)
+            Text(text).font(.callout.weight(.semibold)).lineLimit(1)
+            Text(text).font(.subheadline.weight(.semibold)).lineLimit(1)
+            Text(text).font(.footnote.weight(.semibold)).lineLimit(1)
+            Text(text).font(.headline).fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func answer(_ item: PBBItem, _ value: PBBAnswer, _ title: String, _ icon: String?, _ current: PBBAnswer?) -> some View {
@@ -570,7 +581,7 @@ private struct SignPanel: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(store.signHint && store.strokes.isEmpty ? "Please sign in the box first" : "Not signed yet")
                 .font(.footnote.bold()).foregroundColor(.white).padding(.horizontal, 12).padding(.vertical, 6).background(Color.amber, in: Capsule())
-            Text(final ? "Final departure confirmation & signature" : "\(logic.role.title) signature").font(.title3.bold()).foregroundColor(.navy)
+            Text(final ? "Confirmation & signature" : "\(logic.role.title) signature").font(.title3.bold()).foregroundColor(.navy)
             Text((final ? "\(record.flightNo) · \(record.date) · " : "") + logic.context.employee.name).foregroundColor(.navy)
             if final {
                 Toggle(isOn: $store.finalChecked) {
