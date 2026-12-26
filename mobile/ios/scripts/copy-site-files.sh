@@ -10,9 +10,6 @@ cp "$SITE/has-pbb-data.js" "$SITE/privacy.html" "$SITE/has-report.html" "$SITE/p
 # The reporting-line rules behind the Organization page.
 cp "$SITE/employee-positions.js" "$SITE/employee-account-groups.js" "$SITE/organization-model.js" "$OUT/"
 cp "$SITE/assets/fonts/has-gate-poppins-extrabold.ttf" "$OUT/"
-for name in checklist-resource-icon-v1.webp; do
-  cp "$SITE/assets/$name" "$OUT/"
-done
 for name in floor-level-lax-v2.webp fuselage-gap-lax-v2.webp \
   departure-spotter-between-has-v1.webp departure-spotter-engine-has-v1.webp departure-spotter-box-v2.png; do
   cp "$SITE/assets/pbb/$name" "$OUT/"

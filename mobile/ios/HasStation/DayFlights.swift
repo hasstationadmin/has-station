@@ -277,28 +277,15 @@ private struct AddDayFlightForm: View {
     }
 }
 
-/// Modify Flights in Flight Configuration: one month of this account.
-struct ModifyFlightsSection: View {
-    var scope: Workspace
-    @State private var month = ReportStore.thisMonth
-    @State private var reply: JSON?
-    @State private var problem = ""
-    @State private var day: PickedDay?
+/// The month shown in Modify Flights and the day that was tapped.
+@MainActor
+final class DayFlightsMonth: ObservableObject {
+    @Published var month = ReportStore.thisMonth
+    @Published var reply: JSON?
+    @Published var problem = ""
+    @Published var day: PickedDay?
 
-    var body: some View {
-        Section {
-            ReportMonthBar(month: $month)
-            if !problem.isEmpty { LoadProblem(text: problem) { Task { _ = await load() } } }
-            if let reply { DayFlightsCalendar(data: reply, month: month, today: reply.today.text) { day = PickedDay(date: $0) } }
-            else if problem.isEmpty { ProgressView().frame(maxWidth: .infinity, minHeight: 200) }
-        } footer: {
-            if let reply { Text("Arrivals / departures each day. " + (reply.canMarkFlights.bool ? "Tap a day to cancel or add a flight or change its aircraft. Changes also show in QA." : "Only the Business Manager of this account or an administrator can change flights.")) }
-        }
-        .task(id: month + scope.label) { reply = nil; _ = await load() }
-        .sheet(item: $day) { picked in if let reply { NavigationStack { DayFlightsView(station: scope.station, account: scope.account, date: picked.date, data: reply) { await load() } } } }
-    }
-
-    private func load() async -> JSON? {
+    func load(_ scope: Workspace) async -> JSON? {
         let wanted = month
         do {
             let latest = try await API.shared.load("/has-pbb-api/dashboard/flight-days?station=\(scope.station)&account=\(scope.account)&month=\(wanted)")
@@ -309,6 +296,24 @@ struct ModifyFlightsSection: View {
         } catch {
             if wanted == month, !Task.isCancelled { problem = error.localizedDescription }
             return nil
+        }
+    }
+}
+
+/// Modify Flights in Flight Configuration: one month of this account. The page around it opens the tapped day:
+/// a sheet attached here would be attached to every row of the section, and then none opens.
+struct ModifyFlightsSection: View {
+    var scope: Workspace
+    @ObservedObject var days: DayFlightsMonth
+
+    var body: some View {
+        Section {
+            ReportMonthBar(month: $days.month)
+            if !days.problem.isEmpty { LoadProblem(text: days.problem) { Task { _ = await days.load(scope) } } }
+            if let reply = days.reply { DayFlightsCalendar(data: reply, month: days.month, today: reply.today.text) { days.day = PickedDay(date: $0) } }
+            else if days.problem.isEmpty { ProgressView().frame(maxWidth: .infinity, minHeight: 200) }
+        } footer: {
+            if let reply = days.reply { Text("Arrivals / departures each day. " + (reply.canMarkFlights.bool ? "Tap a day to cancel or add a flight or change its aircraft. Changes also show in QA." : "Tap a day to see its flights. You do not have permission to change them.")) }
         }
     }
 }

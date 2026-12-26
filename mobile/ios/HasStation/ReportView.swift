@@ -1,6 +1,7 @@
 import SwiftUI
 import QuickLook
 
+/// Workspace shows DA, WWH and Recharge. General (.terrific), Safety (.investigation) and HR (.cos, .paf, .discussion) work, but are left out for now.
 enum ReportKind: String, CaseIterable, Hashable {
     case da, wwh, rechargeable, terrific, investigation, cos, paf, discussion
 
@@ -16,30 +17,6 @@ enum ReportKind: String, CaseIterable, Hashable {
         case .discussion: return "Record of Discussion"
         }
     }
-    var short: String {
-        switch self {
-        case .da: return "DA"
-        case .wwh: return "WWH"
-        case .rechargeable: return "RECHARGE"
-        case .cos: return "COS"
-        case .paf: return "PAF"
-        default: return ""
-        }
-    }
-    var icon: String {
-        switch self {
-        case .da: return "airplane"
-        case .wwh: return "clock"
-        case .rechargeable: return "dollarsign.circle"
-        case .terrific: return "star"
-        case .investigation: return "exclamationmark.shield"
-        case .cos: return "arrow.left.arrow.right"
-        case .paf: return "doc.text"
-        case .discussion: return "bubble.left.and.bubble.right"
-        }
-    }
-    /// The pages Workspace shows. General (.terrific), Safety (.investigation) and HR (.cos, .paf, .discussion) work, but are left out for now.
-    static let groups: [(title: String, kinds: [ReportKind])] = [("Weekly & Monthly", [.da, .wwh, .rechargeable])]
 }
 
 struct ReportPage: View {

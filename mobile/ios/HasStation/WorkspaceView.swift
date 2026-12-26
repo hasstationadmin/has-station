@@ -1,98 +1,103 @@
 import SwiftUI
 
+/// A page of Workspace. The raw value is also its `-demo` name.
 enum WorkspacePage: String, Hashable {
-    case request, flights, checklist, report, coverage, qa, schedule, people, organization, employee, admin
+    case da, wwh, rechargeable, hours, request, people, admin, employee, schedule, qa, flights, coverage
 
     var title: String {
         switch self {
+        case .da: return "DA"
+        case .wwh: return "WWH"
+        case .rechargeable: return "Recharge"
+        case .hours: return "Hours statistics"
         case .request: return "Request"
-        case .checklist: return "Checklist"
-        case .report: return "Report"
-        case .coverage: return "PBB Dashboard"
-        case .flights: return "Config"
-        case .qa: return "QA"
-        case .schedule: return "Flight Schedule"
         case .people: return "People & Access"
-        case .organization: return "Organization"
-        case .employee: return "Employee"
         case .admin: return "Admin"
+        case .employee: return "Employee"
+        case .schedule: return "Flight Schedule"
+        case .qa: return "PBB"
+        case .flights: return "Config"
+        case .coverage: return "Dashboard"
         }
     }
     var icon: String {
         switch self {
+        case .da: return "airplane"
+        case .wwh: return "clock"
+        case .rechargeable: return "dollarsign.circle"
+        case .hours: return "chart.bar.xaxis"
         case .request: return "tray.full.fill"
-        case .checklist: return "checklist"
-        case .report: return "doc.text.fill"
-        case .coverage: return "chart.pie.fill"
-        case .flights: return "gearshape.fill"
-        case .qa: return "checkmark.seal.fill"
-        case .schedule: return "airplane.departure"
         case .people: return "person.2.fill"
-        case .organization: return "person.3.fill"
-        case .employee: return "person.text.rectangle.fill"
         case .admin: return "person.badge.key.fill"
+        case .employee: return "person.text.rectangle.fill"
+        case .schedule: return "airplane.departure"
+        case .qa: return "checkmark.seal.fill"
+        case .flights: return "gearshape.fill"
+        case .coverage: return "chart.pie.fill"
         }
     }
-    /// The line above a module's entries. Modules without one are a single page and open at once.
-    var entriesText: String? {
+    var report: ReportKind? { ReportKind(rawValue: rawValue) }
+}
+
+/// The first level of Workspace.
+enum WorkspaceGroup: String, CaseIterable {
+    case report = "Report", admin = "Admin", employee = "Employee", qa = "QA", pbb = "PBB"
+
+    var icon: String {
         switch self {
-        case .checklist: return "Safety essentials and employee forms"
-        case .report: return "Weekly and monthly reports"
-        case .flights: return "Employees’ PBB IDs, flights and changes by day"
-        default: return nil
+        case .report: return "doc.text.fill"
+        case .admin: return "person.badge.key.fill"
+        case .employee: return "person.text.rectangle.fill"
+        case .qa: return "checkmark.seal.fill"
+        case .pbb: return "JetBridge"
         }
     }
-    static let groups: [(title: String, pages: [WorkspacePage])] = [
-        ("Operations", [.request, .flights, .checklist, .report, .coverage, .qa, .schedule]),
-        ("People", [.people, .organization, .employee]),
-        ("Admin", [.admin])
-    ]
+    var pages: [WorkspacePage] {
+        switch self {
+        case .report: return [.da, .wwh, .rechargeable, .hours]
+        case .admin: return [.request, .people, .admin]
+        case .employee: return [.employee]
+        case .qa: return [.schedule, .qa]
+        case .pbb: return [.flights, .coverage]
+        }
+    }
 }
 
-/// A page that fills the screen: a whole module, or one entry of a module.
-enum WorkspaceRoute: Hashable {
-    case module(WorkspacePage)
-    case checklist(category: String)
-    case report(ReportKind)
-    case hours
-    case config(FlightConfigView.Part)
-}
-
-/// Everything that is not used many times a day: a rail of module icons, and beside it either all modules in groups
-/// or the entries of the chosen module.
+/// Everything that is not used many times a day: a rail of groups, and beside it either all groups with their pages
+/// or the pages of the chosen group.
 struct WorkspaceView: View {
     @EnvironmentObject private var session: Session
     /// Set from outside to open Request.
     @Binding var wantsRequest: Bool
-    @State private var path: [WorkspaceRoute] = []
-    /// The module whose entries are shown; nil shows all modules.
-    @State private var open: WorkspacePage?
-    /// The module used last keeps the blue outline.
+    @State private var path: [WorkspacePage] = []
+    /// The group whose pages are shown; nil shows all groups.
+    @State private var open: WorkspaceGroup?
+    /// The page used last keeps the blue outline.
     @AppStorage("workspace.last") private var last = ""
+
+    private typealias Shown = (group: WorkspaceGroup, pages: [WorkspacePage])
 
     private func allowed(_ page: WorkspacePage) -> Bool {
         let role = session.previewRole, access = session.access
         switch page {
+        case .da, .wwh, .rechargeable:
+            return session.report?.permissions?[page.rawValue] == true && role?.report(page == .rechargeable ? "recharge" : page.rawValue, session.workspace) != false
+        case .hours: return session.report?.canDashboard == true && role?.report("dashboard", session.workspace) != false
         case .request: return session.canUseRequest
-        case .checklist: return session.report?.canChecklist == true && role?.checklist(session.workspace) != false
-        case .report: return session.report?.canReport == true && role?.report(nil, session.workspace) != false
         case .people: return access.hr.body.access.canViewAccount.bool && role?.admin != false
         // As on the website, only the owner sees sign-in records.
         case .admin: return access.hr.body.access.isServerOwner.bool && role?.admin != false
-        case .organization: return access.organization.body.canAccess.bool
         case .employee: return access.employee.body.canAccess.bool && role == nil
-        case .coverage: return session.canUseDashboard
-        case .flights: return session.canConfigure
-        case .qa: return access.qa.body.canView.bool && role?.qa != false
         case .schedule: return access.qa.body.canViewFlightSchedule.bool && role?.schedule != false
+        case .qa: return access.qa.body.canView.bool && role?.qa != false
+        case .flights: return session.canConfigure
+        case .coverage: return session.canUseDashboard
         }
     }
 
     var body: some View {
-        let groups = WorkspacePage.groups.map { (title: $0.title, pages: $0.pages.filter(allowed)) }.filter { !$0.pages.isEmpty }
-        let pages = groups.flatMap(\.pages)
-        let shown = open.flatMap { pages.contains($0) ? $0 : nil }
-        let marked = shown ?? pages.first { $0.rawValue == last } ?? pages.first
+        let groups: [Shown] = WorkspaceGroup.allCases.map { ($0, $0.pages.filter(allowed)) }.filter { !$0.pages.isEmpty }
+        let shown = groups.first { $0.group == open }
         NavigationStack(path: $path) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .top) {
@@ -106,11 +111,10 @@ struct WorkspaceView: View {
                     ProfileButton()
                 }
                 HStack(alignment: .top, spacing: 10) {
-                    rail(pages, marked: marked, showsAll: shown == nil)
+                    rail(groups, shown: shown?.group)
                     ScrollView {
                         Group {
-                            if let shown { WorkspaceEntries(page: shown) { path = [$0] } }
-                            else { channels(groups, marked: marked) }
+                            if let shown { chosen(shown) } else { all(groups) }
                         }
                         .padding(10)
                         .background { GlassPanel(radius: 22) }
@@ -121,15 +125,15 @@ struct WorkspaceView: View {
             .padding(.horizontal, 14).padding(.top, 8)
             .background(PageBackground())
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: WorkspaceRoute.self) { route in destination(route) }
+            .navigationDestination(for: WorkspacePage.self) { page in destination(page) }
         }
         .onAppear(perform: openWanted)
         .onChange(of: wantsRequest) { _ in openWanted() }
         .onChange(of: session.canUseRequest) { _ in openWanted() }
         #if DEBUG
         .onAppear {
-            if Demo.step == "opened" { path = [.checklist(category: "SAFETY")] }
-            else if let page = Demo.argument.flatMap(WorkspacePage.init) { choose(page) }
+            if Demo.step == "opened" { open = .report }
+            else if let page = Demo.argument.flatMap(WorkspacePage.init) { show(page) }
         }
         #endif
     }
@@ -137,22 +141,27 @@ struct WorkspaceView: View {
     private func openWanted() {
         guard wantsRequest, session.canUseRequest else { return }
         wantsRequest = false
-        choose(.request)
+        show(.request)
     }
 
-    private func choose(_ page: WorkspacePage) {
+    private func show(_ page: WorkspacePage) {
         last = page.rawValue
-        if page.entriesText == nil { path = [.module(page)] } else { withAnimation(.easeOut(duration: 0.2)) { open = page } }
+        path = [page]
     }
 
-    private func rail(_ pages: [WorkspacePage], marked: WorkspacePage?, showsAll: Bool) -> some View {
+    /// A group of one page opens that page at once.
+    private func choose(_ item: Shown) {
+        if item.pages.count == 1 { show(item.pages[0]) } else { withAnimation(.easeOut(duration: 0.2)) { open = item.group } }
+    }
+
+    private func rail(_ groups: [Shown], shown: WorkspaceGroup?) -> some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 8) {
-                if !showsAll {
-                    railButton("line.3.horizontal", "All modules", marked: false) { withAnimation(.easeOut(duration: 0.2)) { open = nil } }
+                if shown != nil {
+                    railButton("line.3.horizontal", "All groups", marked: false) { withAnimation(.easeOut(duration: 0.2)) { open = nil } }
                 }
-                ForEach(pages, id: \.self) { page in
-                    railButton(page.icon, page.title, marked: page == marked) { choose(page) }
+                ForEach(groups, id: \.group) { item in
+                    railButton(item.group.icon, item.group.rawValue, marked: item.group == shown) { choose(item) }
                 }
             }
             .padding(8)
@@ -164,25 +173,27 @@ struct WorkspaceView: View {
 
     private func railButton(_ icon: String, _ title: String, marked: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 20, weight: .semibold)).foregroundColor(.brand)
-                .frame(width: 50, height: 48)
-                .background { GlassPanel(radius: 14, marked: marked) }
-                .contentShape(Rectangle())
+            Group {
+                if icon == "JetBridge" { Image(icon).renderingMode(.template).resizable().scaledToFit().frame(width: 30, height: 24) }
+                else { Image(systemName: icon).font(.system(size: 20, weight: .semibold)) }
+            }
+            .foregroundColor(.brand)
+            .frame(width: 50, height: 48)
+            .background { GlassPanel(radius: 14, marked: marked) }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .accessibilityAddTraits(marked ? .isSelected : [])
     }
 
-    private func channels(_ groups: [(title: String, pages: [WorkspacePage])], marked: WorkspacePage?) -> some View {
+    private func all(_ groups: [Shown]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(groups, id: \.title) { group in
-                Text(group.title.uppercased()).font(.caption.bold()).tracking(1).foregroundColor(.muted)
-                    .padding(.leading, 8).padding(.top, group.title == groups.first?.title ? 4 : 12)
+            ForEach(groups, id: \.group) { item in
+                Text(item.group.rawValue.uppercased()).font(.caption.bold()).tracking(1).foregroundColor(.muted)
+                    .padding(.leading, 8).padding(.top, item.group == groups.first?.group ? 4 : 12)
                     .accessibilityAddTraits(.isHeader)
-                ForEach(group.pages, id: \.self) { page in
-                    WorkspaceRow(title: page.title, icon: page.icon, marked: page == marked) { choose(page) }
-                }
+                ForEach(item.pages, id: \.self) { row($0) }
             }
             if groups.isEmpty {
                 if session.access.exists, session.pbbAccess.exists, session.report != nil { Notice(text: "Nothing is available for this account.").padding(8) }
@@ -191,87 +202,39 @@ struct WorkspaceView: View {
         }
     }
 
-    @ViewBuilder private func destination(_ route: WorkspaceRoute) -> some View {
-        switch route {
-        case .module(let page): module(page).modifier(WorkspaceCrumb(title: page.title))
-        case .checklist(let category): ChecklistView(category: category).modifier(WorkspaceCrumb(title: "Checklist"))
-        case .report(let kind): WorkspaceReport(kind: kind).modifier(WorkspaceCrumb(parent: "Report", title: kind == .rechargeable ? "Rechargeable" : kind.short))
-        case .hours: ReportStatisticsView().modifier(WorkspaceCrumb(parent: "Report", title: "Hours statistics"))
-        // Config adds its own bar, which gives way to Cancel while there are unsaved changes.
-        case .config(let part): if let scope = session.workspace { FlightConfigView(scope: scope, inWorkspace: true, part: part) }
-        }
-    }
-
-    @ViewBuilder private func module(_ page: WorkspacePage) -> some View {
-        switch page {
-        case .request: RequestView()
-        case .coverage: CoverageView(qa: false)
-        case .qa: CoverageView(qa: true)
-        case .schedule: FlightScheduleView()
-        case .people: PeopleAccessView()
-        case .organization: OrganizationView()
-        case .employee: EmployeeView()
-        case .admin: AdminView()
-        // These open through their entries.
-        case .checklist, .report, .flights: EmptyView()
-        }
-    }
-}
-
-/// A chosen module beside the rail: its name and the parts it is made of.
-private struct WorkspaceEntries: View {
-    @EnvironmentObject private var session: Session
-    var page: WorkspacePage
-    var show: (WorkspaceRoute) -> Void
-    @State private var entries: [Entry]?
-    @State private var problem = ""
-
-    private struct Entry: Identifiable {
-        var title: String
-        var icon: String
-        var route: WorkspaceRoute
-        var id: WorkspaceRoute { route }
-    }
-
-    var body: some View {
+    private func chosen(_ item: Shown) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(page.title).font(.title2.weight(.heavy)).foregroundColor(.navy).accessibilityAddTraits(.isHeader)
-                Text(page.entriesText ?? "").font(.subheadline).foregroundColor(.muted)
-            }
-            .padding(8)
-            if let entries {
-                ForEach(entries) { entry in WorkspaceRow(title: entry.title, icon: entry.icon, tall: true) { show(entry.route) } }
-                if entries.isEmpty { Notice(text: "Nothing is available for this account.").padding(8) }
-            } else if problem.isEmpty { ProgressView().frame(maxWidth: .infinity, minHeight: 120) }
-            if !problem.isEmpty { LoadProblem(text: problem) { Task { await load() } } }
+            Text(item.group.rawValue).font(.title2.weight(.heavy)).foregroundColor(.navy).padding(8).accessibilityAddTraits(.isHeader)
+            ForEach(item.pages, id: \.self) { row($0, tall: true) }
         }
-        .task(id: "\(page.rawValue)|\(session.workspace?.label ?? "")") { entries = nil; await load() }
     }
 
-    private func load() async {
-        problem = ""
-        do {
-            let found: [Entry]
-            switch page {
-            case .checklist:
-                let names = try await API.shared.load("/has-report-api/checklist").categories.list.map(\.name.text)
-                found = names.map { Entry(title: ChecklistView.title($0), icon: $0.uppercased().hasPrefix("SAFETY") ? "shield" : "doc.text", route: .checklist(category: $0)) }
-            case .report:
-                let context = try await API.shared.load("/has-report-api/context"), role = session.previewRole
-                var list = ReportKind.groups.flatMap(\.kinds)
-                    .filter { context.permissions[$0.rawValue].bool && role?.report($0 == .rechargeable ? "recharge" : $0.rawValue, session.workspace) != false }
-                    .map { Entry(title: $0.title, icon: $0.icon, route: .report($0)) }
-                if context.canDashboard.bool, role?.report("dashboard", session.workspace) != false { list.append(Entry(title: "Hours statistics", icon: "chart.bar.xaxis", route: .hours)) }
-                found = list
-            default:
-                found = [Entry(title: "Employees", icon: "person.text.rectangle", route: .config(.employees)),
-                         Entry(title: "Flight Config", icon: "airplane", route: .config(.flights)),
-                         Entry(title: "Modify Flights", icon: "calendar", route: .config(.days))]
-            }
-            // Another module or account may have been chosen meanwhile.
-            if !Task.isCancelled { entries = found }
-        } catch { if !Task.isCancelled { problem = error.localizedDescription } }
+    private func row(_ page: WorkspacePage, tall: Bool = false) -> some View {
+        WorkspaceRow(title: page.title, icon: page.icon, marked: page.rawValue == last, tall: tall) { show(page) }
+    }
+
+    @ViewBuilder private func destination(_ page: WorkspacePage) -> some View {
+        // Config adds its own bar, which gives way to Cancel while there are unsaved changes.
+        if page == .flights { if let scope = session.workspace { FlightConfigView(scope: scope, inWorkspace: true) } }
+        else {
+            let group = WorkspaceGroup.allCases.first { $0.pages.contains(page) }?.rawValue ?? ""
+            content(page).modifier(WorkspaceCrumb(parent: group == page.title ? "Workspace" : group, title: page.title))
+        }
+    }
+
+    @ViewBuilder private func content(_ page: WorkspacePage) -> some View {
+        switch page {
+        case .da, .wwh, .rechargeable: if let kind = page.report { WorkspaceReport(kind: kind) }
+        case .hours: ReportStatisticsView()
+        case .request: RequestView()
+        case .people: PeopleAccessView()
+        case .admin: AdminView()
+        case .employee: EmployeeView()
+        case .schedule: FlightScheduleView()
+        case .qa: CoverageView(qa: true)
+        case .coverage: CoverageView(qa: false)
+        case .flights: EmptyView()
+        }
     }
 }
 
@@ -338,7 +301,7 @@ private struct GlassPanel: View {
     }
 }
 
-/// The bar of an opened page: a menu button back to the modules, and where the page belongs.
+/// The bar of an opened page: a menu button back to the groups, and where the page belongs.
 struct WorkspaceCrumb: ViewModifier {
     var parent = "Workspace"
     var title: String

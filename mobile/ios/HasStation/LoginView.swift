@@ -1,4 +1,5 @@
 import SwiftUI
+import LocalAuthentication
 
 struct LoginView: View {
     @EnvironmentObject private var session: Session
@@ -31,37 +32,38 @@ struct LoginView: View {
 
     private var form: some View {
         VStack(spacing: 0) {
-            Text("Sign in").font(.system(size: 40, weight: .semibold)).tracking(-0.8).foregroundColor(.navy).padding(.top, 8).accessibilityAddTraits(.isHeader)
+            Text("Sign in").font(.system(size: 40, weight: .bold)).tracking(-0.8).foregroundColor(.navy).padding(.top, 8).accessibilityAddTraits(.isHeader)
             Text("Welcome to Hallmark").font(.system(size: 16)).foregroundColor(.navy).padding(.top, 2)
-            passkey.padding(.top, 20)
-            HStack(spacing: 18) { line; Text("OR").font(.system(size: 13, weight: .medium)).foregroundColor(.navy); line }.padding(.horizontal, 20).padding(.vertical, 14)
             VStack(spacing: 0) {
                 fields
                 if !session.message.isEmpty { Notice(text: session.message, error: session.messageIsError).padding(.top, 12) }
                 Button(action: submit) { if session.busy { ProgressView().tint(.white) } else { Text("Sign in") } }
                     .buttonStyle(FilledButton()).allowsHitTesting(!session.busy).padding(.top, 20)
-                help.padding(.top, 18)
+                faceID.padding(.top, 14)
+                Rectangle().fill(Color(hex: 0xA9BDD6)).frame(height: 1).padding(.horizontal, 10).padding(.top, 10)
+                help.padding(.top, 8)
                 Button { session.link = .privacy } label: { Text("Privacy Notice").underline().font(.system(size: 12)).foregroundColor(.navy).frame(minHeight: 40) }
             }
-            .card(18)
+            .card(18).padding(.top, 26)
         }
     }
 
-    private var passkey: some View {
+    private var faceID: some View {
         Button { Task { await session.signInWithFaceID() } } label: {
             HStack(spacing: 14) {
-                Image(systemName: "faceid").font(.system(size: 31, weight: .regular)).foregroundColor(.brand).frame(width: 42)
-                Rectangle().fill(Color(hex: 0xA9BDD6)).frame(width: 1, height: 48)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Face ID / device passcode").font(.system(size: 15, weight: .semibold)).foregroundColor(.navy)
-                    Text("Sign in with Face ID, Touch ID, or your device passcode.").font(.system(size: 12)).foregroundColor(.navy.opacity(0.85)).multilineTextAlignment(.leading)
-                }
-                Spacer(minLength: 0)
+                Image(systemName: Self.touchID ? "touchid" : "faceid").font(.system(size: 30)).foregroundColor(.brand)
+                Text(Self.touchID ? "Sign in with Touch ID" : "Sign in with Face ID").font(.system(size: 16, weight: .semibold)).foregroundColor(.navy)
             }
-            .frame(minHeight: 56).padding(.leading, 12).card(18).contentShape(Rectangle())
+            .frame(maxWidth: .infinity, minHeight: 52).contentShape(Rectangle())
         }
         .buttonStyle(.plain).disabled(session.busy)
     }
+    /// iPhones with a Home button have no Face ID.
+    private static let touchID: Bool = {
+        let context = LAContext()
+        _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+        return context.biometryType == .touchID
+    }()
 
     private var fields: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -106,7 +108,6 @@ struct LoginView: View {
 
     private func label(_ text: String) -> some View { Text(text).font(.system(size: 13, weight: .semibold)).foregroundColor(.navy) }
     private var shortLine: some View { Rectangle().fill(Color(hex: 0x2F4A75)).frame(width: 36, height: 1) }
-    private var line: some View { Rectangle().fill(Color(hex: 0x5F7699)).frame(height: 1) }
 
     private func submit() {
         guard !session.busy, !session.email.isEmpty, !password.isEmpty else { return }

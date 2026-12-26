@@ -217,8 +217,10 @@ final class API {
         return request
     }
 
-    func data(_ path: String, body: [String: Any]? = nil, signedIn: Bool = true) async throws -> Data {
-        let sent = try await request(path, body: body, signedIn: signedIn)
+    /// `timeout` in seconds, where waiting the usual half a minute is too long.
+    func data(_ path: String, body: [String: Any]? = nil, signedIn: Bool = true, timeout: TimeInterval? = nil) async throws -> Data {
+        var sent = try await request(path, body: body, signedIn: signedIn)
+        if let timeout { sent.timeoutInterval = timeout }
         let data: Data, response: URLResponse
         do { (data, response) = try await session.data(for: sent) }
         catch let error as URLError where error.code != .cancelled {
@@ -243,8 +245,8 @@ final class API {
         return object
     }
 
-    func get<T: Decodable>(_ type: T.Type, _ path: String, body: [String: Any]? = nil) async throws -> T {
-        let reply = try await data(path, body: body)
+    func get<T: Decodable>(_ type: T.Type, _ path: String, body: [String: Any]? = nil, timeout: TimeInterval? = nil) async throws -> T {
+        let reply = try await data(path, body: body, timeout: timeout)
         do { return try JSONDecoder().decode(type, from: reply) }
         catch { throw APIError(message: "The server sent an unexpected reply. Please try again.") }
     }

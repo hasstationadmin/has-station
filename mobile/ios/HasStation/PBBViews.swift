@@ -13,12 +13,12 @@ struct PBBView: View {
     @EnvironmentObject private var session: Session
 
     var body: some View {
-        ScrollViewReader { scroll in
+        GeometryReader { area in ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 13) {
                     header.id("top")
                     if let logic = store.logic {
-                        if logic.record == nil { GateScreen(store: store, logic: logic) } else { ChecklistScreen(store: store, logic: logic, leave: leave) }
+                        if logic.record == nil { GateScreen(store: store, logic: logic) } else { ChecklistScreen(store: store, logic: logic, height: area.size.height, leave: leave) }
                     } else if !store.loadError.isEmpty {
                         LoadProblem(text: store.loadError) { Task { await store.load() } }
                     } else {
@@ -31,7 +31,7 @@ struct PBBView: View {
             // Without a navigation bar a scrolled page would run under the clock.
             .clipped()
             .onChange(of: store.logic?.screen) { _ in withAnimation { scroll.scrollTo("top", anchor: .top) } }
-        }
+        } }
         .background(PageBackground(picture: "PlatinumPage"))
         .task { if store.logic == nil { await store.load() } }
         .onChange(of: phase) { now in
@@ -309,14 +309,19 @@ private struct ChecklistScreen: View {
     @ObservedObject private var nicknames = Nicknames.shared
     @ObservedObject var store: PBBStore
     var logic: PBBLogic
+    /// The visible height of the page.
+    var height: CGFloat
     var leave: () -> Void
 
     var body: some View {
         if let record = logic.record {
             let screen = logic.screen
             if ![.completed, .spotterDone, .driverDone].contains(screen) {
-                Button(action: leave) { Label("Today's bridges", systemImage: "arrow.left") }.buttonStyle(OutlineButton()).disabled(store.busy)
-                Text("\(record.flightNo) · Gate \(record.gate) · \(record.bridge) · \(record.operation.label)").font(.subheadline.weight(.semibold)).foregroundColor(.navy)
+                HStack(spacing: 10) {
+                    Button(action: leave) { Label("Bridges", systemImage: "arrow.left") }.buttonStyle(OutlineButton()).disabled(store.busy).accessibilityLabel("Today's bridges")
+                    Text("\(record.flightNo) · Gate \(record.gate) · \(record.bridge) · \(record.operation.label)").font(.subheadline.weight(.semibold)).foregroundColor(.navy)
+                        .lineLimit(2).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
+                }
                 if ![.notQualified, .otherEmployee].contains(screen) { StepBar(steps: logic.steps) }
             }
             switch screen {
@@ -345,7 +350,6 @@ private struct ChecklistScreen: View {
         let title = phase == "pre" ? "Pre-movement · \(logic.role.title)" : record.kind == "departure" ? "After retraction" : "After docking"
         return VStack(alignment: .leading, spacing: 14) {
             Text(title).font(.title3.bold()).foregroundColor(.navy)
-            Text("Question \(index + 1) of \(list.count)").font(.footnote).foregroundColor(.muted)
             Text(item.text).font(.headline).foregroundColor(.navy).fixedSize(horizontal: false, vertical: true)
             if let saved = record.evidence?[logic.role.rawValue]?[item.id] {
                 VStack(alignment: .leading, spacing: 4) {
@@ -353,7 +357,9 @@ private struct ChecklistScreen: View {
                     Text(saved.reason ?? "").font(.subheadline)
                 }
             }
-            SiteImage(name: item.photo).clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityHidden(true)
+            SiteImage(name: item.photo).clipShape(RoundedRectangle(cornerRadius: 12))
+                // Everything else on this page takes about 530 points: the answers stay in view without scrolling.
+                .frame(maxWidth: .infinity, maxHeight: min(250, max(130, height - 530))).accessibilityHidden(true)
             HStack(spacing: 12) {
                 answer(item, .yes, "YES", "checkmark", value)
                 answer(item, .no, "NO", "xmark", value)

@@ -2,8 +2,8 @@
 import SwiftUI
 
 /// Debug builds only: `-demo <screen>` answers every request with made-up data, so the cloud Mac can take
-/// screenshots without an account. Screens: login, home, pbb, gate, question, move, moving, sign, done, epn, workspace, checklist, request, organization, employee, coverage, flights, qa, schedule, admin, profile,
-/// help, setup, password, privacy, permissions, account, statistics, rules, report, da, wwh, rechargeable, terrific, discussion, hours, modify, day, duties, ops, opened (a Checklist group), orgtab (the Organization tab), tabs (Home, then Workspace after a few seconds).
+/// screenshots without an account. Screens: login, home, pbb, gate, question, move, moving, sign, done, epn, workspace, request, employee, coverage, flights, qa, schedule, admin, profile,
+/// help, setup, password, privacy, permissions, account, statistics, rules, da, wwh, rechargeable, terrific, discussion, hours, modify, modifytap (a day is tapped in code), day, duties, ops, opened (the Report group), orgtab (the Organization tab), tabs (Home, then Workspace after a few seconds).
 enum Demo {
     static let argument: String? = {
         let list = ProcessInfo.processInfo.arguments
@@ -102,12 +102,7 @@ enum Demo {
         case "/profile-api":
             return ["state": "ready", "revision": 1, "profile": employee.merging(["nickname": "Demo", "position": "Lead", "companyEmail": "demo.employee@company-example.com", "email": "", "phone": "(310) 555-0100"]) { $1 }]
         case "/profile-api/workspace": return ["accounts": [scope, ["station": "LAX", "account": "EK"]], "main": scope]
-        case "/has-report-api/context": return ["canChecklist": true, "canEpn": true, "canDashboard": true, "permissions": Dictionary(uniqueKeysWithValues: ReportKind.allCases.map { ($0.rawValue, true) })]
-        case "/has-report-api/checklist":
-            return ["categories": [["name": "SAFETY", "items": [
-                ["id": "emergency-notification", "title": "Emergency Notification Procedure", "version": "v 012025", "format": "pdf"],
-                ["id": "bomb-threat", "title": "Bomb Threat Checklist", "version": "v3.0", "format": "pdf"],
-                ["id": "incident-occurrence", "title": "Incident / Occurrence Report Package", "version": "v 012025", "format": "pdf"]]]]]
+        case "/has-report-api/context": return ["canEpn": true, "canDashboard": true, "permissions": Dictionary(uniqueKeysWithValues: ReportKind.allCases.map { ($0.rawValue, true) })]
         case "/has-report-api/checklist/emergency-notification/content":
             return ["revision": 1, "canEdit": true, "scope": scope, "values": [String: String](), "directory": [["name": "Demo Regional", "position": "Regional Manager"]],
                     "contacts": ["call1Phone": "310-555-0100", "call2Name": "Demo Manager", "call2Phone": "310-555-0101", "call3Name": "Demo Client", "call3Phone": "310-555-0102", "call4Name": "Demo Regional", "call4Phone": "310-555-0103",
@@ -200,13 +195,12 @@ extension PBBQuestions {
 
 /// Pages that sit deeper than one tap, opened directly for their screenshot.
 struct DemoPage: View {
-    static let names = ["log", "month", "notify", "newpassword", "config", "calendar", "tables", "existing", "crop", "level", "period", "permissions", "person", "account", "statistics", "rules", "hours", "modify", "day", "duties", "ops", "processing", "timeline", "newlogin"] + ReportKind.allCases.map(\.rawValue)
+    static let names = ["log", "month", "notify", "newpassword", "config", "calendar", "tables", "existing", "crop", "level", "period", "permissions", "person", "account", "statistics", "rules", "modify", "modifytap", "day", "duties", "ops", "processing", "timeline", "newlogin"] + ReportKind.allCases.map(\.rawValue)
     var body: some View {
         NavigationStack {
             if let kind = ReportKind(rawValue: Demo.step) { ReportPage(kind: kind, context: JSON()) } else { switch Demo.step {
             case "log": DailyLog(state: JSON(DemoReports.recharge), path: "", query: "", entry: JSON(DemoReports.recharge).entries.list[0], day: 2) {}
             case "month": ScrollView { RechargeMonthTable(state: JSON(DemoReports.recharge), month: ReportStore.thisMonth, open: { _ in }, flights: { _, _ in }, role: { _, _ in }).padding(12) }.background(PageBackground())
-            case "hours": ReportStatisticsView()
             case "newpassword": ChangePasswordView()
             case "notify": Color.clear.sheet(isPresented: .constant(true)) { NotificationQuestion() }
             case "duties": OpsDutiesForm {}
@@ -215,7 +209,7 @@ struct DemoPage: View {
             case "newlogin": AccountForm(data: JSON(Demo.reply("/employee-admin-api/pending")), user: nil, request: JSON(Demo.reviewed)) {}
             case "ops": CoverageView(qa: false)
             case "calendar": ScrollView { CoverageCalendar(reply: JSON(Demo.calendar), today: "2026-12-23", period: Period(start: "2026-12-01", end: "2026-12-31"), month: nil) { _ in }.padding(16) }.background(PageBackground())
-            case "config", "modify": FlightConfigView(scope: Workspace(station: "LAX", account: "SQ"))
+            case "config", "modify", "modifytap": FlightConfigView(scope: Workspace(station: "LAX", account: "SQ"))
             case "day": DayFlightsView(station: "LAX", account: "SQ", date: ReportStore.thisMonth + "-02", data: JSON(Demo.reply("/has-pbb-api/dashboard/flight-days"))) { nil }
             case "permissions": PermissionEditor(catalog: JSON(Demo.reply("/personal-access-api")), path: "/employee/", id: "E5")
             case "period": PeriodPicker(period: .week) { _ in }

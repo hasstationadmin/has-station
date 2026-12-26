@@ -48,8 +48,9 @@ struct FlightConfigView: View {
     @State private var message = ""
     @State private var busy = false
     @State private var askDiscard = false
+    @StateObject private var days = DayFlightsMonth()
     #if DEBUG
-    static let firstPart = Demo.step == "modify" ? Part.days : Demo.step == "config" ? .employees : .flights
+    static let firstPart = Demo.step.hasPrefix("modify") ? Part.days : Demo.step == "config" ? .employees : .flights
     #else
     static let firstPart = Part.flights
     #endif
@@ -71,7 +72,7 @@ struct FlightConfigView: View {
             switch part {
             case .employees: PBBEmployeesSection(scope: scope, saved: saved)
             case .flights: weekly
-            case .days: ModifyFlightsSection(scope: scope)
+            case .days: ModifyFlightsSection(scope: scope, days: days)
             }
         }
         .wavePage()
@@ -86,6 +87,17 @@ struct FlightConfigView: View {
         }
         .confirmationDialog("Discard unsaved schedule changes?", isPresented: $askDiscard, titleVisibility: .visible) { Button("Discard", role: .destructive) { dismiss() } }
         .task(id: scope) { await load() }
+        .task(id: "\(part == .days)|\(days.month)|\(scope.label)") {
+            guard part == .days else { return }
+            days.reply = nil
+            _ = await days.load(scope)
+            #if DEBUG
+            if Demo.step == "modifytap" { days.day = PickedDay(date: days.month + "-02") }
+            #endif
+        }
+        .sheet(item: $days.day) { picked in
+            NavigationStack { DayFlightsView(station: scope.station, account: scope.account, date: picked.date, data: days.reply ?? JSON()) { await days.load(scope) } }
+        }
     }
 
     @ViewBuilder private var weekly: some View {

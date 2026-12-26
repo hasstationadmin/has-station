@@ -47,7 +47,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Jet Bridge | Gate、L1–L3、检查题、NO 拍照说明、移动、停靠、签名、PDF、多人实时同步、未完成自动继续 | ✅ |
 | Home | Jet Bridge，下面一行 Request、Config、Emergency contact。完成率和日历在 PBB Dashboard 里 | ✅ |
 | Emergency contact | 在 Home 里（和 Request、Config 排成一行），只给 Lead 及以上：紧急联系人、一键拨号（不显示号码）、编辑、PDF | ✅ |
-| Checklist | Emergency / Bomb Threat / Incident 文件预览和分享 | ✅ |
+| Workspace | 分 5 组：Report（DA、WWH、Recharge、Hours statistics）、Admin（Request、People & Access、Admin）、Employee、QA（Flight Schedule、PBB）、PBB（Config、Dashboard）。没有权限的不显示。Safety checklist 已去掉（LAKE，2026-12-25） | ✅ |
 | Profile | 底部标签，也可以从每页右上角头像进入；个人资料、直接修改头像（拍照、选照片、移动和缩放、删除）、直接修改密码（先核对现在的密码，改完重新登录）、PBB 证件有效期、联系客服（打开 WhatsApp）、退出 | ✅ |
 | Request | New Access 申请（员工已有账号时直接加第 2、第 3 account）、手动创建或关联账号后自动批准、Account Recovery、To review / Mine / Approved / All、审批、退回、转交 | ✅ |
 | 通知 | 铃铛消息列表、已读、iPhone 推送 | ✅ 推送已在真机上试过；登录后询问是否开启，选 Not Now 后 7 天内不再问；Jet Bridge 漏签会推送（30 分钟和 2 小时提醒本人，没人做的一半 1 小时后通知 Supervisor） |
@@ -91,7 +91,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | `GlassTabBar.swift` | 底部的玻璃按钮条和 5 个页面的切换。不用系统的 TabView：真机上 Workspace 会变成空白 |
 | `API.swift` | 所有网络请求、登录令牌（存在 Keychain） |
 | `Session.swift` / `FaceKey.swift`（这台 iPhone 的登录钥匙，直接扫脸）/ `KeyReply.swift` / `Passkey.swift`（别的设备上的 passkey）/ `LoginView.swift` | 登录、自动退出、账号切换 |
-| `HomeView.swift` `WorkspaceView.swift`（左边图标栏、分组模块、打开后的路径栏） `EPNView.swift` `ChecklistView.swift` `RequestView.swift` `NotificationsView.swift` `Push.swift` `OrganizationView.swift` `EmployeeView.swift` `PeopleAccessView.swift` `PeriodPicker.swift`（日期范围和图表动画） `FlightConfigView.swift` `DayFlights.swift`（按天修改航班） `OpsDuties.swift` `CoverageView.swift`（PBB Dashboard 和 QA） `CoverageCalendar.swift`（一个 account 的圆环月历，Arrival / Departure 切换）`SecurityView.swift` `AdminView.swift` `AdminTools.swift`（Single Login 和统计）`PermissionView.swift` `PreviewView.swift` `SignInHelpView.swift` `ProfileView.swift` | 各页面 |
+| `HomeView.swift` `WorkspaceView.swift`（左边图标栏、分组模块、打开后的路径栏） `EPNView.swift` `RequestView.swift` `NotificationsView.swift` `Push.swift` `OrganizationView.swift` `EmployeeView.swift` `PeopleAccessView.swift` `PeriodPicker.swift`（日期范围和图表动画） `FlightConfigView.swift` `DayFlights.swift`（按天修改航班） `OpsDuties.swift` `CoverageView.swift`（PBB Dashboard 和 QA） `CoverageCalendar.swift`（一个 account 的圆环月历，Arrival / Departure 切换）`SecurityView.swift` `AdminView.swift` `AdminTools.swift`（Single Login 和统计）`PermissionView.swift` `PreviewView.swift` `SignInHelpView.swift` `ProfileView.swift` | 各页面 |
 | `SheetPages.swift`（DA、WWH）`SheetGrid.swift`（表格格子和输入栏）`ReportView.swift`（Terrific Ten 和共用部分）`RechargeView.swift` `WordFormView.swift` `ReportStatisticsView.swift` | Report 的画面 |
 | `ReportStore.swift` / `ReportLogic.swift` / `SheetMath.swift` | Report 的读取、自动保存、实时同步和规则；公式直接用网站的 `has-report-math.js` 计算 |
 | `PBBEmployees.swift` | Config 里的 Employees |

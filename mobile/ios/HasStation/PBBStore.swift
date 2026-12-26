@@ -221,9 +221,9 @@ final class PBBStore: ObservableObject {
         record?.id == before.id && record?.runToken(role) == before.runToken(role)
     }
 
-    private func reload(_ id: String) async throws -> PBBRecord { try await api.get(PBBRecord.self, path("/records/" + id)) }
+    private func reload(_ id: String) async throws -> PBBRecord { try await api.get(PBBRecord.self, path("/records/" + id), timeout: 8) }
 
-    /// Sends one step. If somebody else saved first, it checks that this answer still applies and retries once.
+    /// Sends one step. On a bad connection the buttons come back after 20 seconds at most, or longer with a photo. If somebody else saved first, it checks that this answer still applies and retries once.
     private func send(_ action: String, _ fields: [String: Any] = [:], item: PBBItem? = nil, value: PBBAnswer? = nil, reportId: String? = nil) async -> Bool {
         guard !busy, let role = logic?.role, let before = logic?.record else { return false }
         busy = true
@@ -239,7 +239,7 @@ final class PBBStore: ObservableObject {
         func post(_ revision: Int) async throws -> PBBRecord {
             var sent = body
             sent["revision"] = revision
-            return try await api.get(PBBRecord.self, path("/records/" + before.id), body: sent)
+            return try await api.get(PBBRecord.self, path("/records/" + before.id), body: sent, timeout: body["evidence"] == nil ? 12 : 30)
         }
         func alreadySaved(_ latest: PBBRecord) -> Bool {
             guard sameRun(latest, before, role) else { return false }

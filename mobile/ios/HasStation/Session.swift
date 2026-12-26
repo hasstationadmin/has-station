@@ -34,11 +34,9 @@ struct WorkspaceReply: Codable {
 }
 
 struct ReportContext: Codable, Equatable {
-    var canChecklist: Bool?
     var canEpn: Bool?
     var canDashboard: Bool?
     var permissions: [String: Bool]?
-    var canReport: Bool { canDashboard == true || ReportKind.groups.flatMap(\.kinds).contains { permissions?[$0.rawValue] == true } }
 }
 
 struct SignInState: Codable, Equatable {
