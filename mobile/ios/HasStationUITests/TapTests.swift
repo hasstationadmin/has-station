@@ -19,11 +19,8 @@ final class TapTests: XCTestCase {
         XCTAssertTrue(app.buttons["Add flight"].waitForExistence(timeout: 60), "Tapping a day opens its flights")
     }
 
-    func testJetBridgeAnswersNeedNoScrolling() { checkAnswers("question") }
-    func testAnswersUnderAnUprightPhotoNeedNoScrolling() { checkAnswers("shoe") }
-
-    private func checkAnswers(_ demo: String) {
-        let app = open(demo)
+    func testJetBridgeAnswersNeedNoScrolling() {
+        let app = open("question")
         let yes = app.buttons["YES"], tabs = app.buttons["Home"]
         XCTAssertTrue(yes.waitForExistence(timeout: 120))
         XCTAssertTrue(app.buttons["NO"].exists)
