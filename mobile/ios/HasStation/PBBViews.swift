@@ -345,7 +345,7 @@ private struct ChecklistScreen: View {
     private func questions(_ phase: String, _ index: Int, _ record: PBBRecord) -> some View {
         let list = logic.questions(phase), item = list[index], value = logic.answer(item)
         let title = phase == "pre" ? "Pre-movement · \(logic.role.title)" : record.kind == "departure" ? "After retraction" : "After docking"
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 10) {
             Text(title).font(.title3.bold()).foregroundColor(.navy)
             Text(item.text).font(.headline).foregroundColor(.navy).fixedSize(horizontal: false, vertical: true)
             if let saved = record.evidence?[logic.role.rawValue]?[item.id] {
@@ -354,7 +354,7 @@ private struct ChecklistScreen: View {
                     Text(saved.reason ?? "").font(.subheadline)
                 }
             }
-            SiteImage(name: item.photo).clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityHidden(true)
+            photo(item.photo).clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityHidden(true)
             HStack(spacing: 12) {
                 answer(item, .yes, "YES", "checkmark", value)
                 answer(item, .no, "NO", "xmark", value)
@@ -369,6 +369,15 @@ private struct ChecklistScreen: View {
             }
         }
         .card()
+    }
+
+    /// As wide as the card. The few square and upright pictures lose some of their top and bottom, so that the answers stay in view.
+    @ViewBuilder private func photo(_ name: String) -> some View {
+        if let size = SiteImage.bundled(name)?.size, size.width / size.height < 1.3 {
+            Color.clear.aspectRatio(4 / 3, contentMode: .fit).overlay { SiteImage(name: name, mode: .fill) }.clipped()
+        } else {
+            SiteImage(name: name)
+        }
     }
 
     private func answer(_ item: PBBItem, _ value: PBBAnswer, _ title: String, _ icon: String?, _ current: PBBAnswer?) -> some View {

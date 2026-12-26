@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// Debug builds only: `-demo <screen>` answers every request with made-up data, so the cloud Mac can take
-/// screenshots without an account. Screens: login, home, pbb, gate, question, move, moving, sign, done, epn, workspace, request, employee, coverage, flights, qa, schedule, admin, profile,
+/// screenshots without an account. Screens: login, home, pbb, gate, question, shoe (the question with an upright photo), move, moving, sign, done, epn, workspace, request, employee, coverage, flights, qa, schedule, admin, profile,
 /// help, setup, password, privacy, permissions, account, statistics, rules, da, wwh, rechargeable, terrific, discussion, hours, modify, modifytap (a day is tapped in code), day, duties, ops, opened (the Report group), orgtab (the Organization tab), tabs (Home, then Workspace after a few seconds).
 enum Demo {
     static let argument: String? = {
@@ -27,7 +27,7 @@ enum Demo {
     }
 
     static var record: [String: Any] {
-        let stage = ["question", "move", "moving", "sign", "done"].firstIndex(of: step) ?? 0
+        let stage = ["question", "move", "moving", "sign", "done"].firstIndex(of: step == "shoe" ? "sign" : step) ?? 0
         var record: [String: Any] = ["id": "r1", "station": "LAX", "account": "SQ", "date": "2026-12-23", "flightNo": "SQ12", "gate": "152", "bridge": "L1", "type": "arrival", "movement": "arrival",
                                      "revision": 1, "updatedAt": now, "ready": ["driver": stage > 1, "spotter": false], "owners": ["driver": "E1"], "signatures": [String: Any](), "delivery": ["status": "pending"]]
         var answers: [String: Any] = [:]
@@ -35,6 +35,7 @@ enum Demo {
             if item.phase == "pre" ? stage > 0 : stage > 2 { answers[item.id] = true }
         }
         if stage == 0 { answers["started"] = true }
+        if step == "shoe" { answers["shoe"] = nil }
         record["answers"] = ["driver": answers, "spotter": [String: Any]()]
         if stage > 1 { record["movingAt"] = now }
         if stage > 2 { record["dockedAt"] = now }
