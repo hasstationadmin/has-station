@@ -1,0 +1,142 @@
+name: iOS app (HAS-Station)
+
+# Builds the HAS-Station iPhone app on a GitHub-hosted Mac. See mobile/README.md.
+# Pull requests: compile, then take simulator screenshots with made-up data.
+# Run workflow: sign and upload to App Store Connect / TestFlight. Needs the secrets
+# APPLE_TEAM_ID, APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_ISSUER_ID and APP_STORE_CONNECT_KEY_P8.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "App version, e.g. 1.0.0"
+        required: true
+        default: "1.0.0"
+      upload:
+        description: "Upload to TestFlight"
+        type: boolean
+        default: true
+      xcode:
+        description: "Xcode 27 (needed from April 2027; its Macs are often fully booked) or 26"
+        type: choice
+        options: ["27", "26"]
+        default: "27"
+  pull_request:
+    paths:
+      - "mobile/ios/**"
+      - ".github/workflows/ios-app.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    # Intel: GitHub often had no arm64 Mac free (2026-12-24).
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile/ios
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version
+      - name: Compile for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project HasStation.xcodeproj -scheme HasStationUITests -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/build" \
+            CODE_SIGNING_ALLOWED=NO | grep -E "error:|warning:|BUILD" | sort -u
+      - name: Screenshots
+        timeout-minutes: 35
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for l in json.load(sys.stdin)['devices'].values() for d in l if d['name'].startswith('iPhone')))")
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/HasStation.app"
+          mkdir -p "$RUNNER_TEMP/shots"
+          # The pages that show each kind of layout; every -demo name in Demo.swift works here.
+          for screen in login question modify workspace; do
+            date; echo "$screen"
+            xcrun simctl launch --terminate-running-process "$DEVICE" com.has-station.app -demo $screen
+            sleep 60
+            xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/shots/$screen.png"
+          done
+      - name: Real taps
+        if: "!cancelled()"
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          DEVICE=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print(next(d['udid'] for l in json.load(sys.stdin)['devices'].values() for d in l if d['state'] == 'Booted'))")
+          xcodebuild test-without-building -project HasStation.xcodeproj -scheme HasStationUITests -destination "id=$DEVICE" \
+            -derivedDataPath "$RUNNER_TEMP/build" -parallel-testing-enabled NO 2>&1 | grep -E "error:|Test Case|Executed|TEST|t = " | cut -c1-300
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/shots
+          retention-days: 14
+
+  release:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ${{ inputs.xcode == '27' && 'xcode-27' || 'macos-26-intel' }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile/ios
+    env:
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      VERSION: ${{ inputs.version }}
+      BUILD: ${{ github.run_number }}
+      DESTINATION: ${{ inputs.upload && 'upload' || 'export' }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: inputs.xcode == '27'
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+      - run: xcodebuild -version && xcodebuild -showsdks | grep -i iphoneos
+      - name: Write App Store Connect key
+        env:
+          KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+        run: |
+          for name in TEAM_ID KEY_ID ISSUER_ID KEY_P8; do
+            [ -n "${!name}" ] || { echo "::error::A repository secret is missing ($name). See mobile/README.md."; exit 1; }
+          done
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_${KEY_ID}.p8"
+          echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_${KEY_ID}.p8" >> "$GITHUB_ENV"
+      # Ad-hoc signed: a development profile would need a registered iPhone. The export step
+      # signs again for the App Store with Apple's cloud-managed certificate.
+      - name: Archive
+        run: |
+          xcodebuild archive -project HasStation.xcodeproj -scheme HasStation -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/HasStation.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" PROVISIONING_PROFILE_SPECIFIER="" \
+            CODE_SIGNING_REQUIRED=NO AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD"
+      - name: Sign and upload
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>${DESTINATION}</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/HasStation.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+          echo "### HAS-Station $VERSION ($BUILD): $DESTINATION" >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

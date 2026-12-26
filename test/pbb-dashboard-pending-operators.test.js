@@ -29,3 +29,19 @@ test('dashboard names a Spotter who is Ready but has not signed',async t=>{
  assert.deepEqual(shown.operators,{});
  assert.deepEqual(shown.pendingOperators,{spotter:{name:'Person A',ready:true}});
 });
+
+test('Tow Off and Tow In checklists are listed but no flight count or rate includes them',async t=>{
+ const {call,open,db}=await setup(t);
+ const id=(await open('a','spotter')).body.id,first=JSON.parse(db.prepare('SELECT data FROM has_pbb_records WHERE id=?').get(id).data);
+ const at='2026-12-03T18:00:00Z',sign=name=>({name,at}),put=db.prepare('INSERT INTO has_pbb_records(id,station,account,date,flight,bridge,data) VALUES(?,?,?,?,?,?,?)');
+ db.prepare('UPDATE has_pbb_records SET data=? WHERE id=?').run(JSON.stringify({...first,completedAt:at,signatures:{driver:sign('A'),spotter:sign('B')}}),id);
+ const tow=(key,movement,flightNo,extra)=>put.run(key,'LAX','NH','2026-12-03',flightNo+'|'+movement,'L2',JSON.stringify({...first,id:key,movement,type:movement==='tow-off'?'departure':'arrival',flightNo,...extra}));
+ tow('t1','tow-off','NH106',{completedAt:at,signatures:{driver:sign('A'),spotter:sign('B')}});
+ tow('t2','tow-in','NH105',{signatures:{driver:sign('A')}});
+ const {body}=await call('d','GET','/dashboard?start=2026-12-03&end=2026-12-03'),day=body.daily[0];
+ assert.deepEqual([day.expectedFlights,day.expectedArrivals,day.expectedDepartures],[2,1,1]);
+ assert.deepEqual([day.coveredFlights,day.coveredArrivals,day.submittedArrivals,day.submittedFlights],[1,1,1,1]);
+ assert.deepEqual([day.driverDepartures,day.partialFlights],[0,0]);
+ assert.deepEqual(body.byScope.find(s=>s.account==='NH').days[0],[1,1,0,0,1,0,0,0]);
+ assert.equal(body.records.length,3);
+});

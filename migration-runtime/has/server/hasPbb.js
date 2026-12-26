@@ -13,7 +13,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_gates(station TEXT NOT NULL,account TEXT NOT NULL,flight TEXT NOT NULL,data TEXT NOT NULL,expires TEXT NOT NULL,PRIMARY KEY(station,account,flight))');
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_schedule(singleton INTEGER PRIMARY KEY CHECK(singleton=1),data TEXT NOT NULL)');
  db.prepare('INSERT OR IGNORE INTO has_pbb_schedule VALUES(1,?)').run(JSON.stringify({revision:1,pairs:[]}));
- // Flights taken out of the PBB statistics for one date (reason: 'none' = no flight that day, 'cancelled'). reason NULL = put back; the row keeps who changed it last.
+ // Flights taken out of the PBB statistics for one date (reason: 'none' = no flight that day, 'cancelled', 'direct' = direct move). reason NULL = put back; the row keeps who changed it last.
  const flightOff=require('./pbbFlightOff').create({db}),flightExtra=require('./pbbFlightExtra').create({db}),flightAircraft=require('./pbbFlightAircraft').create({db}),opsDuty=require('./pbbOpsDuty').create({db});
  const schedule=()=>{const data=JSON.parse(db.prepare('SELECT data FROM has_pbb_schedule WHERE singleton=1').get().data);data.pairs=data.pairs.map(pair=>{const {opsArrivalSpotter,towMovements,...clean}=pair;return clean;});return data;};
  // QA display policy is independent of employee memberships and operational schedules.
@@ -473,7 +473,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const scope=employeeAccounts.scope({station:String(req.body?.station||''),account:String(req.body?.account||'')});
   if(!flightMarker(req.hasUser,scope))fail('Only the Business Manager of this account or an administrator can change this.',403);
   const {date,type}=req.body,flightNo=String(req.body.flightNo||'').trim().toUpperCase(),reason=req.body.reason??null;
-  if(typeof date!=='string'||!validDate(date)||!['arrival','departure'].includes(type)||![null,'none','cancelled'].includes(reason))fail('Select a flight, a date and a reason.');
+  if(typeof date!=='string'||!validDate(date)||!['arrival','departure'].includes(type)||![null,'none','cancelled','direct'].includes(reason))fail('Select a flight, a date and a reason.');
   const leg=type==='arrival'?'inbound':'outbound',weekday=new Date(date+'T12:00:00Z').getUTCDay()||7;
   const pairs=schedule().pairs,extra=flightExtra.list(pairs,date,date).some(f=>same(f,scope)&&f.type===type&&f.flightNo===flightNo);
   if(!extra&&!pairs.some(pair=>same(pair,scope)&&pair[leg]?.flightNo===flightNo&&pair[leg].days.includes(weekday)))fail('This flight is not scheduled on this date.',404);
@@ -564,7 +564,6 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const flightIdentity=r=>[r.station,r.account,r.date,r.movement||r.type||'arrival',r.flightNo].join('/');
   // Flights added for one date count like scheduled ones on that date only.
   const addedPairs=flightExtra.list(schedule().pairs,start,end).map(flightExtra.pair),extraPairs=sidesOf(addedPairs).filter(visible).filter(f=>!opsTeam||teamScopes.some(r=>same(f,r)));
-  const wholePairs=[...schedule().pairs,...addedPairs];
   const offKeys=flightOff.keys(start,end);
   // Counts over one set of checklists (rows) and flights (configured and extraPairs).
   const tally=(rows,configured,extraPairs)=>{
@@ -573,25 +572,27 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const timePairs=r=>[...extraPairs.filter(pair=>(pair.inbound.dates||pair.outbound.dates)[0]===r.date),...configured];
   // A flight counts on a date when its weekday is scheduled and it was not taken out for that date.
   const flies=(pair,leg,date)=>(pair[leg].dates?pair[leg].dates.includes(date):pair[leg].days.includes(new Date(date+'T12:00:00Z').getUTCDay()||7))&&!offKeys.has(flightOff.key({station:pair.station,account:pair.airline||pair.account,date,type:leg==='inbound'?'arrival':'departure',flightNo:pair[leg].flightNo}));
-  const isScheduled=r=>{const move=r.movement||r.type||'arrival',leg=move==='tow-in'||move==='departure'?'outbound':'inbound';return (/^tow-/.test(move)?wholePairs:counted).some(pair=>same(pair,r)&&pair[leg].flightNo===r.flightNo&&flies(pair,leg,r.date));};
+  // Tow Off and Tow In are not flights: their checklists are listed, but no flight count includes them.
+  const notTow=r=>!/^tow-/.test(r.movement||'');
+  const isScheduled=r=>{const move=r.movement||r.type||'arrival',leg=move==='departure'?'outbound':'inbound';return notTow(r)&&counted.some(pair=>same(pair,r)&&pair[leg].flightNo===r.flightNo&&flies(pair,leg,r.date));};
   const partDone=r=>!r.completedAt&&(!!r.signatures?.driver||!!r.signatures?.spotter&&r.signatures.spotter.source!=='configured-ops-arrival');
   // Partly done scheduled flights not yet covered, split by which part was submitted. A flight with only Driver parts is driver-only; any Spotter part makes it spotter.
   const partial=(all,covered)=>{const roles=new Map();for(const r of all){if(!partDone(r)||!isScheduled(r))continue;const id=flightIdentity(r);if(covered.has(id))continue;const set=roles.get(id)||new Set();if(r.signatures?.driver)set.add('driver');if(r.signatures?.spotter&&r.signatures.spotter.source!=='configured-ops-arrival')set.add('spotter');roles.set(id,set);}let driverOnly=0;for(const set of roles.values())if(set.has('driver')&&!set.has('spotter'))driverOnly++;return {partialFlights:roles.size,spotterPartialFlights:roles.size-driverOnly,driverPartialFlights:driverOnly};};
   // spotter/driver<Leg>: scheduled flights in the leg whose Spotter / Driver part is signed (completed flights always included, also when only one role counts here).
-  // Arrival side = arrival + tow-off (inbound leg); departure side = departure + tow-in (outbound leg), matching isScheduled.
+  // Checklists on the arrival side are arrival + tow-off; on the departure side departure + tow-in.
   const legOf=r=>{const move=r.movement||r.type||'arrival';return move==='tow-in'||move==='departure'?'Departures':'Arrivals';};
   // Untimely: an arrival / departure checklist (not Tow) completed, or Spotter-signed, more than 180 minutes (3 h) after STA / STD, or more than 3 h before it.
   const lateMemo=new WeakMap(),spotterSigned=r=>!!r.signatures?.spotter&&r.signatures.spotter.source!=='configured-ops-arrival';
   const isLate=r=>{if(lateMemo.has(r))return lateMemo.get(r);let late=false;const move=r.movement||r.type||'arrival';if(move==='arrival'||move==='departure'){// Untimely when the checklist, or either operator's own signature, falls outside the window.
    for(const at of [r.completedAt,r.signatures?.driver?.at,spotterSigned(r)?spotterSubmittedAt({signatures:r.signatures}):null]){const t=at&&require('./pbbSubmitDelay').submitDelay(r,at,timePairs(r));if(t&&(t.delayMinutes>180||t.delayMinutes< -180)){late=true;break;}}}lateMemo.set(r,late);return late;};
-  const legCounts=all=>{const out={};for(const leg of ['Arrivals','Departures']){const done=all.filter(r=>r.completedAt&&legOf(r)===leg);out['submitted'+leg]=new Set(done.map(flightIdentity)).size;const coveredSet=new Set(done.filter(isScheduled).map(flightIdentity));out['covered'+leg]=coveredSet.size;out['checklists'+leg]=done.length;for(const role of ['spotter','driver'])out[role+leg]=new Set([...coveredSet,...all.filter(r=>legOf(r)===leg&&isScheduled(r)&&r.signatures?.[role]).map(flightIdentity)]).size;
+  const legCounts=all=>{const out={};for(const leg of ['Arrivals','Departures']){const done=all.filter(r=>r.completedAt&&legOf(r)===leg);out['submitted'+leg]=new Set(done.filter(notTow).map(flightIdentity)).size;const coveredSet=new Set(done.filter(isScheduled).map(flightIdentity));out['covered'+leg]=coveredSet.size;out['checklists'+leg]=done.length;for(const role of ['spotter','driver'])out[role+leg]=new Set([...coveredSet,...all.filter(r=>legOf(r)===leg&&isScheduled(r)&&r.signatures?.[role]).map(flightIdentity)]).size;
    out['untimelyCovered'+leg]=new Set(done.filter(r=>isScheduled(r)&&isLate(r)).map(flightIdentity)).size;
    out['untimelySpotter'+leg]=new Set(all.filter(r=>legOf(r)===leg&&!r.completedAt&&isScheduled(r)&&spotterSigned(r)&&!coveredSet.has(flightIdentity(r))&&isLate(r)).map(flightIdentity)).size;
    const timed=all.filter(r=>legOf(r)===leg&&['arrival','departure'].includes(r.movement||r.type||'arrival')&&(r.completedAt||spotterSigned(r)));out['timedChecklists'+leg]=timed.length;out['untimelyChecklists'+leg]=timed.filter(isLate).length;}
   out.untimelyCovered=out.untimelyCoveredArrivals+out.untimelyCoveredDepartures;out.untimelySpotter=out.untimelySpotterArrivals+out.untimelySpotterDepartures;return out;};
-  const counts=all=>{const done=all.filter(r=>r.completedAt),covered=new Set(done.filter(isScheduled).map(flightIdentity));return {submittedFlights:new Set(done.map(flightIdentity)).size,coveredFlights:covered.size,...partial(all,covered),submittedChecklists:done.length,pending:all.filter(r=>!r.completedAt).length,...legCounts(all)};};
-  const expected=(date,scope)=>{return counted.filter(pair=>same(pair,scope)).reduce((n,pair)=>n+Number(flies(pair,'inbound',date))+Number(flies(pair,'outbound',date)),0)+new Set(rows.filter(r=>r.date===date&&same(r,scope)&&['tow-off','tow-in'].includes(r.movement)&&isScheduled(r)).map(flightIdentity)).size;};
-  const expectedLeg=(date,scope,leg)=>{return counted.filter(pair=>same(pair,scope)).reduce((n,pair)=>n+Number(flies(pair,leg,date)),0)+new Set(rows.filter(r=>r.date===date&&same(r,scope)&&r.movement===(leg==='inbound'?'tow-off':'tow-in')&&isScheduled(r)).map(flightIdentity)).size;};
+  const counts=all=>{const done=all.filter(r=>r.completedAt),covered=new Set(done.filter(isScheduled).map(flightIdentity));return {submittedFlights:new Set(done.filter(notTow).map(flightIdentity)).size,coveredFlights:covered.size,...partial(all,covered),submittedChecklists:done.length,pending:all.filter(r=>!r.completedAt).length,...legCounts(all)};};
+  const expected=(date,scope)=>{return counted.filter(pair=>same(pair,scope)).reduce((n,pair)=>n+Number(flies(pair,'inbound',date))+Number(flies(pair,'outbound',date)),0);};
+  const expectedLeg=(date,scope,leg)=>{return counted.filter(pair=>same(pair,scope)).reduce((n,pair)=>n+Number(flies(pair,leg,date)),0);};
   return {counted,timePairs,flies,legOf,legCounts,counts,expected,expectedLeg};
   };
   const own=tally(rows,configured,extraPairs),{counted,timePairs,flies,legOf}=own;
@@ -677,8 +678,9 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const job=(async()=>{try{const result=await syncFlightTime(r,current);if(current()){const latest=get(id);latest.daTimeSync={status:result.superseded?'superseded':'saved',cell:result.cell,at:stamp()};put(latest);publish(latest);}}catch(error){if(current()){const latest=get(id);latest.daTimeSync={status:'failed',error:error.message};put(latest);publish(latest);}}finally{timeJobs.delete(id);}})();timeJobs.set(id,job);return job;
  }
  const retryTimes=()=>{for(const row of db.prepare('SELECT id,data FROM has_pbb_records').all()){const r=JSON.parse(row.data);if(r.blockTime&&r.signatures?.driver&&r.daTimeSync&&!['saved','superseded'].includes(r.daTimeSync.status))void syncTime(row.id);}};
+ const push=require('./approvalPush').getPushService(employees.db),signReminder=push?require('./pbbSignReminder').createSignReminder({db,employees,schedule,flightOff,flightExtra,opsDuty,push,now:()=>store.now()}):null;
  const timeTimer=setInterval(retryTimes,30000);timeTimer.unref();retryTimes();
  for(const row of db.prepare('SELECT id,data FROM has_pbb_records').all()){const r=JSON.parse(row.data);if(r.completedAt&&(r.delivery.status!=='ready'||r.station==='LAX'&&r.account==='MU'&&['pending','failed'].includes(r.discordDelivery?.status)))void deliver(row.id);}
- return {deliver,get,backfillPdfTimes,flushProblemMail:problemMail.tick,close(){closed=true;clearInterval(timeTimer);problemMail.close();clearInterval(cleanupTimer);for(const s of streams)s.res.end();for(const sub of flightStreams)sub.res.end();}};
+ return {deliver,get,backfillPdfTimes,flushProblemMail:problemMail.tick,close(){closed=true;signReminder?.close();clearInterval(timeTimer);problemMail.close();clearInterval(cleanupTimer);for(const s of streams)s.res.end();for(const sub of flightStreams)sub.res.end();}};
 }
 module.exports={registerHasPbb};

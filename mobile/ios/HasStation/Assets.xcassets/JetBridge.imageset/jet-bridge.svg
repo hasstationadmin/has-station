@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="84" viewBox="0 0 120 84">
+<g fill="#000000" stroke="none">
+<path d="M4 16H11V53H4Q2 53 2 51V18Q2 16 4 16Z"/>
+<path fill-rule="evenodd" d="M14 16L70 10V54H14ZM20 23.500V46H64V18.800Z"/>
+<path d="M73 7H77V57H73ZM80 6H84V58H80ZM87 7H91V57H87Z"/>
+<path fill-rule="evenodd" d="M94 8L116 12Q118 12.400 118 14.500V50Q118 52 116 52.300L94 56ZM100 16V48.500L112 46.500V18.200Z"/>
+<path d="M22 57H36V65H44Q48 65 48 69V74H45.500A7.500 7.500 0 0 0 30.500 74H27.500A7.500 7.500 0 0 0 12.500 74H10V69Q10 65 14 65H22Z"/>
+<path d="M20 69.500A5 5 0 1 0 20 79.500A5 5 0 1 0 20 69.500ZM38 69.500A5 5 0 1 0 38 79.500A5 5 0 1 0 38 69.500Z"/>
+</g>
+<g fill="none" stroke="#000000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<path d="M25 46L35 22M39.500 46L49.500 20.500M54 46L63 21"/>
+<path d="M43 57L64 79H71V72L57 57M50 64.500H63.500M57 71.800H70"/>
+</g>
+</svg>
