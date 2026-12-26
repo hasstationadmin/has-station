@@ -308,7 +308,7 @@ struct ModifyFlightsSection: View {
 
     var body: some View {
         Section {
-            ReportMonthBar(month: $days.month)
+            ReportMonthBar(month: $days.month).listRowSeparator(.hidden)
             if !days.problem.isEmpty { LoadProblem(text: days.problem) { Task { _ = await days.load(scope) } } }
             if let reply = days.reply { DayFlightsCalendar(data: reply, month: days.month, today: reply.today.text) { days.day = PickedDay(date: $0) } }
             else if days.problem.isEmpty { ProgressView().frame(maxWidth: .infinity, minHeight: 200) }

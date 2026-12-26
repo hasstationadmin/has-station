@@ -9,6 +9,7 @@ has-station.com 的原生 iPhone app（SwiftUI，不是网页套壳）。它用�
 | Apple Team ID | `5WY9HNTV8L` |
 | 最低系统 | iOS 16，仅 iPhone，竖屏 |
 | 代码 | `mobile/ios/HasStation/` |
+| 自动点击测试 | `mobile/ios/HasStationUITests/`：在模拟器里真的点一次（Modify Flights 点日期、Jet Bridge 的 YES / NO 不用往下拉），每次改 app 都会跑 |
 | 打包 | `.github/workflows/ios-app.yml`（GitHub 的云端 Mac） |
 
 ## 没有 Mac / Xcode 怎么做

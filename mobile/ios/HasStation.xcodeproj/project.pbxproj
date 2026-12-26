@@ -6,13 +6,25 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXContainerItemProxy section */
+		A10000000000000000000102 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1000000000000000000000C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000007;
+			remoteInfo = HasStation;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		A10000000000000000000001 /* HasStation.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HasStation.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000101 /* HasStationUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HasStationUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A10000000000000000000002 /* HasStation */ = {isa = PBXFileSystemSynchronizedRootGroup; path = HasStation; sourceTree = "<group>"; };
 		A10000000000000000000003 /* Support */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Support; sourceTree = "<group>"; };
+		A10000000000000000000103 /* HasStationUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = HasStationUITests; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -31,6 +43,7 @@
 			children = (
 				A10000000000000000000002 /* HasStation */,
 				A10000000000000000000003 /* Support */,
+				A10000000000000000000103 /* HasStationUITests */,
 				A10000000000000000000006 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -39,6 +52,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000001 /* HasStation.app */,
+				A10000000000000000000101 /* HasStationUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -69,6 +83,25 @@
 			productReference = A10000000000000000000001 /* HasStation.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A10000000000000000000104 /* HasStationUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000105 /* Build configuration list for PBXNativeTarget "HasStationUITests" */;
+			buildPhases = (
+				A10000000000000000000106 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000000107 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000103 /* HasStationUITests */,
+			);
+			name = HasStationUITests;
+			productName = HasStationUITests;
+			productReference = A10000000000000000000101 /* HasStationUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -81,6 +114,10 @@
 				TargetAttributes = {
 					A10000000000000000000007 = {
 						CreatedOnToolsVersion = 16.0;
+					};
+					A10000000000000000000104 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = A10000000000000000000007;
 					};
 				};
 			};
@@ -99,6 +136,7 @@
 			projectRoot = "";
 			targets = (
 				A10000000000000000000007 /* HasStation */,
+				A10000000000000000000104 /* HasStationUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -139,7 +177,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000106 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A10000000000000000000107 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000007 /* HasStation */;
+			targetProxy = A10000000000000000000102 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		A1000000000000000000000E /* Debug */ = {
@@ -221,6 +274,30 @@
 			};
 			name = Release;
 		};
+		A10000000000000000000108 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.has-station.app.uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = HasStation;
+			};
+			name = Debug;
+		};
+		A10000000000000000000109 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.has-station.app.uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = HasStation;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -238,6 +315,15 @@
 			buildConfigurations = (
 				A1000000000000000000000E /* Debug */,
 				A1000000000000000000000F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000105 /* Build configuration list for PBXNativeTarget "HasStationUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000108 /* Debug */,
+				A10000000000000000000109 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

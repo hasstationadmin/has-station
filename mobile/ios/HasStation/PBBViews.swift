@@ -66,7 +66,7 @@ struct PBBView: View {
                 ProfileButton()
             }
             HStack(spacing: 8) {
-                if !store.status.isEmpty {
+                if !store.status.isEmpty, !["Live", "Saved · Shared live", "Shared checklist opened"].contains(store.status) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Circle().fill(store.status.hasPrefix("Connection") ? Color.amber : Color.good).frame(width: 8, height: 8)
                         Text(store.status).font(.footnote).foregroundColor(.muted).lineLimit(2).minimumScaleFactor(0.7)
@@ -317,11 +317,7 @@ private struct ChecklistScreen: View {
         if let record = logic.record {
             let screen = logic.screen
             if ![.completed, .spotterDone, .driverDone].contains(screen) {
-                HStack(spacing: 10) {
-                    Button(action: leave) { Label("Bridges", systemImage: "arrow.left") }.buttonStyle(OutlineButton()).disabled(store.busy).accessibilityLabel("Today's bridges")
-                    Text("\(record.flightNo) · Gate \(record.gate) · \(record.bridge) · \(record.operation.label)").font(.subheadline.weight(.semibold)).foregroundColor(.navy)
-                        .lineLimit(2).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
-                }
+                Button(action: leave) { Label("Today's bridges", systemImage: "arrow.left") }.buttonStyle(OutlineButton()).disabled(store.busy)
                 if ![.notQualified, .otherEmployee].contains(screen) { StepBar(steps: logic.steps) }
             }
             switch screen {

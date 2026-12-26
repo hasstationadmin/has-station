@@ -48,7 +48,7 @@ jobs:
       - name: Compile for the simulator
         run: |
           set -o pipefail
-          xcodebuild build -project HasStation.xcodeproj -scheme HasStation -configuration Debug \
+          xcodebuild build-for-testing -project HasStation.xcodeproj -scheme HasStationUITests -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/build" \
             CODE_SIGNING_ALLOWED=NO | grep -E "error:|warning:|BUILD" | sort -u
       - name: Screenshots
@@ -60,20 +60,21 @@ jobs:
           xcrun simctl install "$DEVICE" "$RUNNER_TEMP/build/Build/Products/Debug-iphonesimulator/HasStation.app"
           mkdir -p "$RUNNER_TEMP/shots"
           # The pages that show each kind of layout; every -demo name in Demo.swift works here.
-          for screen in login question modify modifytap workspace opened da; do
+          for screen in question; do
             date; echo "$screen"
             xcrun simctl launch --terminate-running-process "$DEVICE" com.has-station.app -demo $screen
             sleep 60
             xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/shots/$screen.png"
-            if [ $screen = modify ]; then
-              # A real tap on a day in the middle of the month.
-              (brew install facebook/fb/idb-companion && pipx install fb-idb && export PATH="$PATH:$HOME/.local/bin" \
-                && idb ui describe-all --udid "$DEVICE" > "$RUNNER_TEMP/shots/modify.json" \
-                && python3 -c "import json,sys; f=next(e['frame'] for e in json.load(open(sys.argv[1])) if (e.get('AXLabel') or '').startswith('Day 16,')); print(int(f['x']+f['width']/2), int(f['y']+f['height']/2))" "$RUNNER_TEMP/shots/modify.json" > /tmp/at \
-                && cat /tmp/at && idb ui tap $(cat /tmp/at) --udid "$DEVICE" && sleep 8) || true
-              xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/shots/modify-tapped.png"
-            fi
+            sample HasStation 3 -file "$RUNNER_TEMP/shots/$screen.txt" >/dev/null 2>&1 || true
           done
+      - name: Real taps
+        if: "!cancelled()"
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          DEVICE=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print(next(d['udid'] for l in json.load(sys.stdin)['devices'].values() for d in l if d['state'] == 'Booted'))")
+          xcodebuild test-without-building -project HasStation.xcodeproj -scheme HasStationUITests -destination "id=$DEVICE" \
+            -derivedDataPath "$RUNNER_TEMP/build" -parallel-testing-enabled NO 2>&1 | grep -E "error:|Test Case|Executed|TEST|t = " | cut -c1-300
       - uses: actions/upload-artifact@v4
         if: always()
         with:
