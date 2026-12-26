@@ -13,12 +13,12 @@ struct PBBView: View {
     @EnvironmentObject private var session: Session
 
     var body: some View {
-        GeometryReader { area in ScrollViewReader { scroll in
+        ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 13) {
                     header.id("top")
                     if let logic = store.logic {
-                        if logic.record == nil { GateScreen(store: store, logic: logic) } else { ChecklistScreen(store: store, logic: logic, height: area.size.height, leave: leave) }
+                        if logic.record == nil { GateScreen(store: store, logic: logic) } else { ChecklistScreen(store: store, logic: logic, leave: leave) }
                     } else if !store.loadError.isEmpty {
                         LoadProblem(text: store.loadError) { Task { await store.load() } }
                     } else {
@@ -31,7 +31,7 @@ struct PBBView: View {
             // Without a navigation bar a scrolled page would run under the clock.
             .clipped()
             .onChange(of: store.logic?.screen) { _ in withAnimation { scroll.scrollTo("top", anchor: .top) } }
-        } }
+        }
         .background(PageBackground(picture: "PlatinumPage"))
         .task { if store.logic == nil { await store.load() } }
         .onChange(of: phase) { now in
@@ -65,13 +65,10 @@ struct PBBView: View {
                 if let logic = store.logic { accountMenu(logic) }
                 ProfileButton()
             }
+            // One row, so that a question, its full-size photo and the answers fit on the screen together.
             HStack(spacing: 8) {
-                if !store.status.isEmpty, !["Live", "Saved · Shared live", "Shared checklist opened"].contains(store.status) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Circle().fill(store.status.hasPrefix("Connection") ? Color.amber : Color.good).frame(width: 8, height: 8)
-                        Text(store.status).font(.footnote).foregroundColor(.muted).lineLimit(2).minimumScaleFactor(0.7)
-                    }
-                    .accessibilityElement(children: .combine)
+                if let logic = store.logic, logic.record != nil, ![.completed, .spotterDone, .driverDone].contains(logic.screen) {
+                    shortcut("Bridges", "arrow.left", leave).disabled(store.busy).accessibilityLabel("Today's bridges")
                 }
                 Spacer(minLength: 0)
                 if let context = store.logic?.context, context.canConfigure == true {
@@ -80,6 +77,13 @@ struct PBBView: View {
                 if store.logic?.context.dashboard == true, session.previewRole?.dashboard != false {
                     shortcut("Dashboard", "chart.bar.fill") { showsDashboard = true }
                 }
+            }
+            if !store.status.isEmpty, !["Live", "Saved · Shared live", "Shared checklist opened"].contains(store.status) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Circle().fill(store.status.hasPrefix("Connection") ? Color.amber : Color.good).frame(width: 8, height: 8)
+                    Text(store.status).font(.footnote).foregroundColor(.muted).fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
             }
         }
     }
@@ -309,15 +313,12 @@ private struct ChecklistScreen: View {
     @ObservedObject private var nicknames = Nicknames.shared
     @ObservedObject var store: PBBStore
     var logic: PBBLogic
-    /// The visible height of the page.
-    var height: CGFloat
     var leave: () -> Void
 
     var body: some View {
         if let record = logic.record {
             let screen = logic.screen
             if ![.completed, .spotterDone, .driverDone].contains(screen) {
-                Button(action: leave) { Label("Today's bridges", systemImage: "arrow.left") }.buttonStyle(OutlineButton()).disabled(store.busy)
                 if ![.notQualified, .otherEmployee].contains(screen) { StepBar(steps: logic.steps) }
             }
             switch screen {
@@ -353,9 +354,7 @@ private struct ChecklistScreen: View {
                     Text(saved.reason ?? "").font(.subheadline)
                 }
             }
-            SiteImage(name: item.photo).clipShape(RoundedRectangle(cornerRadius: 12))
-                // Everything else on this page takes about 530 points: the answers stay in view without scrolling.
-                .frame(maxWidth: .infinity, maxHeight: min(250, max(130, height - 530))).accessibilityHidden(true)
+            SiteImage(name: item.photo).clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityHidden(true)
             HStack(spacing: 12) {
                 answer(item, .yes, "YES", "checkmark", value)
                 answer(item, .no, "NO", "xmark", value)
