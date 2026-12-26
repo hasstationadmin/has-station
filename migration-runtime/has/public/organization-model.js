@@ -20,6 +20,8 @@
   const supervisorGroup=row=>teamKey(row,'Supervisor');
   const isGroup=id=>typeof id==='string'&&id.startsWith('team:');
   const sameScope=(a,b)=>String(a?.station||'').toUpperCase()===String(b?.station||'').toUpperCase()&&String(a?.account||'').toUpperCase()===String(b?.account||'').toUpperCase();
+  // True when someone belongs to this account through any slot: Main, 2nd or 3rd.
+  const belongsTo=(person,scope)=>sameScope(person,scope)||!person?.stationOnly&&(person?.additionalAccounts||[]).some(value=>sameScope(value,scope));
   const membershipIndex=(row,scope)=>row.stationOnly&&(row.workspaceStations||[row.station]).includes(scope?.station)?0:[row,...(row.additionalAccounts||[])].findIndex(value=>sameScope(value,scope));
   function membershipView(row,rows,scope){
     if(!scope)return row;const slot=membershipIndex(row,scope);
@@ -86,6 +88,17 @@
   }
   // `index` is an optional childIndex(rows) the caller already built for these same rows.
   function validateLine(row,managerId,rows,index){
+    try{return checkLine(row,managerId,rows,index);}catch(error){
+      // The manager may lead this account through a 2nd or 3rd account. Check again with that
+      // account's people in place, as the account's own chart shows them.
+      const manager=!isGroup(managerId)&&rows.find(person=>person.id===managerId);
+      if(!manager||sameScope(manager,row)||!belongsTo(manager,row))throw error;
+      const members=rows.map(person=>person.id!==row.id&&!sameScope(person,row)&&belongsTo(person,row)?{...person,station:row.station,account:row.account}:person);
+      checkLine(row,managerId,members,index||childIndex(rows));
+      return checkLine(row,managerId,members);
+    }
+  }
+  function checkLine(row,managerId,rows,index){
     if(!managerId)return '';
     let below=null;const isBelow=id=>(below||(below=descendantsIn(index||childIndex(rows),row.id))).has(id);
     if(isGroup(managerId)){
@@ -103,7 +116,7 @@
     if(rank(manager.position)>=0&&rank(row.position)>=0&&rank(manager.position)>=rank(row.position))throw Error('The reporting manager must hold a higher title.');
     return managerId;
   }
-  function managersFor(row,access,rows){const managers=rows.filter(manager=>{if(manager.accountDisabled)return false;if(access.mode!=='admin'&&(!sameScope(row,manager)||manager.id!==access.employeeId&&!canEdit(manager,access,rows)))return false;try{validateLine(row,manager.id,rows);return true;}catch{return false;}});
+  function managersFor(row,access,rows){const managers=rows.filter(manager=>{if(manager.accountDisabled)return false;if(access.mode!=='admin'&&(!belongsTo(manager,row)||manager.id!==access.employeeId&&!canEdit(manager,access,rows)))return false;try{validateLine(row,manager.id,rows);return true;}catch{return false;}});
     for(const title of managerTitles(row,rows)||[]){if(!teamTitles.includes(title))continue;const id=teamKey(row,title);try{validateLine(row,id,rows);const members=reportingManagers({...row,reportsTo:id},rows);if(access.mode==='admin'||members.some(manager=>manager.id===access.employeeId||canEdit(manager,access,rows)))managers.unshift({id,name:'All '+title+'s · '+members.map(member=>member.name).join(', '),position:title+' team',station:row.station,account:row.account});}catch{}}
 
     return managers;
