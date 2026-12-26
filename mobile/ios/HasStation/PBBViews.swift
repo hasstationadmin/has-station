@@ -594,7 +594,7 @@ private struct SignPanel: View {
             .aspectRatio(900 / 420, contentMode: .fit)
             HStack(spacing: 12) {
                 Button("Clear") { store.strokes = [] }.buttonStyle(OutlineButton()).disabled(store.busy || store.strokes.isEmpty)
-                Button(logic.role == .driver ? "Submit" : "Sign · Complete Spotter section") { Task { await store.sign() } }
+                Button("Submit") { Task { await store.sign() } }
                     .buttonStyle(FilledButton()).disabled(store.busy || final && !store.finalChecked)
             }
             Notice(text: store.feedback, error: store.feedbackIsError)
