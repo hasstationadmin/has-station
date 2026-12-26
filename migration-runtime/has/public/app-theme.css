@@ -1,0 +1,165 @@
+/* The look of the HAS-Station iPhone app on the website: pale blue waves behind every page,
+   glass cards, and navy buttons with a gold lower edge. Loaded last on each page. It only
+   changes colors, pictures, borders and shadows, so each page keeps its own layout. */
+:root{
+ --app-navy:#0a2149;--app-muted:#52657f;--app-brand:#1b56b3;--app-rim:#b9cde6;
+ --app-plate:linear-gradient(180deg,#0b3468,#031f48);--app-plate-hover:linear-gradient(180deg,#124480,#072a5c);
+ --app-glass:linear-gradient(135deg,#ffffffdb,#f3f8ffb3);
+ --app-glass-shadow:0 7px 20px #3d65962e;
+ --app-gold:0 3px 0 #f2b32c,0 8px 14px #0a214938;
+}
+
+@media screen{
+/* ---------- Waves ---------- */
+html{background:#e6effa!important}
+html body:is(.home-page,.profile-page,.has-page,.pbb-page,.portal-glass,.app-waves){background:transparent!important}
+html::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:#e6effa url(/assets/app-waves-wide-v1.avif) center/cover no-repeat}
+html body.app-waves .request-card,html body.app-waves main>article{background:var(--app-glass)!important;border-color:#fffffff2!important;box-shadow:var(--app-glass-shadow)!important}
+@media(max-width:760px){html::before{background-image:url(/assets/app-waves-phone-v1.avif);background-position:center top}}
+
+/* ---------- Page frame, top bar and side bar ---------- */
+html body .app-frame{background:none!important;border-color:transparent!important;box-shadow:none!important}
+html body :is(.home-topbar,.profile-topbar,.has-topbar){background:linear-gradient(180deg,#ffffffc7,#f3f8ff8c)!important;border:1px solid #fffffff2!important;box-shadow:var(--app-glass-shadow)!important}
+@media(min-width:761px){html body .app-frame>.home-topbar{border-radius:22px}}
+html body .top-nav :is(a,summary){color:var(--app-navy)!important}
+html body .top-nav :is(a,summary):is([aria-current=page],.is-active){color:var(--app-brand)!important}
+html body .top-nav a::after,html body .top-nav [data-top-qa]>summary[aria-current=page]::after{background:linear-gradient(90deg,#f0a818,#ffd25a,#f0a818)!important}
+html body .home-sidebar nav a.is-active,html body .profile-sidebar nav a.is-active{background:var(--app-glass)!important;color:var(--app-brand)!important;box-shadow:var(--app-glass-shadow)!important}
+html body :is(.home-sidebar,.profile-sidebar) nav a.is-active::before{background:#f0a818!important}
+@media(min-width:761px){html body :is(.home-sidebar,.profile-sidebar){background:none!important}}
+
+/* ---------- Cards ---------- */
+html body :is(
+ .glass-panel,.home-overview,.profile-hero,
+ .workspace-glass .profile-panel,.profile-page .profile-panel,.checklist-card,.request-dashboard-tabs,
+ .has-coverage-main :is(.has-page-intro,.has-panel,.has-chart-card,.kpi-mini,.kpi-leg),
+ .account-workspace,.hr-organization,.employee-directory-list,.employee-detail,
+ .has-shell>.has-panel,.has-unified-pane,.dashboard-toolbar,.dashboard-kpi,.recovery-card,.notice-card
+){background:var(--app-glass)!important;border:1px solid #fffffff2!important;box-shadow:var(--app-glass-shadow)!important}
+html body .account-workspace :is(.account-stations,.account-people){background:#ffffff59!important}
+html body .org-card{background:var(--app-glass)!important}
+html body :is(.home-overview,.profile-hero)::before,html body :is(.home-overview,.profile-hero)::after{display:none!important}
+html body :is(.home-overview,.home-overview .home-hero,.profile-hero){background-image:var(--app-glass)!important}
+html body .home-overview{display:none!important}
+@media(min-width:761px){html body.home-page .home-panels{margin-top:8px!important}
+/* Home: the cards on top, the PBB dashboard below them (home-dashboard.js). To-do and Report are off. */
+html body.home-page .home-side-panels{display:none!important}
+html body.home-page .home-dashboard:not([hidden]){margin-top:26px}
+html body.home-page .home-panels:has(>.glass-panel:not([hidden])){grid-template-columns:minmax(0,1fr)!important}
+html body.home-page .home-panels:has(>.home-emergency-panel:not([hidden])):has(>.home-flight-panel:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html body.home-page .sidebar-collapse{top:248px!important}html body .app-frame{overflow:visible!important}}
+html body .hero-caption{color:var(--app-muted)!important}
+html body .home-overview .home-hero{min-height:0!important}
+html body.workspace-glass .profile-shell .profile-hero{min-height:0!important;height:auto!important;padding-block:26px!important}
+
+/* ---------- Jet Bridge: a glass gate card with navy digits ---------- */
+html body.has-page .has-gate-card.has-gate-unified{padding:0!important;background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important}
+html body .has-unified-pane{width:100%!important;background:linear-gradient(135deg,#f9fcfff0,#e9f2fcd6 37%,#d7e6f6c2 75%,#e7f3fff0)!important;border-color:#fff!important}
+html body .has-unified-fields{background:#ffffff73!important}
+@media(min-width:761px){html body.has-page .has-gate-unified .has-gate-controls{width:min(225px,100%)!important;margin-inline:auto!important}}
+html body.has-page .has-gate-entry #has-gate-number,html body.has-page .has-gate-digit{background-image:linear-gradient(175deg,#2f5f9c,#0b3468 55%,#031f48)!important;filter:none!important;text-shadow:none!important}
+html body .has-plane-mark{background:var(--app-plate)!important;color:#fff!important}
+
+/* ---------- Sign in: one glass card in the middle, as in the app ---------- */
+html body.portal-glass .login-portal-shell{background:none!important;border:0!important;box-shadow:none!important}
+html body.portal-glass .login-portal-shell::before,html body.portal-glass .login-portal-shell::after,html body.portal-glass :is(.portal-divider,.company-panel){display:none!important}
+html body.portal-glass .signin-content h2{color:var(--app-navy)!important}
+html body.portal-glass #mobile-passkey-signin{background:var(--app-glass)!important;border-color:#fffffff2!important;box-shadow:var(--app-glass-shadow)!important;color:var(--app-brand)!important}
+html body.portal-glass .signin-content input{background-color:#ffffffe6!important;border-color:var(--app-rim)!important}
+@media(max-width:760px){html body.portal-glass .login-layout{padding-bottom:40px!important}}
+@media(min-width:761px){
+ html body.portal-glass .login-portal-shell{width:min(520px,calc(100% - 40px))!important;margin:28px auto 14px!important;overflow:visible!important}
+ html body.portal-glass .login-header{position:static!important;height:auto!important;justify-content:center!important;padding:0 0 16px!important}
+ html body.portal-glass .header-company-logo{width:168px!important;height:124px!important}
+ html body.portal-glass .login-header .portal-label{display:none!important}
+ html body.portal-glass .login-layout{display:block!important;min-height:0!important}
+ html body.portal-glass .signin-panel{padding:30px 36px 28px!important;border:1px solid #fffffff2!important;border-radius:26px!important;background:var(--app-glass)!important;box-shadow:var(--app-glass-shadow)!important}
+ html body.portal-glass .signin-content{max-width:none!important}
+ html body.portal-glass .signin-content>:is(.eyebrow,h2){text-align:center!important}
+}
+
+/* ---------- Text ---------- */
+html body :is(.home-main,.profile-shell,.has-shell,.portal-card,.signin-content) :is(h1,h2,h3){color:var(--app-navy)}
+
+/* ---------- Main buttons ---------- */
+html body :is(
+ #has-signin,.mobile-passkey-login #mobile-passkey-recovery button,
+ .app-waves main form>button[type=submit],.app-waves .form-footer button[type=submit],.return-button,#save-password,
+ .has-page .has-shell .primary,.pbb-page .primary,.has-page .has-shell .has-gate-confirm,#confirm-gate,
+ .has-schedule-dialog .primary,.has-config-main button.primary,#has-config-button,.employee-pbb-settings:not(summary),
+ .has-page .has-final-actions #download-pdf,
+ #dashboard-form button.primary,#dashboard-form>button[type=submit],.drp .drp-ok,
+ .has-coverage-main [data-download-pdf],.has-checklist-details [data-download-pdf],
+ .qa-account-dialog button.primary,.pbb-flight-actions button[type=submit],.pbb-day-buttons button[type=submit],#qa-flight-refresh,
+ .home-flight-actions button[type=submit],.home-emergency-setup,.home-emergency-edit-actions button[type=submit],
+ .hr-primary,.hr-permission-save,.notify-primary,.hr-security-dialog [data-submit],#processing-create,
+ .employee-profile-form button[type=submit],.employee-assignment-primary,.employee-picker-dialog [data-picker-confirm],
+ .profile-primary,.profile-edit-link,.profile-pbb-primary,.page-permission-dialog footer button:last-child,
+ .personal-access-dialog :is([data-save],[data-review-button]),
+ .new-access-report :is(button[type=submit],[data-access-action=approve],[data-access-complete]),
+ .request-review-controls [data-decision=approve],.request-route-actions [data-save-route],
+ .current-approval :is([data-access-action=approve],[data-review-action=approve]),
+ .incident-report button[data-action=submit],.expense-report button[data-action=submit],.terrific-report button[data-action=submit],
+ .word-report-actions button:first-child,.word-report-actions button:last-child,#emergency-editor>button:last-child,
+ .dashboard-toolbar button,.recharge-dialog-actions button[type=submit],.recharge-department-send,
+ .fin-download,.workflow-save,.rs-primary,.info-open,.uniform-shell button[type=submit],
+ .guided-tour-card [data-next],.site-feedback-dialog .site-feedback-submit,.site-feedback-done
+):not(:disabled){background:var(--app-plate)!important;color:#fff!important;border-color:transparent!important;box-shadow:var(--app-gold)!important;text-shadow:none!important}
+html body :is(
+ #has-signin,.has-page .has-shell .primary,.has-shell .has-gate-confirm,#confirm-gate,#has-config-button,.hr-primary,.notify-primary,
+ .profile-primary,.profile-edit-link,.profile-pbb-primary,.employee-assignment-primary,.word-report-actions button,.app-waves main form>button[type=submit],.app-waves .form-footer button[type=submit]
+):not(:disabled):hover{background:var(--app-plate-hover)!important}
+html body :is(.site-feedback-button,.avatar-edit){background:var(--app-plate)!important;box-shadow:var(--app-gold)!important}
+
+/* ---------- Chosen tabs and switches ---------- */
+html body :is(
+ .has-page .has-account-switch button[aria-pressed=true],.has-page .has-account-dropdown select,
+ .has-schedule-dialog .has-config-sidebar button[aria-current=page],
+ .coverage-stations button[aria-pressed=true],.coverage-filters button[aria-pressed=true],
+ .org-station-navigation button[aria-current=page],#org-all-workspaces[aria-pressed=true],
+ .pa-scope-tabs button[aria-pressed=true],.hr-assignment-panel [aria-pressed=true],.pbb-history-role-buttons button[aria-pressed=true],
+ .ops-duty-accounts button[aria-pressed=true],.employee-assignment-dialog button[aria-pressed=true]
+){background:var(--app-plate)!important;color:#fff!important;border-color:transparent!important;box-shadow:0 2px 0 #f2b32c!important}
+
+/* ---------- Phone bottom bar ---------- */
+html body .mobile-home-bottom-nav{background:linear-gradient(180deg,#f6faffeb,#cfe2f9eb)!important}
+html body .mobile-home-bottom-nav a{color:var(--app-navy)!important}
+html body .mobile-home-bottom-nav a[aria-current=page]{color:var(--app-brand)!important;background:radial-gradient(circle at 50% 25%,#fff,#cfe4ff)!important;box-shadow:inset 0 1px 1px #fff,0 3px 10px #3d659640!important}
+html body .mobile-home-bottom-nav a[aria-current=page]>svg{fill:var(--app-brand)!important;stroke:var(--app-brand)!important}
+@media(max-width:760px){
+ html body.home-page:not(.profile-page):has(.mobile-home-dashboard) .home-topbar{background:none!important;border-color:transparent!important;box-shadow:none!important}
+ html body :is(.mobile-home-scene,.mobile-home-waves){display:none!important}
+ html body .mobile-home-card:not(.mobile-home-card--primary){background:var(--app-glass)!important;box-shadow:var(--app-glass-shadow)!important}
+ html body .mobile-home-card:not(.mobile-home-card--primary)>svg{color:var(--app-brand)!important}
+ html body .has-coverage-main .kpi-legs .kpi-leg{background:none!important;border:0!important;box-shadow:none!important}
+}
+html body .mobile-home-card--primary{background:var(--app-plate)!important;box-shadow:var(--app-gold)!important;border-color:transparent!important}
+html body .mobile-home-card--primary,html body .mobile-home-card--primary *{color:#fff!important}
+html body .passkey-dialog-continue{background:var(--app-plate)!important;box-shadow:var(--app-gold)!important;color:#fff!important}
+/* ---------- Requests window: cards across the whole window, nothing glued to an edge ---------- */
+html body .request-manager .request-manager-detail-body>*{max-width:none!important}
+html body .request-manager #uniform-content>.profile-panel{background:var(--app-glass)!important;border:1px solid #fffffff2!important;border-radius:20px!important;box-shadow:var(--app-glass-shadow)!important;padding:24px 26px!important;box-sizing:border-box}
+html body .request-manager #uniform-content>.new-access-report{position:relative;scroll-margin-top:26px;background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
+html body .request-manager .new-access-report>.profile-panel-title{border:0!important;margin:0 0 4px!important;padding:0 190px 0 4px!important}
+html body .request-manager .new-access-report>.profile-panel-title h2{font-size:21px!important;font-weight:700!important;color:var(--app-navy)!important}
+html body .request-manager .new-access-report>p{margin:0 4px 16px!important}
+html body .request-manager .new-access-report>p:empty{display:none}
+html body .request-manager .new-access-report>p>strong{font-size:14px!important;font-weight:600;color:var(--app-brand)!important}
+html body .request-manager .new-access-report .request-delete-button{position:absolute;top:4px;right:46px;margin:0!important}
+html body .request-manager .new-access-report [data-access-form]{background:var(--app-glass);border:1px solid #fffffff2;border-radius:20px;box-shadow:var(--app-glass-shadow);padding:22px 24px;margin:0 0 18px}
+html body .request-manager .request-mailbox-messages>*{flex:none!important}
+html body .request-manager .new-access-fields{align-items:start}
+html body .request-manager .new-access-fields :is(input,select){height:46px!important;min-height:46px!important;box-sizing:border-box!important;margin:0!important}
+html body .request-manager .new-access-fields [data-access-account-check]{margin:0!important;padding:0!important;font-size:12px!important}
+html body .request-manager .new-access-report .new-access-remark textarea{width:100%!important;max-width:none!important;height:72px;min-height:72px;margin:0!important}
+html body .request-manager .new-access-report>section.profile-panel{padding:18px 24px!important;margin:0 0 18px!important;border-radius:20px!important;max-width:none!important}
+html body .request-manager .new-access-report>section.profile-panel h3{font-size:16px!important;margin:0 0 8px!important}
+html body .request-manager .new-access-report>section.profile-panel p{font-size:13px!important;line-height:1.5!important;margin:4px 0 0!important}
+html body .request-manager .uniform-progress-panel.new-access-progress{margin:0!important}
+html body.workspace-glass .request-manager .current-approval{max-width:none!important;background:var(--app-glass)!important;border-color:#fffffff2!important;border-radius:20px;box-shadow:var(--app-glass-shadow)!important}
+html body .request-manager .request-manager-views button[aria-pressed=true]{background:var(--app-plate)!important;color:#fff!important;border-color:transparent!important}
+html body .request-manager .request-manager-views button:focus-visible{outline:2px solid #7fb0ee!important;outline-offset:1px!important;box-shadow:none!important}
+@media(min-width:1300px){html body .request-manager .new-access-fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:761px){html body .request-manager .recovery-review-details>div{display:grid;grid-template-columns:200px minmax(0,1fr)}html body .request-manager .recovery-review-details dd{text-align:left}}
+@media(max-width:760px){html body .request-manager #uniform-content>.profile-panel{padding:18px 16px!important}html body .request-manager .new-access-report [data-access-form],html body .request-manager .new-access-report>section.profile-panel{padding:16px!important}html body .request-manager .new-access-report>.profile-panel-title{padding-right:4px!important}html body .request-manager .new-access-report .request-delete-button{position:static;margin:0 0 14px!important}}
+}

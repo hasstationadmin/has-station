@@ -2,7 +2,7 @@
 // Shared by the PBB coverage calendars (QA and PBB dashboard) and the calendar in Jet Bridge Config, so both edit the same data.
 // data: {station, account, accountFlights, offFlights, extraFlights, dayAircraft, aircraftTypes, canMarkFlights}
 window.pbbDayFlights=(()=>{
- const esc=value=>escapeHtml(value),REASONS={none:'No flight',cancelled:'Cancelled'},NAMES={arrival:'Arrival',departure:'Departure'};
+ const esc=value=>escapeHtml(value),REASONS={none:'No flight',cancelled:'Cancelled',direct:'Direct move'},NAMES={arrival:'Arrival',departure:'Departure'};
  const same=(a,b)=>a.type===b.type&&a.flightNo===b.flightNo;
  // Weekly flights of that weekday plus the ones added for the date, in time order.
  function flightsOn(data,date,type){const weekday=new Date(date+'T12:00:00Z').getUTCDay()||7;return [...(data.accountFlights||[]).filter(f=>f.type===type&&(f.days||[]).includes(weekday)),...(data.extraFlights||[]).filter(f=>f.type===type&&f.date===date).map(f=>({...f,extra:true}))].sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')||a.flightNo.localeCompare(b.flightNo));}

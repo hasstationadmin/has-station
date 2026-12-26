@@ -8,6 +8,8 @@
   const safetyStyle=document.createElement('style');safetyStyle.textContent='.safety-pbb-only #person-dialog>.hr-assignment-panel,.safety-pbb-only #person-dialog>.hr-editor-side{display:none!important}';document.head.append(safetyStyle);
   const storageKey='has-hr-design-v1';
   const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  // The chart lives on /organization only; Admin loads this file for employee profiles and account tools.
+  const hasChart=!!$('#org-chart-panel');
   let accountEditorHost=null;
   let permissionManager=false,personDirty=false,profileDirty=false;
   let permissionStation='',permissionAccount='';
@@ -21,7 +23,7 @@
   const label=value=>value==='all'?'All workspaces':value==='HQ|HQ'?'Headquarters':value.startsWith('station:')?value.slice(8)+' · All accounts':value.endsWith('|')?value.slice(0,-1)+' · Station only':value.replace('|',' / ');
   function role(){
     if(!preview)return data.access;
-    const value=$('#demo-role').value;
+    const value=$('#demo-role')?.value||'admin';
     return value==='admin'?{mode:'admin',employeeId:'account-MU',canManagePending:true}:{mode:'business-manager',employeeId:value==='bm'?'account-MU':'MU-sup-1',station:'LAX',account:'MU',editablePositions:value==='bm'?['Duty Manager','Senior Supervisor','Supervisor','Lead','Agent']:['Lead','Agent']};
   }
   const canManageAccounts=()=>role()?.mode==='admin'||role()?.canManageAccounts===true;
@@ -89,7 +91,7 @@
       const first=group.members[0];return {...group,name:group.teamNote?'Supervisors and Senior Supervisors':employeePositions.normalize(first.position)+' team',position:employeePositions.normalize(first.position),station:first.station,account:first.account,reportsTo:memberIds.get(first.reportsTo)||first.reportsTo};
     })];
   }
-  function drawConnections(){if($('#person-dialog').open)return;for(const surface of [...$('#org-tree').querySelectorAll('.org-station-tree'),...$('#org-unassigned').querySelectorAll('.org-unassigned-tree')])drawSurfaceConnections(surface);}
+  function drawConnections(){if(!hasChart||$('#person-dialog').open)return;for(const surface of [...$('#org-tree').querySelectorAll('.org-station-tree'),...$('#org-unassigned').querySelectorAll('.org-unassigned-tree')])drawSurfaceConnections(surface);}
   function drawSurfaceConnections(tree){
     tree.querySelector('.org-connectors')?.remove();
     if(!tree.getClientRects().length)return;
@@ -114,16 +116,16 @@
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.classList.add('org-connectors');svg.setAttribute('aria-hidden','true');svg.setAttribute('viewBox',`0 0 ${width} ${height}`);
     const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',paths.join(' '));svg.append(path);tree.prepend(svg);
   }
-  $('#hr-account-status').insertAdjacentHTML('beforebegin', '<button type="button" class="hr-pending-link" data-back-stations hidden>← All stations</button>');
+  if(hasChart)$('#hr-account-status').insertAdjacentHTML('beforebegin', '<button type="button" class="hr-pending-link" data-back-stations hidden>← All stations</button>');
   const backStations=$('[data-back-stations]');
   function render(){document.body.classList.toggle('safety-pbb-only',!!data.access?.pbbOnly);data.employees=model.applyDefaultReporting(data.employees);
-    $('#hr-permissions').hidden=organizationOnly||!loaded||!role()||!!role()?.pbbOnly;if(permissionManager)renderPermissionPeople();
+    if($('#hr-permissions'))$('#hr-permissions').hidden=organizationOnly||!loaded||!role()||!!role()?.pbbOnly;if(permissionManager)renderPermissionPeople();
     $('#add-hr-account').hidden=!canManageAccounts();
     window.employeeAdminState={...data,access:role()};window.dispatchEvent(new CustomEvent('employee-admin-state',{detail:window.employeeAdminState}));
     $('#hr-pending-link').hidden=!(role()?.mode==='admin'&&role()?.canManagePending===true);
     if(loaded&&!permissionManager&&new URLSearchParams(location.search).get('person')&&!requestedPersonOpened)openRequestedPerson();
     if($('#person-dialog').open)return;
-    if(!organizationOnly&&$('#hr-admin-content').hidden&&!permissionManager)return;
+    if(!hasChart)return;
     const rows=scopedRows();
     $('#people-count').textContent=rows.length;
     $('#team-count').textContent=rows.filter(r=>r.reportsTo).length;
@@ -136,7 +138,7 @@
     const ids=new Set(display.map(row=>row.id)),roots=display.filter(row=>!row.reportsTo||!ids.has(row.reportsTo));
     $('#org-tree').innerHTML=display.length?`<div class="org-station-scroll org-account-scroll"><div class="org-station-tree"><ul class="org-list">${roots.map(row=>renderNode(row,display)).join('')}</ul></div></div>`:'';
     $('#org-unassigned').innerHTML='';
-    $('#hr-status').textContent=!loaded?'Sign in to view your organization.':!rows.length?'No employees are available in this station.':!display.length?'No people match your search.':'';
+    $('#hr-status').textContent=!loaded?(user?'Loading organization…':'Sign in to view your organization.'):!rows.length?'No employees are available in this station.':!display.length?'No people match your search.':'';
     $('#org-canvas').hidden=!display.length;
     const accountsByStation=new Map();
     for(const account of data.accounts||[]){
@@ -185,7 +187,7 @@
     const stations=stationOptions();if(!stations.includes(activeStation))activeStation=stations[0]||'LAX';
     const values=['all',...stations.map(station=>'station:'+station),...(data.accounts||[]).map(key)];
     if(!values.includes(scope))scope='all';
-    $('#org-scope').innerHTML=values.map(value=>`<option value="${escape(value)}">${escape(label(value))}</option>`).join('');$('#org-scope').value=scope;
+    if(hasChart)$('#org-scope').innerHTML=values.map(value=>`<option value="${escape(value)}">${escape(label(value))}</option>`).join('');if(hasChart)$('#org-scope').value=scope;
   }
   function currentOrganizationScope(explicit){
     const candidates=[explicit],params=new URLSearchParams(location.search);
@@ -197,11 +199,13 @@
     return candidate?key((data.accounts||[]).find(account=>model.sameScope(candidate,account))):(data.accounts?.[0]?key(data.accounts[0]):'all');
   }
   window.addEventListener('workspace-account-ready',event=>{if(organizationOnly&&loaded&&event.detail?.scope)chooseScope(currentOrganizationScope(event.detail.scope));});
-  function chooseScope(value){scope=value;if(value!=='all')activeStation=value.startsWith('station:')?value.slice(8):value.split('|')[0];$('#org-scope').value=value;collapsed.clear();collapseAccountBranches();zoom=1;$('#org-chart-panel').classList.remove('is-org-fitted');render();$('#org-canvas').scrollTop=0;}
+  function chooseScope(value){scope=value;if(value!=='all')activeStation=value.startsWith('station:')?value.slice(8):value.split('|')[0];if(!hasChart){render();return;}$('#org-scope').value=value;collapsed.clear();collapseAccountBranches();zoom=1;$('#org-chart-panel').classList.remove('is-org-fitted');render();$('#org-canvas').scrollTop=0;}
+  if(hasChart){
   $('#org-all-workspaces').onclick=()=>chooseScope('all');
   $('#org-stations').onclick=event=>{const button=event.target.closest('[data-org-station]');if(button){activeStation=button.dataset.orgStation;chooseScope('all');}};
   for(const [id,offset] of [['org-prev-station',-1],['org-next-station',1]])$('#'+id).onclick=()=>{const stations=stationOptions(),station=stations[stations.indexOf(activeStation)+offset];if(station){activeStation=station;chooseScope('all');}};
-  function setView(value){view=value;for(const [name,panel] of [['chart','org-chart-panel'],['accounts','org-accounts-panel']]){const button=$('#'+name+'-tab');button.setAttribute('aria-selected',String(value===name));button.tabIndex=value===name?0:-1;$('#'+panel).hidden=value!==name;}$('#org-search').disabled=value!=='chart';}
+  }
+  function setView(value){if(!hasChart)return;view=value;for(const [name,panel] of [['chart','org-chart-panel'],['accounts','org-accounts-panel']]){const button=$('#'+name+'-tab');button.setAttribute('aria-selected',String(value===name));button.tabIndex=value===name?0:-1;$('#'+panel).hidden=value!==name;}$('#org-search').disabled=value!=='chart';}
   function applyZoom(){$('#org-tree').style.zoom=String(zoom);$('#org-unassigned').querySelectorAll('.org-unassigned-tree').forEach(surface=>surface.style.zoom=String(zoom));$('#zoom-reset').textContent=Math.round(zoom*100)+'%';requestAnimationFrame(drawConnections);}
   function fitChart(){
     const surfaces=[$('#org-tree'),...$('#org-unassigned').querySelectorAll('.org-unassigned-tree')].filter(surface=>surface.getClientRects().length&&surface.querySelector('.org-card'));
@@ -224,6 +228,7 @@
     };
     requestAnimationFrame(()=>fit(3));
   }
+  if(hasChart){
   const chartPanel=$('#org-chart-panel');let drag=null,blockChartClickUntil=0;
   const chartViewport=target=>target.closest('.org-account-scroll,.hr-unassigned > div');
   chartPanel.addEventListener('pointerdown',event=>{
@@ -252,6 +257,7 @@
   },true);
   chartPanel.addEventListener('dragstart',event=>{if(chartViewport(event.target))event.preventDefault()});
   const chartResize=new ResizeObserver(()=>requestAnimationFrame(drawConnections));chartResize.observe($('#org-tree'));chartResize.observe($('#org-canvas'));chartResize.observe($('#org-unassigned'));
+  }
   window.hrCanManageAccounts=()=>canManageAccounts();window.hrAccountCatalog=()=>canManageAccounts()?data?.accounts||[]:[];
   window.hrAdminRequest=async(path,body)=>{const currentUser=user||window.firebase?.auth?.().currentUser;if(!currentUser)throw Error('Sign in required.');const response=await fetch((window.MU_API_BASE||'https://has-station.com').replace(/\/$/,'')+'/employee-admin-api'+path,{method:body?'POST':'GET',cache:'no-store',headers:{Authorization:'Bearer '+await currentUser.getIdToken(),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});const result=await response.json();if(!response.ok)throw Error(result.error||'Account request failed.');return result;};
   let deletingAccount=null;
@@ -372,7 +378,7 @@
   peoplePane.querySelector('.hr-permission-person-list').onclick=event=>{const button=event.target.closest('[data-permission-person]');if(!button||saving)return;const tab=selected?$('.hr-profile-tabs [aria-selected=true]').id.split('-')[1]:'permission';showPerson(button.dataset.permissionPerson);personTab(tab);};
   peoplePane.querySelector('.hr-discard-edits').onclick=()=>{if(saving)return;const tab=$('.hr-profile-tabs [aria-selected=true]').id.split('-')[1];personDirty=false;showPerson(selected);personTab(tab);};
   const markPersonDirty=event=>{if(event.target.closest('#permission-list,#person-history-panel'))return;if(event.target.name&&event.target.name!=='reportingScope')profileDirty=true;};$('#person-form').addEventListener('input',markPersonDirty);$('#person-form').addEventListener('change',markPersonDirty);
-  $('#hr-permissions').onclick=()=>{if(!loaded||!role())return;permissionManager=true;personDirty=false;profileDirty=false;selected=null;permissionStation='';permissionAccount='';$('#person-dialog').classList.add('hr-permission-manager');peoplePane.querySelector('input').value='';$('#person-form').hidden=true;permissionEmpty.hidden=false;renderPermissionPeople();$('#person-dialog').showModal();};
+  if($('#hr-permissions'))$('#hr-permissions').onclick=()=>{if(!loaded||!role())return;permissionManager=true;personDirty=false;profileDirty=false;selected=null;permissionStation='';permissionAccount='';$('#person-dialog').classList.add('hr-permission-manager');peoplePane.querySelector('input').value='';$('#person-form').hidden=true;permissionEmpty.hidden=false;renderPermissionPeople();$('#person-dialog').showModal();};
   window.adminAccountEmployeeEditor={
     open(id,container,tab='profile'){if(saving||personDirty||profileDirty){$('#person-status').textContent='Save or discard your changes first.';return false;}if(!loaded||!data.employees.some(row=>row.id===id))return false;const dialog=$('#person-dialog');if(dialog.open)dialog.close();accountEditorHost=container;container.replaceChildren(dialog);dialog.classList.add('account-inline-editor');showPerson(id);personTab(tab);return true;},
     close(){if(saving||personDirty||profileDirty){$('#person-status').textContent='Save or discard your changes before leaving Account.';return false;}const dialog=$('#person-dialog');if(accountEditorHost){window.dispatchEvent(new Event('personal-access-reset'));if(dialog.open)dialog.close();document.body.append(dialog);dialog.classList.remove('account-inline-editor');accountEditorHost=null;permissionManager=false;selected=null;}return true;},
@@ -380,7 +386,7 @@
     dirty:()=>saving||personDirty||profileDirty
   };
   $('#person-form').elements.reportingScope.onchange=event=>{if(saving)return;const [station,account]=event.target.value.split('|');showPerson(selected,{station,account});};
-  $('.hr-settings').onclick=event=>{event.preventDefault();setView('accounts');};
+  if($('.hr-settings'))$('.hr-settings').onclick=event=>{event.preventDefault();setView('accounts');};
   const closePerson=()=>{if(saving)return;if(personDirty||profileDirty){$('#person-status').textContent='Save or discard permission changes before closing.';return;}window.dispatchEvent(new Event('personal-access-reset'));if(new URLSearchParams(location.search).get('embedded')==='1')parent.postMessage({type:'schedule-close-person'},location.origin);$('#person-dialog').close();if(accountEditorHost){document.body.append($('#person-dialog'));$('#person-dialog').classList.remove('account-inline-editor');accountEditorHost=null;}permissionManager=false;personDirty=false;$('#person-dialog').classList.remove('hr-permission-manager');selected=null;render();};
   $('#person-form').elements.name.addEventListener('input',event=>{if(assignmentId||mergeId){const text=event.target.value;showPerson(selected);event.target.value=text;}assignmentId=null;mergeId=null;$('#person-merge-action').hidden=true;$('#assignment-note').hidden=true;const query=event.target.value.trim().toLowerCase(),host=$('#employee-suggestions');const matches=query?data.employees.filter(row=>row.id!==selected&&!row.createdForOrganization&&(canMerge(data.employees.find(person=>person.id===selected))?row.name.trim()&&!row.isAdministrator&&!row.isServerOwner&&row.id!==role().employeeId&&!(row.hasGoogleLogin&&data.employees.find(person=>person.id===selected)?.hasGoogleLogin):model.assignable(row,role(),data.employees))&&(row.name+' '+(row.nickname||'')).toLowerCase().includes(query)).slice(0,8):[];host.innerHTML=matches.map(row=>`<button type="button" data-assign-person="${escape(row.id)}">${avatar(row)}<span><strong>${escape(row.name)}</strong><small>${escape(row.position+' · '+label(key(row)))}</small></span></button>`).join('');host.hidden=!matches.length;event.target.setAttribute('aria-expanded',String(!!matches.length));});
   $('#employee-suggestions').addEventListener('click',event=>{const button=event.target.closest('[data-assign-person]');if(!button)return;const current=data.employees.find(row=>row.id===selected);if(canMerge(current)){const target=data.employees.find(row=>row.id===button.dataset.assignPerson);$('#employee-suggestions').hidden=true;$('#person-form').elements.name.setAttribute('aria-expanded','false');if(otherEdits(current)){$('#person-form').elements.name.value=current.name;$('#person-status').textContent='Save other profile changes before merging.';return;}mergeId=target.id;for(const field of ['nickname','email','companyEmail','position','reportsTo','pbbId','pbbExpiry','pbbMscId','pbbMscExpiry','scope','secondScope','thirdScope'])$('#person-form').elements[field].disabled=true;$('#person-form').elements.name.value=target.name;$('#person-merge-target').textContent='Merge into '+target.name+' · '+label(key(target));$('#person-merge-action').hidden=false;$('#save-person').hidden=true;$('#person-status').textContent='';return;}assignmentId=button.dataset.assignPerson;const source=data.employees.find(row=>row.id===assignmentId),target=data.employees.find(row=>row.id===selected);const form=$('#person-form');form.elements.name.value=source.name;for(const field of ['nickname','email','companyEmail','pbbId','pbbExpiry','pbbMscId','pbbMscExpiry']){form.elements[field].value=source[field]||'';form.elements[field].disabled=true;}for(const field of ['position','reportsTo','scope','secondScope','thirdScope'])form.elements[field].disabled=true;$('#employee-suggestions').hidden=true;$('#person-form').elements.name.setAttribute('aria-expanded','false');$('#assignment-note').hidden=false;$('#assignment-note').textContent=`Assign ${source.name} to ${target.position} · ${label(key(target))}. Their existing profile and PBB details will be retained.${target.createdForOrganization?'':` ${target.name} will move to Unassigned.`}`;});
@@ -448,14 +454,18 @@
     }catch(error){$('#person-status').textContent=error.message;}finally{saving=false;assignments.setBusy(false);$('#save-person').disabled=false;}
   });
   document.addEventListener('click',event=>{const remove=event.target.closest('[data-delete-scope]');if(remove){if(remove.disabled||!canManageAccounts())return;const [station,account]=remove.dataset.deleteScope.split('|');deletingAccount={station,account};const secondary=data.employees.filter(r=>(r.additionalAccounts||[]).some(other=>key(other)===key(deletingAccount))).map(r=>r.name).filter(Boolean);$('#hr-delete-account-description').textContent='Delete '+station+' / '+account+'?'+(secondary.length?' It will also be removed as a 2nd/3rd account from: '+secondary.join(', ')+'.':' No one is assigned to it.');$('#hr-delete-account-status').textContent='';$('#hr-delete-account-dialog').showModal();return;}const insert=event.target.closest('[data-insert-target]');if(insert){openInsert(insert.dataset.insertTarget);return;}const person=event.target.closest('[data-person]');if(person){const parts=person.dataset.chartWorkspace?.split('|');showPerson(person.dataset.person,parts?{station:parts[0],account:parts[1]}:undefined);return;}const expand=event.target.closest('[data-expand]');if(expand){const id=expand.dataset.expand;collapsed.has(id)?collapsed.delete(id):collapsed.add(id);render();}const account=event.target.closest('[data-scope]');if(account){setView('chart');chooseScope(account.dataset.scope);}});
+  if(hasChart){
   $('#org-scope').onchange=event=>chooseScope(event.target.value);$('#org-search').oninput=render;
   for(const value of ['chart','accounts']){$('#'+value+'-tab').onclick=()=>setView(value);$('#'+value+'-tab').onkeydown=event=>{if(['ArrowRight','ArrowLeft','Home','End'].includes(event.key)){event.preventDefault();const next=event.key==='Home'?'chart':event.key==='End'?'accounts':value==='chart'?'accounts':'chart';setView(next);$('#'+next+'-tab').focus();}};}
+  }
   $('#close-person').onclick=closePerson;$('#cancel-person').onclick=closePerson;$('#person-dialog').addEventListener('cancel',event=>{event.preventDefault();closePerson();});
   $('#person-dialog').addEventListener('click',event=>{if(event.target===$('#person-dialog')){const bounds=event.target.getBoundingClientRect();if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom)closePerson();}});
+  if(hasChart){
   $('#zoom-out').onclick=()=>{zoom=Math.max(.01,zoom/1.2);applyZoom();};$('#zoom-in').onclick=()=>{zoom=Math.min(1.5,zoom*1.2);applyZoom();};$('#zoom-reset').onclick=()=>{zoom=1;applyZoom();};
   $('#org-fit').onclick=()=>{collapsed.clear();$('#org-search').value='';render();fitChart();};
   $('#demo-role').onchange=()=>{closePerson();if($('#demo-role').value!=='admin')chooseScope('LAX|MU');else render();};
   $('#reset-preview').onclick=()=>{localStorage.removeItem(storageKey);data=hrReferenceData();const own=data.employees.find(row=>row.id==='account-MU');if(own)own.name='Lake';titleCache.clear();populateScopes();chooseScope(scope);};
+  }
   if(new URLSearchParams(location.search).get('view')==='accounts')setView('accounts');
   const mobile=matchMedia('(max-width:760px)'),sidebar=$('#hr-sidebar'),menu=$('.menu-toggle');
   function drawer(open){document.body.classList.toggle('sidebar-open',open);menu.setAttribute('aria-expanded',String(open));$('.sidebar-scrim').hidden=!open;sidebar.inert=mobile.matches&&!open;if(open)sidebar.querySelector('a').focus();}
@@ -467,12 +477,13 @@
     data=hrReferenceData();try{const saved=JSON.parse(localStorage.getItem(storageKey));if(Array.isArray(saved?.employees)&&Array.isArray(saved?.accounts))data=saved;}catch{}
     const referenceIds=new Set(hrReferenceData().employees.map(row=>row.id));for(const row of data.employees){if(!referenceIds.has(row.id)&&row.isInserted===undefined){row.isInserted=true;row.createdForOrganization=true;}}
     const own=data.employees.find(row=>row.id==='account-MU');if(own?.name==='MU Business Manager')own.name='Lake';$('#flight-account').innerHTML='<div class="hr-preview-account"><span class="hr-preview-scope">LAX / MU</span><a href="/profile?preview=1" class="hr-user" aria-label="Lake profile"><span class="hr-user-avatar">L</span><span>Lake</span></a></div>';
-    loaded=true;$('#hr-preview-note').hidden=false;$('#demo-role-label').hidden=false;populateScopes();chooseScope(scope);openRequestedPerson();
+    loaded=true;if(hasChart){$('#hr-preview-note').hidden=false;$('#demo-role-label').hidden=false;}populateScopes();chooseScope(scope);openRequestedPerson();
     // Keep the complete local design journey in preview mode, including Home → HR.
     document.querySelectorAll('a[href="/home"],a[href="/admin"]').forEach(link=>link.href+='?preview=1');
   }else if(window.firebase?.apps?.length){
     const accountScript=document.createElement('script');accountScript.src='/flight-account.js?v=20261127-supervisor-personnel';document.head.append(accountScript);
-    firebase.auth().onAuthStateChanged(async current=>{user=current;$('#person-dialog').close();if(accountEditorHost){document.body.append($('#person-dialog'));$('#person-dialog').classList.remove('account-inline-editor');accountEditorHost=null;}permissionManager=false;personDirty=false;$('#person-dialog').classList.remove('hr-permission-manager');data={employees:[],accounts:[],access:null};loaded=false;render();if(!user){$('#hr-status').innerHTML='Sign in to view HR. <a href="/login.html">Sign in →</a>';return;}try{data=await api(undefined,organizationOnly?'':'?summary=1');loaded=true;populateScopes();chooseScope(organizationOnly?currentOrganizationScope():scope);openRequestedPerson();}catch(error){$('#hr-status').textContent=error.message;}});
+    firebase.auth().onAuthStateChanged(async current=>{user=current;$('#person-dialog').close();if(accountEditorHost){document.body.append($('#person-dialog'));$('#person-dialog').classList.remove('account-inline-editor');accountEditorHost=null;}permissionManager=false;personDirty=false;$('#person-dialog').classList.remove('hr-permission-manager');data={employees:[],accounts:[],access:null};loaded=false;render();if($('#hr-retry'))$('#hr-retry').hidden=true;if(user&&!hasChart)$('#hr-status').textContent='Loading People & Access…';if(!user){$('#hr-status').innerHTML='Sign in to view HR. <a href="/login.html">Sign in →</a>';return;}try{data=await api(undefined,organizationOnly?'':'?summary=1');loaded=true;populateScopes();chooseScope(organizationOnly?currentOrganizationScope():scope);openRequestedPerson();}catch(error){$('#hr-status').textContent=error.message;if($('#hr-retry'))$('#hr-retry').hidden=false;}});
+    if($('#hr-retry'))$('#hr-retry').onclick=()=>location.reload();
   }else{$('#hr-status').innerHTML='Sign in to view HR. <a href="/login.html">Sign in →</a>';}
 })();
 

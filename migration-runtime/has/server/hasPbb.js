@@ -13,7 +13,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_gates(station TEXT NOT NULL,account TEXT NOT NULL,flight TEXT NOT NULL,data TEXT NOT NULL,expires TEXT NOT NULL,PRIMARY KEY(station,account,flight))');
  db.exec('CREATE TABLE IF NOT EXISTS has_pbb_schedule(singleton INTEGER PRIMARY KEY CHECK(singleton=1),data TEXT NOT NULL)');
  db.prepare('INSERT OR IGNORE INTO has_pbb_schedule VALUES(1,?)').run(JSON.stringify({revision:1,pairs:[]}));
- // Flights taken out of the PBB statistics for one date (reason: 'none' = no flight that day, 'cancelled'). reason NULL = put back; the row keeps who changed it last.
+ // Flights taken out of the PBB statistics for one date (reason: 'none' = no flight that day, 'cancelled', 'direct' = direct move). reason NULL = put back; the row keeps who changed it last.
  const flightOff=require('./pbbFlightOff').create({db}),flightExtra=require('./pbbFlightExtra').create({db}),flightAircraft=require('./pbbFlightAircraft').create({db}),opsDuty=require('./pbbOpsDuty').create({db});
  const schedule=()=>{const data=JSON.parse(db.prepare('SELECT data FROM has_pbb_schedule WHERE singleton=1').get().data);data.pairs=data.pairs.map(pair=>{const {opsArrivalSpotter,towMovements,...clean}=pair;return clean;});return data;};
  // QA display policy is independent of employee memberships and operational schedules.
@@ -68,10 +68,13 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  const assignedAccounts=row=>[...new Map((isOps(row)?employees.get().accounts.filter(a=>!employeeAccounts.isHeadquarter(a)):[employeeAccounts.scope(row),...(row.additionalAccounts||[]).slice(0,2).map(employeeAccounts.scope)]).map(scope=>[employeeAccounts.key(scope),scope])).values()];
  const stationSafety=row=>!!row&&!row.accountDisabled&&!row.accountStatusPending&&employeePositions.normalize(row.position)==='Safety Advocate'&&!!row.station&&!employeeAccounts.isHeadquarter({station:row.station});
  const opsPbb=require('./pbbOpsAccess').createOpsPbbAccess({employees});
- const accounts=row=>isOps(row)?opsPbb.accounts(row):stationSafety(row)?employees.get().accounts.filter(scope=>!employeeAccounts.isHeadquarter(scope)&&employeeAccounts.normalize(scope.station)===employeeAccounts.normalize(row.station)):require('./roleAccountAccess').accounts(row,employees.get().accounts.filter(scope=>!employeeAccounts.isHeadquarter(scope)),{admin:require('./workspaceScope').isWorkspaceAdmin(null,row),assigned:assignedAccounts(row)}).filter(scope=>employeeAccounts.normalize(scope.station)===employeeAccounts.normalize(row.station));
- function employee(user,scope){profiles.status(user);const row=profiles.linked(user);if(!row)fail('Link your employee account in My Profile first.',403);if(row.accountDisabled||row.accountStatusPending)fail('Employee access required.',403);if(scope?.station!==undefined||scope?.account!==undefined){if(typeof scope.station!=='string'||typeof scope.account!=='string'||!scope.station.trim()||!scope.account.trim())fail('Select a station and account.',400);const selected=accounts(row).find(a=>employeeAccounts.same(a,employeeAccounts.scope(scope)));if(!selected)fail('You are not assigned to this station/account.',403);return {...row,...selected,...(stationSafety(row)?{stationOnly:false}:{})};}const available=accounts(row),selected=available.find(scope=>employeeAccounts.same(scope,row))||available[0];if(!selected)fail('No Station / Account access is configured for your Role.',403);return {...row,...selected,...(stationSafety(row)?{stationOnly:false}:{})};}
+ const ownAccounts=row=>isOps(row)?opsPbb.accounts(row):stationSafety(row)?employees.get().accounts.filter(scope=>!employeeAccounts.isHeadquarter(scope)&&employeeAccounts.normalize(scope.station)===employeeAccounts.normalize(row.station)):require('./roleAccountAccess').accounts(row,employees.get().accounts.filter(scope=>!employeeAccounts.isHeadquarter(scope)),{admin:require('./workspaceScope').isWorkspaceAdmin(null,row),assigned:assignedAccounts(row)}).filter(scope=>employeeAccounts.normalize(scope.station)===employeeAccounts.normalize(row.station));
+ // LAX/OPS as 2nd or 3rd account: sign for the LAX airlines too. Dashboards and flight setup keep to ownAccounts.
+ const opsSecondary=row=>!isOps(opsPbb.original(row)||{})&&!stationSafety(row)&&opsPbb.member(row);
+ const accounts=row=>{const own=ownAccounts(row);return opsSecondary(row)&&employeeAccounts.normalize(row.station)==='LAX'?[...own,...opsPbb.accounts(row).filter(scope=>!own.some(a=>employeeAccounts.same(a,scope)))]:own;};
+ function employee(user,scope,accountsOf=accounts){profiles.status(user);const row=profiles.linked(user);if(!row)fail('Link your employee account in My Profile first.',403);if(row.accountDisabled||row.accountStatusPending)fail('Employee access required.',403);if(scope?.station!==undefined||scope?.account!==undefined){if(typeof scope.station!=='string'||typeof scope.account!=='string'||!scope.station.trim()||!scope.account.trim())fail('Select a station and account.',400);const selected=accountsOf(row).find(a=>employeeAccounts.same(a,employeeAccounts.scope(scope)));if(!selected)fail('You are not assigned to this station/account.',403);return {...row,...selected,...(stationSafety(row)?{stationOnly:false}:{})};}const available=accountsOf(row),selected=available.find(scope=>employeeAccounts.same(scope,row))||available[0];if(!selected)fail('No Station / Account access is configured for your Role.',403);return {...row,...selected,...(stationSafety(row)?{stationOnly:false}:{})};}
  const dashboard=user=>require('./serverOwners').isOwner(user);
- const pbbAccess=row=>isOps(opsPbb.original(row))?opsPbb.allows(row):stationSafety(row)||require('./personalAccess').permitted(row,'pbb.access',true);
+ const pbbAccess=row=>isOps(opsPbb.original(row))?opsPbb.allows(row):stationSafety(row)||opsSecondary(row)&&opsPbb.allows(row)&&!ownAccounts(opsPbb.original(row)).some(scope=>employeeAccounts.same(scope,row))||require('./personalAccess').permitted(row,'pbb.access',true);
  const configEditor=user=>opsPbb.manager(profiles.linked(user))||require('./serverOwners').isOwner(user)||stationSafety(profiles.linked(user))||(require('./personalAccess').configured(profiles.linked(user))?!!require('./personalAccess').scopes(profiles.linked(user),'pbb.configure')?.length:['Supervisor','Business Manager'].includes(employeePositions.permissionRole(profiles.linked(user)?.position)));
  const globalDashboard=user=>['lax@mu.com','nextweek1216@gmail.com','lake@mu.com','lake.xia@hallmark-aviation.com','demo@hm.com'].includes(String(user.email||'').trim().toLowerCase());
  const businessManager=user=>employeePositions.permissionRole(profiles.linked(user)?.position)==='Business Manager';
@@ -102,11 +105,13 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  const qaAccountsManager=user=>dashboard(user);
  // Only LAKE sets which PBB parts belong to LAX/OPS (LAKE, 2026-12-23), so not every server owner and not in employee preview.
  const opsDutyManager=user=>dashboard(user)&&['lake@mu.com','lake.xia@hallmark-aviation.com'].includes(String(user.email||'').trim().toLowerCase())&&!user.previewEmployeeId;
- const opsDashboard=user=>{const row=profiles.linked(user);return !!row&&!row.accountDisabled&&isOps(row)&&['Business Manager','Supervisor'].includes(employeePositions.permissionRole(row.position));};
+ // Main OPS always; with OPS as 2nd or 3rd account, while LAX/OPS is the account chosen at the top of the page.
+ const opsDashboard=req=>{const row=profiles.linked(req.hasUser);return !!row&&!row.accountDisabled&&(isOps(row)||opsSecondary(row)&&isOps(selectedHeader(req)||{}))&&['Business Manager','Supervisor'].includes(employeePositions.permissionRole(row.position));};
  const opsRecord=r=>{if(r.station!=='LAX')return false;const ids=new Set(employees.get().employees.filter(isOps).map(e=>e.id));return [r.createdBy,...Object.values(r.owners||{}),...Object.values(r.signatures||{}).map(s=>s.employeeId),...Object.values(r.evidence||{}).flatMap(items=>Object.values(items).map(e=>e.employeeId))].some(id=>id&&ids.has(id));};
- const dashboardViewer=user=>{
+ const dashboardViewer=req=>{
+  const user=req.hasUser;
   const row=profiles.linked(user);
-  return stationSafety(row)||!!row&&!employeeAccounts.isHeadquarter(row)&&(opsDashboard(user)||require('./personalAccess').scopes(row,'pbb.dashboard')?.length>0||!require('./personalAccess').configured(row)&&dashboardPermissions.allows(user,row,globalDashboard(user)||businessManager(user)));
+  return stationSafety(row)||!!row&&!employeeAccounts.isHeadquarter(row)&&(opsDashboard(req)||require('./personalAccess').scopes(row,'pbb.dashboard')?.length>0||!require('./personalAccess').configured(row)&&dashboardPermissions.allows(user,row,globalDashboard(user)||businessManager(user)));
  };
  function roleCheck(e,role,date=today(),gate){
   if(!['driver','spotter'].includes(role))fail('Select Driver or Spotter');
@@ -190,13 +195,13 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
     if((read&&['/dashboard/qa-access','/dashboard/access'].includes(req.path))||['/dashboard/qa-permissions','/dashboard/qa-flight-schedule-permissions','/dashboard/page-permissions'].includes(req.path))return next();
     const report=read&&(req.path==='/dashboard'||/^\/dashboard\/records\/[^/]+\/pdf$/.test(req.path));
     req.pbbQa=report&&req.query.qa==='1';
-    const allowed=req.path.startsWith('/dashboard/home-flight-schedule')?homeScheduleViewer(user):req.path.startsWith('/dashboard/qa-flight-schedule')?flightViewer(user):req.path==='/dashboard/qa-accounts'?qaAccountsManager(user):req.path==='/dashboard/ops-duty'?opsDutyManager(user):req.pbbQa?qaViewer(user):report?dashboardViewer(user):dashboard(user)||['/dashboard/config','/dashboard/flight-days'].includes(req.path)&&configEditor(user)||['/dashboard/flight-off','/dashboard/flight-extra','/dashboard/flight-aircraft'].includes(req.path)&&!!profiles.linked(user);
+    const allowed=req.path.startsWith('/dashboard/home-flight-schedule')?homeScheduleViewer(user):req.path.startsWith('/dashboard/qa-flight-schedule')?flightViewer(user):req.path==='/dashboard/qa-accounts'?qaAccountsManager(user):req.path==='/dashboard/ops-duty'?opsDutyManager(user):req.pbbQa?qaViewer(user):report?dashboardViewer(req):dashboard(user)||req.path==='/dashboard/config'&&configEditor(user)||['/dashboard/flight-days','/dashboard/flight-off','/dashboard/flight-extra','/dashboard/flight-aircraft'].includes(req.path)&&!!profiles.linked(user);
     if(!allowed)fail('Dashboard access denied.',403);
    }else {
     const explicitScope=req.query.station!==undefined||req.query.account!==undefined?req.query:selectedHeader(req);
     req.hasEmployee=employee(user,explicitScope);
     if(!pbbAccess(req.hasEmployee))fail('PBB access denied.',403);
-    if(req.method==='POST'&&isOps(profiles.linked(user)||{})&&(!explicitScope||isOps(req.hasEmployee)))fail('Select the account receiving this Jet Bridge report before continuing.',400);
+    if(req.method==='POST'&&(isOps(req.hasEmployee)||isOps(profiles.linked(user)||{})&&!explicitScope))fail('Select the account receiving this Jet Bridge report before continuing.',400);
    }
    next();
   }catch(e){logRejection(req,e.status||401,e.message);res.status(e.status||401).json({error:e.message});}
@@ -206,7 +211,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  app.use('/has-pbb-api/dashboard/qa-flight-schedule-permissions',(req,res,next)=>{if(req.method==='POST')res.once('finish',()=>{if(res.statusCode===200)publishFlightSchedule();});next();});
  flightPermissions.register(app,'/has-pbb-api/dashboard/qa-flight-schedule-permissions',req=>req.hasUser);
  dashboardPermissions.register(app,'/has-pbb-api/dashboard/page-permissions',req=>req.hasUser);
- app.get('/has-pbb-api/dashboard/access',route((req,res)=>res.json({canAccess:dashboardViewer(req.hasUser)})));
+ app.get('/has-pbb-api/dashboard/access',route((req,res)=>res.json({canAccess:dashboardViewer(req)})));
  app.get('/has-pbb-api/dashboard/qa-accounts',route((req,res)=>res.json({...qaAccountPolicy(),hidden:qaAccountPolicy().hidden.filter(scope=>!qaOperationScopes(req.hasUser)||qaOperationScopes(req.hasUser).some(value=>same(value,scope))),accounts:qaAccountOptions().filter(scope=>!qaOperationScopes(req.hasUser)||qaOperationScopes(req.hasUser).some(value=>same(value,scope)))})));
  app.post('/has-pbb-api/dashboard/qa-accounts',route((req,res)=>res.json(saveQaAccounts(req.body,qaOperationScopes(req.hasUser)))));
  const refreshAccounts=(user,home=false)=>{
@@ -215,7 +220,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   if(dashboard(user))return all;
   if(home&&homeManager(user))return homeManagerScopes(user);
   const operational=qaOperationScopes(user)||all;
-  const editable=configEditor(user)?(require('./personalAccess').configured(profiles.linked(user))?require('./personalAccess').scopes(profiles.linked(user),'pbb.configure')||[]:accounts(profiles.linked(user))):[];
+  const editable=configEditor(user)?(require('./personalAccess').configured(profiles.linked(user))?require('./personalAccess').scopes(profiles.linked(user),'pbb.configure')||[]:ownAccounts(profiles.linked(user))):[];
   return [...operational,...editable].filter(scope=>qaStationAllows(user,scope));
  };
  const flightScheduleView=(user,query={},home=false)=>{
@@ -264,7 +269,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   res.on('close',()=>{clearInterval(timer);flightStreams.delete(sub);});
  }));
  app.get('/has-pbb-api/dashboard/qa-access',route((req,res)=>res.json({canAccess:qaViewer(req.hasUser)||flightViewer(req.hasUser),canViewFlightSchedule:!!flightViewer(req.hasUser),canViewHomeFlightSchedule:!!homeScheduleViewer(req.hasUser),canView:qaViewer(req.hasUser),canOperate:qaOperator(req.hasUser)})));
- const configScopes=user=>opsPbb.manager(profiles.linked(user))?opsPbb.configAccounts(profiles.linked(user)):stationSafety(profiles.linked(user))?accounts(profiles.linked(user)):require('./personalAccess').scopes(profiles.linked(user),'pbb.configure')||(employeePositions.permissionRole(profiles.linked(user)?.position)==='Business Manager'?[employeeAccounts.scope(employee(user))]:accounts(employee(user)));
+ const configScopes=user=>opsPbb.manager(profiles.linked(user))?opsPbb.configAccounts(profiles.linked(user)):stationSafety(profiles.linked(user))?accounts(profiles.linked(user)):require('./personalAccess').scopes(profiles.linked(user),'pbb.configure')||(employeePositions.permissionRole(profiles.linked(user)?.position)==='Business Manager'?[employeeAccounts.scope(employee(user))]:ownAccounts(employee(user)));
  const requestedConfigScopes=(user,query={})=>{
   if(query.station===undefined&&query.account===undefined)return dashboard(user)?null:configScopes(user);
   if(dashboard(user)){
@@ -304,7 +309,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   publishFlightSchedule();
   res.json(saved);
  }));
- app.get('/has-pbb-api/context',route((req,res)=>{const e=req.hasEmployee,linked=profiles.linked(req.hasUser),position=employeePositions.normalize(linked?.position),adminView=require('./personalAccess').permitted(e,'admin.access',require('./employees').ADMIN_EMAILS.has(String(req.hasUser.email||'').toLowerCase())||position==='Business Manager'&&same(e,linked)||position==='Supervisor'&&employeeAccounts.belongs(linked,e),e);res.json({canViewEmployees:opsPbb.manager(linked)||!!adminView,allAccountAccess:isOps(profiles.linked(req.hasUser)),accounts:accounts(profiles.linked(req.hasUser)),recentSpotter:history.list(e.id,{role:'spotter',limit:3}).entries,employee:{id:e.id,name:e.name,nickname:e.nickname||'',displayName:String(e.nickname||'').trim()||e.name,station:e.station,account:e.account,pbbId:e.pbbId||'',pbbExpiry:e.pbbExpiry||'',pbbMscId:e.pbbMscId||'',pbbMscExpiry:e.pbbMscExpiry||'',driver:terminalLicense.any(e,today()),spotter:true},date:today(),dashboard:dashboardViewer(req.hasUser),stationSafety:stationSafety(linked),canConfigure:opsPbb.canConfigure(linked,e)||dashboard(req.hasUser)||configEditor(req.hasUser)&&(employeePositions.normalize(profiles.linked(req.hasUser)?.position)!=='Business Manager'||same(e,employeeAccounts.scope(profiles.linked(req.hasUser)))),canManageFlights:e.position==='Manager',defaultFlights:defaultFlights(e),flightSchedule:staffSchedule(e),...gateState(e)});}));
+ app.get('/has-pbb-api/context',route((req,res)=>{const e=req.hasEmployee,linked=profiles.linked(req.hasUser),position=employeePositions.normalize(linked?.position),adminView=require('./personalAccess').permitted(e,'admin.access',require('./employees').ADMIN_EMAILS.has(String(req.hasUser.email||'').toLowerCase())||position==='Business Manager'&&same(e,linked)||position==='Supervisor'&&employeeAccounts.belongs(linked,e),e);res.json({canViewEmployees:opsPbb.manager(linked)||!!adminView,allAccountAccess:isOps(profiles.linked(req.hasUser)),accounts:accounts(profiles.linked(req.hasUser)),recentSpotter:history.list(e.id,{role:'spotter',limit:3}).entries,employee:{id:e.id,name:e.name,nickname:e.nickname||'',displayName:String(e.nickname||'').trim()||e.name,station:e.station,account:e.account,pbbId:e.pbbId||'',pbbExpiry:e.pbbExpiry||'',pbbMscId:e.pbbMscId||'',pbbMscExpiry:e.pbbMscExpiry||'',driver:terminalLicense.any(e,today()),spotter:true},date:today(),dashboard:dashboardViewer(req),stationSafety:stationSafety(linked),canConfigure:opsPbb.canConfigure(linked,e)||dashboard(req.hasUser)||configEditor(req.hasUser)&&(!opsSecondary(linked)||ownAccounts(linked).some(scope=>same(scope,e)))&&(employeePositions.normalize(profiles.linked(req.hasUser)?.position)!=='Business Manager'||same(e,employeeAccounts.scope(profiles.linked(req.hasUser)))),canModifyFlights:flightMarker(req.hasUser,e),canManageFlights:e.position==='Manager',defaultFlights:defaultFlights(e),flightSchedule:staffSchedule(e),...gateState(e)});}));
  app.post('/has-pbb-api/gate',route((req,res)=>{
   const e=req.hasEmployee;roleCheck(e,req.body.role);const flightNo=String(req.body.flightNo||'').trim().toUpperCase(),gate=String(req.body.gate||'').trim().toUpperCase();
   if(!/^[A-Z0-9]{2,3}\d{1,4}$/.test(flightNo)||! /^[A-Z0-9-]{1,20}$/.test(gate))fail('Confirm flight and gate number.');
@@ -456,7 +461,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  };
  app.get('/has-pbb-api/records/:id/pdf',route((req,res)=>sendPdf(req,res,authorized(req,req.params.id),()=>authorized(req,req.params.id))));
  app.get('/has-pbb-api/dashboard/records/:id/pdf',route((req,res)=>{
-  const authorize=()=>{const r=get(req.params.id),safety=stationSafety(profiles.linked(req.hasUser));if((req.pbbQa||safety)&&!qaStationAllows(req.hasUser,r))fail('QA access is limited to your station.',403);if(!(req.pbbQa?qaViewer(req.hasUser):dashboardViewer(req.hasUser)))fail('Dashboard access denied.',403);if(!safety&&!(req.pbbQa&&restrictedQa(profiles.linked(req.hasUser)))&&(req.pbbQa||!opsDashboard(req.hasUser))&&!require('./personalAccess').permitted(profiles.linked(req.hasUser),req.pbbQa?'qa.access':'pbb.dashboard',true,r)&&!(req.pbbQa&&opsDuty.roles(r).length&&require('./personalAccess').permitted(profiles.linked(req.hasUser),'qa.access',true,opsDuty.OPS)))fail('PDF account access denied.',403);if(!req.pbbQa&&opsDashboard(req.hasUser)){if(!opsRecord(r)&&!opsDuty.roles(r).length)fail('This checklist has no LAX/OPS employee participation.',403);return r;}if(employeeAccounts.isHeadquarter(r)||!req.pbbQa&&!safety&&!stationManager(profiles.linked(req.hasUser))&&!same(employeeAccounts.scope(employee(req.hasUser,selectedHeader(req))),r))fail('You can only download your Main Account PDFs.',403);return r;};
+  const authorize=()=>{const r=get(req.params.id),safety=stationSafety(profiles.linked(req.hasUser));if((req.pbbQa||safety)&&!qaStationAllows(req.hasUser,r))fail('QA access is limited to your station.',403);if(!(req.pbbQa?qaViewer(req.hasUser):dashboardViewer(req)))fail('Dashboard access denied.',403);if(!safety&&!(req.pbbQa&&restrictedQa(profiles.linked(req.hasUser)))&&(req.pbbQa||!opsDashboard(req))&&!require('./personalAccess').permitted(profiles.linked(req.hasUser),req.pbbQa?'qa.access':'pbb.dashboard',true,r)&&!(req.pbbQa&&opsDuty.roles(r).length&&require('./personalAccess').permitted(profiles.linked(req.hasUser),'qa.access',true,opsDuty.OPS)))fail('PDF account access denied.',403);if(!req.pbbQa&&opsDashboard(req)){if(!opsRecord(r)&&!opsDuty.roles(r).length)fail('This checklist has no LAX/OPS employee participation.',403);return r;}if(employeeAccounts.isHeadquarter(r)||!req.pbbQa&&!safety&&!stationManager(profiles.linked(req.hasUser))&&!same(employeeAccounts.scope(employee(req.hasUser,selectedHeader(req),ownAccounts)),r))fail('You can only download your Main Account PDFs.',403);return r;};
   return sendPdf(req,res,authorize(),authorize);
  }));
  app.get('/has-pbb-api/stream',route((req,res)=>{
@@ -466,14 +471,19 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   res.write(`event: gates\ndata: ${JSON.stringify(gateState(req.hasEmployee))}\n\n`);
   const timer=setInterval(()=>{try{const current=employee(sub.user,sub.scope);if(!same(current,sub.scope)||!pbbAccess(current))return res.end();res.write(': keep-alive\n\n');}catch{res.end();}},15000);timer.unref();res.on('close',()=>{clearInterval(timer);streams.delete(sub);});
  }));
- // Only the account's Business Manager and administrators may take a flight out of the statistics (LAKE, 2026-12-22). Senior Supervisor is not included.
- const flightMarker=(user,scope)=>{const row=profiles.linked(user);if(row?.accountDisabled||row?.accountStatusPending)return false;return require('./workspaceScope').isWorkspaceAdmin(user,row)||!!row&&employeePositions.normalize(row.position)==='Business Manager'&&accounts(row).some(allowed=>same(allowed,scope));};
+ // Changing flights by day is the Modify Flights permission: Supervisors and every higher station title have it by default (2026-12-25).
+ // LAX/OPS covers every LAX airline, so there the default stays with the Business Manager.
+ const flightTitles=employeePositions.groups[0].positions.slice(0,employeePositions.groups[0].positions.indexOf('Supervisor')+1);
+ const flightMarker=(user,scope)=>{const row=profiles.linked(user);if(row?.accountDisabled||row?.accountStatusPending)return false;if(require('./workspaceScope').isWorkspaceAdmin(user,row))return true;if(!row)return false;
+  const access=require('./personalAccess'),covers=titles=>titles.includes(employeePositions.normalize(row.position))&&ownAccounts(row).some(allowed=>same(allowed,scope));
+  if(isOps(row)&&covers(['Business Manager'])&&!opsPbb.denied(row,scope,'pbb.modifyFlights')&&access.permitted(row,'pbb.modifyFlights',true,row))return true;
+  return access.permitted(row,'pbb.modifyFlights',covers(isOps(row)?['Business Manager']:flightTitles),scope);};
  app.post('/has-pbb-api/dashboard/flight-off',route((req,res)=>{
   profiles.status(req.hasUser);
   const scope=employeeAccounts.scope({station:String(req.body?.station||''),account:String(req.body?.account||'')});
-  if(!flightMarker(req.hasUser,scope))fail('Only the Business Manager of this account or an administrator can change this.',403);
+  if(!flightMarker(req.hasUser,scope))fail('You need the Modify Flights permission for this account to change flights.',403);
   const {date,type}=req.body,flightNo=String(req.body.flightNo||'').trim().toUpperCase(),reason=req.body.reason??null;
-  if(typeof date!=='string'||!validDate(date)||!['arrival','departure'].includes(type)||![null,'none','cancelled'].includes(reason))fail('Select a flight, a date and a reason.');
+  if(typeof date!=='string'||!validDate(date)||!['arrival','departure'].includes(type)||![null,'none','cancelled','direct'].includes(reason))fail('Select a flight, a date and a reason.');
   const leg=type==='arrival'?'inbound':'outbound',weekday=new Date(date+'T12:00:00Z').getUTCDay()||7;
   const pairs=schedule().pairs,extra=flightExtra.list(pairs,date,date).some(f=>same(f,scope)&&f.type===type&&f.flightNo===flightNo);
   if(!extra&&!pairs.some(pair=>same(pair,scope)&&pair[leg]?.flightNo===flightNo&&pair[leg].days.includes(weekday)))fail('This flight is not scheduled on this date.',404);
@@ -485,7 +495,10 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  // One month of an account's flights with the cancelled, added and changed ones, for the calendar in Jet Bridge Config.
  app.get('/has-pbb-api/dashboard/flight-days',route((req,res)=>{
   const month=String(req.query.month||today().slice(0,7));if(!validDate(month+'-01'))fail('Select a valid month.');
-  const scope=(requestedConfigScopes(req.hasUser,req.query)||[])[0];if(!scope)fail('Select a station and account.');
+  // Modify Flights opens this without the rest of Config; everyone else needs the flight configuration permission.
+  const asked=req.query.station&&req.query.account?employeeAccounts.scope({station:String(req.query.station),account:String(req.query.account)}):null,marker=!!asked&&flightMarker(req.hasUser,asked);
+  if(!marker&&!dashboard(req.hasUser)&&!configEditor(req.hasUser))fail('Dashboard access denied.',403);
+  const scope=marker?asked:(requestedConfigScopes(req.hasUser,req.query)||[])[0];if(!scope)fail('Select a station and account.');
   const pairs=schedule().pairs,start=month+'-01',end=month+'-31';
   res.json({...scope,month,today:today(),accountFlights:accountFlightList(pairs.filter(pair=>same(pair,scope))),offFlights:flightOff.list(scope,start,end),extraFlights:flightExtra.list(pairs,start,end).filter(f=>same(f,scope)),dayAircraft:flightAircraft.list(scope,start,end),aircraftTypes:aircraftChoices(pairs),canMarkFlights:flightMarker(req.hasUser,scope)});
  }));
@@ -493,7 +506,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  app.post('/has-pbb-api/dashboard/flight-extra',route((req,res)=>{
   profiles.status(req.hasUser);
   const scope=employeeAccounts.scope({station:String(req.body?.station||''),account:String(req.body?.account||'')});
-  if(!flightMarker(req.hasUser,scope))fail('Only the Business Manager of this account or an administrator can change this.',403);
+  if(!flightMarker(req.hasUser,scope))fail('You need the Modify Flights permission for this account to change flights.',403);
   const {date,type}=req.body,flightNo=String(req.body.flightNo||'').replace(/\s+/g,'').toUpperCase(),removed=req.body.remove===true,pairs=schedule().pairs;
   if(typeof date!=='string'||!validDate(date)||!['arrival','departure'].includes(type))fail('Select a date and a direction.');
   if(![...(employees.get().accounts||[]),...pairs].some(known=>same(employeeAccounts.scope(known),scope)))fail('Station / account not found.',404);
@@ -514,7 +527,7 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  app.post('/has-pbb-api/dashboard/flight-aircraft',route((req,res)=>{
   profiles.status(req.hasUser);
   const scope=employeeAccounts.scope({station:String(req.body?.station||''),account:String(req.body?.account||'')});
-  if(!flightMarker(req.hasUser,scope))fail('Only the Business Manager of this account or an administrator can change this.',403);
+  if(!flightMarker(req.hasUser,scope))fail('You need the Modify Flights permission for this account to change flights.',403);
   const {date,type}=req.body,flightNo=String(req.body.flightNo||'').trim().toUpperCase(),leg=type==='arrival'?'inbound':'outbound',pairs=schedule().pairs;
   if(typeof date!=='string'||!validDate(date)||!['arrival','departure'].includes(type))fail('Select a flight and a date.');
   const name=aircraftName(req.body.aircraftType),f={...scope,date,type,flightNo},regular=flightExtra.regular(pairs,f);
@@ -536,9 +549,9 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
  }));
  app.get('/has-pbb-api/dashboard',route((req,res)=>{
   // Managers of LAX/OPS see the parts LAX/OPS is responsible for. Until any are set, every checklist an OPS employee took part in.
-  const opsManager=!req.pbbQa&&opsDashboard(req.hasUser),opsOnly=opsManager&&opsDuty.any(),opsTeam=opsManager&&!opsOnly;
+  const opsManager=!req.pbbQa&&opsDashboard(req),opsOnly=opsManager&&opsDuty.any(),opsTeam=opsManager&&!opsOnly;
   const safety=stationSafety(profiles.linked(req.hasUser));
-  const allowed=opsOnly?opsDuty.OPS:opsTeam||req.pbbQa||safety||stationManager(profiles.linked(req.hasUser))?null:employeeAccounts.scope(employee(req.hasUser,selectedHeader(req)));
+  const allowed=opsOnly?opsDuty.OPS:opsTeam||req.pbbQa||safety||stationManager(profiles.linked(req.hasUser))?null:employeeAccounts.scope(employee(req.hasUser,selectedHeader(req),ownAccounts));
   // Accounts shown (QA): hidden accounts are left out for every QA viewer, restricted HQ QA viewers included.
   const qaPolicy=req.pbbQa?qaAccountPolicy():null,hiddenQaAccounts=new Set((qaPolicy?.hidden||[]).map(employeeAccounts.key));
   const personalScopes=opsOnly||safety||req.pbbQa&&restrictedQa(profiles.linked(req.hasUser))?null:require('./personalAccess').scopes(profiles.linked(req.hasUser),req.pbbQa?'qa.access':'pbb.dashboard');
@@ -564,7 +577,6 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const flightIdentity=r=>[r.station,r.account,r.date,r.movement||r.type||'arrival',r.flightNo].join('/');
   // Flights added for one date count like scheduled ones on that date only.
   const addedPairs=flightExtra.list(schedule().pairs,start,end).map(flightExtra.pair),extraPairs=sidesOf(addedPairs).filter(visible).filter(f=>!opsTeam||teamScopes.some(r=>same(f,r)));
-  const wholePairs=[...schedule().pairs,...addedPairs];
   const offKeys=flightOff.keys(start,end);
   // Counts over one set of checklists (rows) and flights (configured and extraPairs).
   const tally=(rows,configured,extraPairs)=>{
@@ -573,25 +585,27 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const timePairs=r=>[...extraPairs.filter(pair=>(pair.inbound.dates||pair.outbound.dates)[0]===r.date),...configured];
   // A flight counts on a date when its weekday is scheduled and it was not taken out for that date.
   const flies=(pair,leg,date)=>(pair[leg].dates?pair[leg].dates.includes(date):pair[leg].days.includes(new Date(date+'T12:00:00Z').getUTCDay()||7))&&!offKeys.has(flightOff.key({station:pair.station,account:pair.airline||pair.account,date,type:leg==='inbound'?'arrival':'departure',flightNo:pair[leg].flightNo}));
-  const isScheduled=r=>{const move=r.movement||r.type||'arrival',leg=move==='tow-in'||move==='departure'?'outbound':'inbound';return (/^tow-/.test(move)?wholePairs:counted).some(pair=>same(pair,r)&&pair[leg].flightNo===r.flightNo&&flies(pair,leg,r.date));};
+  // Tow Off and Tow In are not flights: their checklists are listed, but no flight count includes them.
+  const notTow=r=>!/^tow-/.test(r.movement||'');
+  const isScheduled=r=>{const move=r.movement||r.type||'arrival',leg=move==='departure'?'outbound':'inbound';return notTow(r)&&counted.some(pair=>same(pair,r)&&pair[leg].flightNo===r.flightNo&&flies(pair,leg,r.date));};
   const partDone=r=>!r.completedAt&&(!!r.signatures?.driver||!!r.signatures?.spotter&&r.signatures.spotter.source!=='configured-ops-arrival');
   // Partly done scheduled flights not yet covered, split by which part was submitted. A flight with only Driver parts is driver-only; any Spotter part makes it spotter.
   const partial=(all,covered)=>{const roles=new Map();for(const r of all){if(!partDone(r)||!isScheduled(r))continue;const id=flightIdentity(r);if(covered.has(id))continue;const set=roles.get(id)||new Set();if(r.signatures?.driver)set.add('driver');if(r.signatures?.spotter&&r.signatures.spotter.source!=='configured-ops-arrival')set.add('spotter');roles.set(id,set);}let driverOnly=0;for(const set of roles.values())if(set.has('driver')&&!set.has('spotter'))driverOnly++;return {partialFlights:roles.size,spotterPartialFlights:roles.size-driverOnly,driverPartialFlights:driverOnly};};
   // spotter/driver<Leg>: scheduled flights in the leg whose Spotter / Driver part is signed (completed flights always included, also when only one role counts here).
-  // Arrival side = arrival + tow-off (inbound leg); departure side = departure + tow-in (outbound leg), matching isScheduled.
+  // Checklists on the arrival side are arrival + tow-off; on the departure side departure + tow-in.
   const legOf=r=>{const move=r.movement||r.type||'arrival';return move==='tow-in'||move==='departure'?'Departures':'Arrivals';};
   // Untimely: an arrival / departure checklist (not Tow) completed, or Spotter-signed, more than 180 minutes (3 h) after STA / STD, or more than 3 h before it.
   const lateMemo=new WeakMap(),spotterSigned=r=>!!r.signatures?.spotter&&r.signatures.spotter.source!=='configured-ops-arrival';
   const isLate=r=>{if(lateMemo.has(r))return lateMemo.get(r);let late=false;const move=r.movement||r.type||'arrival';if(move==='arrival'||move==='departure'){// Untimely when the checklist, or either operator's own signature, falls outside the window.
    for(const at of [r.completedAt,r.signatures?.driver?.at,spotterSigned(r)?spotterSubmittedAt({signatures:r.signatures}):null]){const t=at&&require('./pbbSubmitDelay').submitDelay(r,at,timePairs(r));if(t&&(t.delayMinutes>180||t.delayMinutes< -180)){late=true;break;}}}lateMemo.set(r,late);return late;};
-  const legCounts=all=>{const out={};for(const leg of ['Arrivals','Departures']){const done=all.filter(r=>r.completedAt&&legOf(r)===leg);out['submitted'+leg]=new Set(done.map(flightIdentity)).size;const coveredSet=new Set(done.filter(isScheduled).map(flightIdentity));out['covered'+leg]=coveredSet.size;out['checklists'+leg]=done.length;for(const role of ['spotter','driver'])out[role+leg]=new Set([...coveredSet,...all.filter(r=>legOf(r)===leg&&isScheduled(r)&&r.signatures?.[role]).map(flightIdentity)]).size;
+  const legCounts=all=>{const out={};for(const leg of ['Arrivals','Departures']){const done=all.filter(r=>r.completedAt&&legOf(r)===leg);out['submitted'+leg]=new Set(done.filter(notTow).map(flightIdentity)).size;const coveredSet=new Set(done.filter(isScheduled).map(flightIdentity));out['covered'+leg]=coveredSet.size;out['checklists'+leg]=done.length;for(const role of ['spotter','driver'])out[role+leg]=new Set([...coveredSet,...all.filter(r=>legOf(r)===leg&&isScheduled(r)&&r.signatures?.[role]).map(flightIdentity)]).size;
    out['untimelyCovered'+leg]=new Set(done.filter(r=>isScheduled(r)&&isLate(r)).map(flightIdentity)).size;
    out['untimelySpotter'+leg]=new Set(all.filter(r=>legOf(r)===leg&&!r.completedAt&&isScheduled(r)&&spotterSigned(r)&&!coveredSet.has(flightIdentity(r))&&isLate(r)).map(flightIdentity)).size;
    const timed=all.filter(r=>legOf(r)===leg&&['arrival','departure'].includes(r.movement||r.type||'arrival')&&(r.completedAt||spotterSigned(r)));out['timedChecklists'+leg]=timed.length;out['untimelyChecklists'+leg]=timed.filter(isLate).length;}
   out.untimelyCovered=out.untimelyCoveredArrivals+out.untimelyCoveredDepartures;out.untimelySpotter=out.untimelySpotterArrivals+out.untimelySpotterDepartures;return out;};
-  const counts=all=>{const done=all.filter(r=>r.completedAt),covered=new Set(done.filter(isScheduled).map(flightIdentity));return {submittedFlights:new Set(done.map(flightIdentity)).size,coveredFlights:covered.size,...partial(all,covered),submittedChecklists:done.length,pending:all.filter(r=>!r.completedAt).length,...legCounts(all)};};
-  const expected=(date,scope)=>{return counted.filter(pair=>same(pair,scope)).reduce((n,pair)=>n+Number(flies(pair,'inbound',date))+Number(flies(pair,'outbound',date)),0)+new Set(rows.filter(r=>r.date===date&&same(r,scope)&&['tow-off','tow-in'].includes(r.movement)&&isScheduled(r)).map(flightIdentity)).size;};
-  const expectedLeg=(date,scope,leg)=>{return counted.filter(pair=>same(pair,scope)).reduce((n,pair)=>n+Number(flies(pair,leg,date)),0)+new Set(rows.filter(r=>r.date===date&&same(r,scope)&&r.movement===(leg==='inbound'?'tow-off':'tow-in')&&isScheduled(r)).map(flightIdentity)).size;};
+  const counts=all=>{const done=all.filter(r=>r.completedAt),covered=new Set(done.filter(isScheduled).map(flightIdentity));return {submittedFlights:new Set(done.filter(notTow).map(flightIdentity)).size,coveredFlights:covered.size,...partial(all,covered),submittedChecklists:done.length,pending:all.filter(r=>!r.completedAt).length,...legCounts(all)};};
+  const expected=(date,scope)=>{return counted.filter(pair=>same(pair,scope)).reduce((n,pair)=>n+Number(flies(pair,'inbound',date))+Number(flies(pair,'outbound',date)),0);};
+  const expectedLeg=(date,scope,leg)=>{return counted.filter(pair=>same(pair,scope)).reduce((n,pair)=>n+Number(flies(pair,leg,date)),0);};
   return {counted,timePairs,flies,legOf,legCounts,counts,expected,expectedLeg};
   };
   const own=tally(rows,configured,extraPairs),{counted,timePairs,flies,legOf}=own;
@@ -677,8 +691,9 @@ function registerHasPbb(app,{store,employees,profiles,authenticate,client,buildP
   const job=(async()=>{try{const result=await syncFlightTime(r,current);if(current()){const latest=get(id);latest.daTimeSync={status:result.superseded?'superseded':'saved',cell:result.cell,at:stamp()};put(latest);publish(latest);}}catch(error){if(current()){const latest=get(id);latest.daTimeSync={status:'failed',error:error.message};put(latest);publish(latest);}}finally{timeJobs.delete(id);}})();timeJobs.set(id,job);return job;
  }
  const retryTimes=()=>{for(const row of db.prepare('SELECT id,data FROM has_pbb_records').all()){const r=JSON.parse(row.data);if(r.blockTime&&r.signatures?.driver&&r.daTimeSync&&!['saved','superseded'].includes(r.daTimeSync.status))void syncTime(row.id);}};
+ const push=require('./approvalPush').getPushService(employees.db),signReminder=push?require('./pbbSignReminder').createSignReminder({db,employees,schedule,flightOff,flightExtra,opsDuty,push,now:()=>store.now()}):null;
  const timeTimer=setInterval(retryTimes,30000);timeTimer.unref();retryTimes();
  for(const row of db.prepare('SELECT id,data FROM has_pbb_records').all()){const r=JSON.parse(row.data);if(r.completedAt&&(r.delivery.status!=='ready'||r.station==='LAX'&&r.account==='MU'&&['pending','failed'].includes(r.discordDelivery?.status)))void deliver(row.id);}
- return {deliver,get,backfillPdfTimes,flushProblemMail:problemMail.tick,close(){closed=true;clearInterval(timeTimer);problemMail.close();clearInterval(cleanupTimer);for(const s of streams)s.res.end();for(const sub of flightStreams)sub.res.end();}};
+ return {deliver,get,backfillPdfTimes,flushProblemMail:problemMail.tick,close(){closed=true;signReminder?.close();clearInterval(timeTimer);problemMail.close();clearInterval(cleanupTimer);for(const s of streams)s.res.end();for(const sub of flightStreams)sub.res.end();}};
 }
 module.exports={registerHasPbb};
